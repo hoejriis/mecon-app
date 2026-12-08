@@ -29,7 +29,10 @@ public enum PacketParser {
       return .parseFailure(data: data, reason: "Unknown response code: 0x\(String(format: "%02X", firstByte))")
     }
 
+    // The leaf parsers read with absolute offsets from 0, so the payload must be a fresh,
+    // zero-based Data, never a slice of the frame.
     let payload = Data(data.dropFirst())
+    assert(payload.startIndex == 0, "PacketParser leaf parsers need a zero-based payload")
 
     // Route by category - eliminates giant switch, groups by domain
     switch code.category {

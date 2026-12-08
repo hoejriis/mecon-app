@@ -56,7 +56,7 @@ public extension Data {
   internal var ackCodeUInt32: UInt32 {
     guard count >= 4 else { return 0 }
     return prefix(4).withUnsafeBytes {
-      $0.load(as: UInt32.self).littleEndian
+      $0.loadUnaligned(as: UInt32.self).littleEndian
     }
   }
 
