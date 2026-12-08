@@ -15,7 +15,7 @@ extension MockDataProvider {
     [
       LinkPreviewSeed(
         messageID: aliceLinkPreviewMessageID,
-        url: "https://meshcoreone.com/trails/skyline",
+        url: "https://example.com/trails/skyline",
         title: "Skyline Ridge Trail Guide",
         imageData: demoImageData
       )
@@ -108,7 +108,7 @@ extension MockDataProvider {
       MockMessageFactory.message(
         id: aliceLinkPreviewMessageID,
         createdAt: now.addingTimeInterval(-5400),
-        text: "Trail details here: https://meshcoreone.com/trails/skyline",
+        text: "Trail details here: https://example.com/trails/skyline",
         direction: .incoming,
         contactID: aliceChenID,
         pathLength: encodePathLen(hashSize: 1, hopCount: 2),

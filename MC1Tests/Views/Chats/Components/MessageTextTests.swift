@@ -22,7 +22,7 @@ struct MessageTextTests {
     }
 
     let link = formatted[attrRange].link
-    #expect(link?.scheme == "meshcoreone")
+    #expect(link?.scheme == "mecon")
     #expect(link?.host == "mention")
     #expect(link?.scheme != "http")
     #expect(link?.scheme != "https")
@@ -44,7 +44,7 @@ struct MessageTextTests {
     }
 
     let link = formatted[attrRange].link
-    #expect(link?.scheme == "meshcoreone")
+    #expect(link?.scheme == "mecon")
     #expect(link?.host == "mention")
     #expect(link?.scheme != "http")
     #expect(link?.scheme != "https")
@@ -82,7 +82,7 @@ struct MessageTextTests {
     if let nodeRange = content.range(of: "node.example.com"),
        let attrRange = Range(nodeRange, in: formatted) {
       let link = formatted[attrRange].link
-      #expect(link?.scheme == "meshcoreone", "node.example.com inside the mention carries the mention link")
+      #expect(link?.scheme == "mecon", "node.example.com inside the mention carries the mention link")
       #expect(link?.host == "mention")
       #expect(link?.scheme != "https", "node.example.com inside the mention is not parsed as an https URL")
     } else {
@@ -99,7 +99,7 @@ struct MessageTextTests {
   }
 
   @Test
-  func `A simple mention carries a meshcoreone://mention/<percent-encoded-name> link`() {
+  func `A simple mention carries a mecon://mention/<percent-encoded-name> link`() {
     let text = "Hey @[Alice Smith], how are you?"
     let formatted = MessageTextTestSupport.formattedText(text)
 
@@ -111,7 +111,7 @@ struct MessageTextTests {
     }
 
     let link = formatted[attrRange].link
-    #expect(link?.scheme == "meshcoreone")
+    #expect(link?.scheme == "mecon")
     #expect(link?.host == "mention")
     let decoded = link.flatMap(MentionDeeplinkSupport.name(from:))
     #expect(decoded == "Alice Smith")

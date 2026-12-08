@@ -91,7 +91,7 @@ final class NavigationCoordinator {
   /// Pending channel-join confirmation triggered by a `meshcore://channel/...` link tap inside any chat surface.
   var pendingChannelLink: MeshCoreURLParser.ChannelResult?
 
-  /// Pending hashtag-channel join sheet triggered by a `meshcoreone://hashtag/...` link tap inside any chat surface.
+  /// Pending hashtag-channel join sheet triggered by a `mecon://hashtag/...` link tap inside any chat surface.
   var pendingHashtag: HashtagJoinRequest?
 
   // MARK: - Navigation

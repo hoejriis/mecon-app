@@ -1,11 +1,11 @@
 import Foundation
 
-/// Single source of truth for the `meshcoreone://mention/<name>` deep link that
+/// Single source of truth for the `mecon://mention/<name>` deep link that
 /// `MessageText` produces and `ChatConversationView` consumes. Centralising the
 /// scheme, host, and percent-encoding here keeps the producer and consumer from
 /// diverging — a mismatch would route a mention tap to the wrong contact.
 enum MentionDeeplinkSupport {
-  static let scheme = "meshcoreone"
+  static let scheme = "mecon"
   static let host = "mention"
 
   /// `/` is removed from the allowed set so a name containing a slash is
@@ -14,7 +14,7 @@ enum MentionDeeplinkSupport {
   private static let nameAllowed = CharacterSet.urlPathAllowed
     .subtracting(CharacterSet(charactersIn: "/"))
 
-  /// Builds `meshcoreone://mention/<percent-encoded-name>` for a mention run,
+  /// Builds `mecon://mention/<percent-encoded-name>` for a mention run,
   /// or `nil` if the name cannot be encoded or is empty.
   static func url(forName name: String) -> URL? {
     guard let encoded = name.addingPercentEncoding(withAllowedCharacters: nameAllowed),

@@ -32,7 +32,7 @@ struct LockScreenView: View {
     }
     .padding()
     .accessibilityElement(children: .combine)
-    .widgetURL(URL(string: "meshcoreone://status"))
+    .widgetURL(URL(string: "mecon://status"))
   }
 
   private var antenna: some View {

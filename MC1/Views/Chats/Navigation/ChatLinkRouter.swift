@@ -12,12 +12,12 @@ private let chatLinkRouterLogger = Logger(subsystem: "com.mc1", category: "ChatL
 /// scanned QR code or another app). Mutates `appState.navigation` and spawns
 /// fire-and-forget `Task`s for async lookups.
 ///
-/// Returns `true` for any URL whose scheme (and host, for `meshcoreone`) the
+/// Returns `true` for any URL whose scheme (and host, for `mecon`) the
 /// router claims, so SwiftUI does not fall through to the system URL handler;
 /// returns `false` for truly external schemes (`http`, `https`, `mailto`, …)
 /// and for a `meshcore://` URL no parser could match.
 ///
-/// Does not handle `meshcoreone://mention/...` — that scheme is intentionally
+/// Does not handle `mecon://mention/...` — that scheme is intentionally
 /// local to `ChatConversationView`, which intercepts mentions in its own child
 /// `OpenURLAction` before forwarding everything else to this router.
 @MainActor
@@ -42,7 +42,7 @@ enum ChatLinkRouter {
   /// or a tap from another app), via `MC1App.onOpenURL`. Switches to the Chats
   /// tab first so the new-contact/new-channel confirmation sheets, which only
   /// present from Chats, have their host; restores the prior tab when nothing
-  /// was handled (`meshcoreone://status`, or a malformed `meshcore://` URL).
+  /// was handled (`mecon://status`, or a malformed `meshcore://` URL).
   @discardableResult
   static func routeExternalOpen(_ url: URL, appState: AppState) -> Bool {
     let previousTab = appState.navigation.selectedTab

@@ -89,7 +89,7 @@ enum MessageLinkAccessibility {
     }
   }
 
-  /// Last path component of a `meshcoreone://hashtag/<channel>` link, percent-decoded.
+  /// Last path component of a `mecon://hashtag/<channel>` link, percent-decoded.
   private static func hashtagName(from url: URL) -> String? {
     var path = url.path(percentEncoded: true)
     if path.hasPrefix("/") { path.removeFirst() }

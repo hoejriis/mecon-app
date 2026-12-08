@@ -628,7 +628,7 @@
 "contacts.qr.title" = "Поділитися контактом";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Share subject */
-"contacts.qr.shareSubject" = "Контакт MeshCore One";
+"contacts.qr.shareSubject" = "Контакт MeshContinuum";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Copy button when not copied */
 "contacts.qr.copy" = "Копіювати";
@@ -640,7 +640,7 @@
 "contacts.qr.share" = "Поділитися";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Contact label in share text, %@ is contact name */
-"contacts.share.contactLabel" = "Контакт MeshCore One: %@";
+"contacts.share.contactLabel" = "Контакт MeshContinuum: %@";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Key label in share text, %@ is hex public key */
 "contacts.share.keyLabel" = "Ключ: %@";

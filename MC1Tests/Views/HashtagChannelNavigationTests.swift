@@ -29,9 +29,9 @@ struct HashtagChannelNavigationTests {
   @Test
   func `URL scheme encodes and decodes channel name correctly`() {
     let channelName = "general"
-    let url = URL(string: "meshcoreone://hashtag/\(channelName)")
+    let url = URL(string: "mecon://hashtag/\(channelName)")
 
-    #expect(url?.scheme == "meshcoreone")
+    #expect(url?.scheme == "mecon")
     #expect(url?.host == "hashtag")
     #expect(url?.pathComponents.dropFirst().first == channelName)
   }

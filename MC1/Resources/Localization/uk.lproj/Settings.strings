@@ -179,11 +179,11 @@
 
 /* Sheet body when one device is paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessage" = "Цей пристрій сполучено з iPhone. Вам потрібно забути його, перш ніж додати до MeshCore One.";
+"deviceSelection.setupMessage" = "Цей пристрій сполучено з iPhone. Вам потрібно забути його, перш ніж додати до MeshContinuum.";
 
 /* Sheet body when several devices are paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessagePlural" = "Ці пристрої сполучено з iPhone. Вам потрібно забути їх, перш ніж додати радіо до MeshCore One.";
+"deviceSelection.setupMessagePlural" = "Ці пристрої сполучено з iPhone. Вам потрібно забути їх, перш ніж додати радіо до MeshContinuum.";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 /* AI-translated - please verify with native speakers. */
@@ -199,11 +199,11 @@
 
 /* Footer under Previously Paired when one needs-setup row is present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooter" = "Забудьте цей пристрій, щоб додати його до MeshCore One.";
+"deviceSelection.setupFooter" = "Забудьте цей пристрій, щоб додати його до MeshContinuum.";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooterPlural" = "Забудьте ці пристрої, щоб додати їх до MeshCore One.";
+"deviceSelection.setupFooterPlural" = "Забудьте ці пристрої, щоб додати їх до MeshContinuum.";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 /* AI-translated - please verify with native speakers. */

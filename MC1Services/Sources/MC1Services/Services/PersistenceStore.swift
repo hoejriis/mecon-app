@@ -182,7 +182,7 @@ public actor PersistenceStore: ModelActor, PersistenceStoreProtocol {
     }
   #endif
 
-  /// Shared schema for MeshCore One models
+  /// Shared schema for MeshContinuum models
   public static let schema = Schema([
     Device.self,
     Contact.self,

@@ -456,7 +456,7 @@
 "error.channelService.circuitBreakerOpen" = "Channel sync suspended after %lld consecutive failures.";
 
 /* Location: IntentError.swift - No radio is connected, so retrying alone will not help until one is connected */
-"error.intent.notConnected" = "No radio is connected. Connect a radio in MeshCore One, then try again.";
+"error.intent.notConnected" = "No radio is connected. Connect a radio in MeshContinuum, then try again.";
 
 /* Location: IntentError.swift - No single valid recipient was chosen (none, both, or a recipient that cannot receive messages) */
 "error.intent.invalidRecipient" = "Choose one recipient, either a contact or a channel that can receive messages.";
@@ -468,7 +468,7 @@
 "error.intent.sendFailed" = "The message couldn't be queued to send. Try again.";
 
 /* Title of the radio-status Control Center control that opens the app; resolved in the app process */
-"Open MeshCore One" = "Open MeshCore One";
+"Open MeshCore One" = "Open MeshContinuum";
 
 /* Location: ChatSendQueueServiceError+UserFacingMessage.swift - Queueing a message for send failed - %@ is the underlying error message */
 "error.chatSendQueue.persistFailed" = "Failed to queue message for sending: %@";

@@ -76,7 +76,7 @@ public enum MockDataProvider {
   /// URL placed in a seeded DM body so the inline-image render path has a target.
   /// The pixels are pre-seeded into the app-layer image cache on demo connect
   /// (`DemoInlineImageSeeder`), so the bubble renders with no network fetch.
-  public static let inlineImageURL = "https://meshcoreone.com/summit.jpg"
+  public static let inlineImageURL = "https://example.com/summit.jpg"
 
   /// A small embedded gradient PNG (see `MockDataProvider+DemoImage`). Doubles as the
   /// offline link-preview hero blob (used directly as `Data`) and, decoded to a `UIImage`

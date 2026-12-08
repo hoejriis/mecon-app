@@ -6,7 +6,7 @@ struct HashtagJoinRequest: Identifiable, Hashable {
 }
 
 enum HashtagDeeplinkSupport {
-  static let scheme = "meshcoreone"
+  static let scheme = "mecon"
   static let host = "hashtag"
 
   static func channelNameFromURL(_ url: URL) -> String? {

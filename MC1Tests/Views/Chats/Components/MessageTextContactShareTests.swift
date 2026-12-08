@@ -112,7 +112,7 @@ struct MessageTextContactShareTests {
     let hasContactLink = formatted.runs.contains { $0.link == expectedURL }
     #expect(hasContactLink, "Replacing pass must produce the contact deep link")
 
-    let hashtagURL = URL(string: "meshcoreone://hashtag/general")
+    let hashtagURL = URL(string: "mecon://hashtag/general")
     let hasHashtagLink = formatted.runs.contains { $0.link == hashtagURL }
     #expect(hasHashtagLink, "Hashtag after the token must remain correctly linked")
   }
@@ -223,7 +223,7 @@ struct MessageTextContactShareTests {
     )
     let formatted = MessageTextTestSupport.formattedText(token)
 
-    let hashtagURL = URL(string: "meshcoreone://hashtag/general")
+    let hashtagURL = URL(string: "mecon://hashtag/general")
     let hasHashtagLink = formatted.runs.contains { $0.link == hashtagURL }
     #expect(!hasHashtagLink, "A hashtag inside a contact chip must not be re-linked")
   }

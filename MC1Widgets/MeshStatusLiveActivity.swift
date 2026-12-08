@@ -71,7 +71,7 @@ struct MeshStatusLiveActivity: Widget {
           )
         }
       }
-      .widgetURL(URL(string: "meshcoreone://status"))
+      .widgetURL(URL(string: "mecon://status"))
     }
   }
 }
