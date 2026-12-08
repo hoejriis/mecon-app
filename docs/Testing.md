@@ -150,6 +150,8 @@ let container = try await ServiceContainer.forTesting(session: session)
 
 For delays and timeouts, inject a `Clock`. Before advancing a `TestClock`, check `sleeperCount` to confirm the code has started waiting. For event ordering, subscribe before sending events. For task ordering, wait for a signal that the relevant work has started or finished. A sleep or `Task.yield()` does not prove another task is ready. Use real-time deadlines when waiting for external systems or detecting stuck test setup.
 
+The Companion interoperability matrix, with the simulated-fixture test for each operation, is in [COMPANION_MATRIX.md](COMPANION_MATRIX.md).
+
 ## Conventions
 
 - **`@MainActor` on test suites**: Any test interacting with `AppState` or `ConnectionManager` annotates the `@Suite` or `@Test` with `@MainActor`.
