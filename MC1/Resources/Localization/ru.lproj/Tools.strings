@@ -908,7 +908,7 @@
 "tools.cli.channelEmpty" = "пусто";
 
 /* Location: CLIToolViewModel.swift - Welcome banner line 1 */
-"tools.cli.welcomeLine1" = "MeshCore One CLI";
+"tools.cli.welcomeLine1" = "MeshContinuum CLI";
 
 /* Location: CLIToolViewModel.swift - Welcome banner line 2 */
 "tools.cli.welcomeConnected" = "Подключено к %@";
@@ -1004,7 +1004,7 @@
 "intent.status.description" = "Сообщает имя, состояние подключения и последний известный уровень заряда подключённой рации.";
 
 /* Location: StatusQueryIntent.swift - Spoken when the app is still launching and has no state to read yet */
-"intent.status.dialog.notReady" = "MeshCore One ещё запускается. Повторите попытку через мгновение.";
+"intent.status.dialog.notReady" = "MeshContinuum ещё запускается. Повторите попытку через мгновение.";
 
 /* Location: StatusQueryIntent.swift - Spoken when connected; %1$@ is the radio name, %2$lld is the cached battery percent */
 "intent.status.dialog.connectedWithBattery" = "%1$@ подключена. Заряд батареи около %2$lld%%, по данным последнего измерения.";
@@ -1043,7 +1043,7 @@
 "intent.send.confirm" = "Отправить это сообщение для %@?";
 
 /* Location: SendMessageIntent.swift - Spoken when the app must come to the foreground to send (still connecting or reconnecting) */
-"intent.send.foreground" = "Откройте MeshCore One, чтобы завершить отправку этого сообщения.";
+"intent.send.foreground" = "Откройте MeshContinuum, чтобы завершить отправку этого сообщения.";
 
 /* Location: SendMessageIntent.swift - App Intents parameter summary shown in the shortcut editor; ${message} and ${target} are framework parameter tokens */
 "Send ${message} to ${target}" = "Отправить ${message} для ${target}";

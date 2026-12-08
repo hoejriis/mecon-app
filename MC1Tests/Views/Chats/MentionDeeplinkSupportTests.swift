@@ -44,6 +44,6 @@ struct MentionDeeplinkSupportTests {
   func `name returns nil for non-mention URLs`() throws {
     #expect(try MentionDeeplinkSupport.name(from: #require(URL(string: "https://apple.com"))) == nil)
     #expect(try MentionDeeplinkSupport.name(from: #require(URL(string: "meshcore://map?lat=1&lon=2"))) == nil)
-    #expect(try MentionDeeplinkSupport.name(from: #require(URL(string: "meshcoreone://hashtag/general"))) == nil)
+    #expect(try MentionDeeplinkSupport.name(from: #require(URL(string: "mecon://hashtag/general"))) == nil)
   }
 }

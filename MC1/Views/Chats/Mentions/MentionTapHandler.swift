@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Installs the chat-content `OpenURLAction` and the mention disambiguation
 /// sheet on any chat surface that renders `MessageText`. Mention links
-/// (`meshcoreone://mention/...`) are resolved locally through
+/// (`mecon://mention/...`) are resolved locally through
 /// `MentionTapEvaluator`; every other chat-relevant URL is forwarded to
 /// `ChatLinkRouter`. Used by both `ChatConversationView` (DMs, channels) and
 /// `RoomConversationView` so mention taps behave identically across all chat

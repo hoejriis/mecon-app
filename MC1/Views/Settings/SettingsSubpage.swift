@@ -16,7 +16,6 @@ enum SettingsSubpage: Hashable {
   case presetLocation
   case offlineMaps
   case manageRegions
-  case support
   case bluetoothLink
   case wifiLink
   case deviceInfoTelemetryHistory(publicKey: Data)
@@ -46,8 +45,6 @@ enum SettingsSubpage: Hashable {
       detail == .maps
     case .manageRegions:
       detail == .advanced && device?.supportsDefaultFloodScope == true
-    case .support:
-      detail == .appearance
     }
   }
 
@@ -137,8 +134,6 @@ private struct SettingsSubpageDestination: View {
       TranslateIntoLanguageView()
     case .offlineMaps:
       OfflineMapSettingsView()
-    case .support:
-      SupportDevelopmentView()
     case .presetLocation:
       if case let .radio(session) = context {
         PresetLocationView()

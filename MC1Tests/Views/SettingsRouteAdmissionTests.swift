@@ -19,7 +19,6 @@ struct SettingsRouteAdmissionTests {
     #expect(SettingsSubpage.presetLocation.isAdmitted(for: .radio, device: device))
     #expect(SettingsSubpage.offlineMaps.isAdmitted(for: .maps, device: device))
     #expect(SettingsSubpage.manageRegions.isAdmitted(for: .advanced, device: device))
-    #expect(SettingsSubpage.support.isAdmitted(for: .appearance, device: device))
     #expect(SettingsSubpage.bluetoothLink.isAdmitted(for: .connection, device: device))
     #expect(SettingsSubpage.wifiLink.isAdmitted(for: .connection, device: device))
     #expect(SettingsSubpage.bluetoothLink.isAdmitted(for: .connection, device: nil))
@@ -29,7 +28,6 @@ struct SettingsRouteAdmissionTests {
     #expect(!SettingsSubpage.bluetoothLink.isAdmitted(for: .advanced, device: nil))
     #expect(!SettingsSubpage.wifiLink.isAdmitted(for: .deviceInfo, device: device))
     #expect(!SettingsSubpage.offlineMaps.isAdmitted(for: .language, device: device))
-    #expect(!SettingsSubpage.support.isAdmitted(for: .support, device: device))
     #expect(!SettingsSubpage.manageRegions.isAdmitted(for: .maps, device: device))
   }
 
@@ -66,7 +64,6 @@ struct SettingsRouteAdmissionTests {
       .translateIntoLanguage,
       .offlineMaps,
       .manageRegions,
-      .support,
       .presetLocation
     ]
 
@@ -74,7 +71,7 @@ struct SettingsRouteAdmissionTests {
     #expect(SettingsSubpage.admitted(path, for: .language, device: device) == [.translateIntoLanguage])
     #expect(SettingsSubpage.admitted(path, for: .maps, device: device) == [.offlineMaps])
     #expect(SettingsSubpage.admitted(path, for: .advanced, device: device) == [.manageRegions])
-    #expect(SettingsSubpage.admitted(path, for: .appearance, device: device) == [.support])
+    #expect(SettingsSubpage.admitted(path, for: .appearance, device: device).isEmpty)
     #expect(SettingsSubpage.admitted(path, for: .radio, device: device) == [.presetLocation])
     #expect(SettingsSubpage.admitted(path, for: .radio, device: makeDevice(firmware: 11, clientRepeat: true)).isEmpty)
     #expect(SettingsSubpage.admitted(path, for: nil, device: device).isEmpty)

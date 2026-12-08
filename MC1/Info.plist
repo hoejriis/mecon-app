@@ -11,7 +11,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleDisplayName</key>
-	<string>MeshCore One</string>
+	<string>MeshContinuum</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
@@ -35,13 +35,13 @@
 		<string>Bluetooth</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>MeshCore One uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app.</string>
+	<string>MeshContinuum uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>MeshCore One uses Bluetooth to connect to MeshCore radio devices for mesh messaging.</string>
+	<string>MeshContinuum uses Bluetooth to connect to MeshCore radio devices for mesh messaging.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>MeshCore One needs camera access to scan channel QR codes.</string>
+	<string>MeshContinuum needs camera access to scan channel QR codes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>MeshCore One uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshCore One also advertises your location to your mesh contacts.</string>
+	<string>MeshContinuum uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshContinuum also advertises your location to your mesh contacts.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -85,7 +85,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>meshcore</string>
-				<string>meshcoreone</string>
+				<string>mecon</string>
 			</array>
 		</dict>
 	</array>
@@ -99,7 +99,7 @@
 			<key>UTTypeDescription</key>
 			<string>MC1 Backup</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.pocketmesh.mc1.backup</string>
+			<string>io.github.hoejriis.mecon.backup</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

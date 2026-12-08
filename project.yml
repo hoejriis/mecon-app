@@ -1,6 +1,6 @@
 name: MC1
 options:
-  bundleIdPrefix: com.meshcoreone
+  bundleIdPrefix: io.github.hoejriis.mecon
   deploymentTarget:
     iOS: "18.0"
   xcodeVersion: "27.0"
@@ -85,9 +85,9 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - "$(PRODUCT_BUNDLE_IDENTIFIER).battery-refresh"
-        NSBluetoothAlwaysUsageDescription: "MeshCore One uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app."
-        NSBluetoothPeripheralUsageDescription: "MeshCore One uses Bluetooth to connect to MeshCore radios."
-        NSLocationWhenInUseUsageDescription: "MeshCore One uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshCore One also advertises your location to your mesh contacts."
+        NSBluetoothAlwaysUsageDescription: "MeshContinuum uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app."
+        NSBluetoothPeripheralUsageDescription: "MeshContinuum uses Bluetooth to connect to MeshCore radios."
+        NSLocationWhenInUseUsageDescription: "MeshContinuum uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshContinuum also advertises your location to your mesh contacts."
         NSAccessorySetupSupports:
           - Bluetooth
         NSAccessorySetupKitSupports:
@@ -97,10 +97,10 @@ targets:
       configs:
         Debug:
           INFOPLIST_FILE: MC1/Info-Debug.plist
-          PRODUCT_BUNDLE_IDENTIFIER: io.pocketmeshtest.app
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.dev
         Release:
           INFOPLIST_FILE: MC1/Info.plist
-          PRODUCT_BUNDLE_IDENTIFIER: io.pocketmesh.app
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.app
 
   MC1Tests:
     type: bundle.unit-test
@@ -139,10 +139,10 @@ targets:
       configs:
         Debug:
           INFOPLIST_FILE: MC1Widgets/Info.plist
-          PRODUCT_BUNDLE_IDENTIFIER: io.pocketmeshtest.app.widgets
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.dev.widgets
         Release:
           INFOPLIST_FILE: MC1Widgets/Info.plist
-          PRODUCT_BUNDLE_IDENTIFIER: io.pocketmesh.app.widgets
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.app.widgets
 
 schemes:
   MC1:

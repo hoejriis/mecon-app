@@ -2,7 +2,7 @@
 # https://docs.fastlane.tools/advanced/Appfile/
 
 # Bundle identifier
-app_identifier("io.pocketmesh.app")
+app_identifier("io.github.hoejriis.mecon.app")
 
 # Your Apple ID email (for App Store Connect)
 apple_id(ENV["APPLE_ID"])

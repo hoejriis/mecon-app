@@ -98,11 +98,8 @@ struct MC1App: App {
             await waitForProtectedData()
             do {
               let container = try PersistenceStore.createContainer()
-              // Tear down the BFU-bootstrap AppState's StoreService listener Task
-              // before swapping in the real AppState — otherwise the bootstrap
-              // instance's Transaction.updates listener leaks for the process
-              // lifetime and every later transaction event fires `refreshEntitlements`
-              // twice (once per orphaned StoreService).
+              // Flush and tear down the BFU-bootstrap AppState before swapping in
+              // the real AppState.
               appState.shutdown()
               let realAppState = AppState(modelContainer: container)
               appState = realAppState

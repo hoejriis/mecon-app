@@ -16,8 +16,7 @@ Prefer the `make` targets. Simulator passes take a per-simulator lock so concurr
 make test-meshcore  # protocol/session package suite on the macOS host
 make test-services  # transport/service package suite on the macOS host
 make test-app       # full app suite on iPhone 17e / iOS 27 simulator (Makefile default OS=27.2)
-make test-store     # StoreKit/IAP SKTestSession suites on iOS 18.x
-make test           # all four passes above
+make test           # all three passes above
 ```
 
 The full app suite can take several minutes. `xcsift` prints its summary when the run ends. The periodic elapsed-time messages do not show whether tests are still making progress. Save the raw log when investigating a slow or stuck run:
@@ -69,8 +68,6 @@ The output directory contains `xcodebuild.log`, `runner.log`, `status.json`, the
 python3 scripts/test-app-ci.py --artifacts tmp/app-ci-local
 python3 -m unittest discover -s scripts/tests -v
 ```
-
-StoreKit/IAP suites run on iOS 18.x (iPhone 16e); upstream found that SKTestSession serves no products under iOS 26 simulators, and they have not been rechecked on iOS 27. `make test-store` selects the iOS 18 destination automatically.
 
 ## Test Targets
 

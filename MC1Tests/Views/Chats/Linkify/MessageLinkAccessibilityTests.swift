@@ -56,13 +56,13 @@ struct MessageLinkAccessibilityTests {
 
     #expect(actions.count == 4)
 
-    #expect(actions[0].url.absoluteString == "meshcoreone://mention/Bob")
+    #expect(actions[0].url.absoluteString == "mecon://mention/Bob")
     #expect(actions[0].name == "Mention: Bob")
 
     #expect(actions[1].url.scheme == "https")
     #expect(actions[1].name == "Open Link: example.com")
 
-    #expect(actions[2].url.absoluteString == "meshcoreone://hashtag/ops")
+    #expect(actions[2].url.absoluteString == "mecon://hashtag/ops")
     #expect(actions[2].name == "Open #ops")
 
     #expect(actions[3].url.host() == "map")

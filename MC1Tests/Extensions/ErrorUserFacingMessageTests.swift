@@ -151,12 +151,6 @@ struct ErrorUserFacingMessageTests {
     )
   }
 
-  @Test func `store service error dispatches to concrete mapping`() {
-    let reason = "storefront rejected"
-    let error: any Error = StoreServiceError.purchaseFailed(reason: reason)
-    #expect(error.userFacingMessage == L10n.Settings.Support.Error.purchaseFailed(reason))
-  }
-
   @Test func `device GPS verification failed picks boolean variant key`() {
     #expect(
       SettingsServiceError.deviceGPSVerificationFailed(expectedEnabled: true, actualEnabled: false)

@@ -7,11 +7,11 @@ struct MacSuspendLockMarkerTests {
   @Test
   func `Lock path nests the bundle identifier under the sandbox cache`() {
     let url = MacSuspendLockMarker.metalArchiveLockURL(
-      cacheDirectory: "/var/folders/C/io.pocketmesh.app/",
-      bundleIdentifier: "io.pocketmesh.app"
+      cacheDirectory: "/var/folders/C/io.github.hoejriis.mecon.app/",
+      bundleIdentifier: "io.github.hoejriis.mecon.app"
     )
     #expect(
-      url.path == "/var/folders/C/io.pocketmesh.app/io.pocketmesh.app/com.apple.metal/archiveUsage.db/lock.mdb"
+      url.path == "/var/folders/C/io.github.hoejriis.mecon.app/io.github.hoejriis.mecon.app/com.apple.metal/archiveUsage.db/lock.mdb"
     )
   }
 

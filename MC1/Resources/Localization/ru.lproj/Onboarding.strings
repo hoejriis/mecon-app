@@ -10,7 +10,7 @@
 // MARK: - Welcome View
 
 /* Location: WelcomeView.swift - App title displayed on welcome screen */
-"welcome.title" = "MeshCore One";
+"welcome.title" = "MeshContinuum";
 
 /* Location: WelcomeView.swift - Subtitle describing the app */
 "welcome.subtitle" = "Отправляйте сообщения через сеть, созданную сообществом, даже без интернета.";

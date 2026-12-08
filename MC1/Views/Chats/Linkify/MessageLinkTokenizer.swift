@@ -161,7 +161,7 @@ enum MessageLinkTokenizer {
     let hashtags = HashtagUtilities.extractHashtags(from: text, urlRanges: urlRanges)
     return hashtags.compactMap { hashtag in
       let channelName = HashtagUtilities.normalizeHashtagName(hashtag.name)
-      guard let url = URL(string: "meshcoreone://hashtag/\(channelName)") else { return nil }
+      guard let url = URL(string: "mecon://hashtag/\(channelName)") else { return nil }
       return LinkToken(
         range: hashtag.range,
         kind: .hashtag,

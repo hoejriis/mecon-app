@@ -179,11 +179,11 @@
 
 /* Sheet body when one device is paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessage" = "Cet appareil est appairé avec iPhone. Vous devrez l'oublier avant de l'ajouter à MeshCore One.";
+"deviceSelection.setupMessage" = "Cet appareil est appairé avec iPhone. Vous devrez l'oublier avant de l'ajouter à MeshContinuum.";
 
 /* Sheet body when several devices are paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessagePlural" = "Ces appareils sont appairés avec iPhone. Vous devrez les oublier avant d'ajouter une radio à MeshCore One.";
+"deviceSelection.setupMessagePlural" = "Ces appareils sont appairés avec iPhone. Vous devrez les oublier avant d'ajouter une radio à MeshContinuum.";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 /* AI-translated - please verify with native speakers. */
@@ -199,11 +199,11 @@
 
 /* Footer under Previously Paired when one needs-setup row is present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooter" = "Oubliez cet appareil pour l'ajouter à MeshCore One.";
+"deviceSelection.setupFooter" = "Oubliez cet appareil pour l'ajouter à MeshContinuum.";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooterPlural" = "Oubliez ces appareils pour les ajouter à MeshCore One.";
+"deviceSelection.setupFooterPlural" = "Oubliez ces appareils pour les ajouter à MeshContinuum.";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 /* AI-translated - please verify with native speakers. */

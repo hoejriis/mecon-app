@@ -32,6 +32,8 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `.github/workflows/test.yml`: the Xcode Build job's `timeout-minutes` raised from 15 to 30 | On GitHub-hosted `xcode-27` runners the build takes 12 to 15 minutes and was cancelled at the limit. |
 | `.github/workflows/app-tests.yml` and `reader-api-adapter.yml` added | Added for this project: the full app suite on demand and weekly, and the `MECONReaderAPI` package tests on Linux and macOS. |
 | `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
+| App identity renamed to MeshContinuum (short form mecon): display name, bundle identifiers (`io.github.hoejriis.mecon.app` Release, `io.github.hoejriis.mecon.dev` Debug, `.widgets` for the extension; XcodeGen `bundleIdPrefix`), URL scheme `mecon://` (`meshcore://` is unchanged), exported backup type identifier, widget control kind, fastlane and CI-script identifiers, and the app-name values in the localized strings and generated `L10n.swift`. Strings keys, `com.pocketmesh.*` persistence and keychain keys, and upstream credits and links are kept. | The app is a separate product with its own identifiers. |
+| In-app purchases removed: `StoreCatalog`, `StoreService`, `StoreState`, `StoreServiceError`, the Support Development screens, the purchase tests and `MC1.storekit`, the `test-store` make target, and the Support rows in Settings and What's New. `Theme` loses its `productID`; `ThemeService` no longer takes a store and every theme is selectable. | Every theme is free, and the app has no tip jar or store. |
 | `.github/workflows/*.yml` (app-tests, lint, meshcore-portability, reader-api-adapter, test): actions pinned by commit SHA; read-only token permissions | Supply-chain hardening. |
 | `.gitignore` and `MeshCore/.gitignore`: the `Package.resolved` rule removed | Swift package lock files are committed (supply-chain hardening). |
 
@@ -58,8 +60,7 @@ The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
 
 **Not yet established:**
 - the origin and license of the Live Map sounds (`MC1/Resources/Sounds/LiveMap`);
-- the icon set (`AppIcon.icon`);
-- the StoreKit products the upstream app sells.
+- the icon set (`AppIcon.icon`).
 
 These must be reviewed, and replaced or attributed, before any distribution.
 
@@ -75,4 +76,4 @@ make test-packages     # MeshCore and MC1Services package tests on the macOS hos
 
 CI runs on GitHub's hosted `xcode-27` runner image (Xcode 27, iOS 27 simulator, iPhone 17e) with no signing secrets. On every pull request it runs lint, format and code-generation checks, the MeshCore and MC1Services package tests, an unsigned iOS Simulator build, the MeshCore Linux build, and the `MECONReaderAPI` package tests on Linux and macOS. The full app test suite (`App Tests` workflow) runs only by hand or weekly on `main`, because it takes over 45 minutes on a hosted runner; it is not green yet and its baseline is still being recorded.
 
-The bundle identifier and app identity are still upstream's in `main`; a distinct identity (display name MeshContinuum, its own bundle prefix and URL scheme, no in-app purchases) is in progress on a separate branch and not merged.
+The app has its own identity: display name MeshContinuum, bundle prefix `io.github.hoejriis.mecon`, URL scheme `mecon://`, and no in-app purchases (see the local-changes table).

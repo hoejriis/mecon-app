@@ -2,11 +2,11 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// A Control Center / Action Button button that opens MeshCore One. A control
+/// A Control Center / Action Button button that opens MeshContinuum. A control
 /// runs in the widget process with no radio access, so this only foregrounds
 /// the app; the live status glance and any send happen once the app is up.
 struct MC1RadioControl: ControlWidget {
-  static let kind = "io.pocketmesh.app.RadioControl"
+  static let kind = "io.github.hoejriis.mecon.app.RadioControl"
 
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: Self.kind) {
@@ -14,7 +14,7 @@ struct MC1RadioControl: ControlWidget {
         Label("Open MeshCore One", systemImage: "antenna.radiowaves.left.and.right")
       }
     }
-    .displayName("MeshCore One")
+    .displayName("MeshContinuum")
     .description("Open MeshCore One")
   }
 }

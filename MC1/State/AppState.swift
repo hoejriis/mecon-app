@@ -154,7 +154,6 @@ final class AppState {
 
   /// The connection manager for device lifecycle
   let connectionManager: ConnectionManager
-  let storeState: StoreState
   let themeService: ThemeService
   private let bootstrapDebugLogBuffer: DebugLogBuffer
 
@@ -527,7 +526,6 @@ final class AppState {
 
   @ObservationIgnored let defaults: UserDefaults
   @ObservationIgnored private let isPlaceholder: Bool
-  @ObservationIgnored private var hasRequestedStoreLoad = false
   @ObservationIgnored let conversationUnreadOperations: ConversationUnreadOperations
 
   // MARK: - Initialization
@@ -548,10 +546,7 @@ final class AppState {
     onboarding = OnboardingState(defaults: defaults)
     draftStore = DraftStore(defaults: defaults)
 
-    let store = StoreService(startObservingTransactions: false)
-    let theme = ThemeService(store: store, defaults: defaults)
-    storeState = StoreState(service: store)
-    themeService = theme
+    themeService = ThemeService(defaults: defaults)
 
     connectionManager = injectedConnectionManager
       ?? ConnectionManager(modelContainer: modelContainer, defaults: defaults)
@@ -700,20 +695,7 @@ final class AppState {
     }
   }
 
-  /// Starts StoreKit work on first foreground entry so background launches never touch it.
-  func activateStoreIfNeeded() {
-    guard !isPlaceholder else { return }
-    storeState.service.startObservingTransactionsIfNeeded()
-    #if !SIDELOAD
-      guard !hasRequestedStoreLoad, storeState.service.loadState == .idle else { return }
-      hasRequestedStoreLoad = true
-      Task { await storeState.service.load() }
-    #endif
-  }
-
-  /// Flushes and retires chat drafts, then cancels `StoreService`'s `Transaction.updates`
-  /// listener, which otherwise leaks across a before-first-unlock `AppState` swap.
-  /// Connection teardown stays on `ConnectionManager`.
+  /// Flushes and retires chat drafts. Connection teardown stays on `ConnectionManager`.
   func shutdown() {
     liveActivityManager.stopObservingDeviceLockState()
     watchlistRefreshCoordinator.shutdown()
@@ -725,7 +707,6 @@ final class AppState {
       editor.retire()
     }
     chatDraftEditors.removeAll()
-    storeState.service.shutdown()
   }
 
   // MARK: - Lifecycle

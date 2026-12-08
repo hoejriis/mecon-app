@@ -20,21 +20,9 @@ struct AppStateThemeWiringTests {
   }
 
   @Test
-  func `AppState exposes a storeState wrapping an idle StoreService`() {
+  func `notifyDataRestored adopts a restored theme`() async {
     let appState = AppState(defaults: defaults)
     defer { appState.shutdown() }
-    #expect(appState.storeState.service.loadState == .idle)
-  }
-
-  @Test
-  func `notifyDataRestored does not wipe a restored paid theme while the store is unloaded`() async {
-    // notifyDataRestored delegates to refreshFromUserDefaults. AppState's StoreService is .idle
-    // until load(), so ownership is not yet authoritative: a restored paid theme is adopted, not
-    // wiped, to protect an owner who restores before the entitlement walk. Enforcement once the
-    // store is loaded is covered by ThemeServiceOwnershipTests.refreshRevertsUnownedThemeWhenLoaded.
-    let appState = AppState(defaults: defaults)
-    defer { appState.shutdown() }
-    #expect(appState.storeState.service.loadState == .idle)
     #expect(appState.themeService.current.id == Theme.default.id)
 
     defaults.set(Theme.ember.id, forKey: PersistenceKeys.selectedThemeID)

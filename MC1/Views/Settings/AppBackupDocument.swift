@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-  static let mc1Backup = UTType(exportedAs: "com.pocketmesh.mc1.backup")
+  static let mc1Backup = UTType(exportedAs: "io.github.hoejriis.mecon.backup")
 }
 
 struct AppBackupDocument: FileDocument {

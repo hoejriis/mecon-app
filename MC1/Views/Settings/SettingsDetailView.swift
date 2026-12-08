@@ -40,8 +40,6 @@ struct SettingsDetailView: View {
       if let backupPresentation {
         BackupRestoreView(presentation: backupPresentation)
       }
-    case .support:
-      SupportDevelopmentView()
     case .feedback:
       FeedbackView()
     }

@@ -13,7 +13,7 @@ Every Markdown file, DocC article and extension, and issue template in the repos
 | `docs/ROADMAP.md` | contributors | changed | Per-phase state, decided-but-unbuilt items, principles, verified platform support. |
 | `docs/Development.md` | contributors | changed | Xcode 27, iOS 27 simulator, make targets, CI status; upstream names kept in commands. |
 | `docs/Testing.md` | contributors | changed | CI matrix and app-suite status, simulator versions, removed missing-file reference. |
-| `docs/UPSTREAM.md` | contributors | changed | CI description corrected; added workflows listed; identity work noted as in progress. |
+| `docs/UPSTREAM.md` | contributors | changed | CI description corrected; added workflows listed; app identity described. |
 | `docs/UPSTREAM_README.md` | upstream history | upstream history kept | Original README kept, with a banner stating it is not this project's availability. |
 | `docs/interface-references.md` | website maintainers, contributors | changed | New: proposed text-only interface sketches, marked not approved or implemented. |
 | `docs/DOCS_INVENTORY.md` | contributors | changed | New: this inventory. |

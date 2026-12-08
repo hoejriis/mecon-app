@@ -179,11 +179,11 @@
 
 /* Sheet body when one device is paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessage" = "此设备已与 iPhone 配对。您需要先忘记该设备，才能将其添加到 MeshCore One。";
+"deviceSelection.setupMessage" = "此设备已与 iPhone 配对。您需要先忘记该设备，才能将其添加到 MeshContinuum。";
 
 /* Sheet body when several devices are paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessagePlural" = "这些设备已与 iPhone 配对。您需要先忘记这些设备，才能将无线电添加到 MeshCore One。";
+"deviceSelection.setupMessagePlural" = "这些设备已与 iPhone 配对。您需要先忘记这些设备，才能将无线电添加到 MeshContinuum。";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 /* AI-translated - please verify with native speakers. */
@@ -199,11 +199,11 @@
 
 /* Footer under Previously Paired when one needs-setup row is present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooter" = "忘记此设备以将其添加到 MeshCore One。";
+"deviceSelection.setupFooter" = "忘记此设备以将其添加到 MeshContinuum。";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooterPlural" = "忘记这些设备以将它们添加到 MeshCore One。";
+"deviceSelection.setupFooterPlural" = "忘记这些设备以将它们添加到 MeshContinuum。";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 /* AI-translated - please verify with native speakers. */

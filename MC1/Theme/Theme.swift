@@ -9,7 +9,6 @@ struct Theme: Identifiable, Equatable {
   /// proper-noun themes (Sakura, Solarized, Nord, Catppuccin) that are never translated and resolve
   /// their fixed name from the explicit `localizedName` switch instead.
   let displayNameKey: String?
-  let productID: String?
   let accentColor: Color
   let outgoingTextColor: Color
   let hashtagColor: Color
@@ -28,7 +27,6 @@ struct Theme: Identifiable, Equatable {
   init(
     id: String,
     displayNameKey: String?,
-    productID: String?,
     accentColor: Color,
     outgoingTextColor: Color,
     hashtagColor: Color,
@@ -40,7 +38,6 @@ struct Theme: Identifiable, Equatable {
   ) {
     self.id = id
     self.displayNameKey = displayNameKey
-    self.productID = productID
     self.accentColor = accentColor
     self.outgoingTextColor = outgoingTextColor
     self.hashtagColor = hashtagColor
@@ -93,7 +90,6 @@ extension Theme {
   static let `default` = Theme(
     id: EnvInputs.defaultThemeID,
     displayNameKey: "Settings.Support.Theme.Default",
-    productID: nil,
     accentColor: Color("AppAccentColor"),
     outgoingTextColor: .white,
     hashtagColor: Color("HashtagDefault"),
@@ -112,7 +108,6 @@ extension Theme {
   static let ember = Theme(
     id: "ember",
     displayNameKey: "Settings.Support.Theme.Ember",
-    productID: StoreCatalog.Theme.ember,
     accentColor: Color("Theme/Ember/Accent"),
     outgoingTextColor: Color("Theme/Ember/Text"),
     hashtagColor: Color("Theme/Ember/Hashtag"),
@@ -128,7 +123,6 @@ extension Theme {
   static let fern = Theme(
     id: "fern",
     displayNameKey: "Settings.Support.Theme.Fern",
-    productID: StoreCatalog.Theme.fern,
     accentColor: Color("Theme/Fern/Accent"),
     outgoingTextColor: Color("Theme/Fern/OutgoingText"),
     hashtagColor: Color("Theme/Fern/Hashtag"),
@@ -144,7 +138,6 @@ extension Theme {
   static let marine = Theme(
     id: "marine",
     displayNameKey: "Settings.Support.Theme.Marine",
-    productID: StoreCatalog.Theme.marine,
     accentColor: Color("Theme/Marine/Accent"),
     outgoingTextColor: .white,
     hashtagColor: Color("Theme/Marine/Hashtag"),
@@ -160,7 +153,6 @@ extension Theme {
   static let olive = Theme(
     id: "olive",
     displayNameKey: "Settings.Support.Theme.Olive",
-    productID: StoreCatalog.Theme.olive,
     accentColor: Color("Theme/Olive/Accent"),
     outgoingTextColor: Color("Theme/Olive/OutgoingText"),
     hashtagColor: Color("Theme/Olive/Hashtag"),
@@ -176,7 +168,6 @@ extension Theme {
   static let lavender = Theme(
     id: "lavender",
     displayNameKey: "Settings.Support.Theme.Lavender",
-    productID: StoreCatalog.Theme.lavender,
     accentColor: Color("Theme/Lavender/Accent"),
     outgoingTextColor: Color("Theme/Lavender/OutgoingText"),
     hashtagColor: Color("Theme/Lavender/Hashtag"),
@@ -192,7 +183,6 @@ extension Theme {
   static let sakura = Theme(
     id: "sakura",
     displayNameKey: nil,
-    productID: StoreCatalog.Theme.sakura,
     accentColor: Color("Theme/Sakura/Accent"),
     outgoingTextColor: Color("Theme/Sakura/OutgoingText"),
     hashtagColor: Color("Theme/Sakura/Hashtag"),
@@ -208,7 +198,6 @@ extension Theme {
   static let solarized = Theme(
     id: "solarized",
     displayNameKey: nil,
-    productID: StoreCatalog.Theme.solarized,
     accentColor: Color("Theme/Solarized/Accent"),
     outgoingTextColor: Color("Theme/Solarized/OutgoingText"),
     hashtagColor: Color("Theme/Solarized/Hashtag"),
@@ -224,7 +213,6 @@ extension Theme {
   static let nord = Theme(
     id: "nord",
     displayNameKey: nil,
-    productID: StoreCatalog.Theme.nord,
     accentColor: Color("Theme/Nord/Accent"),
     outgoingTextColor: Color("Theme/Nord/OutgoingText"),
     hashtagColor: Color("Theme/Nord/Hashtag"),
@@ -240,7 +228,6 @@ extension Theme {
   static let catppuccin = Theme(
     id: "catppuccin",
     displayNameKey: nil,
-    productID: StoreCatalog.Theme.catppuccin,
     accentColor: Color("Theme/Catppuccin/Accent"),
     outgoingTextColor: Color("Theme/Catppuccin/OutgoingText"),
     hashtagColor: Color("Theme/Catppuccin/Hashtag"),

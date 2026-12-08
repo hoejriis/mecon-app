@@ -91,14 +91,11 @@ make test-services
 # Full app suite on an iOS 27 simulator (iPhone 17e)
 make test-app
 
-# StoreKit/IAP SKTestSession suites on an iOS 18 simulator (iPhone 16e)
-make test-store
-
 # Everything above
 make test
 ```
 
-The `Makefile` defaults are `iPhone 17e, OS=27.2` for the app suite and `iPhone 16e, OS=18.6` for the StoreKit suites; override `SIM` or `STORE_SIM` for simulators you have installed. `scripts/test-app-ci.py`, which CI uses, pins `iPhone 17e, OS=27.0`. The StoreKit suites belong to upstream's in-app purchases, which this project is removing. To invoke `xcodebuild` directly (for a single suite, bypassing the make lock):
+The `Makefile` default for the app suite is `iPhone 17e, OS=27.2`; override `SIM` for a simulator you have installed. `scripts/test-app-ci.py`, which CI uses, pins `iPhone 17e, OS=27.0`. To invoke `xcodebuild` directly (for a single suite, bypassing the make lock):
 
 ```bash
 # Run the app suite on an iOS 27 simulator
@@ -205,7 +202,7 @@ Services are `actor`s by default. Use a `@MainActor class` only when wrapping a 
 
 ### Error Types
 
-A service's error enum is declared either inline at the top of the owning service file (`ChannelServiceError`, `ContactServiceError`) or in its own file under `Errors/` (`SettingsServiceError`, `RemoteNodeError`, `StoreServiceError`). The `Errors/` directory also holds retroactive conformances (e.g. `MeshCoreError+LocalizedError`) and error types shared across layers (`ConnectionError`, `BLEError`).
+A service's error enum is declared either inline at the top of the owning service file (`ChannelServiceError`, `ContactServiceError`) or in its own file under `Errors/` (`SettingsServiceError`, `RemoteNodeError`). The `Errors/` directory also holds retroactive conformances (e.g. `MeshCoreError+LocalizedError`) and error types shared across layers (`ConnectionError`, `BLEError`).
 
 ### Dependency Injection
 

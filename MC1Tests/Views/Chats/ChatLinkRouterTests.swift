@@ -28,9 +28,9 @@ struct ChatLinkRouterTests {
   }
 
   @Test
-  func `Returns true for meshcoreone hashtag URLs and stages a pending hashtag`() async throws {
+  func `Returns true for mecon hashtag URLs and stages a pending hashtag`() async throws {
     let appState = makeAppState()
-    let url = try #require(URL(string: "meshcoreone://hashtag/general"))
+    let url = try #require(URL(string: "mecon://hashtag/general"))
     let result = ChatLinkRouter.route(url, appState: appState)
     #expect(result == true)
     try await Task.sleep(for: .milliseconds(50))
@@ -49,7 +49,7 @@ struct ChatLinkRouterTests {
   @Test
   func `Returns true for malformed hashtag URLs without crashing`() async throws {
     let appState = makeAppState()
-    let url = try #require(URL(string: "meshcoreone://hashtag"))
+    let url = try #require(URL(string: "mecon://hashtag"))
     let result = ChatLinkRouter.route(url, appState: appState)
     #expect(result == true)
     try await Task.sleep(for: .milliseconds(50))
@@ -140,10 +140,10 @@ struct ChatLinkRouterTests {
   }
 
   @Test
-  func `routeExternalOpen restores the previous tab for meshcoreone status URLs`() throws {
+  func `routeExternalOpen restores the previous tab for mecon status URLs`() throws {
     let appState = makeAppState()
     appState.navigation.selectedTab = AppTab.nodes.rawValue
-    let url = try #require(URL(string: "meshcoreone://status"))
+    let url = try #require(URL(string: "mecon://status"))
 
     let handled = ChatLinkRouter.routeExternalOpen(url, appState: appState)
 
@@ -180,7 +180,7 @@ struct ChatLinkRouterTests {
   func `routeExternalOpen stages a pending hashtag and switches to the Chats tab`() async throws {
     let appState = makeAppState()
     appState.navigation.selectedTab = AppTab.nodes.rawValue
-    let url = try #require(URL(string: "meshcoreone://hashtag/general"))
+    let url = try #require(URL(string: "mecon://hashtag/general"))
 
     let handled = ChatLinkRouter.routeExternalOpen(url, appState: appState)
 

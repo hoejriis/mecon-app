@@ -1,6 +1,6 @@
 import AppIntents
 
-/// Foregrounds MeshCore One from a Control Center / Action Button control.
+/// Foregrounds MeshContinuum from a Control Center / Action Button control.
 ///
 /// This type compiles into both the app and the widget extension, but a
 /// control's `perform()` runs in the widget process where there is no live

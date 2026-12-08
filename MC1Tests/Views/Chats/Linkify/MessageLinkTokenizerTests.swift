@@ -46,7 +46,7 @@ struct MessageLinkTokenizerTests {
     let result = tokenize(text)
     let token = token(result, covering: "#general", in: text)
     #expect(token?.kind == .hashtag)
-    #expect(token?.url?.absoluteString == "meshcoreone://hashtag/general")
+    #expect(token?.url?.absoluteString == "mecon://hashtag/general")
     #expect(token?.bold == true)
     #expect(token?.underline == false)
   }
@@ -95,7 +95,7 @@ struct MessageLinkTokenizerTests {
     let preSpan = LinkToken(
       range: spanRange,
       kind: .mention,
-      url: URL(string: "meshcoreone://mention/WCMesh.com"),
+      url: URL(string: "mecon://mention/WCMesh.com"),
       foregroundColor: .primary,
       backgroundColor: nil,
       underline: true,
@@ -106,7 +106,7 @@ struct MessageLinkTokenizerTests {
     let covering = result.tokens.filter { $0.range.overlaps(spanRange) }
     #expect(covering.count == 1)
     #expect(covering.first?.kind == .mention)
-    #expect(covering.first?.url?.scheme == "meshcoreone")
+    #expect(covering.first?.url?.scheme == "mecon")
   }
 
   @Test

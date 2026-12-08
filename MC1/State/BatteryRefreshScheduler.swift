@@ -6,7 +6,7 @@ import OSLog
 enum BatteryRefreshScheduler {
   private static let logger = Logger(subsystem: "com.mc1", category: "BatteryRefreshScheduler")
 
-  static let taskIdentifier = "\(Bundle.main.bundleIdentifier ?? "io.pocketmesh.app").battery-refresh"
+  static let taskIdentifier = "\(Bundle.main.bundleIdentifier ?? "io.github.hoejriis.mecon.app").battery-refresh"
   static let refreshInterval: TimeInterval = 15 * 60
 
   static func scheduleIfNeeded() {

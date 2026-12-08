@@ -56,7 +56,6 @@ Run `make help` for the developer shortcuts. See [docs/Development.md](docs/Deve
 make test-meshcore   # MeshCore package, macOS host
 make test-services   # MC1Services package, macOS host
 make test-app        # full app suite, iPhone 17e on an iOS 27 simulator
-make test-store      # StoreKit suites, iOS 18 simulator (upstream purchases, being removed)
 ```
 
 The full app suite is not green yet and is slow; prefer the package suites and targeted `-only-testing` filters while developing. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
