@@ -1,141 +1,85 @@
-**Thank you for your interest in contributing to MeshCore One!**
+# Contributing to mecon-app
 
-To make the contribution process smooth and respectful of everyone's time, please follow these guidelines:
+mecon-app is an experimental native Apple client for MeshContinuum, forked from the GPL-3.0 [MeshCore One](https://github.com/Avi0n/MeshCoreOne) app. Contributions are welcome through issues and pull requests on [hoejriis/mecon-app](https://github.com/hoejriis/mecon-app).
 
-### Before Starting Work
-**Discuss your idea first**: IF YOU DO NOT FOLLOW THIS STEP, YOUR PR MAY BE CLOSED WITHOUT COMMENT.   
-Any of the following options are available:
-- File a GitHub issue with your idea
-- [MeshCore Discord](https://meshcore.gg): Look for the MeshCore One forum post.
-- Or message me on Matrix @avion:matrix.org
+Changes to code that comes from upstream and is not specific to this project may also be worth offering to the upstream project, which has its own process (see [Upstream reference](#upstream-reference-meshcore-one-guidance)). Questions about this fork belong in this repository, not with upstream.
 
-### Pull Request Requirements
-If your PR looks like it hasn't gone through sufficient planning, testing, and review, it will be closed.
+## Before starting work
 
-When submitting a PR, please:
-- Include a clear description of the feature or fix.
-- Include an overview of the changes made.
-- Keep the PR to a single logical change. Don't bundle unrelated commits, drive-by refactors, or stray edits; open a separate PR for those so each can be reviewed on its own.
-- Run `swiftlint lint` and fix any warnings or errors.
-- Run the test suite and confirm all tests pass.
-- Describe the testing steps you performed.
+Open an issue on this repository to discuss non-trivial changes first, so that effort is not spent on something that does not fit the project direction (see [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)). Typo fixes and small corrections do not need prior discussion.
 
-> **If you (or your AI agent) open the PR from the command line or an API** (`gh pr create`, the GitHub REST API, or any bot), the required checklist will be missing and an automated check will close the PR until it is added. Paste the block below into your PR description and complete every item:
+## Pull requests
 
-```markdown
-## Description
+- Describe the change and why it is made.
+- Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
+- Run `swiftlint lint` and fix warnings and errors. CI also checks formatting and generated code.
+- State how you tested it and on which simulator or device. CI runs the package tests and an unsigned simulator build on every pull request; the full app suite is not a pull-request check (see [docs/Testing.md](docs/Testing.md)), so run the relevant suites locally.
+- Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.
+- Do not edit the vendored contract files under `MECONReaderAPI/Contract/`; they are pinned and checksummed (see `MECONReaderAPI/Contract/PIN.md`).
+- Merging upstream releases follows [docs/UPSTREAM.md](docs/UPSTREAM.md) and uses a merge commit, never a squash or rebase.
 
-<!-- What does this PR do, and why are you making the change? -->
+Pull requests are reviewed by the maintainer. A request that lacks a description, tests or a clear scope may be sent back for changes.
 
-## Overview of Changes
+Contributions are licensed under the repository's license (GPL-3.0; the MeshCore library is MIT).
 
-<!-- A short summary of the changes made. -->
-
-## Testing
-
-<!-- Describe the testing steps you performed, including any edge cases. -->
-
-## Tested on
-- [ ] iOS [version]
-- [ ] iPadOS [version]
-- [ ] macOS [version]
-
-## Checklist
-
-- [ ] This PR was discussed with the maintainer either via GitHub issue or other means (Also check the box if this PR is small enough not to need discussion e.g. typo fix)
-- [ ] I have read `CONTRIBUTING.md`
-- [ ] Testing steps are documented above.
-- [ ] This change is not low effort and I took the time to test it
-```
-
-### Important Note for AI-Assisted Contributions
-If you're an experienced software engineer and did not rely heavily on AI for your contribution, skip to Getting Started.
-
-If you used AI extensively (which is totally fine, I built this entire project with AI despite not being a SWE and only having basic Python scripting experience), please follow these best practices to ensure high-quality results:
-
-0. **If you have no previous coding experience**
-It's usually easier to simply create a feature request GitHub issue with your idea and then I can implement it using my established workflows. Feel free to create mock ups with AI and attach those screenshots in your feature request!
-
-1. **Choose the right model for planning**  
-   If you're not a software engineer and aren't comfortable creating detailed technical plans yourself, stick to the strongest reasoning models: **Claude Opus** or **GPT Codex (high/xhigh)**. These are decent at turning non-technical ideas into solid implementation plans. Other popular models (e.g., GLM, MiniMax) perform well when given a detailed plan, but struggle to create one from scratch in a large codebase.
-
-2. **Plan thoroughly**  
-   Ask the AI to use research agents/tools to gather context about the relevant parts of the codebase. Think of edge cases. Write the plan to an md file.
-
-3. **Review the plan**  
-   Start a fresh chat and ask the AI to critically review the plan.
-
-4. **Refine the plan**  
-   Have the AI validate the review, then adjust the plan as necessary.
-
-5. **Implement**  
-   Have the AI follow the finalized plan to make the changes.
-
-6. **Validate the implementation**  
-   In a new chat, ask the AI to review the code changes. Claude Code and Codex both have a built-in `review` tool for this.
-
-7. **Test thoroughly**  
-   Manually verify that everything works as expected. Test edge cases.
-
-8. **Submit the PR**  
-   In the description, include the reason you are making the changes. You can ask the AI to draft the PR description. Feel free to use it directly, but adding a bit of your own voice is always appreciated!
-
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
-- **Xcode 26.0+**
-- **Swift 6.2+**
-- **XcodeGen**: Required for project file generation.
-- **SwiftGen**: Required for localization.
+- **Xcode 27** (`xcodeVersion` in `project.yml`)
+- **Swift 6.2** language mode (`SWIFT_VERSION` in `project.yml`)
+- **XcodeGen** for project generation and **SwiftGen** for localization:
   ```bash
   brew install xcodegen swiftgen
   ```
-- **xcsift** (optional): Transforms verbose Xcode output into concise JSON.
+- **GNU Make 3.82 or newer** (the `Makefile` refuses older versions); on macOS `brew install make`.
+- **xcsift** (optional): concise Xcode output.
   ```bash
   brew install xcsift
   ```
 
-### Project Setup
+### Project setup
 
-1. **Clone the repository**.
-2. **Generate the Xcode project**:
+1. Clone the repository.
+2. Generate the Xcode project:
    ```bash
    make generate # creates a gitignored dev.yml; set your Apple team ID there for local signing
    ```
-   The project is generated by XcodeGen from `project.yml`; never edit `MC1.xcodeproj` directly, as it is overwritten on the next generate. Make project configuration changes in `project.yml`.
-3. **Open `MC1.xcodeproj`**.
+   The project is generated by XcodeGen from `project.yml`; never edit `MC1.xcodeproj` directly. Make configuration changes in `project.yml`. Project and scheme names (`MC1`) are still upstream's.
+3. Open `MC1.xcodeproj`.
 
-Run `make help` for the full list of developer shortcuts.
+Run `make help` for the developer shortcuts. See [docs/Development.md](docs/Development.md) and [docs/Testing.md](docs/Testing.md).
 
 ### Testing
 
-Two simulators are required, because the suites target different iOS versions:
+```bash
+make test-meshcore   # MeshCore package, macOS host
+make test-services   # MC1Services package, macOS host
+make test-app        # full app suite, iPhone 17e on an iOS 27 simulator
+make test-store      # StoreKit suites, iOS 18 simulator (upstream purchases, being removed)
+```
 
-- **App suite** runs on **iPhone 17e, iOS 26.5**:
-  ```bash
-  make test-app
-  ```
-- **StoreKit / IAP suites** run on **iPhone 16e, iOS 18.x**:
-  ```bash
-  make test-store
-  ```
-  These must run on iOS 18.x: under `xcodebuild test` the iOS 26.x simulators serve 0 products to StoreKit (an Apple-side `SKTestSession` regression), so the product-dependent tests would falsely fail. They auto-skip on iOS 26, so `make test-store` is how you actually exercise them.
+The full app suite is not green yet and is slow; prefer the package suites and targeted `-only-testing` filters while developing. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
 
-`make test` runs both passes. Override `SIM` or `STORE_SIM` if your machine has different simulators installed.
+### Branches
 
-### Branch Workflow
+- `main` is the development branch of this repository.
+- Create a branch from `main` named `{type}/short-descriptive-name`, where type is `feature`, `fix`, `refactor` or `chore`, and open the pull request against `main`.
 
-- All development happens on the `dev` branch. `main` is reserved for releases.
-- Fork the repo and create your branch from `dev`.
-- Use the naming convention `{type}/short-descriptive-name`, where type is one of:
-  - `feature` — new functionality
-  - `fix` — bug fix
-  - `refactor` — code restructuring without behavior change
-  - `chore` — tooling, CI, docs, or other non-code changes
-- Target your PR to `dev`, not `main`.
+### Using AI assistance
 
+AI-assisted contributions are accepted on the same terms as any others: you are responsible for understanding, testing and explaining what you submit. Review generated changes critically, test them on a simulator or device, and keep the change small and focused.
 
-## Thank You!
-Thank you again for your interest in contributing. I'm excited to see what you build!
+## Upstream reference: MeshCore One guidance
+
+The text below is the upstream project's own contribution guidance, kept for reference. It applies to contributions to upstream, not to this repository: its routes (Discord, Matrix), its `dev` branch, its pull request checklist and its closing rules do not apply here. It was written by upstream's maintainer; "I" and "me" refer to them.
+
+> **Before starting work (upstream):** discuss the idea first, by GitHub issue, in the MeshCore Discord (a MeshCore One forum post), or by Matrix message to the maintainer. Upstream may close pull requests that skip this step.
+>
+> **Pull requests (upstream):** include a description, an overview of changes and the testing performed; keep to one logical change; run `swiftlint lint`; run the test suite. Upstream requires a checklist in the description (discussed with the maintainer, `CONTRIBUTING.md` read, testing documented, not low effort) and runs an automated check that closes pull requests without it. That check is not part of this repository.
+>
+> **AI-assisted contributions (upstream):** upstream's maintainer built the project with AI and recommends: plan with a strong reasoning model and research tools, write the plan to a file, review it in a fresh chat, refine, implement, review the changes in a new chat, test manually including edge cases, and describe the reason for the change in the pull request.
+>
+> **Branches (upstream):** development on `dev`, `main` reserved for releases, branches named `{type}/short-descriptive-name`.
+
+Upstream repository: https://github.com/Avi0n/MeshCoreOne
