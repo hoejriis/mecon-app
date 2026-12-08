@@ -1,0 +1,107 @@
+/*
+  WhatsNew.strings
+  MC1
+
+  Strings for the "What's New" sheet shown once after a major update.
+  Update these every major release: edit the per-feature title/description
+  pairs (add or remove a block) and keep WhatsNewCatalog.swift in sync.
+*/
+
+/* Title of the What's New sheet shown once after an app update */
+"whatsNew.title" = "Co nowego";
+
+/* Button to dismiss the What's New sheet */
+"whatsNew.continueButton" = "Dalej";
+
+/* Link on the What's New sheet to the full GitHub release notes */
+"whatsNew.fullReleaseNotes" = "Zobacz wszystkie nowe zmiany";
+
+/* What's New v1.5 - Path Details feature, title */
+"whatsNew.pathDetails.title" = "Szczegóły ścieżki";
+/* What's New v1.5 - Path Details feature, description */
+"whatsNew.pathDetails.description" = "Mapa trasy została przeniesiona do Szczegółów ścieżki, które pokazują każdą dodatkową przychodzącą ścieżkę. Szczegóły powtórzeń w wysłanych wiadomościach pokazują każdą ścieżkę powtórzenia, którą odebrało Twoje radio.";
+
+/* What's New v1.5 - Tap a reaction to see who added it, title */
+"whatsNew.whoReacted.title" = "Kto zareagował";
+/* What's New v1.5 - Tap a reaction to see who added it, description */
+"whatsNew.whoReacted.description" = "Stuknij reakcję na wiadomości, aby zobaczyć, kto ją dodał, zamiast wysyłać tę reakcję.";
+
+/* What's New v1.5 - Faster chat loading, title */
+"whatsNew.fasterChatLoading.title" = "Szybsze ładowanie czatu";
+/* What's New v1.5 - Faster chat loading, description */
+"whatsNew.fasterChatLoading.description" = "Otwarcie czatu jest nawet o 90%% szybsze.";
+
+/* What's New v1.6 - Pinned chats, title */
+"whatsNew.pinnedChats.title" = "Przypięte czaty";
+/* What's New v1.6 - Pinned chats, description */
+"whatsNew.pinnedChats.description" = "Przypięte czaty są teraz oddzielone od ulubionych. Przypięte czaty pojawiają się w sekcji Przypięte, a kontakty, które były już w ulubionych, zostaną przypięte przy pierwszym otwarciu aplikacji.";
+
+/* What's New v1.6 - Read and unread, title */
+"whatsNew.readAndUnread.title" = "Przeczytane i nieprzeczytane";
+/* What's New v1.6 - Read and unread, description */
+"whatsNew.readAndUnread.description" = "Naciśnij i przytrzymaj czat, aby oznaczyć rozmowę jako przeczytaną lub nieprzeczytaną.";
+
+/* What's New v1.6 - iPhone Duo, title */
+"whatsNew.iPhoneDuo.title" = "iPhone Duo";
+/* What's New v1.6 - iPhone Duo, description */
+"whatsNew.iPhoneDuo.description" = "MC1 obsługuje iPhone Duo z układami o zmiennym rozmiarze.";
+
+/* What's New v1.6 - iPad tab bar, title */
+"whatsNew.iPadTabBar.title" = "Pasek kart na iPadzie";
+/* What's New v1.6 - iPad tab bar, description */
+"whatsNew.iPadTabBar.description" = "iPad przenosi ikony kart z lewej strony na górę. To pomaga nam lepiej obsługiwać wszystkie urządzenia, w tym iPhone Duo.";
+
+/* What's New v1.6 - Advanced map filters, title */
+"whatsNew.advancedMapFilters.title" = "Filtry zaawansowane";
+/* What's New v1.6 - Advanced map filters, description */
+"whatsNew.advancedMapFilters.description" = "Filtruj mapę według ostatnio usłyszanego czasu i liczby skoków. Możesz wybrać jedno z ustawień lub ustawić własny zakres i usunąć filtr.";
+
+/* What's New v1.6 - Bluetooth and Wi-Fi, title */
+"whatsNew.bluetoothAndWiFi.title" = "Bluetooth i WiFi";
+/* What's New v1.6 - Bluetooth and Wi-Fi, description */
+"whatsNew.bluetoothAndWiFi.description" = "Jeśli radio ma firmware 1.18 lub nowszy i jest sparowane zarówno przez Bluetooth, jak i przez WiFi, możesz przełączać się między nimi w Połącz urządzenie i w Ustawienia > Połączenie.";
+
+/* What's New v1.6 - More changes, title */
+"whatsNew.moreChanges.title" = "Więcej zmian";
+/* What's New v1.6 - More changes, description */
+"whatsNew.moreChanges.description" = "Stuknij \"Zobacz wszystkie nowe zmiany\" poniżej, aby zobaczyć pełną listę poprawek błędów i innych funkcji.";
+
+/* What's New v1.7 - Direct messages, title */
+"whatsNew.directMessages.title" = "Wiadomości bezpośrednie";
+/* What's New v1.7 - Direct messages, description */
+"whatsNew.directMessages.description" = "Wiadomości bezpośrednie wykonują teraz 4 próby na ścieżce, a potem 4 próby flood. Zmień Próby na ścieżce, Próby flood i Zapasowo na routing flood w Ustawieniach zaawansowanych.";
+
+/* What's New v1.7 - Blocks and filters, title */
+"whatsNew.blocksAndFilters.title" = "Blokowanie i filtry";
+/* What's New v1.7 - Blocks and filters, description */
+"whatsNew.blocksAndFilters.description" = "Możesz ukrywać wiadomości, które pasują do słowa lub tekstu. Reguła może szukać w polu Wiadomość, w polu Nadawca albo w obu polach, a Ty wybierasz, których czatów dotyczy. Ukryte wiadomości możesz zobaczyć w Ostatnio zablokowane w Ustawienia > Blokowanie i filtry.";
+
+/* What's New v1.7 - Node telemetry, title */
+"whatsNew.nodeTelemetry.title" = "Telemetria węzła";
+/* What's New v1.7 - Node telemetry, description */
+"whatsNew.nodeTelemetry.description" = "Ustawienia > Informacje o urządzeniu pokazują telemetrię z węzła, z którym masz połączenie.";
+
+/* What's New v1.7 - Live Activity, title */
+"whatsNew.liveActivity.title" = "Aktywność na żywo";
+/* What's New v1.7 - Live Activity, description */
+"whatsNew.liveActivity.description" = "Nieprzeczytane wiadomości są bardziej widoczne, a tempo pakietów na minutę jest łatwiejsze do zrozumienia.";
+
+/* What's New v1.8 - Watchlist, title */
+"whatsNew.watchlist.title" = "Lista obserwowanych";
+/* What's New v1.8 - Watchlist, description */
+"whatsNew.watchlist.description" = "Dodawaj węzły, aby jednym rzutem oka sprawdzać stan baterii i wersję firmware na nowej Liście obserwowanych u góry karty Węzły.";
+
+/* What's New v1.8 - Live Map, title */
+"whatsNew.liveMap.title" = "Mapa na żywo";
+/* What's New v1.8 - Live Map, description */
+"whatsNew.liveMap.description" = "Śledź aktywność sieci mesh na żywo na nowej Mapie na żywo w karcie Narzędzia. Zainspirowanej analizatorami pakietów, takimi jak CoreScope.";
+
+/* What's New v1.8 - Pixel Paint, title */
+"whatsNew.pixelPaint.title" = "Malowanie pikseli";
+/* What's New v1.8 - Pixel Paint, description */
+"whatsNew.pixelPaint.description" = "Wysyłaj i odbieraj obrazy pikselowe, które zajmują tylko 1 pakiet. Są one widoczne tylko dla innych klientów obsługujących MCOimg. Rysunki pikselowe w kanałach są wysyłane jako datagramy, więc klienci bez obsługi MCOimg nie zobaczą nieczytelnego tekstu. Wiadomości bezpośrednie wysyłają rysunki pikselowe jako zwykłe wiadomości tekstowe.";
+
+/* What's New v1.8 - Revamped RX Log, title */
+"whatsNew.rxLog.title" = "Odświeżony Dziennik RX";
+/* What's New v1.8 - Revamped RX Log, description */
+"whatsNew.rxLog.description" = "Wyszukuj pakiety, filtruj według typu pakietu, a dziennik nie przesuwa się już, chyba że jesteś na samej górze.";

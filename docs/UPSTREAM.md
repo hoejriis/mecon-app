@@ -1,0 +1,72 @@
+# Upstream baseline
+
+mecon-app is based on [MeshCore One](https://github.com/Avi0n/MeshCoreOne). This page records the pinned upstream revision, how upstream changes are merged, where this repository differs from upstream, and the licenses of what the baseline ships.
+
+## Pinned revision
+
+| | |
+|---|---|
+| Upstream repository | https://github.com/Avi0n/MeshCoreOne |
+| Tag | `v1.8.0` (released 2026-12-01) |
+| Commit | `09e6a907839787843ef07eaf74e2ddfcb4942921` |
+| Import method | `git merge --allow-unrelated-histories --no-ff`, so upstream's full history and authorship are kept |
+
+## Merging a newer upstream release
+
+1. Add upstream as a read-only remote:
+   `git remote add upstream https://github.com/Avi0n/MeshCoreOne.git` and `git remote set-url --push upstream DISABLED`.
+2. Fetch the release tag: `git fetch upstream tag vX.Y.Z --no-tags`.
+3. On a branch from `main`, run `git merge --no-ff vX.Y.Z`. Resolve conflicts, keeping the local changes listed below.
+4. Update the pinned revision above and the license inventory if dependencies changed.
+5. Open a pull request. Merge it with a merge commit, never squash or rebase, so upstream history stays intact.
+
+Only tagged upstream releases are merged, never an upstream branch head.
+
+## Local changes to upstream files
+
+| Change | Reason |
+|---|---|
+| `README.md` is this project's own. Upstream's README is kept as [docs/UPSTREAM_README.md](UPSTREAM_README.md). | The repository describes mecon-app. |
+| `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project has no signing secrets in CI. |
+| `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
+| `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
+
+Upstream's GPLv3 `LICENSE` is this repository's license.
+
+## License inventory
+
+The application is licensed under the GNU General Public License v3 (`LICENSE`). Components shipped with or linked into the baseline:
+
+| Component | Where | License |
+|---|---|---|
+| MeshCore One application | repository root | GPL-3.0 |
+| MeshCore Swift library | `MeshCore/` | MIT (`MeshCore/LICENSE`) |
+| swift-crypto | MeshCore dependency | Apache-2.0 |
+| swift-docc-plugin, SymbolKit | MeshCore build-time dependency | Apache-2.0 |
+| Emojibase bindings | app dependency | Apache-2.0 |
+| MapLibre Native distribution | app dependency | BSD-2-Clause |
+| MessagingUI (fork of swiftui-messaging-ui) | app dependency | Apache-2.0 |
+| MECP language packs | `MC1Services/…/MECP/` | CC BY 4.0 |
+| urlhaus-filter host list | `MC1/Resources/` | CC0 1.0 |
+| Catppuccin, Nord, Solarized colour themes | `MC1/Theme/` | MIT |
+
+The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
+
+**Not yet established:**
+- the origin and license of the Live Map sounds (`MC1/Resources/Sounds/LiveMap`);
+- the icon set (`AppIcon.icon`);
+- the StoreKit products the upstream app sells.
+
+These must be reviewed, and replaced or attributed, before any distribution.
+
+## Building
+
+The project is generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen) from `project.yml` and needs Xcode 27 and [SwiftGen](https://github.com/SwiftGen/SwiftGen):
+
+```sh
+brew install xcodegen swiftgen make
+make generate          # writes MC1.xcodeproj and an empty dev.yml for local signing
+make test-packages     # MeshCore and MC1Services package tests on the macOS host
+```
+
+CI uses upstream's workflows unchanged, on GitHub's hosted `xcode-27` runner image: it builds the app for the iOS Simulator without code signing and runs the package tests on every pull request. The bundle identifier and app identity are still upstream's at this stage; a distinct identity is a separate change.

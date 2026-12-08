@@ -1,0 +1,175 @@
+import Foundation
+@testable import MC1Services
+import Testing
+
+/// Tests for the auto-reconnect entry handler racing a manual `connect(to:)`.
+/// Without coordination, the entry claims a reconnect cycle while the manual
+/// retry loop's failure path disconnects the transport — cancelling the OS
+/// pending connect the cycle waits on — and the stranded claim then makes the
+/// watchdog, the foreground health check, and Bluetooth power-on recovery
+/// early-return forever.
+@Suite("ConnectionManager Auto-Reconnect Entry Tests")
+@MainActor
+struct ConnectionManagerAutoReconnectEntryTests {
+  @Test
+  func `entry during in-flight manual connect for the same device adopts the flow`() async throws {
+    let env = try ConnectionManager.createForPairingTesting()
+    defer { env.cleanup() }
+    let deviceID = UUID()
+
+    env.manager.setTestState(
+      connectionState: .connecting,
+      currentTransportType: .bluetooth,
+      connectionIntent: .wantsConnection(),
+      connectingDeviceID: deviceID
+    )
+
+    try await waitUntil("auto-reconnect handler should be installed") {
+      await env.transport.hasLifecycleHandler
+    }
+
+    try await simulateEntry(env, deviceID: deviceID)
+
+    try await waitUntil("entry should claim the reconnect cycle") {
+      env.manager.reconnectionCoordinator.reconnectingDeviceID == deviceID
+    }
+
+    // The manual claim is released so the retry loop bails without
+    // disconnecting the transport (which would cancel the OS pending connect).
+    #expect(env.manager.reconnectionCoordinator.currentCycle?.requestID == env.manager.desiredRequest?.id)
+    #expect(env.manager.connectionState == .connecting)
+    #expect(await env.transport.disconnectInvocations == 0)
+  }
+
+  @Test
+  func `entry stands down when a manual connect is in flight for a different device`() async throws {
+    let env = try ConnectionManager.createForPairingTesting()
+    defer { env.cleanup() }
+    let manualDeviceID = UUID()
+    let droppedDeviceID = UUID()
+    let counter = FireCounter()
+    env.manager.onAutoReconnectStarted = { _ in counter.count += 1 }
+
+    env.manager.setTestState(
+      connectionState: .connecting,
+      currentTransportType: .bluetooth,
+      connectionIntent: .wantsConnection(),
+      connectingDeviceID: manualDeviceID
+    )
+
+    try await waitUntil("auto-reconnect handler should be installed") {
+      await env.transport.hasLifecycleHandler
+    }
+
+    try await simulateEntry(env, deviceID: droppedDeviceID)
+
+    #expect(env.manager.reconnectionCoordinator.reconnectingDeviceID == nil)
+    #expect(counter.count == 0)
+    #expect(env.manager.activeConnectionAttemptDeviceID == manualDeviceID)
+    #expect(env.manager.connectionState == .connecting)
+  }
+
+  @Test
+  func `entering auto-reconnect while wanting connection notifies the loss once`() async throws {
+    let env = try ConnectionManager.createForPairingTesting()
+    defer { env.cleanup() }
+    let deviceID = UUID()
+
+    let counter = FireCounter()
+    env.manager.onAutoReconnectStarted = { _ in counter.count += 1 }
+
+    env.manager.setTestState(
+      connectionState: .connecting,
+      currentTransportType: .bluetooth,
+      connectionIntent: .wantsConnection(),
+      connectingDeviceID: UUID?.none
+    )
+    _ = env.manager.seedBLERecoveryRequest(deviceID: deviceID)
+
+    try await waitUntil("auto-reconnect handler should be installed") {
+      await env.transport.hasLifecycleHandler
+    }
+
+    try await simulateEntry(env, deviceID: deviceID)
+
+    try await waitUntil("entry should claim the reconnect cycle") {
+      env.manager.reconnectionCoordinator.reconnectingDeviceID == deviceID
+    }
+    #expect(counter.count == 1)
+  }
+
+  @Test
+  func `entering auto-reconnect after the user disconnected does not notify the loss`() async throws {
+    let env = try ConnectionManager.createForPairingTesting()
+    defer { env.cleanup() }
+    let deviceID = UUID()
+
+    let counter = FireCounter()
+    env.manager.onAutoReconnectStarted = { _ in counter.count += 1 }
+
+    env.manager.setTestState(
+      connectionState: .connecting,
+      currentTransportType: .bluetooth,
+      connectionIntent: ConnectionIntent.none,
+      connectingDeviceID: UUID?.none
+    )
+
+    try await waitUntil("auto-reconnect handler should be installed") {
+      await env.transport.hasLifecycleHandler
+    }
+
+    try await simulateEntry(env, deviceID: deviceID)
+
+    #expect(counter.count == 0)
+  }
+
+  @Test
+  func `connection loss after adoption clears the claim and arms the watchdog`() async throws {
+    // Interleaving (a) of the stranded-claim finding: Bluetooth drops during the
+    // adopted cycle. The loss path must clear the claim so the powered-on
+    // handler and watchdog are free to recover, instead of early-returning
+    // against a cycle that can never complete.
+    let env = try ConnectionManager.createForPairingTesting()
+    defer { env.cleanup() }
+    let deviceID = UUID()
+
+    env.manager.setTestState(
+      connectionState: .connecting,
+      currentTransportType: .bluetooth,
+      connectionIntent: .wantsConnection(),
+      connectingDeviceID: deviceID
+    )
+
+    try await waitUntil("auto-reconnect handler should be installed") {
+      await env.transport.hasLifecycleHandler
+    }
+
+    try await simulateEntry(env, deviceID: deviceID)
+    try await waitUntil("entry should claim the reconnect cycle") {
+      env.manager.reconnectionCoordinator.reconnectingDeviceID == deviceID
+    }
+
+    await env.manager.acceptSeededBLELoss(deviceID: deviceID, error: nil)
+
+    #expect(env.manager.reconnectionCoordinator.reconnectingDeviceID == nil)
+    #expect(env.manager.connectionState == .disconnected)
+    #expect(env.manager.isReconnectionWatchdogRunning)
+  }
+
+  private func simulateEntry(_ env: PairingTestEnvironment, deviceID: UUID) async throws {
+    var handled = false
+    env.manager.testBLELifecycleEventHandled = { event in
+      guard case let .autoReconnecting(origin, _) = event, origin.deviceID == deviceID else { return }
+      handled = true
+    }
+    defer { env.manager.testBLELifecycleEventHandled = nil }
+    await env.transport.simulateAutoReconnecting(deviceID: deviceID)
+    try await waitUntil("auto-reconnect entry should finish") { handled }
+  }
+}
+
+/// Main-actor tally for the `onAutoReconnectStarted` callback under test.
+@MainActor
+private final class FireCounter {
+  var count = 0
+}

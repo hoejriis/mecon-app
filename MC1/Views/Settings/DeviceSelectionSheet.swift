@@ -1,0 +1,461 @@
+import MC1Services
+import os
+import SwiftUI
+
+private let logger = Logger(subsystem: "com.mc1", category: "DeviceSelectionSheet")
+
+/// Includes only Device records reachable through this phone's connection methods.
+/// Imported records remain available for public-key reconciliation until the radio is paired.
+enum DeviceSelectionFilter {
+  static func isConnectable(_ device: DeviceDTO, pairedAccessoryIDs: Set<UUID>, hasSystemPairingRegistry: Bool = true) -> Bool {
+    if device.connectionMethods.contains(where: \.isWiFi) { return true }
+    guard hasSystemPairingRegistry else {
+      // No AccessorySetupKit registry to validate against (macOS). A real saved BLE
+      // device retains its `.bluetooth` connection method, while demoted ghosts and
+      // backup shadows have it stripped — so the method itself is the reachability signal.
+      return device.connectionMethods.contains(where: \.isBluetooth)
+    }
+    return pairedAccessoryIDs.contains(device.id)
+  }
+}
+
+/// Sheet for selecting and reconnecting to previously paired devices
+struct DeviceSelectionSheet: View {
+  @Environment(\.appState) private var appState
+  @Environment(\.dismiss) private var dismiss
+
+  @State private var list = DeviceSelectionListBuilder.Result(connectable: [], needsSetup: [])
+  @State private var showingWiFiConnection = false
+  @State private var editingWiFiDevice: DeviceDTO?
+  @State private var devicesConnectedElsewhere: Set<UUID> = []
+  @State private var tracker = RSSIScanTracker()
+  @State private var errorMessage: String?
+
+  private var isListEmpty: Bool {
+    list.connectable.isEmpty && list.needsSetup.isEmpty
+  }
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if isListEmpty {
+          makeEmptyStateView()
+        } else {
+          makeDeviceListView()
+        }
+      }
+      .navigationTitle(L10n.Settings.DeviceSelection.title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(L10n.Localizable.Common.cancel) {
+            dismiss()
+          }
+        }
+      }
+      .task {
+        await loadDevices()
+        await startBLEScanning()
+      }
+      .errorAlert($errorMessage)
+    }
+  }
+
+  // MARK: - Subviews
+
+  private func makeDeviceListView() -> some View {
+    DeviceListView(
+      connectable: list.connectable,
+      needsSetup: list.needsSetup,
+      devicesConnectedElsewhere: devicesConnectedElsewhere,
+      tracker: tracker,
+      showingWiFiConnection: $showingWiFiConnection,
+      editingWiFiDevice: $editingWiFiDevice,
+      onConnect: { connectToDevice($0, target: $1) },
+      onDelete: { deleteDevice($0) },
+      onSetup: { setupAccessory($0) },
+      onScanForNew: { scanForNewDevice() },
+      isRecoveringPairing: appState.isRecoveringPairing
+    )
+  }
+
+  private func makeEmptyStateView() -> some View {
+    EmptyStateView(
+      showingWiFiConnection: $showingWiFiConnection,
+      onScanForNew: { scanForNewDevice() },
+      isRecoveringPairing: appState.isRecoveringPairing
+    )
+  }
+
+  // MARK: - Actions
+
+  private func startBLEScanning() async {
+    await tracker.consume(appState.connectionManager.startBLEScanning())
+  }
+
+  private func loadDevices() async {
+    let hasSystemPairingRegistry = appState.connectionManager.hasSystemPairingRegistry
+    var needsSetup: [SystemPairedAccessory] = []
+    if hasSystemPairingRegistry {
+      do {
+        let pending = try await appState.connectionManager.systemAccessoriesMissingDeviceRecord()
+        needsSetup = pending.map { SystemPairedAccessory(id: $0.id, name: $0.name) }
+      } catch {
+        logger.error("Failed to query system pairing accessories: \(error.localizedDescription)")
+      }
+    }
+
+    let accessories = appState.connectionManager.pairedAccessoryInfos
+    let savedDevices: [DeviceDTO]
+    do {
+      savedDevices = try await appState.connectionManager.fetchSavedDevices()
+    } catch {
+      logger.error("Failed to load devices: \(error.localizedDescription)")
+      savedDevices = []
+    }
+
+    let result = DeviceSelectionListBuilder.make(
+      saved: savedDevices,
+      accessories: accessories,
+      needsSetup: needsSetup,
+      hasSystemPairingRegistry: hasSystemPairingRegistry
+    )
+    list = result
+
+    var connectedElsewhere: Set<UUID> = []
+    for device in result.connectable {
+      if case let .bluetooth(peripheralID) = device.savedDeviceConnectTarget, await appState.connectionManager.isDeviceConnectedToOtherApp(peripheralID) {
+        connectedElsewhere.insert(device.id)
+      }
+    }
+    devicesConnectedElsewhere = connectedElsewhere
+  }
+
+  private func scanForNewDevice() {
+    appState.connectionUI.queueDeviceScan()
+    appState.connectionManager.isPairingFlowActive = true
+    dismiss()
+  }
+
+  private func setupAccessory(_ accessory: SystemPairedAccessory) {
+    appState.connectionUI.queueSystemPairingSetup(SystemPairingSetupPrompt(
+      accessories: [accessory]
+    ))
+    appState.connectionManager.isPairingFlowActive = true
+    dismiss()
+  }
+
+  private func connectToDevice(_ device: DeviceDTO, target: SavedDeviceConnectTarget) {
+    if case let .bluetooth(peripheralID) = target, !tracker.isAdvertising(peripheralID) {
+      return
+    }
+    appState.connectionUI.queueSavedDeviceConnection(device, target: target)
+    dismiss()
+  }
+
+  private func deleteDevice(_ device: DeviceDTO) {
+    Task {
+      do {
+        try await appState.connectionManager.deleteDevice(id: device.id)
+        await loadDevices()
+      } catch DevicePairingError.cancelled {
+      } catch {
+        errorMessage = error.userFacingMessage
+      }
+    }
+  }
+}
+
+// MARK: - Device List View
+
+private struct DeviceListView: View {
+  @Environment(\.appTheme) private var theme
+  let connectable: [DeviceDTO]
+  let needsSetup: [SystemPairedAccessory]
+  let devicesConnectedElsewhere: Set<UUID>
+  let tracker: RSSIScanTracker
+  @Binding var showingWiFiConnection: Bool
+  @Binding var editingWiFiDevice: DeviceDTO?
+  let onConnect: (DeviceDTO, SavedDeviceConnectTarget) -> Void
+  let onDelete: (DeviceDTO) -> Void
+  let onSetup: (SystemPairedAccessory) -> Void
+  let onScanForNew: () -> Void
+  let isRecoveringPairing: Bool
+
+  var body: some View {
+    List {
+      Section {
+        ForEach(connectable) { device in
+          let selected = device.savedDeviceConnectTarget
+          let connectsViaWiFi = if case .wifi = selected { true } else { false }
+          let advertiseID = device.bluetoothPeripheralID ?? device.id
+          let tier = connectsViaWiFi ? nil : tracker.signalTier(for: advertiseID)
+          let choice = DeviceConnectionChoice.make(
+            device: device,
+            bluetoothAdvertising: tracker.isAdvertising(advertiseID),
+            selected: selected
+          )
+          HStack(spacing: 0) {
+            Button {
+              onConnect(device, selected)
+            } label: {
+              DeviceRow(
+                device: device,
+                dialTarget: selected,
+                connectsViaWiFi: connectsViaWiFi,
+                isConnectedElsewhere: devicesConnectedElsewhere.contains(device.id),
+                signalTier: tier
+              )
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .contextMenu {
+              if device.wifiConnectionMethod != nil {
+                Button {
+                  editingWiFiDevice = device
+                } label: {
+                  Label(L10n.Localizable.Common.edit, systemImage: "pencil")
+                }
+                Divider()
+              }
+
+              Button(role: .destructive) {
+                onDelete(device)
+              } label: {
+                Label(L10n.Localizable.Common.delete, systemImage: "trash")
+              }
+            }
+
+            if case let .available(bluetooth, wifi) = choice {
+              DeviceConnectionMenu(bluetooth: bluetooth, wifi: wifi) { target in
+                onConnect(device, target)
+              }
+            }
+          }
+        }
+
+        ForEach(needsSetup) { accessory in
+          Button {
+            onSetup(accessory)
+          } label: {
+            NeedsSetupDeviceRow(accessory: accessory)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+        }
+      } header: {
+        Text(L10n.Settings.DeviceSelection.previouslyPaired)
+      } footer: {
+        if !needsSetup.isEmpty {
+          Text(needsSetup.count == 1
+            ? L10n.Settings.DeviceSelection.setupFooter
+            : L10n.Settings.DeviceSelection.setupFooterPlural)
+        }
+      }
+      .themedRowBackground(theme)
+
+      Section {
+        if isRecoveringPairing {
+          PairingRecoveryStatus()
+        } else {
+          Button {
+            onScanForNew()
+          } label: {
+            Label(L10n.Settings.DeviceSelection.scanBluetooth, systemImage: "antenna.radiowaves.left.and.right")
+          }
+        }
+
+        Button {
+          showingWiFiConnection = true
+        } label: {
+          Label(L10n.Settings.DeviceSelection.connectViaWifi, systemImage: "wifi.circle")
+        }
+      }
+      .themedRowBackground(theme)
+    }
+    .themedCanvas(theme)
+    .sheet(isPresented: $showingWiFiConnection) {
+      WiFiConnectionSheet()
+    }
+    .sheet(item: $editingWiFiDevice) { device in
+      if case let .wifi(host, port, _) = device.wifiConnectionMethod {
+        WiFiEditSheet(initialHost: host, initialPort: port)
+      }
+    }
+  }
+}
+
+// MARK: - Empty State View
+
+private struct EmptyStateView: View {
+  @Binding var showingWiFiConnection: Bool
+  let onScanForNew: () -> Void
+  let isRecoveringPairing: Bool
+
+  var body: some View {
+    ContentUnavailableView {
+      Label(L10n.Settings.DeviceSelection.noPairedDevices, systemImage: "antenna.radiowaves.left.and.right.slash")
+    } description: {
+      VStack(spacing: 20) {
+        Text(L10n.Settings.DeviceSelection.noPairedDescription)
+
+        VStack(spacing: 12) {
+          if isRecoveringPairing {
+            PairingRecoveryStatus()
+          } else {
+            Button(
+              L10n.Settings.DeviceSelection.scanForDevices,
+              systemImage: "antenna.radiowaves.left.and.right"
+            ) {
+              onScanForNew()
+            }
+            .liquidGlassProminentButtonStyle()
+          }
+
+          Button(L10n.Settings.DeviceSelection.connectViaWifi, systemImage: "wifi.circle") {
+            showingWiFiConnection = true
+          }
+          .liquidGlassProminentButtonStyle()
+        }
+      }
+    }
+    .sheet(isPresented: $showingWiFiConnection) {
+      WiFiConnectionSheet()
+    }
+  }
+}
+
+// MARK: - Needs Setup Row
+
+private struct NeedsSetupDeviceRow: View {
+  let accessory: SystemPairedAccessory
+
+  private var presentation: DeviceSelectionListBuilder.NeedsSetupRowPresentation {
+    DeviceSelectionListBuilder.needsSetupPresentation(name: accessory.name)
+  }
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Image(systemName: "antenna.radiowaves.left.and.right")
+        .font(.title2)
+        .foregroundStyle(.green)
+        .frame(width: 40, height: 40)
+        .background(Color.green.opacity(0.1), in: .circle)
+
+      Text(accessory.name)
+        .font(.headline)
+
+      Spacer()
+
+      Text(presentation.trailingTitle)
+        .font(.body)
+        .foregroundStyle(.blue)
+    }
+    .padding(.vertical, 4)
+    .contentShape(.rect)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityLabel(presentation.accessibilityLabel)
+    .accessibilityHint(presentation.accessibilityHint)
+  }
+}
+
+// MARK: - Device Row
+
+private struct DeviceRow: View {
+  let device: DeviceDTO
+  let dialTarget: SavedDeviceConnectTarget
+  let connectsViaWiFi: Bool
+  let isConnectedElsewhere: Bool
+  let signalTier: RSSITuning.SignalTier?
+
+  private var isUnreachable: Bool {
+    !connectsViaWiFi && signalTier == nil
+  }
+
+  private var transportIcon: String {
+    switch dialTarget {
+    case .wifi:
+      "wifi"
+    case .bluetooth:
+      "antenna.radiowaves.left.and.right"
+    }
+  }
+
+  private var transportColor: Color {
+    switch dialTarget {
+    case .wifi:
+      .blue
+    case .bluetooth:
+      .green
+    }
+  }
+
+  private var connectionDescription: String {
+    switch dialTarget {
+    case let .wifi(host, port):
+      ConnectionMethod.wifi(host: host, port: port, displayName: nil).shortDescription
+    case .bluetooth:
+      L10n.Settings.DeviceSelection.bluetooth
+    }
+  }
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Image(systemName: transportIcon)
+        .font(.title2)
+        .foregroundStyle(transportColor)
+        .frame(width: 40, height: 40)
+        .background(transportColor.opacity(0.1), in: .circle)
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text(device.nodeName)
+          .font(.headline)
+
+        if isConnectedElsewhere {
+          Label(
+            L10n.Settings.DeviceSelection.connectedElsewhere,
+            systemImage: "exclamationmark.triangle.fill"
+          )
+          .font(.caption)
+          .foregroundStyle(.orange)
+        } else {
+          Text(connectionDescription)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+      }
+
+      Spacer()
+
+      if let tier = signalTier {
+        SignalBars(tier: tier)
+      }
+    }
+    .padding(.vertical, 4)
+    .contentShape(.rect)
+    .opacity(isConnectedElsewhere || isUnreachable ? 0.4 : 1.0)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityLabel(isConnectedElsewhere
+      ? L10n.Settings.DeviceSelection.Accessibility.connectedElsewhereLabel(device.nodeName)
+      : L10n.Settings.DeviceSelection.Accessibility.deviceLabel(device.nodeName, connectionDescription))
+    .accessibilityValue(signalDescription)
+    .accessibilityHint(isConnectedElsewhere
+      ? L10n.Settings.DeviceSelection.Accessibility.connectedElsewhereHint
+      : isUnreachable
+      ? L10n.Settings.DeviceSelection.Accessibility.outOfRangeHint
+      : L10n.Settings.DeviceSelection.Accessibility.selectHint)
+  }
+
+  // MARK: - Signal Tier Helpers
+
+  /// VoiceOver descriptor for the signal tier, announced as the row's accessibility value so
+  /// it survives the explicit `accessibilityLabel` above (which overrides combined children).
+  /// Empty when the device is out of range so VoiceOver announces no value.
+  private var signalDescription: String {
+    guard let tier = signalTier else { return "" }
+    return SignalBars.accessibilityDescription(forTier: tier)
+  }
+}
