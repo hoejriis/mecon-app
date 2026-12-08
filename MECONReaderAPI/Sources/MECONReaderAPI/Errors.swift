@@ -45,6 +45,11 @@ public enum ReaderAPIError: Error, Sendable, Equatable {
   case invalidArgument(String)
   case timeout
   case transport(String)
+  /// The base URL is not acceptable (not `https`, or plain `http` to a non-loopback host or
+  /// without `allowInsecureLoopback`); no request was made.
+  case insecureBaseURL(String)
+  /// A response exceeded a configured size cap and was abandoned.
+  case limitExceeded(ResponseLimit)
 
   /// Whether repeating the same request later can reasonably succeed.
   public var isRetryable: Bool {
@@ -53,5 +58,32 @@ public enum ReaderAPIError: Error, Sendable, Equatable {
     case let .server(_, body): body?.retryable ?? true
     default: false
     }
+  }
+}
+
+/// Which size cap was exceeded.
+public enum ResponseLimit: String, Sendable, Equatable {
+  /// One line of an event stream.
+  case line
+  /// The `data` of one event.
+  case eventData
+  /// A JSON response body.
+  case body
+}
+
+/// Upper bounds on untrusted input. Exceeding one ends the stream or request with
+/// `ReaderAPIError.limitExceeded`; nothing is buffered past the cap.
+public struct ResponseLimits: Sendable, Equatable {
+  /// Longest single event-stream line, in bytes (excluding the line end).
+  public var maxLineBytes: Int
+  /// Largest `data` payload of one event, in bytes (lines joined by newline).
+  public var maxEventDataBytes: Int
+  /// Largest JSON response body, in bytes.
+  public var maxBodyBytes: Int
+
+  public init(maxLineBytes: Int = 64 * 1024, maxEventDataBytes: Int = 1024 * 1024, maxBodyBytes: Int = 8 * 1024 * 1024) {
+    self.maxLineBytes = maxLineBytes
+    self.maxEventDataBytes = maxEventDataBytes
+    self.maxBodyBytes = maxBodyBytes
   }
 }

@@ -21,16 +21,50 @@ public struct ServerSentEventParser: Sendable {
   private var lastEventID: String?
   private var retry: Int?
   private var atStart = true
+  private var dataBytes = 0
+  private var failure: ReaderAPIError?
+  private let limits: ResponseLimits
 
-  public init() {}
+  public init(limits: ResponseLimits = ResponseLimits()) {
+    self.limits = limits
+  }
+
+  /// Set by the non-throwing `feed` when a size cap was exceeded; the parser then
+  /// accepts no more input. `feedChecked` throws it instead.
+  public var limitError: ReaderAPIError? {
+    failure
+  }
 
   /// The last event id seen so far (survives across frames, per the standard).
   public var currentLastEventID: String? {
     lastEventID
   }
 
+  /// Parses a chunk. When a size cap is exceeded it stops, keeps the events completed
+  /// so far and records `limitError`. Prefer `feedChecked`.
   public mutating func feed(_ chunk: Data) -> [ServerSentEvent] {
     var events = [ServerSentEvent]()
+    do { try parse(chunk, into: &events) } catch let error as ReaderAPIError { failure = error } catch {}
+    return events
+  }
+
+  /// Parses a chunk and throws `ReaderAPIError.limitExceeded` when a line or an event's
+  /// data passes its cap.
+  public mutating func feedChecked(_ chunk: Data) throws -> [ServerSentEvent] {
+    var events = [ServerSentEvent]()
+    try parse(chunk, into: &events)
+    return events
+  }
+
+  private mutating func parse(_ chunk: Data, into events: inout [ServerSentEvent]) throws {
+    if let failure { throw failure }
+    do { try scan(chunk, into: &events) } catch let error as ReaderAPIError {
+      failure = error
+      throw error
+    }
+  }
+
+  private mutating func scan(_ chunk: Data, into events: inout [ServerSentEvent]) throws {
     for byte in chunk {
       if sawCR {
         sawCR = false
@@ -39,17 +73,17 @@ public struct ServerSentEventParser: Sendable {
       switch byte {
       case 0x0D:
         sawCR = true
-        processLine(into: &events)
+        try processLine(into: &events)
       case 0x0A:
-        processLine(into: &events)
+        try processLine(into: &events)
       default:
+        if pending.count >= limits.maxLineBytes { throw ReaderAPIError.limitExceeded(.line) }
         pending.append(byte)
       }
     }
-    return events
   }
 
-  private mutating func processLine(into events: inout [ServerSentEvent]) {
+  private mutating func processLine(into events: inout [ServerSentEvent]) throws {
     var bytes = pending
     pending.removeAll(keepingCapacity: true)
     if atStart {
@@ -73,7 +107,10 @@ public struct ServerSentEventParser: Sendable {
       value = ""
     }
     switch name {
-    case "data": dataLines.append(value)
+    case "data":
+      dataBytes += value.utf8.count + (dataLines.isEmpty ? 0 : 1)
+      if dataBytes > limits.maxEventDataBytes { throw ReaderAPIError.limitExceeded(.eventData) }
+      dataLines.append(value)
     case "event": eventType = value
     case "id":
       if !value.contains("\0") { lastEventID = value }
@@ -86,7 +123,7 @@ public struct ServerSentEventParser: Sendable {
   }
 
   private mutating func dispatch(into events: inout [ServerSentEvent]) {
-    defer { dataLines = []; eventType = nil }
+    defer { dataLines = []; eventType = nil; dataBytes = 0 }
     guard !dataLines.isEmpty else { return } // no data: nothing to dispatch
     events.append(ServerSentEvent(
       event: eventType, data: dataLines.joined(separator: "\n"),
@@ -114,6 +151,8 @@ public struct EventStreamConfiguration: Sendable {
   public var idleTimeout: Duration = .seconds(50)
   /// Bound for receiving the response head.
   public var connectTimeout: Duration = .seconds(30)
+  /// Size caps for the stream (line length and event data).
+  public var limits = ResponseLimits()
 
   public init() {}
 }

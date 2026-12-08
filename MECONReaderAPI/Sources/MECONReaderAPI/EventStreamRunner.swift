@@ -7,17 +7,21 @@ actor StreamState {
   private var parser = ServerSentEventParser()
   private var progressed = false
 
-  init(lastEventID: String?) {
+  private let limits: ResponseLimits
+
+  init(lastEventID: String?, limits: ResponseLimits = ResponseLimits()) {
     self.lastEventID = lastEventID
+    self.limits = limits
+    parser = ServerSentEventParser(limits: limits)
   }
 
   func beginConnection() {
-    parser = ServerSentEventParser(); progressed = false
+    parser = ServerSentEventParser(limits: limits); progressed = false
   }
 
-  func feed(_ chunk: Data) -> [ServerSentEvent] {
+  func feed(_ chunk: Data) throws -> [ServerSentEvent] {
     progressed = true
-    let frames = parser.feed(chunk)
+    let frames = try parser.feedChecked(chunk)
     if let ms = frames.last?.retryMilliseconds { retryHint = .milliseconds(ms) }
     return frames
   }
@@ -50,7 +54,7 @@ struct EventStreamRunner: Sendable {
   let configuration: EventStreamConfiguration
 
   func run(resumeFrom: String?, yield: @escaping @Sendable (StreamUpdate) -> Void) async throws {
-    let state = StreamState(lastEventID: resumeFrom)
+    let state = StreamState(lastEventID: resumeFrom, limits: configuration.limits)
     var failures = 0
     while true {
       try Task.checkCancellation()
@@ -124,7 +128,7 @@ struct EventStreamRunner: Sendable {
       group.addTask {
         for try await chunk in response.bytes {
           await activity.bump()
-          for frame in await state.feed(chunk) {
+          for frame in try await state.feed(chunk) {
             let envelope: EventEnvelope
             do {
               envelope = try JSONDecoder().decode(EventEnvelope.self, from: Data(frame.data.utf8))

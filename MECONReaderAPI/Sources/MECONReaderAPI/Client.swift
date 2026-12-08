@@ -15,6 +15,8 @@ public actor ReaderAPIClient {
   private let eventTransport: any EventStreamTransport
   private let sleeper: any Sleeper
   private let backoffSleeper: any Sleeper
+  private let limits: ResponseLimits
+  private let baseURLError: ReaderAPIError?
   private var cachedSession: Session?
 
   /// - Parameters:
@@ -22,6 +24,10 @@ public actor ReaderAPIClient {
   ///   - origin: the `Origin` sent on state-changing requests; defaults to the base URL's origin.
   ///   - sleeper: bounds timeouts and stream idleness.
   ///   - backoffSleeper: waits between stream reconnects.
+  ///   - allowInsecureLoopback: permits plain `http` for `127.0.0.1`, `::1` and `localhost` only.
+  ///     Any other non-`https` base URL is refused: every request and stream then throws
+  ///     `ReaderAPIError.insecureBaseURL` without touching the transport.
+  ///   - limits: caps on response bodies and event-stream lines and events.
   public init(
     baseURL: URL,
     transport: any HTTPTransport,
@@ -29,8 +35,17 @@ public actor ReaderAPIClient {
     origin: String? = nil,
     requestTimeout: Duration = .seconds(30),
     sleeper: any Sleeper = SystemSleeper(),
-    backoffSleeper: any Sleeper = SystemSleeper()
+    backoffSleeper: any Sleeper = SystemSleeper(),
+    allowInsecureLoopback: Bool = false,
+    limits: ResponseLimits = ResponseLimits()
   ) {
+    self.limits = limits
+    do {
+      try Self.validate(baseURL: baseURL, allowInsecureLoopback: allowInsecureLoopback)
+      baseURLError = nil
+    } catch {
+      baseURLError = error as? ReaderAPIError
+    }
     let origin = origin ?? Self.origin(of: baseURL)
     self.builder = RequestBuilder(baseURL: baseURL, origin: origin, timeout: requestTimeout)
     self.transport = transport
@@ -39,8 +54,36 @@ public actor ReaderAPIClient {
     self.backoffSleeper = backoffSleeper
   }
 
-  public init(baseURL: URL, transport: some HTTPTransport & EventStreamTransport) {
-    self.init(baseURL: baseURL, transport: transport, eventTransport: transport)
+  public init(
+    baseURL: URL, transport: some HTTPTransport & EventStreamTransport,
+    allowInsecureLoopback: Bool = false, limits: ResponseLimits = ResponseLimits()
+  ) {
+    self.init(
+      baseURL: baseURL, transport: transport, eventTransport: transport,
+      allowInsecureLoopback: allowInsecureLoopback, limits: limits
+    )
+  }
+
+  /// Throws `ReaderAPIError.insecureBaseURL` unless `baseURL` is `https` with a host, or
+  /// (with `allowInsecureLoopback`) `http` to `127.0.0.1`, `::1` or `localhost`.
+  public static func validate(baseURL: URL, allowInsecureLoopback: Bool = false) throws {
+    guard let host = baseURL.host?.lowercased(), !host.isEmpty else {
+      throw ReaderAPIError.insecureBaseURL("base URL has no host")
+    }
+    switch baseURL.scheme?.lowercased() {
+    case "https":
+      return
+    case "http":
+      let loopback = ["127.0.0.1", "::1", "localhost"].contains(host)
+      if loopback, allowInsecureLoopback { return }
+      throw ReaderAPIError.insecureBaseURL(
+        loopback
+          ? "http is allowed for loopback only with allowInsecureLoopback"
+          : "base URL must use https; http is allowed only for loopback"
+      )
+    default:
+      throw ReaderAPIError.insecureBaseURL("base URL must use https")
+    }
   }
 
   static func origin(of url: URL) -> String {
@@ -125,15 +168,19 @@ public actor ReaderAPIClient {
   /// Cancel the consuming task, or stop iterating, to close it.
   public nonisolated func events(
     resumeFrom: String? = nil,
-    configuration: EventStreamConfiguration = EventStreamConfiguration()
+    configuration: EventStreamConfiguration? = nil
   ) -> AsyncThrowingStream<StreamUpdate, Error> {
     AsyncThrowingStream { continuation in
       let task = Task {
         do {
+          if let baseURLError { throw baseURLError }
+          var streamConfiguration = EventStreamConfiguration()
+          streamConfiguration.limits = limits
+          let effective = configuration ?? streamConfiguration
           try await self.require(.events, "streamEvents")
           let runner = EventStreamRunner(
             transport: eventTransport, sleeper: sleeper, backoffSleeper: backoffSleeper,
-            builder: builder, configuration: configuration
+            builder: builder, configuration: effective
           )
           try await runner.run(resumeFrom: resumeFrom) { continuation.yield($0) }
           continuation.finish()
@@ -206,9 +253,13 @@ public actor ReaderAPIClient {
   }
 
   /// Sends one request with a bounded timeout and maps non-2xx statuses to typed errors.
-  private func exchange(_ request: HTTPRequest) async throws -> HTTPResponse {
+  private func exchange(_ built: HTTPRequest) async throws -> HTTPResponse {
+    if let baseURLError { throw baseURLError }
     try Task.checkCancellation()
     let transport = self.transport
+    var capped = built
+    capped.maxResponseBytes = limits.maxBodyBytes
+    let request = capped
     let response: HTTPResponse
     do {
       response = try await withTimeout(request.timeout, sleeper: sleeper) {
@@ -220,6 +271,7 @@ public actor ReaderAPIClient {
       throw mapped
     }
     try Task.checkCancellation()
+    if response.body.count > limits.maxBodyBytes { throw ReaderAPIError.limitExceeded(.body) }
     guard (200..<300).contains(response.status) else {
       let error = apiError(for: response)
       if case .unauthenticated = error { cachedSession = nil }

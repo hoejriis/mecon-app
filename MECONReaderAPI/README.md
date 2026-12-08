@@ -27,6 +27,28 @@ Models decode strictly: a missing required member, a wrong type, a value outside
 
 `URLSessionTransport` streams with `URLSession.bytes(for:)`, which Apple platforms provide; on Linux its `openStream` throws a transport error. The stream logic itself is tested through the protocol on every platform.
 
+## Security options
+
+**Base URL.** The client refuses any base URL that is not `https`. Plain `http` is accepted only for `127.0.0.1`, `::1` and `localhost`, and only with `allowInsecureLoopback: true` (default `false`). A refused URL does not throw from `init`: every request and `events()` fails at once with `ReaderAPIError.insecureBaseURL` and the transport is never called. `ReaderAPIClient.validate(baseURL:allowInsecureLoopback:)` checks a URL up front.
+
+**Session cookie.** `URLSessionTransport` uses an ephemeral `URLSessionConfiguration` with its own cookie storage, so the session cookie never enters `HTTPCookieStorage.shared`. To keep the sign-in across launches pass a `SessionCookieStore`:
+
+- `SessionCookieStore` is a three-method protocol (`load`, `save`, `clear`) over a `SessionCookie` (name `__Host-mecon_session`, a value and an optional expiry).
+- `KeychainSessionCookieStore(service:account:)` stores a generic password item with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. It exists only where `Security` is available (`#if canImport(Security)`) and has no automated test.
+- `InMemorySessionCookieStore` is for tests and Linux.
+
+The transport loads the stored cookie before its first request, saves it when the Backend sets or changes it, and clears the store when the cookie is removed or the Backend answers 401. `clearSession()` signs out on the device. A `SessionCookie` prints as `<redacted>`; the value is never logged or put in an error.
+
+**Size caps.** `ResponseLimits` (passed as `limits:` to the client, and in `EventStreamConfiguration.limits` for a custom stream configuration) bounds untrusted input:
+
+| Limit | Default | Applies to |
+| --- | --- | --- |
+| `maxLineBytes` | 64 KiB | one line of an event stream |
+| `maxEventDataBytes` | 1 MiB | the `data` of one event (lines joined by newline) |
+| `maxBodyBytes` | 8 MiB | a JSON response body, error bodies included |
+
+A value equal to the cap passes; one byte more throws `ReaderAPIError.limitExceeded(.line | .eventData | .body)`. A stream that breaches a cap ends with that error and does not reconnect. `URLSessionTransport` stops reading a body at the cap (`HTTPRequest.maxResponseBytes`) rather than buffering it. `ServerSentEventParser(limits:)` offers `feedChecked(_:)`, which throws; `feed(_:)` stops and reports `limitError`.
+
 ## Running the tests
 
 ```
