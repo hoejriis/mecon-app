@@ -14,6 +14,7 @@ The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document a
 | --- | --- |
 | Session | `getHealth`, `getSession`, `logout` |
 | Sign-in by magic link | `startLogin` (pre-session `POST /login` with `Origin`, no CSRF token), `pollLogin`, and `waitForLogin`, which polls at the interval the Backend asks (never below 500 ms), reads the session on `approved`, and reports `delivered` as a lost approval and `expired` as expired |
+| Account | `ReaderAccount`: the configured endpoint (`https` only) and its session; one cookie store per endpoint host, so switching endpoints never sends one Backend's session to another; restore on launch (a rejected stored session ends as expired and is forgotten; an unreachable Backend keeps it), sign-in by link with the reason when it does not complete, sign-out, and removing the endpoint to return to standalone |
 | Read surface | `listDevices`, `listIdentities`, `listConversations`, `getConversation`, `listMessages` |
 | One write (CSRF demonstration) | `markConversationRead`: sends `X-CSRF-Token` and `Origin`; on 403 `csrf_failed` it re-reads the session once and retries, as the contract says |
 | Events | `streamEvents`: SSE parser, frame decoding, resume with `Last-Event-ID`, bounded backoff, idle-stream detection (50 s without bytes), stop on 401 / 410 / `session_revoked` |
