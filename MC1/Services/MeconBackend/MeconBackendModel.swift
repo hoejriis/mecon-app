@@ -3,7 +3,8 @@ import MECONReaderAPI
 
 /// Keeps the configured Backend endpoint in `UserDefaults`. It is not a credential;
 /// the session cookie lives in the Keychain, one item per endpoint host.
-struct UserDefaultsEndpointStore: ReaderEndpointStore {
+/// `UserDefaults` is thread-safe, hence the unchecked conformance.
+final class UserDefaultsEndpointStore: ReaderEndpointStore, @unchecked Sendable {
   static let key = "meconBackend.endpoint"
   let defaults: UserDefaults
 
