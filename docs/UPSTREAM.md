@@ -30,6 +30,7 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project has no signing secrets in CI. |
 | `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
 | `.github/workflows/test.yml`: the Xcode Build job's `timeout-minutes` raised from 15 to 30 | On GitHub-hosted `xcode-27` runners the build takes 12 to 15 minutes and was cancelled at the limit. |
+| `.github/workflows/app-tests.yml` and `reader-api-adapter.yml` added | Added for this project: the full app suite on demand and weekly, and the `MECONReaderAPI` package tests on Linux and macOS. |
 | `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
@@ -70,4 +71,6 @@ make generate          # writes MC1.xcodeproj and an empty dev.yml for local sig
 make test-packages     # MeshCore and MC1Services package tests on the macOS host
 ```
 
-CI uses upstream's workflows unchanged, on GitHub's hosted `xcode-27` runner image: it builds the app for the iOS Simulator without code signing and runs the package tests on every pull request. The bundle identifier and app identity are still upstream's at this stage; a distinct identity is a separate change.
+CI runs on GitHub's hosted `xcode-27` runner image (Xcode 27, iOS 27 simulator, iPhone 17e) with no signing secrets. On every pull request it runs lint, format and code-generation checks, the MeshCore and MC1Services package tests, an unsigned iOS Simulator build, the MeshCore Linux build, and the `MECONReaderAPI` package tests on Linux and macOS. The full app test suite (`App Tests` workflow) runs only by hand or weekly on `main`, because it takes over 45 minutes on a hosted runner; it is not green yet and its baseline is still being recorded.
+
+The bundle identifier and app identity are still upstream's in `main`; a distinct identity (display name MeshContinuum, its own bundle prefix and URL scheme, no in-app purchases) is in progress on a separate branch and not merged.
