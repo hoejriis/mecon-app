@@ -42,6 +42,16 @@ struct RequestBuilder: Sendable {
                     headers: Self.jsonHeaders, timeout: timeout)
   }
 
+  /// A pre-session request (`POST /login`): no session exists yet, so it carries no
+  /// CSRF token; the Backend checks `Origin` against its allowlist instead.
+  func postPreSession(_ segments: [String], body: Data) throws -> HTTPRequest {
+    var headers = Self.jsonHeaders
+    headers["Origin"] = origin
+    headers["Content-Type"] = "application/json"
+    return try HTTPRequest(method: .post, url: url(segments: segments), headers: headers,
+                           body: body, timeout: timeout)
+  }
+
   /// A state-changing request: carries `X-CSRF-Token` and `Origin`, as the contract requires.
   func post(_ segments: [String], csrfToken: String, body: Data? = nil) throws -> HTTPRequest {
     var headers = Self.jsonHeaders

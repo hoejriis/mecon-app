@@ -28,6 +28,9 @@ import Testing
       "error-401": d(APIErrorBody.self), "error-403": d(APIErrorBody.self),
       "error-404-conversation": d(APIErrorBody.self), "error-410-events": d(APIErrorBody.self),
       "send-refusal-over-budget": d(APIErrorBody.self),
+      "login-started": d(LoginStarted.self), "login-pending": d(LoginState.self),
+      "login-approved": d(LoginState.self), "login-delivered": d(LoginState.self),
+      "login-expired": d(LoginState.self),
     ]
   }
 
@@ -35,7 +38,7 @@ import Testing
   private let notModelled: Set<String> = [
     "assignment-offers", "channel-catalogue", "channel-invite", "channels-list", "channels-list-no-hash",
     "contact-write-queued", "device-write-failed", "lease-issued", "lease-keys", "local-send-record",
-    "login-approved", "login-delivered", "login-expired", "login-pending", "login-started", "push-key",
+    "push-key",
     "push-subscription", "send-attempt-device-unknown", "send-attempt-relayed",
     "send-attempt-unsupported-transmitted", "send-options-relay", "send-options",
   ]
