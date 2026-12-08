@@ -1,0 +1,43 @@
+# Application architecture
+
+This document describes the target, not shipped functionality. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
+
+## Boundaries
+
+| Component | Responsibility |
+| --- | --- |
+| Native MeshCore client | Existing Companion protocol, local messaging, contacts, channels, maps and device interaction. |
+| Backend API client | Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
+| Client state | Separate standalone and Deployment/account data; secure credential storage, bounded cache, drafts and attempt reconciliation. |
+| Packet observer | Collect eligible Companion reception events without transmitting or consuming the native message queue; deliver through an authorized ingestion interface. |
+| Coverage collector | Optional observer position and RF measurements, independent consent and durable upload queue. |
+
+The app talks to documented public interfaces. MQTT, internal service ports, database access and gateway selection are Backend responsibilities. Companion identity keys remain under the applicable device/custody rules; the app must not acquire or persist delegated private keys for Backend messaging.
+
+## Interfaces
+
+| Interface | Source |
+| --- | --- |
+| Reader REST and SSE | [Reader API OpenAPI](https://github.com/hoejriis/mecon-backend/blob/main/contracts/reader-api/v1/openapi.yaml) |
+| Endpoint trust and failover | [endpoint-discovery/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/endpoint-discovery/v1) |
+| Device capabilities and operations | [Firmware contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract) |
+| Packet capture | [raw-capture/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/raw-capture/v1), [observation-subscription/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/observation-subscription/v1) — internal ingestion references, not an authorized mobile HTTP interface |
+| Coverage upload | [coverage-ingestion/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/coverage-ingestion/v1) |
+
+Pin contract revisions in client tests. Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
+
+## Messaging and trust
+
+Native standalone functionality remains independent of Backend availability. For MECON-mediated activity, use Backend-authorized identities and explicit send paths. Online messaging is a Backend service; a compatible authorized directly connected Companion provides a local radio path. Never silently switch or retry an uncertain send. Distinguish actual RF transmission, native acknowledgement, timeout, failure and unknown; do not infer receipt from submission. Reconcile history without duplicate sends or cross-user disclosure.
+
+Initial integration uses a user-configured trusted HTTPS endpoint and published session flow. Multi-endpoint operation follows the signed catalogue and preference local trusted endpoint, Cloud peer, then Local via Proxy. Use one endpoint per command, preserve attempt identity and reconcile rather than retransmit. Native credential storage and offline leases require native-specific conformance; do not bypass account revocation or assume browser implementations transfer directly.
+
+## Mobile observation
+
+When connected to a Companion and authorized for observation upload, the application acts as a mobile packet observer. Capture is independent of chat and coverage settings. Preserve original eligible packet/reception evidence, observer/source identity, capture time and RF measurements when reported; distinguish separate receptions from retry duplicates. Buffer within explicit size and age limits, count losses, and handle reconnect and background suspension. Do not expose plaintext, secrets or private positions through public projections. Location association requires explicit authorization. A mobile ingestion route, source authority, acknowledgement and retry semantics must be agreed with the Backend before enabling upload; never expose internal capture ports directly.
+
+Coverage is a separate opt-in function: passive location-correlated observations and a simple controlled active test are planned. Use the coverage contract, stable identifiers and durable acknowledgements; no message content or raw packet bytes on that route. Dedicated mapping applications remain complementary and independent. Active tests obey firmware airtime controls.
+
+## Security and verification
+
+Keep per-Deployment/account isolation, TLS validation, scoped credentials, secure storage and explicit consent. Use only synthetic fixtures in public tests. Verify real BLE, lifecycle/background behavior, reconnect, offline lease expiry, revoked sessions, duplicate prevention and privacy before release. Fleet and Instance Admin workflows remain web-only.
