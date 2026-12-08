@@ -33,7 +33,7 @@ extension Contract {
   private func expectInsecure(_ url: String, allow: Bool = false, sourceLocation: SourceLocation = #_sourceLocation) async {
     let transport = healthTransport()
     let target = URL(string: url)!
-    expectThrows(try ReaderAPIClient.validate(baseURL: target, allowInsecureLoopback: allow), sourceLocation: sourceLocation)
+    try expectThrows(ReaderAPIClient.validate(baseURL: target, allowInsecureLoopback: allow), sourceLocation: sourceLocation)
     do {
       _ = try await client(transport, baseURL: target, allowInsecureLoopback: allow).health()
       failTest("expected insecureBaseURL for \(url)", sourceLocation: sourceLocation)
@@ -59,20 +59,20 @@ extension Contract {
   @Test func `http loopback passes with the flag`() async throws {
     for url in ["http://127.0.0.1:8080/api/reader/v1", "http://localhost:8080/api/reader/v1", "http://[::1]:8080/api/reader/v1"] {
       let transport = healthTransport()
-      let health = try await client(transport, baseURL: URL(string: url)!, allowInsecureLoopback: true).health()
+      let health = try await client(transport, baseURL: #require(URL(string: url)), allowInsecureLoopback: true).health()
       expectEqual(health.status, .ok)
       expectEqual(transport.requests.count, 1)
     }
   }
 
   @Test func `https passes and the flag does not matter`() async throws {
-    expectNoThrow(try ReaderAPIClient.validate(baseURL: baseURL))
+    try expectNoThrow(ReaderAPIClient.validate(baseURL: baseURL))
     _ = try await client(healthTransport(), allowInsecureLoopback: true).health()
   }
 
-  @Test func `an insecure base URL also blocks the event stream`() async {
+  @Test func `an insecure base URL also blocks the event stream`() async throws {
     let transport = MockTransport(handler: { _ in jsonResponse(sessionData()) })
-    let insecure = client(transport, baseURL: URL(string: "http://reader.example.invalid/api")!)
+    let insecure = try client(transport, baseURL: #require(URL(string: "http://reader.example.invalid/api")))
     let result = await collect(insecure.events())
     guard case .insecureBaseURL? = result.error as? ReaderAPIError else { return failTest("wrong error \(String(describing: result.error))") }
     expectEqual(transport.requests.count, 0)
@@ -84,7 +84,7 @@ extension Contract {
     let limits = ResponseLimits(maxLineBytes: 20, maxEventDataBytes: 1000, maxBodyBytes: 1000)
     var under = ServerSentEventParser(limits: limits)
     let line = "data: " + String(repeating: "a", count: 14) // 20 bytes
-    expectEqual(try under.feedChecked(Data((line + "\n\n").utf8)).map(\.data).count, 1)
+    try expectEqual(under.feedChecked(Data((line + "\n\n").utf8)).map(\.data).count, 1)
     var over = ServerSentEventParser(limits: limits)
     do {
       _ = try over.feedChecked(Data((line + "a\n\n").utf8)) // 21 bytes
@@ -95,7 +95,9 @@ extension Contract {
 
   @Test func `a line with no end is cut off across chunks`() {
     var parser = ServerSentEventParser(limits: ResponseLimits(maxLineBytes: 10, maxEventDataBytes: 100, maxBodyBytes: 100))
-    for _ in 0..<5 { _ = parser.feed(Data(repeating: 0x61, count: 4)) }
+    for _ in 0..<5 {
+      _ = parser.feed(Data(repeating: 0x61, count: 4))
+    }
     expectEqual(parser.limitError, .limitExceeded(.line))
     expectEqual(parser.feed(Data("data: x\n\n".utf8)), [], "a failed parser accepts no more input")
   }
@@ -104,7 +106,7 @@ extension Contract {
     let limits = ResponseLimits(maxLineBytes: 1000, maxEventDataBytes: 10, maxBodyBytes: 1000)
     var under = ServerSentEventParser(limits: limits)
     // 4 + newline + 5 = 10 bytes of data
-    expectEqual(try under.feedChecked(Data("data: aaaa\ndata: bbbbb\n\n".utf8)).map(\.data), ["aaaa\nbbbbb"])
+    try expectEqual(under.feedChecked(Data("data: aaaa\ndata: bbbbb\n\n".utf8)).map(\.data), ["aaaa\nbbbbb"])
     var over = ServerSentEventParser(limits: limits)
     do {
       _ = try over.feedChecked(Data("data: aaaa\ndata: bbbbbb\n\n".utf8)) // 11 bytes
@@ -184,15 +186,15 @@ extension Contract {
 @Suite(.timeLimit(.minutes(1))) struct SessionCookieTests {
   @Test func `in memory store round trip`() throws {
     let store = InMemorySessionCookieStore()
-    expectNil(try store.load())
+    try expectNil(store.load())
     let cookie = SessionCookie(value: "synthetic-cookie-value", expiresAt: Date(timeIntervalSince1970: 1_900_000_000))
     try store.save(cookie)
-    expectEqual(try store.load(), cookie)
+    try expectEqual(store.load(), cookie)
     try store.save(SessionCookie(value: "second"))
-    expectEqual(try store.load()?.value, "second")
+    try expectEqual(store.load()?.value, "second")
     try store.clear()
-    expectNil(try store.load())
-    expectEqual(try InMemorySessionCookieStore(initial: cookie).load(), cookie)
+    try expectNil(store.load())
+    try expectEqual(InMemorySessionCookieStore(initial: cookie).load(), cookie)
   }
 
   @Test func `the cookie value is never in a description`() {
@@ -211,8 +213,14 @@ final class StubCookieProtocol: URLProtocol, @unchecked Sendable {
   static let jar = Lock<HTTPCookieStorage?>(nil)
   static let value = "synthetic-stub-cookie"
 
-  override static func canInit(with request: URLRequest) -> Bool { true }
-  override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override static func canInit(with request: URLRequest) -> Bool {
+    true
+  }
+
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
   override func stopLoading() {}
 
   override func startLoading() {
@@ -255,7 +263,7 @@ final class StubCookieProtocol: URLProtocol, @unchecked Sendable {
     expectNil(StubCookieProtocol.seen.with { $0 }[0])
     expectTrue(StubCookieProtocol.seen.with { $0 }[1]?.contains(SessionCookie.name) ?? false)
     // ... and mirrored into the store ...
-    expectEqual(try store.load()?.value, StubCookieProtocol.value)
+    try expectEqual(store.load()?.value, StubCookieProtocol.value)
     // ... but never reached the shared jar.
     let shared = HTTPCookieStorage.shared.cookies(for: baseURL) ?? []
     expectFalse(shared.contains { $0.name == SessionCookie.name })
@@ -272,7 +280,7 @@ final class StubCookieProtocol: URLProtocol, @unchecked Sendable {
     expectFalse((HTTPCookieStorage.shared.cookies ?? []).contains { $0.name == SessionCookie.name })
 
     try transport.clearSession()
-    expectNil(try store.load())
+    try expectNil(store.load())
   }
 
   @Test func `the default configuration is ephemeral`() {
@@ -287,8 +295,14 @@ final class RedirectStubProtocol: URLProtocol, @unchecked Sendable {
   static let loaded = Lock<[URL]>([])
   static let target = URL(string: "https://other.example.invalid/api/reader/v1/health")!
 
-  override static func canInit(with request: URLRequest) -> Bool { true }
-  override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override static func canInit(with request: URLRequest) -> Bool {
+    true
+  }
+
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
   override func stopLoading() {}
 
   override func startLoading() {

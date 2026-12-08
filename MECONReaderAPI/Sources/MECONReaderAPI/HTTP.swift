@@ -144,7 +144,9 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
   /// Forgets the session cookie here and in the store (sign-out on this device).
   public func clearSession() throws {
     if let storage = session.configuration.httpCookieStorage {
-      for cookie in storage.cookies ?? [] where cookie.name == SessionCookie.name { storage.deleteCookie(cookie) }
+      for cookie in storage.cookies ?? [] where cookie.name == SessionCookie.name {
+        storage.deleteCookie(cookie)
+      }
     }
     sync.markRestored()
     sync.setSaved(nil)
