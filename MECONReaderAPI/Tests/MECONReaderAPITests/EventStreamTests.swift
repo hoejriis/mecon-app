@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MECONReaderAPI
 
-@Suite struct EventStreamTests {
+@Suite(.timeLimit(.minutes(1))) struct EventStreamTests {
     private func sessionHandler(events: String = "available") -> MockTransport.Handler {
         { _ in jsonResponse(sessionData(events: events)) }
     }
@@ -177,9 +177,9 @@ import Testing
 
     @Test func testSilentStreamIsDeadAfterTheIdleTimeoutAndReconnects() async throws {
         let transport = MockTransport(
-            scripts: [.frames([": heartbeat\n\n"], ends: false), .frames([frame("e1", envelopeJSON("e1"))], ends: false)],
+            scripts: [.frames([], ends: false), .frames([frame("e1", envelopeJSON("e1"))], ends: false)],
             handler: sessionHandler())
-        // Only the 50 s idle watch fires (once, at once); connect timeouts and later idle watches wait.
+        // The first connection sends nothing at all. Only the first 50 s idle watch fires (at once); connect timeouts and later idle watches wait.
         let client = makeClient(transport, sleeper: SelectiveSleeper(instantFor: .seconds(50)))
         let result = await collect(client.events()) { envelopeIDs([$0]) == ["e1"] }
         expectNil(result.error)
@@ -204,7 +204,7 @@ import Testing
         let transport = MockTransport(scripts: [.frames([frame("e1", envelopeJSON("e1"))], ends: false)], handler: sessionHandler())
         let client = makeClient(transport)
         let task = Task { await collect(client.events()) }
-        while transport.requests.count < 2 { await Task.yield() }
+        await waitUntil { transport.requests.count >= 2 }
         task.cancel()
         let result = await task.value
         expectNil(result.error)

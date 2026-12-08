@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MECONReaderAPI
 
-@Suite struct ModelTests {
+@Suite(.timeLimit(.minutes(1))) struct ModelTests {
     private func decode<T: Decodable>(_ type: T.Type, _ object: Any) throws -> T {
         try JSONDecoder().decode(type, from: jsonData(object))
     }

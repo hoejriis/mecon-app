@@ -96,8 +96,8 @@ final class RecordingSleeper: Sleeper, Sendable {
     private let log = Lock<[Duration]>([])
     var durations: [Duration] { log.with { $0 } }
     func sleep(for duration: Duration) async throws {
-        log.with { $0.append(duration) }
         try Task.checkCancellation()
+        log.with { $0.append(duration) }
     }
 }
 
@@ -235,4 +235,13 @@ enum SHA256 {
         }
         return h.map { String(format: "%08x", $0) }.joined()
     }
+}
+
+/// Polls (with real sleeps, never a busy loop) until `condition` holds, or fails after 10 s.
+func waitUntil(_ condition: @Sendable () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
+    for _ in 0..<10_000 {
+        if condition() { return }
+        try? await Task.sleep(for: .milliseconds(1))
+    }
+    failTest("condition not reached within 10 s", sourceLocation: sourceLocation)
 }

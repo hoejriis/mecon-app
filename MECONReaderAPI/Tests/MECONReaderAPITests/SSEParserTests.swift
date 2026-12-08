@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MECONReaderAPI
 
-@Suite struct SSEParserTests {
+@Suite(.timeLimit(.minutes(1))) struct SSEParserTests {
     private func parse(_ text: String) -> [ServerSentEvent] {
         var parser = ServerSentEventParser()
         return parser.feed(Data(text.utf8))

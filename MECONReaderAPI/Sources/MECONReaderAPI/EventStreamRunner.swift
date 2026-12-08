@@ -50,6 +50,8 @@ struct EventStreamRunner: Sendable {
                 yield(.connected(resumedFrom: resumed))
                 await state.beginConnection()
                 if try await consume(response, state: state, yield: yield) { return }  // session_revoked
+                // A cancelled consumer ends the byte stream too; that is not a lost connection.
+                try Task.checkCancellation()
                 reason = .transport("stream ended")
             } catch {
                 let mapped = mapTransportError(error)

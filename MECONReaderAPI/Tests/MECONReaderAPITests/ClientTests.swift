@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MECONReaderAPI
 
-@Suite struct ClientTests {
+@Suite(.timeLimit(.minutes(1))) struct ClientTests {
     /// Routes by path suffix; unmatched paths answer 500.
     private func router(_ routes: [String: @Sendable (HTTPRequest) -> HTTPResponse]) -> MockTransport.Handler {
         { request in
@@ -168,7 +168,7 @@ import Testing
         }
         let client = makeClient(hanging)
         let task = Task { try await client.health() }
-        while !started.with({ $0 }) { await Task.yield() }
+        await waitUntil { started.with { $0 } }
         task.cancel()
         switch await task.result {
         case .failure(let error): expectTrue(error is CancellationError, "\(error)")

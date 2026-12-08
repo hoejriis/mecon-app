@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite struct ContractPinTests {
+@Suite(.timeLimit(.minutes(1))) struct ContractPinTests {
     private func pinText() throws -> String {
         try String(contentsOf: Contract.directory.appendingPathComponent("PIN.md"), encoding: .utf8)
     }
