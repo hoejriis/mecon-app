@@ -1,12 +1,12 @@
 # Development Documentation
 
-This guide provides information for developers who want to contribute to the MeshCore One project.
+This guide provides information for developers who want to contribute to this project. It is inherited from MeshCore One and adjusted where this repository differs: the app identity, bundle identifiers and project names (`MC1`) are still upstream's in the code, so they appear unchanged in commands below.
 
 ## Getting Started
 
 ### Prerequisites
 
-- **Xcode 26.0+** (as specified in `project.yml`)
+- **Xcode 27** (`xcodeVersion` in `project.yml`; CI uses Xcode 27 on GitHub-hosted `xcode-27` runners)
 - **Swift 6.2+**
 - **XcodeGen**: Required for project file generation.
   ```bash
@@ -44,7 +44,7 @@ MeshCore One uses a modular structure with Swift Packages:
 ```bash
 xcodebuild -project MC1.xcodeproj \
   -scheme MC1 \
-  -destination "platform=iOS Simulator,name=iPhone 17e,OS=26.5" \
+  -destination "platform=iOS Simulator,name=iPhone 17e,OS=27.2" \
   build
 ```
 
@@ -81,26 +81,30 @@ MeshCore One emphasizes comprehensive testing at all layers.
 
 ### Running Tests
 
-Prefer the `make` targets: they regenerate the project, pin the correct simulator, and take a per-simulator lock so concurrent sessions serialize instead of hanging.
+Prefer the `make` targets: they regenerate the project, pin the simulator, and take a per-simulator lock so concurrent sessions serialize instead of hanging.
 
 ```bash
-# Full app suite on iOS 26 (StoreKit suites auto-skip here)
+# Package suites on the macOS host
+make test-meshcore
+make test-services
+
+# Full app suite on an iOS 27 simulator (iPhone 17e)
 make test-app
 
-# StoreKit/IAP SKTestSession suites on iOS 18
+# StoreKit/IAP SKTestSession suites on an iOS 18 simulator (iPhone 16e)
 make test-store
 
-# Everything: app suite + StoreKit suites
+# Everything above
 make test
 ```
 
-The app suite runs on `iPhone 17e, OS=26.5`; the StoreKit suites run on `iPhone 16e, OS=18.6` (SKTestSession serves no products under iOS 26.x). To invoke `xcodebuild` directly (for a single suite, bypassing the make lock):
+The `Makefile` defaults are `iPhone 17e, OS=27.2` for the app suite and `iPhone 16e, OS=18.6` for the StoreKit suites; override `SIM` or `STORE_SIM` for simulators you have installed. `scripts/test-app-ci.py`, which CI uses, pins `iPhone 17e, OS=27.0`. The StoreKit suites belong to upstream's in-app purchases, which this project is removing. To invoke `xcodebuild` directly (for a single suite, bypassing the make lock):
 
 ```bash
-# Run the app suite on iOS 26
+# Run the app suite on an iOS 27 simulator
 xcodebuild test -project MC1.xcodeproj \
   -scheme MC1 \
-  -destination "platform=iOS Simulator,name=iPhone 17e,OS=26.5"
+  -destination "platform=iOS Simulator,name=iPhone 17e,OS=27.2"
 
 # With xcsift for concise output
 xcodebuild test 2>&1 | xcsift
@@ -108,6 +112,8 @@ xcodebuild test 2>&1 | xcsift
 # With code coverage
 xcodebuild test -enableCodeCoverage YES 2>&1 | xcsift --coverage
 ```
+
+The full app suite does not yet pass in CI; a baseline is still being recorded. The standalone `MECONReaderAPI` package has its own tests (`swift test --package-path MECONReaderAPI`) and workflow; see its README.
 
 ### Test Infrastructure
 
@@ -277,7 +283,7 @@ Required Info.plist keys:
 
 ### iOS 18+ Features
 
-MeshCore One leverages several modern iOS 18+ APIs and frameworks:
+The inherited MeshCore One code leverages several modern iOS 18+ APIs and frameworks:
 
 **AccessorySetupKit**:
 - Native device discovery and pairing interface
