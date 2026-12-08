@@ -95,12 +95,25 @@ public struct SystemSleeper: Sleeper {
   }
 }
 
+/// Refuses every redirect, so a 3xx reaches the caller as the response (and the client
+/// maps it to `ReaderAPIError.unexpectedStatus`). The Reader API never redirects; following
+/// one could send the session cookie or CSRF token to another host or downgrade to http.
+final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+  ) {
+    completionHandler(nil)
+  }
+}
+
 /// `URLSession` implementation of both transports.
 ///
 /// The session is ephemeral with its own cookie storage, so the session cookie never
 /// enters `HTTPCookieStorage.shared` or any other app-visible jar. With a
 /// `SessionCookieStore` the cookie is restored before the first request and saved when
-/// the Backend sets or clears it. The cookie value is never logged.
+/// the Backend sets or clears it. The cookie value is never logged. Redirects are refused
+/// (see `RedirectRefusal`); on Linux that covers only a session this type builds.
 public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sendable {
   private let session: URLSession
   private let cookieStore: (any SessionCookieStore)?
@@ -111,7 +124,12 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
   ///   - session: replaces the built session (the caller then owns its cookie handling).
   public init(cookieStore: (any SessionCookieStore)? = nil, session: URLSession? = nil) {
     self.cookieStore = cookieStore
-    self.session = session ?? URLSession(configuration: Self.makeConfiguration())
+    #if canImport(FoundationNetworking)
+      // No per-task delegate here: the built session carries the redirect refusal instead.
+      self.session = session ?? URLSession(configuration: Self.makeConfiguration(), delegate: RedirectRefusal(), delegateQueue: nil)
+    #else
+      self.session = session ?? URLSession(configuration: Self.makeConfiguration())
+    #endif
   }
 
   /// An ephemeral configuration with a private cookie storage.
@@ -139,9 +157,10 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
     let response: URLResponse
     #if canImport(FoundationNetworking)
       (data, response) = try await session.data(for: Self.urlRequest(request))
+      // A caller-supplied session is not covered by the redirect refusal on this platform.
       if let cap = request.maxResponseBytes, data.count > cap { throw ReaderAPIError.limitExceeded(.body) }
     #else
-      let (bytes, head) = try await session.bytes(for: Self.urlRequest(request))
+      let (bytes, head) = try await session.bytes(for: Self.urlRequest(request), delegate: RedirectRefusal())
       response = head
       if let cap = request.maxResponseBytes {
         if let length = (head as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Length"),
@@ -167,7 +186,7 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
       throw ReaderAPIError.transport("streaming is not implemented for URLSession on this platform")
     #else
       try restoreCookie(for: request.url)
-      let (bytes, response) = try await session.bytes(for: Self.urlRequest(request))
+      let (bytes, response) = try await session.bytes(for: Self.urlRequest(request), delegate: RedirectRefusal())
       guard let http = response as? HTTPURLResponse else {
         throw ReaderAPIError.transport("response was not HTTP")
       }

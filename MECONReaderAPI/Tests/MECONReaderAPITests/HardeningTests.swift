@@ -281,3 +281,64 @@ final class StubCookieProtocol: URLProtocol, @unchecked Sendable {
     expectNil(configuration.urlCache)
   }
 }
+
+/// Answers the first URL with a redirect to another host and records every URL it is asked to load.
+final class RedirectStubProtocol: URLProtocol, @unchecked Sendable {
+  static let loaded = Lock<[URL]>([])
+  static let target = URL(string: "https://other.example.invalid/api/reader/v1/health")!
+
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+
+  override func startLoading() {
+    let url = request.url!
+    Self.loaded.with { $0.append(url) }
+    if url == Self.target {
+      let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [:])!
+      client?.urlProtocol(self, didReceive: ok, cacheStoragePolicy: .notAllowed)
+      client?.urlProtocol(self, didLoad: Contract.healthBody())
+      client?.urlProtocolDidFinishLoading(self)
+      return
+    }
+    let redirect = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": Self.target.absoluteString])!
+    client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: Self.target), redirectResponse: redirect)
+    // Reached when the session refuses the redirect: the 3xx is then the final response.
+    client?.urlProtocol(self, didReceive: redirect, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}
+
+@Suite(.serialized, .timeLimit(.minutes(1))) struct RedirectRefusalTests {
+  private func transport() -> URLSessionTransport {
+    let configuration = URLSessionTransport.makeConfiguration()
+    configuration.protocolClasses = [RedirectStubProtocol.self]
+    #if canImport(FoundationNetworking)
+      return URLSessionTransport(session: URLSession(configuration: configuration, delegate: RedirectRefusal(), delegateQueue: nil))
+    #else
+      return URLSessionTransport(session: URLSession(configuration: configuration))
+    #endif
+  }
+
+  @Test func `a redirect is not followed and the call fails`() async {
+    RedirectStubProtocol.loaded.with { $0 = [] }
+    do {
+      _ = try await ReaderAPIClient(baseURL: baseURL, transport: transport()).health()
+      failTest("expected an error")
+    } catch let error as ReaderAPIError {
+      guard case .unexpectedStatus(302, _) = error else { return failTest("wrong error \(error)") }
+    } catch { failTest("wrong error \(error)") }
+    let loaded = RedirectStubProtocol.loaded.with { $0 }
+    expectEqual(loaded.count, 1, "only the original request may load")
+    expectFalse(loaded.contains(RedirectStubProtocol.target))
+  }
+
+  #if !canImport(FoundationNetworking)
+    @Test func `a redirect on the stream is not followed either`() async throws {
+      RedirectStubProtocol.loaded.with { $0 = [] }
+      let response = try await transport().openStream(HTTPRequest(method: .get, url: baseURL.appendingPathComponent("events")))
+      expectEqual(response.status, 302)
+      expectFalse(RedirectStubProtocol.loaded.with { $0 }.contains(RedirectStubProtocol.target))
+    }
+  #endif
+}
