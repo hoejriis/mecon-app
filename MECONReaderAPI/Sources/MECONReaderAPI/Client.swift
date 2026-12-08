@@ -173,7 +173,7 @@ public actor ReaderAPIClient {
     AsyncThrowingStream { continuation in
       let task = Task {
         do {
-          if let baseURLError { throw baseURLError }
+          // An insecure base URL fails in `require`, whose session read goes through `exchange`.
           var streamConfiguration = EventStreamConfiguration()
           streamConfiguration.limits = limits
           let effective = configuration ?? streamConfiguration

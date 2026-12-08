@@ -39,6 +39,8 @@ Models decode strictly: a missing required member, a wrong type, a value outside
 
 The transport loads the stored cookie before its first request, saves it when the Backend sets or changes it, and clears the store when the cookie is removed or the Backend answers 401. `clearSession()` signs out on the device. A `SessionCookie` prints as `<redacted>`; the value is never logged or put in an error.
 
+**Redirects.** `URLSessionTransport` refuses every redirect: the 3xx comes back as the response and the client throws `ReaderAPIError.unexpectedStatus`. On Linux this covers only the session the transport builds itself; a session passed in by the caller is not covered there.
+
 **Size caps.** `ResponseLimits` (passed as `limits:` to the client, and in `EventStreamConfiguration.limits` for a custom stream configuration) bounds untrusted input:
 
 | Limit | Default | Applies to |
