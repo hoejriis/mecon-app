@@ -1,0 +1,106 @@
+/*
+  WhatsNew.strings
+  MC1
+
+  Korean (ko) translation of the "What's New" sheet strings.
+  AI-translated - please verify with native speakers.
+*/
+
+/* Title of the What's New sheet shown once after an app update */
+"whatsNew.title" = "새로운 기능";
+
+/* Button to dismiss the What's New sheet */
+"whatsNew.continueButton" = "계속";
+
+/* Link on the What's New sheet to the full GitHub release notes */
+"whatsNew.fullReleaseNotes" = "모든 변경 사항 보기";
+
+/* What's New v1.5 - Path Details feature, title */
+"whatsNew.pathDetails.title" = "경로 세부 정보";
+/* What's New v1.5 - Path Details feature, description */
+"whatsNew.pathDetails.description" = "경로 지도가 경로 세부 정보로 이동했으며, 모든 추가 수신 경로가 표시됩니다. 또한 보낸 메시지의 리피트 세부 정보에는 무선 기기가 수신한 모든 리피트 경로가 표시됩니다.";
+
+/* What's New v1.5 - Tap a reaction to see who added it, title */
+"whatsNew.whoReacted.title" = "반응한 사람";
+/* What's New v1.5 - Tap a reaction to see who added it, description */
+"whatsNew.whoReacted.description" = "메시지의 반응을 탭하면 반응을 보내는 대신 누가 반응했는지 볼 수 있습니다.";
+
+/* What's New v1.5 - Faster chat loading, title */
+"whatsNew.fasterChatLoading.title" = "더 빨라진 채팅 불러오기";
+/* What's New v1.5 - Faster chat loading, description */
+"whatsNew.fasterChatLoading.description" = "채팅을 여는 속도가 최대 90%% 빨라졌습니다.";
+
+/* What's New v1.6 - Pinned chats, title */
+"whatsNew.pinnedChats.title" = "고정된 채팅";
+/* What's New v1.6 - Pinned chats, description */
+"whatsNew.pinnedChats.description" = "고정된 채팅은 이제 즐겨찾기와 구분됩니다. 고정된 채팅은 고정됨 섹션에 표시되며, 이미 즐겨찾기로 표시한 연락처는 앱을 처음 열 때 고정됩니다.";
+
+/* What's New v1.6 - Read and unread, title */
+"whatsNew.readAndUnread.title" = "읽음과 읽지 않음";
+/* What's New v1.6 - Read and unread, description */
+"whatsNew.readAndUnread.description" = "채팅을 길게 터치하면 대화를 읽음으로 표시하거나 읽지 않음으로 표시할 수 있습니다.";
+
+/* What's New v1.6 - iPhone Duo, title */
+"whatsNew.iPhoneDuo.title" = "iPhone Duo";
+/* What's New v1.6 - iPhone Duo, description */
+"whatsNew.iPhoneDuo.description" = "MC1은 크기를 조절할 수 있는 레이아웃으로 iPhone Duo를 지원합니다.";
+
+/* What's New v1.6 - iPad tab bar, title */
+"whatsNew.iPadTabBar.title" = "iPad 탭 막대";
+/* What's New v1.6 - iPad tab bar, description */
+"whatsNew.iPadTabBar.description" = "iPad에서는 탭 아이콘이 왼쪽에서 상단으로 이동합니다. 이를 통해 iPhone Duo를 포함한 모든 기기를 더 잘 지원할 수 있습니다.";
+
+/* What's New v1.6 - Advanced map filters, title */
+"whatsNew.advancedMapFilters.title" = "고급 지도 필터";
+/* What's New v1.6 - Advanced map filters, description */
+"whatsNew.advancedMapFilters.description" = "마지막 수신과 홉 수로 지도를 필터링할 수 있습니다. 프리셋을 선택하거나 최소와 최대로 범위를 설정할 수 있으며, 표시된 필터를 제거할 수 있습니다.";
+
+/* What's New v1.6 - Bluetooth and Wi-Fi, title */
+"whatsNew.bluetoothAndWiFi.title" = "Bluetooth와 Wi-Fi";
+/* What's New v1.6 - Bluetooth and Wi-Fi, description */
+"whatsNew.bluetoothAndWiFi.description" = "무선 기기가 펌웨어 1.18 이상을 실행하고 Bluetooth와 Wi-Fi 모두로 페어링되어 있으면, 기기 연결과 설정 > 연결에서 둘 사이를 전환할 수 있습니다.";
+
+/* What's New v1.6 - More changes, title */
+"whatsNew.moreChanges.title" = "기타 변경 사항";
+/* What's New v1.6 - More changes, description */
+"whatsNew.moreChanges.description" = "아래의 \"모든 변경 사항 보기\"를 탭하면 버그 수정과 기타 기능의 전체 목록을 볼 수 있습니다.";
+
+/* What's New v1.7 - Direct messages, title */
+"whatsNew.directMessages.title" = "다이렉트 메시지";
+/* What's New v1.7 - Direct messages, description */
+"whatsNew.directMessages.description" = "다이렉트 메시지는 이제 경로를 4번 시도한 다음 플러드 라우팅을 4번 시도합니다. 고급 설정에서 경로 시도, 플러드 라우팅 시도 및 플러드 라우팅으로 대체를 변경할 수 있습니다.";
+
+/* What's New v1.7 - Blocks and filters, title */
+"whatsNew.blocksAndFilters.title" = "차단 및 필터";
+/* What's New v1.7 - Blocks and filters, description */
+"whatsNew.blocksAndFilters.description" = "단어 또는 문구와 일치하는 메시지는 숨겨집니다. 규칙은 메시지, 발신자 이름 또는 둘 다를 볼 수 있으며, 적용할 채팅을 선택할 수 있습니다. 숨겨진 메시지는 설정 > 차단 및 필터의 최근 차단에서 볼 수 있습니다.";
+
+/* What's New v1.7 - Node telemetry, title */
+"whatsNew.nodeTelemetry.title" = "노드 텔레메트리";
+/* What's New v1.7 - Node telemetry, description */
+"whatsNew.nodeTelemetry.description" = "연결된 노드의 텔레메트리가 설정 > 기기 정보에 표시됩니다.";
+
+/* What's New v1.7 - Live Activity, title */
+"whatsNew.liveActivity.title" = "실시간 현황";
+/* What's New v1.7 - Live Activity, description */
+"whatsNew.liveActivity.description" = "읽지 않은 메시지가 더 눈에 띄며, 분당 패킷 수가 더 이해하기 쉽습니다.";
+
+/* What's New v1.8 - Watchlist, title */
+"whatsNew.watchlist.title" = "워치리스트";
+/* What's New v1.8 - Watchlist, description */
+"whatsNew.watchlist.description" = "노드 탭 상단의 새 워치리스트에 노드를 추가해 배터리와 펌웨어 버전을 한눈에 확인하세요.";
+
+/* What's New v1.8 - Live Map, title */
+"whatsNew.liveMap.title" = "실시간 지도";
+/* What's New v1.8 - Live Map, description */
+"whatsNew.liveMap.description" = "도구 탭의 새 실시간 지도에서 실시간 메시 활동을 확인할 수 있습니다. CoreScope 같은 패킷 분석기에서 영감을 받았습니다.";
+
+/* What's New v1.8 - Pixel Paint, title */
+"whatsNew.pixelPaint.title" = "픽셀 그리기";
+/* What's New v1.8 - Pixel Paint, description */
+"whatsNew.pixelPaint.description" = "패킷 1개만 사용하는 픽셀 이미지를 보내고 받을 수 있습니다. MCOimg를 지원하는 다른 클라이언트에서만 볼 수 있습니다. 채널에서는 픽셀 그림이 데이터그램으로 전송되어 MCOimg를 지원하지 않는 클라이언트에 해독할 수 없는 텍스트가 표시되지 않습니다. 다이렉트 메시지에서는 픽셀 그림이 일반 텍스트 메시지로 전송됩니다.";
+
+/* What's New v1.8 - Revamped RX Log, title */
+"whatsNew.rxLog.title" = "새로워진 수신 로그";
+/* What's New v1.8 - Revamped RX Log, description */
+"whatsNew.rxLog.description" = "패킷을 검색하고 패킷 유형별로 필터링할 수 있으며, 맨 위에 있을 때가 아니면 로그가 더 이상 움직이지 않습니다.";

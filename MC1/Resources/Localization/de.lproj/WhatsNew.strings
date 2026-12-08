@@ -1,0 +1,107 @@
+/*
+  WhatsNew.strings
+  MC1
+
+  Strings for the "What's New" sheet shown once after a major update.
+  Update these every major release: edit the per-feature title/description
+  pairs (add or remove a block) and keep WhatsNewCatalog.swift in sync.
+*/
+
+/* Title of the What's New sheet shown once after an app update */
+"whatsNew.title" = "Neuigkeiten";
+
+/* Button to dismiss the What's New sheet */
+"whatsNew.continueButton" = "Weiter";
+
+/* Link on the What's New sheet to the full GitHub release notes */
+"whatsNew.fullReleaseNotes" = "Alle neuen Änderungen anzeigen";
+
+/* What's New v1.5 - Path Details feature, title */
+"whatsNew.pathDetails.title" = "Pfaddetails";
+/* What's New v1.5 - Path Details feature, description */
+"whatsNew.pathDetails.description" = "Die Pfadkarte ist jetzt Teil von Pfaddetails, wo jeder zusätzliche eingehende Pfad aufgelistet wird. Bei gesendeten Nachrichten wird in Wiederholungsdetails jeder Wiederholungspfad aufgelistet, den dein Funkgerät gehört hat.";
+
+/* What's New v1.5 - Tap a reaction to see who added it, title */
+"whatsNew.whoReacted.title" = "Wer reagiert hat";
+/* What's New v1.5 - Tap a reaction to see who added it, description */
+"whatsNew.whoReacted.description" = "Tippe auf eine Reaktion an einer Nachricht, um zu sehen, wer sie hinzugefügt hat, statt die Reaktion zu senden.";
+
+/* What's New v1.5 - Faster chat loading, title */
+"whatsNew.fasterChatLoading.title" = "Schnelleres Laden von Chats";
+/* What's New v1.5 - Faster chat loading, description */
+"whatsNew.fasterChatLoading.description" = "Das Öffnen eines Chats ist bis zu 90%% schneller.";
+
+/* What's New v1.6 - Pinned chats, title */
+"whatsNew.pinnedChats.title" = "Angeheftete Chats";
+/* What's New v1.6 - Pinned chats, description */
+"whatsNew.pinnedChats.description" = "Angeheftete Chats sind jetzt von Favoriten getrennt. Angeheftete Chats erscheinen im Bereich „Angeheftet“, und Kontakte, die du bereits als Favoriten markiert hattest, werden angeheftet, wenn du die App zum ersten Mal öffnest.";
+
+/* What's New v1.6 - Read and unread, title */
+"whatsNew.readAndUnread.title" = "Gelesen und ungelesen";
+/* What's New v1.6 - Read and unread, description */
+"whatsNew.readAndUnread.description" = "Halte einen Chat gedrückt, um ihn als gelesen oder ungelesen zu markieren.";
+
+/* What's New v1.6 - iPhone Duo, title */
+"whatsNew.iPhoneDuo.title" = "iPhone Duo";
+/* What's New v1.6 - iPhone Duo, description */
+"whatsNew.iPhoneDuo.description" = "MC1 ist für iPhone Duo mit Layouts bereit, deren Größe sich ändern lässt.";
+
+/* What's New v1.6 - iPad tab bar, title */
+"whatsNew.iPadTabBar.title" = "iPad-Tab-Leiste";
+/* What's New v1.6 - iPad tab bar, description */
+"whatsNew.iPadTabBar.description" = "iPad verschiebt die Tab-Symbole von links nach oben. Das hilft uns, alle Geräte einschließlich des iPhone Duo besser zu unterstützen.";
+
+/* What's New v1.6 - Advanced map filters, title */
+"whatsNew.advancedMapFilters.title" = "Erweiterte Kartenfilter";
+/* What's New v1.6 - Advanced map filters, description */
+"whatsNew.advancedMapFilters.description" = "Filtere die Karte nach „Zuletzt gehört“ und „Hops“. Du kannst eine Voreinstellung wählen oder einen eigenen Bereich mit Minimum und Maximum festlegen. Einen Filter entfernst du dort, wo er angezeigt wird.";
+
+/* What's New v1.6 - Bluetooth and Wi-Fi, title */
+"whatsNew.bluetoothAndWiFi.title" = "Bluetooth und WLAN";
+/* What's New v1.6 - Bluetooth and Wi-Fi, description */
+"whatsNew.bluetoothAndWiFi.description" = "Wenn ein Funkgerät mit Firmware 1.18 oder neuer sowohl über Bluetooth als auch über WLAN gekoppelt ist, kannst du in „Gerät verbinden“ und in Einstellungen > Verbindung zwischen beiden wechseln.";
+
+/* What's New v1.6 - More changes, title */
+"whatsNew.moreChanges.title" = "Weitere Änderungen";
+/* What's New v1.6 - More changes, description */
+"whatsNew.moreChanges.description" = "Tippe unten auf \"Alle neuen Änderungen anzeigen\", um die vollständige Liste der behobenen Fehler und der anderen Funktionen zu sehen.";
+
+/* What's New v1.7 - Direct messages, title */
+"whatsNew.directMessages.title" = "Direktnachrichten";
+/* What's New v1.7 - Direct messages, description */
+"whatsNew.directMessages.description" = "Direktnachrichten versuchen jetzt 4-mal die Route, danach 4-mal mit Flood. Ändere „Versuche auf der Route“, „Flood-Versuche“ und „Auf Flood zurückfallen“ in den Erweiterten Einstellungen.";
+
+/* What's New v1.7 - Blocks and filters, title */
+"whatsNew.blocksAndFilters.title" = "Blockierung & Filter";
+/* What's New v1.7 - Blocks and filters, description */
+"whatsNew.blocksAndFilters.description" = "Blende Nachrichten aus, die einem Wort oder Text entsprechen. Eine Regel kann in der Nachricht, im Namen des Absenders oder in beiden suchen, und du wählst, für welche Chats sie gilt. Ausgeblendete Nachrichten kannst du in „Zuletzt ausgeblendet“ unter Einstellungen > Blockierung & Filter sehen.";
+
+/* What's New v1.7 - Node telemetry, title */
+"whatsNew.nodeTelemetry.title" = "Knoten-Telemetrie";
+/* What's New v1.7 - Node telemetry, description */
+"whatsNew.nodeTelemetry.description" = "Einstellungen > Geräteinfo zeigt die Telemetrie des Knotens, mit dem du verbunden bist.";
+
+/* What's New v1.7 - Live Activity, title */
+"whatsNew.liveActivity.title" = "Live-Aktivität";
+/* What's New v1.7 - Live Activity, description */
+"whatsNew.liveActivity.description" = "Ungelesene Nachrichten sind auffälliger, und die Rate in Paketen pro Minute ist leichter zu verstehen.";
+
+/* What's New v1.8 - Watchlist, title */
+"whatsNew.watchlist.title" = "Watchlist";
+/* What's New v1.8 - Watchlist, description */
+"whatsNew.watchlist.description" = "Füge Knoten hinzu, um ihren Akku und ihre Firmware-Version auf einen Blick in der neuen Watchlist oben im Tab „Knoten“ zu sehen.";
+
+/* What's New v1.8 - Live Map, title */
+"whatsNew.liveMap.title" = "Live-Karte";
+/* What's New v1.8 - Live Map, description */
+"whatsNew.liveMap.description" = "Verfolge Live-Mesh-Aktivität auf der neuen Live-Karte im Tab „Werkzeuge“. Inspiriert von Paketanalysatoren wie CoreScope.";
+
+/* What's New v1.8 - Pixel Paint, title */
+"whatsNew.pixelPaint.title" = "Pixel malen";
+/* What's New v1.8 - Pixel Paint, description */
+"whatsNew.pixelPaint.description" = "Sende und empfange Pixelbilder, die nur 1 Paket benötigen. Sie sind nur für andere Clients sichtbar, die MCOimg unterstützen. Pixelzeichnungen in Kanälen werden als Datagramme gesendet, sodass Clients ohne MCOimg-Unterstützung keinen unlesbaren Text sehen. Direktnachrichten senden Pixelzeichnungen als normale Textnachrichten.";
+
+/* What's New v1.8 - Revamped RX Log, title */
+"whatsNew.rxLog.title" = "Überarbeitetes RX-Protokoll";
+/* What's New v1.8 - Revamped RX Log, description */
+"whatsNew.rxLog.description" = "Durchsuche Pakete, filtere nach Pakettyp, und das Protokoll bewegt sich nicht mehr, außer du bist ganz oben.";

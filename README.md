@@ -16,15 +16,16 @@ Standalone MeshCore operation does not require a MECON account or Backend. Fleet
 
 ## Status
 
-Planning and initial development. The upstream application baseline, native integration, hardware interoperability and distribution have not yet been verified in this repository. No supported build or release is announced.
+Initial development. The MeshCore One baseline is imported; its build and tests run in CI on GitHub-hosted macOS runners. Native integration, hardware interoperability and distribution have not yet been verified in this repository. No supported build or release is announced.
 
 ## Documentation
 
 - [Architecture and integration boundaries](docs/ARCHITECTURE.md)
 - [Development roadmap and acceptance](docs/ROADMAP.md)
+- [Upstream baseline, merge procedure and license inventory](docs/UPSTREAM.md)
 - [Public Backend contracts](https://github.com/hoejriis/mecon-backend/tree/main/contracts)
 - [Public firmware and device contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract)
 
 ## Licensing
 
-The intended application base is MeshCore One (GPLv3), with its Swift MeshCore library under MIT. Preserve upstream copyright and license notices and review dependencies and assets before distribution. The separate MECON Backend and web Reader retain their own licenses. No upstream application source has been imported at this initial documentation stage.
+This repository contains MeshCore One v1.8.0, imported with its full history, and is licensed under the GNU General Public License v3 (`LICENSE`). Its Swift MeshCore library is under MIT. [docs/UPSTREAM.md](docs/UPSTREAM.md) records the pinned upstream revision, how upstream releases are merged, local changes, and the license inventory, including the assets still to be reviewed before any distribution. The separate MECON Backend and web Reader retain their own licenses.
