@@ -10,6 +10,11 @@ name: App Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Space-separated test identifiers to run alone (e.g. MC1Tests/GlassFilterBarTests); empty runs the full suite"
+        required: false
+        default: ""
   schedule:
     - cron: "17 3 * * 1"
 
@@ -50,8 +55,39 @@ jobs:
             exit 1
           fi
 
+      # Several suites walk SwiftUI's accessibility tree in-process. SwiftUI builds
+      # that tree only while accessibility is active, which a developer's simulator
+      # usually has (Xcode, Accessibility Inspector) and a fresh CI simulator lacks.
+      - name: Boot the simulator with accessibility active
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime, entries in devices.items():
+              if runtime.endswith("iOS-27-0"):
+                  for entry in entries:
+                      if entry["name"] == "iPhone 17e":
+                          print(entry["udid"]); sys.exit(0)
+          sys.exit("no iPhone 17e on iOS 27.0")')
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          for key in ApplicationAccessibilityEnabled AccessibilityEnabled; do
+            xcrun simctl spawn "$udid" defaults write com.apple.Accessibility "$key" -bool true
+          done
+
       - name: Run the app suite
-        run: python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 8400
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -f
+          args=()
+          for id in $ONLY; do
+            case "$id" in
+              *[!A-Za-z0-9_/.-]*) echo "::error::invalid test identifier: $id"; exit 1 ;;
+            esac
+            args+=("-only-testing:$id")
+          done
+          python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 8400 -- "${args[@]}"
 
       - name: Upload logs and result bundle
         if: always()
