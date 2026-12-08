@@ -1,0 +1,53 @@
+# MECONReaderAPI
+
+A standalone Swift package: the transport and service boundary for the MECON Reader API v1, independent of any UI and of the native radio stack. It has no third-party dependencies (Foundation only) and builds on iOS 18, macOS 15 and Linux.
+
+Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. No test touches a network, a real Backend, a token or a real account.
+
+## Pinned contract
+
+The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document and its synthetic fixtures) and pinned to a mecon-backend commit in `Contract/PIN.md`, together with sha256 checksums. A test fails when a vendored file no longer matches its checksum, so an accidental edit is caught. To move the pin run `scripts/sync-contract.sh <commit>`.
+
+## What is implemented
+
+| Area | Operations |
+| --- | --- |
+| Session | `getHealth`, `getSession`, `logout` |
+| Read surface | `listDevices`, `listIdentities`, `listConversations`, `getConversation`, `listMessages` |
+| One write (CSRF demonstration) | `markConversationRead`: sends `X-CSRF-Token` and `Origin`; on 403 `csrf_failed` it re-reads the session once and retries, as the contract says |
+| Events | `streamEvents`: SSE parser, frame decoding, resume with `Last-Event-ID`, bounded backoff, idle-stream detection (50 s without bytes), stop on 401 / 410 / `session_revoked` |
+
+Also: typed `ReaderAPIError` for every status the contract declares, bounded per-request timeouts, cooperative cancellation, an injectable `Sleeper` for timeouts and backoff, and `ReaderCapabilities` taken from the session. An operation whose capability the Backend reports as `unavailable` or `forbidden` throws `.unsupportedOperation` without a request.
+
+Models decode strictly: a missing required member, a wrong type, a value outside a closed enum or outside a stated pattern or bound fails with `.decoding`. Unknown extra members are ignored, and an unknown event `kind` becomes `.unknown(type:)`.
+
+## Not implemented
+
+`startLogin` and `pollLogin` (see finding 3), contacts and channels (M5), Web Push (M6), assignment offers (M8), `createSendAttempt`, `getSendAttempt`, `getSendOptions`, `reportLocalSend`, leases (`createLease`, `listLeaseKeys`) and the write operations other than those above. Their fixtures are listed as not modelled in the tests; a test fails if a new fixture is neither modelled nor listed.
+
+`URLSessionTransport` streams with `URLSession.bytes(for:)`, which Apple platforms provide; on Linux its `openStream` throws a transport error. The stream logic itself is tested through the protocol on every platform.
+
+## Running the tests
+
+```
+swift test --package-path MECONReaderAPI
+```
+
+The tests use Swift Testing, shipped with the Swift 6 toolchains. On a machine with only the Command Line Tools (no Xcode) use `scripts/swift-test-local.sh`, which adds the framework search paths. CI runs both on Linux (`swift:6.2-noble`) and macOS: `.github/workflows/reader-api-adapter.yml`.
+
+## Compatibility findings
+
+Places where the contract (pinned version `1.0.0-draft.16`) is awkward or insufficient for a native, non-browser client.
+
+1. **Browser cookie session.** Authentication is the host-only `__Host-mecon_session` cookie (`securitySchemes.sessionCookie`); "no bearer tokens, no CORS". A native client has to keep a cookie jar, so credential storage, background use and app extensions all depend on `HTTPCookieStorage` rather than an explicit token the app could keep in the Keychain and scope. There is no operation to renew or exchange a session: `Session.expires_at` ends it.
+2. **CSRF and Origin built for browsers.** Every write needs `X-CSRF-Token` (from `GET /session`) and an `Origin` the Backend allowlists (`parameters.Csrf`; the cases' "same / foreign / absent" origin). A native client sends no `Origin` of its own, so it must claim the web Reader's origin, which makes it indistinguishable from the web Reader and ties it to that deployment's allowlist. This package takes the origin as configuration.
+3. **Out-of-band magic-link login.** `POST /login` mails a link; opening it approves the request in whichever browser opens it, and the session cookie is delivered only on the single `approved` response to `GET /login/{request_id}`, once. For a native app this means polling with no deep-link or app-attestation path, a session lost for good if that one response is lost in transit (later polls read `delivered`), and the cookie arriving through `Set-Cookie` that the transport must capture. The conformance cases use a "sign-in by the implementation's own means" action, so the real login flow has no replayable case.
+4. **No capability discovery before sign-in.** `GET /health` returns only `status` and `commit`. `contract_version` and the capability states exist only in `GET /session`, which needs a session, so a client cannot check compatibility with a Backend before the user signs in. The document has no operation list, and capabilities are per feature group (`messaging`, `send_extensions`, `contact_channel_writes`, `web_push`, ...), not per operation. An absent member means `unavailable`, and a capability-gated operation on a Backend without it answers 404, which is indistinguishable from a missing resource.
+5. **Closed enums versus additive minors.** `contract_version` minors are additive, yet `CapabilityState`, `Device.role`, `Device.reachability`, `Message.source_path`, `Identity.send_authorization` and `Health.status` are closed enums with no stated rule for an unknown value. Only `EventEnvelope.kind` has a stated tolerance (a client "may refetch ... when it meets an unknown id"). This package fails closed on the enums and tolerates unknown event kinds; the contract should say what a client does.
+6. **SSE id versus `event_id`.** `GET /events` resumes with `Last-Event-ID`, but the document does not say that a frame's SSE `id:` field equals `EventEnvelope.event_id`, nor what the SSE `event:` field carries. This package resumes from the `id:` value and falls back to `event_id` when a frame has no `id:`.
+7. **No way to join a snapshot to the stream.** List responses carry `as_of` and `next_cursor`, but nothing links a snapshot to an events cursor, and `/events` without a cursor says nothing about replay. A client that loads snapshots and then opens the stream can miss changes in between, or receive changes already in the snapshot.
+8. **Event retention is unspecified and short-lived connections are the norm.** An expired cursor is 410 `cursor_expired` ("according to server policy"), with no minimum retention stated. An iOS app cannot hold a stream in the background, so it will resume after long gaps and hit 410 often; the contract gives no cheaper catch-up than reloading every snapshot. The 50 s dead-stream rule (`GET /events`) is stated, but mobile networks change under a stream and no `retry:` value is promised.
+9. **Events carry no content.** `EventEnvelope` holds only a kind and a `resource_id`, so each event costs a follow-up read. For background delivery the contract offers only Web Push (`PushSubscriptionCreate` takes a browser endpoint and RFC 8291 keys); there is no APNs or device-token registration for a native app.
+10. **API root is not discoverable.** `servers` is the relative `/api/reader/v1`, "same origin as the Reader". A native client needs the user to supply an absolute URL, and there is no well-known document to find the API root, the Reader origin or the allowlisted origin from a Backend address.
+11. **Open error codes.** `Error.code` is a free string with examples only; behaviour keys on codes (`csrf_failed` retries once, `origin_rejected` does not, `cursor_expired`, `throttled`). A closed, documented list per status would let a client branch safely. `Retry-After` is declared as an integer; the HTTP-date form is not covered, and this package reads only the integer.
+12. **Fixture and case gaps.** There is no fixture for `Identity` (the tests build synthetic ones), none for `Session` with the optional capability members, and the only event fixture is a bare envelope, not a wire transcript of an SSE stream with heartbeats, `id:` fields and CRLF. The cases' stream replay "stops once caught up", and "an open stream receiving `session_revoked`" is listed as not covered, so reconnect and revocation on a live stream have no contract-level case.
