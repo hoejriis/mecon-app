@@ -34,7 +34,7 @@ Initial integration uses a user-configured trusted HTTPS endpoint and published 
 
 **Planned, not built.** The native app will sign in to the Backend the same way the web Reader does, with a browser-model session. Push notifications to the app will carry minimal content, a conversation reference and an unread count; the app reads the message from the Backend after the notification arrives. Neither is implemented, and the pinned Reader API contract does not yet define native push registration.
 
-Multi-endpoint Multi-endpoint operation follows the signed catalogue and preference local trusted endpoint, Cloud peer, then Local via Proxy. Use one endpoint per command, preserve attempt identity and reconcile rather than retransmit. Native credential storage and offline leases require native-specific conformance; do not bypass account revocation or assume browser implementations transfer directly.
+Multi-endpoint operation follows the signed catalogue and preference local trusted endpoint, Cloud peer, then Local via Proxy. Use one endpoint per command, preserve attempt identity and reconcile rather than retransmit. Native credential storage and offline leases require native-specific conformance; do not bypass account revocation or assume browser implementations transfer directly.
 
 ## Mobile observation
 
