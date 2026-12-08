@@ -1,0 +1,3180 @@
+openapi: 3.1.0
+info:
+  title: MECON Reader API
+  version: 1.0.0-draft.16
+  summary: Interface between the MECON Reader and an authorized MECON Backend.
+  description: |
+    Machine-readable form of docs/READER_API_CONTRACT.md. Target specification,
+    not a claim that any Backend serves it today.
+
+    * **M1** (session) operations are frozen for the first restricted deployment:
+      login, login poll, session, logout, health, devices (may be empty).
+    * **M2** (messaging) operations are drafts and may change by pull request
+      until the Backend implements them.
+    * **M3** (offline lease) operations are drafts and additive: `POST /leases`
+      and `GET /leases/keys`. They change no M1 or M2 schema. See the
+      "Offline lease" section of docs/READER_API_CONTRACT.md.
+    * **M4** (chat send extensions) are drafts and additive: `GET /send-options`
+      and `POST /local-send-reports`, optional members of `Identity`,
+      `SendRequest` and `SendAttempt`, the 422 refusals `over_budget` and
+      `scope_not_available`, `capabilities.send_extensions`, and the relay
+      path (`paths.relay` of `GET /send-options`, `relay_origin` on an attempt
+      and on a message). A client that
+      knows none of it keeps working; a client uses none of it unless the
+      session advertises it. See the "Chat send extensions" section of
+      docs/READER_API_CONTRACT.md.
+    * **M5** (contact and channel writes) are drafts and additive: `POST
+      /contacts`, `PATCH` and `DELETE /contacts/{contact_id}`, `GET
+      /channel-catalogue`, `POST /channels`, `DELETE /channels/{channel_id}`,
+      `POST /channels/{channel_id}/invites`, `GET /device-writes/{write_id}`,
+      optional members of `Contact` and `Channel`, and
+      `capabilities.contact_channel_writes`. A client that knows none of it
+      keeps working; a client uses none of it unless the session advertises
+      it. See the "Contact and channel writes" section of
+      docs/READER_API_CONTRACT.md.
+    * **M6** (Web Push) is a draft and additive: `GET /push/key`, `GET` and
+      `POST /push/subscriptions`, `DELETE /push/subscriptions/{subscription_id}`,
+      `POST /push/subscriptions/{subscription_id}/test`, `GET` and `PATCH
+      /push/preferences`, the `PushPayload` schema and
+      `capabilities.web_push`. A client that knows none of it keeps working;
+      a client uses none of it unless the session advertises it. See the
+      "Web Push" section of docs/READER_API_CONTRACT.md.
+    * **M7** (session roles) is a draft and additive: the optional members
+      `capabilities.fleet` and `capabilities.admin` of `Session`. They say
+      whether to show the Fleet workspace and the administration sections, and
+      grant nothing: every operation stays authorized on the server, and a
+      refusal wins over a capability read earlier. A client that knows neither
+      keeps working, and a Backend that sends neither has no Fleet and no
+      administration sections. See the "Session roles" section of
+      docs/READER_API_CONTRACT.md.
+    * **M8** (device assignment offers) is a draft and additive: `GET
+      /assignment-offers`, `POST /assignment-offers/{offer_id}/accept` and
+      `POST /assignment-offers/{offer_id}/decline`, the `AssignmentOffer`
+      schema and `capabilities.assignment_offers`. A client that knows none
+      of it keeps working; a client uses none of it unless the session
+      advertises it. See the "Device assignment offers" section of
+      docs/READER_API_CONTRACT.md.
+
+    The Reader is served at the same origin as this API (the API is reached
+    through the Reader host's reverse proxy). The Backend authenticates with a
+    host-only, `Secure`, `HttpOnly` session cookie named `__Host-mecon_session`.
+    No bearer tokens, no CORS. State-changing requests carry `X-CSRF-Token`
+    (from `GET /session`) and an `Origin` header the Backend allowlists.
+
+    **When the session cannot be resolved.** Every operation that takes the
+    session cookie first establishes who the session belongs to. A Backend
+    that cannot establish it (whatever answers "who is this session" is
+    unreachable, times out or answers nonsense) answers **503 `unavailable`**
+    with `retryable: true` and leaves the cookie alone. It never answers 401
+    for that: 401 means the Backend established that there is no valid
+    session, and the Reader signs out on it. The Reader retries a 503 and
+    keeps the user signed in. Every operation that resolves a session
+    declares this 503.
+
+    A Backend may refuse a request on what it can judge without the session
+    (Origin, request shape) before resolving the session; the cases pin no
+    order between CSRF and session resolution.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: /api/reader/v1
+    description: Same origin as the Reader
+security:
+  - sessionCookie: []
+tags:
+  - name: session
+    description: M1. Login, session, logout and health.
+  - name: devices
+    description: M1 (may be empty). Assigned Companions.
+  - name: messaging
+    description: M2 draft. Identities, conversations, contacts, channels, sends.
+  - name: events
+    description: M2 draft. Server-sent events.
+  - name: leases
+    description: M3 draft. Backend-signed offline lease and its verification keys.
+  - name: writes
+    description: M5 draft. Contact and channel writes, and the device writes they start.
+  - name: push
+    description: M6 draft. Web Push subscriptions, preferences and what a push carries.
+  - name: offers
+    description: M8 draft. Device assignment offers made to the caller, and their accept and decline.
+
+paths:
+  /health:
+    get:
+      tags: [session]
+      operationId: getHealth
+      summary: Public liveness and deployed commit
+      security: []
+      responses:
+        '200':
+          description: Backend is up
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              examples:
+                ok: { externalValue: fixtures/health.json }
+
+  /login:
+    post:
+      tags: [session]
+      operationId: startLogin
+      summary: Request a magic-link login for an existing account
+      description: |
+        Sends a one-time link to the address if, and only if, it belongs to an
+        existing account. The response is identical either way (no account
+        oracle). Opening the link approves the request; it does **not** sign in
+        the browser that opened it. The Reader that asked polls
+        `GET /login/{request_id}` and receives the session cookie on the
+        winning poll. Pre-session, so no CSRF token: protected by the Origin
+        allowlist and per-source rate limits. Over a limit the answer is the
+        same 202 and no mail is sent: throttling is never visible to the
+        caller, so it cannot reveal which addresses have accounts.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '202':
+          description: Accepted (sent or silently not sent)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginStarted' }
+              examples:
+                started: { externalValue: fixtures/login-started.json }
+        '403':
+          description: Origin not on the allowlist (code `origin_rejected`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /login/{request_id}:
+    get:
+      tags: [session]
+      operationId: pollLogin
+      summary: Poll a pending login request
+      description: |
+        `approved` is returned exactly once, with `Set-Cookie` for the session;
+        later polls return `delivered`. Over the per-source limit the response
+        reads `pending` (no oracle). An unknown but well-formed `request_id` reads
+        `pending` until the request lifetime would have ended, then `expired`,
+        so a decoy poll cannot reveal that no mail was sent. Malformed or old
+        ids, and expired requests, read `expired` at once.
+      security: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      responses:
+        '200':
+          description: Current state of the login request
+          headers:
+            Set-Cookie:
+              description: Present only on the single `approved` response.
+              schema: { type: string }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginState' }
+              examples:
+                pending: { externalValue: fixtures/login-pending.json }
+                approved: { externalValue: fixtures/login-approved.json }
+                delivered: { externalValue: fixtures/login-delivered.json }
+                expired: { externalValue: fixtures/login-expired.json }
+
+  /session:
+    get:
+      tags: [session]
+      operationId: getSession
+      summary: Current user, capabilities, contract version and CSRF token
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+              examples:
+                deviceUser: { externalValue: fixtures/session-device-user.json }
+                noDevices: { externalValue: fixtures/session-no-devices.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /logout:
+    post:
+      tags: [session]
+      operationId: logout
+      summary: Revoke the current session server-side
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      description: |
+        On 503, or no answer at all, the Reader signs out locally and retries
+        the server-side logout later; until then it does not use the session.
+        It keeps the user signed in only on 403 (`csrf_failed` after one token
+        refetch and retry, or `origin_rejected`).
+      responses:
+        '204':
+          description: Session revoked; cookie cleared
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Companions assigned to the caller
+      description: In M1 a Backend may return an empty list and set `capabilities.devices` to `unavailable`.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Assigned devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceList' }
+              examples:
+                empty: { externalValue: fixtures/devices-empty.json }
+                one: { externalValue: fixtures/devices-one.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /identities:
+    get:
+      tags: [messaging]
+      operationId: listIdentities
+      summary: (M2 draft) Messaging identities the caller may use
+      description: |
+        Not paged: the whole list is returned with `next_cursor: null`.
+      responses:
+        '200':
+          description: Authorized identities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdentityList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /conversations:
+    get:
+      tags: [messaging]
+      operationId: listConversations
+      summary: (M2 draft) Authorized conversation summaries
+      description: |
+        Cursors on this endpoint are stable history cursors and never expire;
+        there is no 410 here. A merged enrolled pair is one conversation (see
+        `Conversation`).
+
+        Chat extensions. Conversations are listed most recently active first.
+        A Backend may fold the direct messages of all of a user's identities
+        with one contact into one conversation, or keep one conversation per
+        identity and contact; either way every direct message carries its own
+        `identity_id`, and a send lands in exactly one conversation. A folded
+        conversation's own `identity_id` is the user's primary identity when it
+        is one of the folded identities, otherwise the one of them the Backend
+        created first. It changes only when the primary identity or the set of
+        folded identities changes, never with a message, and the conversation
+        keeps its `id` when it does.
+        A Backend may limit how many list reads (this one and
+        `listMessages`) one session has in flight: past its limit it answers
+        429 `throttled` with `Retry-After` at once. That is never a verdict on
+        the data; a client keeps what it shows and reads again after the
+        wait.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Conversation summaries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationList' }
+              examples:
+                mergedPair: { externalValue: fixtures/conversations-merged-pair.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /conversations/{conversation_id}:
+    get:
+      tags: [messaging]
+      operationId: getConversation
+      summary: (M2 draft) One authorized conversation
+      description: |
+        Returns the same shape as one item of `GET /conversations`. It is
+        scope-checked: a conversation the caller cannot see answers 404, never
+        403, so the endpoint is not an existence oracle. The Reader uses it for
+        a deep link to a conversation that is not in the pages it has loaded.
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '200':
+          description: The conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+              examples:
+                one: { externalValue: fixtures/conversation-one.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Not found or not visible to the caller, without disclosing existence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notVisible: { externalValue: fixtures/error-404-conversation.json }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /conversations/{conversation_id}/read:
+    post:
+      tags: [messaging]
+      operationId: markConversationRead
+      summary: (M2 draft) Mark a conversation read up to a message
+      description: |
+        Idempotent. Marks the conversation read up to the message `up_to`. The
+        Backend then emits a `conversation` event carrying the new
+        `unread_count`. The Reader calls this when it opens a conversation
+        whose `unread_count` is above 0; a failure is not fatal and is not
+        retried in a loop. An `up_to` older than the current read mark is a
+        successful no-op. An `up_to` that is not a message in this
+        conversation is 422 `validation_failed`; 404 is reserved for a
+        conversation the caller cannot see.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: conversation_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadRequest' }
+      responses:
+        '204':
+          description: Marked read
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Not found or not visible to the caller, without disclosing existence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: "`up_to` is not a message in this conversation (code `validation_failed`)"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /conversations/{conversation_id}/messages:
+    get:
+      tags: [messaging]
+      operationId: listMessages
+      summary: (M2 draft) Messages in one authorized conversation
+      description: |
+        History cursors are stable and never expire; there is no 410 here.
+        Channel messages carry `identity_id: null` and only `sender_label` as
+        sender information.
+
+        **A transmitted send is in the history** (chat extensions). A send
+        attempt the Backend has transmitted is listed as one `outbound`
+        message from its attempt record, whether or not anything heard it: it
+        carries `attempt_id`, `source_path: backend`, `observed_at` set to the
+        attempt's first transmission time, the `packet_hash` of its native
+        packet and `heard`. An observed packet with the same `packet_hash`
+        merges into that message (its `heard.count` rises, `message_id` does
+        not change), never into a second copy. A refused attempt (any 4xx) is
+        never listed, and an attempt that is queued, held or uncertain stays
+        an attempt only until the Backend has transmitted it. A second device
+        of the same user lists the same message.
+
+        A Backend may limit how many list reads one session has in flight;
+        see `listConversations` (429 `throttled` with `Retry-After`).
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Messages, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageList' }
+              examples:
+                channelNullIdentity: { externalValue: fixtures/messages-channel-null-identity.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /contacts:
+    get:
+      tags: [messaging]
+      operationId: listContacts
+      summary: (M2 draft) Authorized contacts
+      description: |
+        Scoping (owner decision, 2026-11-18): public sources are available
+        to everyone; fleet users decide whether they share their
+        observations; contacts are always shared within a fleet and never
+        across fleets. There is no administrator exception in this API. A
+        caller sees public-source contacts, contacts held by a device in one
+        of their fleets (at any age), contacts heard recently by their
+        fleet's observers, and the peers of their own conversations. History
+        cursors on this endpoint are stable and never expire.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Contacts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [writes]
+      operationId: addContact
+      summary: (M5 draft) Add a contact to one identity's Companion
+      description: |
+        Contact and channel writes. Served only when
+        `capabilities.contact_channel_writes` is `available`; otherwise 404
+        (`not_found`).
+
+        Adds the contact named by `source` to the Companion of `identity_id`:
+        from a node the caller can already see (`contact`), by full public
+        key (`public_key`), or from a contact link or QR payload (`link`,
+        `mecon-contact:v1?key=<64 lowercase hex>&name=<percent-encoded
+        UTF-8, 1 to 32 bytes>[&kind=companion|repeater|room_server]`;
+        a QR encodes the same string). A link with another prefix or version,
+        a repeated or unknown parameter, or a bad key or name is 422
+        `invalid_link`. A contact added by key or link is the caller's own
+        record with the name the caller supplied: it never takes the
+        advertised name of a contact the caller cannot see.
+
+        **Per identity.** The write is for one identity's Companion; the
+        label and favourite of a contact belong to the user (`PATCH`). The
+        same authorization as `GET /contacts` decides what the caller may
+        name: a `contact` source the caller cannot see is 404, and nothing
+        widens that scope. An identity of another user, and one that does not
+        exist, is 404; an identity that may not use its Companion
+        (`identity_receive_only`, `identity_device_absent`) is 403.
+
+        **Accepted, then maybe failed.** Everything the Backend can judge
+        before a write exists is a 4xx with nothing recorded. Otherwise the
+        answer is 201 with a `device_write`, whatever happens on the
+        Companion afterwards: `queued` (the Companion is offline), `applied`,
+        or `failed` with a reason (`device_full: <name>`,
+        `queue_expired: <name>`). A failed write leaves the contact where it
+        was. A client reads the outcome with `GET /device-writes/{write_id}`.
+        A 5xx is ambiguous: the same `Idempotency-Key` repeated is safe.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A client-chosen key, unique per write. The same key with the same request returns the same answer (200); with another request, 409 `conflict`. Scoped to the caller.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactAdd' }
+      responses:
+        '201':
+          description: Accepted; the device write says what happened on the Companion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactWrite' }
+              examples:
+                queued: { externalValue: fixtures/contact-write-queued.json }
+        '200':
+          description: Idempotent repeat of an accepted write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactWrite' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /contacts/{contact_id}:
+    patch:
+      tags: [writes]
+      operationId: updateContact
+      summary: (M5 draft) The caller's own label and favourite of a contact
+      description: |
+        Served only when `capabilities.contact_channel_writes` is
+        `available`; otherwise 404.
+
+        **Per user.** The label and the favourite belong to the caller: no
+        other user, and no device, sees them, and they never change the
+        contact's `display_name` (the name it advertises). Nothing is sent to
+        any Companion. A contact the caller cannot see is 404, never 403.
+        `label: null` clears the label. At least one of `label` and
+        `favourite` is given; a label that is empty after trimming is 422.
+
+        **Concurrency.** Every change raises the contact's `revision` by one
+        for the caller; a request that changes nothing leaves it. With
+        `expected_revision` the write is applied only when it equals the
+        caller's current `revision`, otherwise 409 `revision_conflict` and
+        nothing changes. Without it the write is last-writer-wins.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: contact_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactUpdate' }
+      responses:
+        '200':
+          description: The contact as the caller now sees it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contact' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [writes]
+      operationId: removeContact
+      summary: (M5 draft) Remove a contact from one identity's Companion
+      description: |
+        Served only when `capabilities.contact_channel_writes` is
+        `available`; otherwise 404.
+
+        Removes the contact from the Companion of `identity_id` by a device
+        write (decided by the coder: an explicit removal is an explicit
+        removal from the device it names, never a Backend-only hiding that a
+        Companion would undo). The contact stays listed while any other
+        Companion of the caller's fleet holds it or the fleet's observers
+        heard it. A contact the caller cannot
+        see, or an identity that is not the caller's, is 404; one the
+        identity's Companion does not hold is 409 `not_held`; an identity
+        that may not use its Companion is 403. Answered 201 with a
+        `device_write` like `POST /contacts`; a failed write leaves the
+        contact held.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: contact_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: identity_id
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A client-chosen key, unique per write. The same key with the same request returns the same answer (200); with another request, 409 `conflict`. Scoped to the caller.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '201':
+          description: Accepted; the device write says what happened on the Companion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactWrite' }
+        '200':
+          description: Idempotent repeat of an accepted write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactWrite' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /channels:
+    get:
+      tags: [messaging]
+      operationId: listChannels
+      summary: (M2 draft) Public and private channels the caller may read
+      description: |
+        Not paged: the whole list is returned with `next_cursor: null`.
+      responses:
+        '200':
+          description: Channels
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelList' }
+              examples:
+                withHash: { externalValue: fixtures/channels-list.json }
+                hashUnknown: { externalValue: fixtures/channels-list-no-hash.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [writes]
+      operationId: addChannel
+      summary: (M5 draft) Put a channel on one identity's Companion
+      description: |
+        Contact and channel writes. Served only when
+        `capabilities.contact_channel_writes` is `available`; otherwise 404.
+
+        Puts a channel on the Companion of `identity_id`: **joins** an
+        authorised channel of the caller's catalogue (`catalogue`), **adds a
+        private channel by name and key** (`key`), or **redeems an invite**
+        (`invite`). A channel that is not in the caller's catalogue is 404,
+        never 403 (the catalogue is what the caller may see). An invite that
+        is unknown, expired or not the caller's to redeem is 404 too, and
+        redeeming one grants that channel and nothing else. A malformed
+        invite link is 422 `invalid_link`.
+
+        **The key is write-only.** It is accepted here, once, and is never
+        returned, logged or shown again: not in any answer of this API, not
+        in an error, not in `device_write.detail`, not in an invite. What
+        other reads show of it is the one-byte `hash`, which reveals nothing
+        usable. A key already on that Companion is 409 `already_member`.
+
+        **Device rules.** A write goes through the Companion's channel slots.
+        Slot 0 is the public channel and is never written: the public channel
+        is on every Companion, so joining it is 409 `already_member`. A
+        Companion with no free slot refuses at dispatch, so the write is
+        accepted and ends `failed` with detail `no_free_slot: <channel name>`
+        (decided by the coder: the Backend cannot know a Companion's slots
+        before it asks). Same identity, authorization, idempotency and
+        accepted-then-failed rules as `POST /contacts`.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A client-chosen key, unique per write. The same key with the same request returns the same answer (200); with another request, 409 `conflict`. Scoped to the caller.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChannelAdd' }
+      responses:
+        '201':
+          description: Accepted; the device write says what happened on the Companion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelWrite' }
+        '200':
+          description: Idempotent repeat of an accepted write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelWrite' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /channel-catalogue:
+    get:
+      tags: [writes]
+      operationId: listChannelCatalogue
+      summary: (M5 draft) Channels the caller may join
+      description: |
+        Served only when `capabilities.contact_channel_writes` is
+        `available`; otherwise 404. Not paged.
+
+        The channels the caller is authorised to join, whether or not one of
+        their Companions already carries it (`joined`). A channel the caller
+        is not authorised for is not listed, and `POST /channels` answers 404
+        for it. Never carries a key.
+      responses:
+        '200':
+          description: The catalogue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelCatalogue' }
+              examples:
+                catalogue: { externalValue: fixtures/channel-catalogue.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /channels/{channel_id}:
+    delete:
+      tags: [writes]
+      operationId: leaveChannel
+      summary: (M5 draft) Take a channel off one identity's Companion
+      description: |
+        Served only when `capabilities.contact_channel_writes` is
+        `available`; otherwise 404.
+
+        Frees the slot of the channel on the Companion of `identity_id` by a
+        device write. A channel the caller cannot see, or an identity that is
+        not the caller's, is 404; one that Companion does not carry is 409
+        `not_member`; the public channel (slot 0) is 403
+        `public_channel_fixed`; an identity that may not use its Companion is
+        403. Answered 201 with a `device_write` like `POST /channels`; a
+        failed write leaves the channel where it was. Leaving does not revoke
+        invites already given and does not delete the channel's history.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: channel_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: identity_id
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A client-chosen key, unique per write. The same key with the same request returns the same answer (200); with another request, 409 `conflict`. Scoped to the caller.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '201':
+          description: Accepted; the device write says what happened on the Companion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelWrite' }
+        '200':
+          description: Idempotent repeat of an accepted write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelWrite' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /channels/{channel_id}/invites:
+    post:
+      tags: [writes]
+      operationId: createChannelInvite
+      summary: (M5 draft) Share a channel as an invite link or QR
+      description: |
+        Served only when `capabilities.contact_channel_writes` is
+        `available`; otherwise 404.
+
+        Mints an invite for a channel the caller may share. **Who may share
+        is the Backend's grant, not a consequence of reading the channel**
+        (decided by the coder): only a caller whom the Backend grants it
+        (`Channel.can_share` is `true`, for example the one who added the
+        channel by key) gets an invite; another caller who can see the
+        channel is 403 `channel_not_shareable`. A channel the caller cannot
+        see is 404.
+
+        The invite is an opaque, short-lived, bearer link
+        `mecon-channel:v1?invite=<token>` that a QR encodes as the same
+        string. **It carries no key**: the Backend holds the key and puts the
+        channel on the redeemer's Companion itself (`POST /channels` with an
+        `invite` source), so the key never leaves the Backend after it was
+        entered. Each call mints a new invite.
+
+        **An invite is limited** (owner decision, 2026-12-05). The answer
+        carries `expires_at` and `max_uses`, which the Backend chooses: an
+        invite lives at most 7 days (`expires_in_s` is at most 604800; the
+        Backend may choose less) and the Backend's default `max_uses` is 1
+        (single use). A request may ask for a shorter life or fewer uses and
+        never gets more than the Backend allows; the answer states what it
+        got. Each successful redemption, by a user whose Companion did not
+        carry the channel, uses one; a redemption that is refused
+        (`already_member`, 403, 422), and a repeat of an accepted one under
+        its `Idempotency-Key`, uses nothing. After `expires_at`, or once
+        `max_uses` redemptions are made, a redemption is 404, the same as an
+        unknown invite. Revoking an invite before then is not specified yet;
+        the limits are what bounds a bearer link until it is. A Backend may
+        answer 429 `throttled` with `Retry-After` when a session mints too
+        many invites; nothing is minted then.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: channel_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChannelInviteRequest' }
+      responses:
+        '201':
+          description: The invite
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelInvite' }
+              examples:
+                invite: { externalValue: fixtures/channel-invite.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /device-writes/{write_id}:
+    get:
+      tags: [writes]
+      operationId: getDeviceWrite
+      summary: (M5 draft) What happened to a contact or channel write on its Companion
+      description: |
+        Served only when `capabilities.contact_channel_writes` is
+        `available`; otherwise 404. A write of another user, and an id that
+        does not exist, are 404.
+      parameters:
+        - name: write_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '200':
+          description: The device write as it stands
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceWrite' }
+              examples:
+                failed: { externalValue: fixtures/device-write-failed.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /push/key:
+    get:
+      tags: [push]
+      operationId: getPushKey
+      summary: (M6 draft) The Backend's VAPID public key
+      description: |
+        Web Push. Served only when `capabilities.web_push` is `available`;
+        otherwise 404 (`not_found`).
+
+        The application server key a browser needs to subscribe
+        (`PushManager.subscribe({applicationServerKey})`): the Backend's VAPID
+        public key (RFC 8292), an uncompressed P-256 point as unpadded
+        base64url. The same for every caller of one Backend; it changes only
+        when the Backend rotates its VAPID key pair, and a client then
+        subscribes again (`key_id` tells it the key it subscribed with is no
+        longer current).
+      responses:
+        '200':
+          description: The key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushKey' }
+              examples:
+                key: { externalValue: fixtures/push-key.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /push/subscriptions:
+    get:
+      tags: [push]
+      operationId: listPushSubscriptions
+      summary: (M6 draft) The caller's push subscriptions
+      description: |
+        Served only when `capabilities.web_push` is `available`; otherwise
+        404. Not paged.
+
+        The caller's own subscriptions, one per browser that subscribed and
+        whose session still lives. `current` is `true` on the one bound to the
+        session that asks. Never carries the subscription's keys, and shows
+        only the origin of its endpoint.
+      responses:
+        '200':
+          description: The caller's subscriptions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushSubscriptionList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [push]
+      operationId: createPushSubscription
+      summary: (M6 draft) Register this browser's push subscription
+      description: |
+        Served only when `capabilities.web_push` is `available`; otherwise
+        404.
+
+        Registers the browser's `PushSubscription` (its `endpoint` and
+        `keys`) for the caller. **Bound to the session** that registers it:
+        it lives while that session lives, follows the session when the
+        Backend renews or rotates it (the same sign-in under a new session
+        id), and is deleted when the session ends by logout, by revocation, or
+        by expiry without renewal. So signing out stops pushes to that
+        browser even when the Reader's own `DELETE` never arrives.
+
+        **One endpoint, one owner.** The same endpoint registered again by the
+        same user is the same subscription (200, keys replaced, now bound to
+        the asking session). An endpoint another user holds moves to the
+        caller and the other user's subscription is deleted, so a browser
+        that changed hands never receives the previous user's pushes.
+
+        **The endpoint must be a push service the Backend allows.** The
+        Backend makes outbound HTTPS requests to it, so it MUST check the
+        endpoint against a configured allowlist of push service hosts (for
+        example the hosts of the major browser vendors' push services; the
+        list is the Backend's configuration). An endpoint that is not
+        `https`, names a host outside the allowlist, carries user
+        information, a port other than 443 or a fragment, or is longer than
+        2048 characters is 422 `push_endpoint_rejected` and nothing is
+        recorded.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscriptionCreate' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushSubscription' }
+              examples:
+                subscription: { externalValue: fixtures/push-subscription.json }
+        '200':
+          description: The caller's existing subscription for this endpoint, now with these keys and this session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushSubscription' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /push/subscriptions/{subscription_id}:
+    delete:
+      tags: [push]
+      operationId: deletePushSubscription
+      summary: (M6 draft) Unsubscribe a browser
+      description: |
+        Served only when `capabilities.web_push` is `available`; otherwise
+        404. Deletes one of the caller's subscriptions; nothing is pushed to
+        it afterwards. A subscription of another user, and an id that does
+        not exist (or no longer exists), is 404. The Reader calls it on
+        sign-out before the logout, and after `PushSubscription.unsubscribe()`
+        in the browser.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: subscription_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /push/subscriptions/{subscription_id}/test:
+    post:
+      tags: [push]
+      operationId: testPushSubscription
+      summary: (M6 draft) Send a test push to one subscription
+      description: |
+        Served only when `capabilities.web_push` is `available`; otherwise
+        404. Sends one `PushPayload` of kind `test` to one of the caller's
+        subscriptions, whatever the preferences, and answers 202 once it is
+        handed to the push service (delivery to the browser is not known). A
+        subscription of another user is 404. A Backend may answer 429
+        `throttled` with `Retry-After`; nothing is sent then.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: subscription_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '202':
+          description: Handed to the push service
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushTestResult' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /push/preferences:
+    get:
+      tags: [push]
+      operationId: getPushPreferences
+      summary: (M6 draft) What the caller is pushed
+      description: |
+        Served only when `capabilities.web_push` is `available`; otherwise
+        404. Per user: every subscription of the caller follows the same
+        preferences. Before any change: direct messages on, channel messages
+        off, nothing muted, `revision` 0.
+      responses:
+        '200':
+          description: The preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushPreferences' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [push]
+      operationId: updatePushPreferences
+      summary: (M6 draft) Change what the caller is pushed
+      description: |
+        Served only when `capabilities.web_push` is `available`; otherwise
+        404. At least one member is given. `muted_conversation_ids` replaces
+        the whole list (at most 500 ids, no repeats); an id that is not a
+        conversation the caller can read is 422 and nothing changes. Every
+        change raises `revision` by one; a request that changes nothing
+        leaves it. With `expected_revision` the change is applied only when
+        it equals the current `revision`, otherwise 409 `revision_conflict`
+        and nothing changes.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushPreferencesUpdate' }
+      responses:
+        '200':
+          description: The preferences now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushPreferences' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /assignment-offers:
+    get:
+      tags: [offers]
+      operationId: listAssignmentOffers
+      summary: (M8 draft) The device assignment offers made to the caller that are still open
+      description: |
+        Device assignment offers. Served only when
+        `capabilities.assignment_offers` is `available`; otherwise 404
+        (`not_found`).
+
+        Lists only offers made to the caller's own account (`offer-own`) that
+        are `pending`: an accepted, declined, withdrawn or expired offer is
+        not listed. An offer is expired once the Backend's clock reaches its
+        `expires_at` (`now >= expires_at`), whether or not anything has swept
+        it. An offer to another account
+        is never listed, whoever the caller is (a Fleet Owner or an Instance
+        Admin included). Newest first. Not paged: the whole list is returned
+        with `next_cursor: null`.
+      responses:
+        '200':
+          description: The caller's open offers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignmentOfferList' }
+              examples:
+                one: { externalValue: fixtures/assignment-offers.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /assignment-offers/{offer_id}/accept:
+    post:
+      tags: [offers]
+      operationId: acceptAssignmentOffer
+      summary: (M8 draft) Accept an offer; the device is assigned to the caller
+      description: |
+        Served only when `capabilities.assignment_offers` is `available`;
+        otherwise 404.
+
+        Accepting assigns the offered device to the caller, with the effect
+        of the offerer's own `device.assign` in the device management
+        contract: the assignment is in force at once, the device is listed
+        by `GET /devices` and its identity, if one is linked, by `GET
+        /identities` (`offer-effect`). The answer is the offer, now
+        `accepted`.
+
+        Refusals, checked in this order (`offer-order`); a refusal changes
+        nothing and records nothing, its key included:
+        1. the capability (404), then CSRF and origin (403);
+        2. a missing or malformed `Idempotency-Key` (422 `invalid`);
+        3. an offer to another account, or one that does not exist: 404
+           `not_found`, never 403 (`offer-own`);
+        4. the key: the same key with the same request replays the first
+           answer (200) whatever the offer's state is now; with another
+           request (another offer, or a decline) it is 409 `conflict`
+           (`offer-idempotent`);
+        5. 409 `offer_expired` once `now >= expires_at`, then
+           `offer_answered` (already accepted or declined), then
+           `offer_withdrawn` (`offer-closed`);
+        6. 409 `offer_authority_lost` when the offerer no longer holds
+           `device.assign` on the device; the offer stays `pending`, and a
+           client shows it with a decline only (`offer-authority`);
+        7. 409 `device_assigned` when the device is assigned to another
+           account; the offer stays `pending` (`offer-held`). The offering
+           half of device management may relax this when it defines a
+           reassignment.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: offer_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A client-chosen key, unique per answer to an offer. The same key with the same request returns the same answer (200); with another request, 409 `conflict`. Scoped to the caller.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '200':
+          description: Accepted (or the replay of the same request); the offer is `accepted`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignmentOffer' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/OfferConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /assignment-offers/{offer_id}/decline:
+    post:
+      tags: [offers]
+      operationId: declineAssignmentOffer
+      summary: (M8 draft) Decline an offer; nothing is assigned
+      description: |
+        Served only when `capabilities.assignment_offers` is `available`;
+        otherwise 404.
+
+        Declining ends the offer and assigns nothing. The answer is the
+        offer, now `declined`. It needs no authority of the offerer and does
+        not look at who holds the device, so an offer refused on an accept
+        with `offer_authority_lost` or `device_assigned` may still be
+        declined. Its refusals are those of the accept, in the same order,
+        up to and including `offer_withdrawn`.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: offer_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A client-chosen key, unique per answer to an offer. The same key with the same request returns the same answer (200); with another request, 409 `conflict`. Scoped to the caller.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '200':
+          description: Declined (or the replay of the same request); the offer is `declined`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssignmentOffer' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/OfferConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /send-attempts:
+    post:
+      tags: [messaging]
+      operationId: createSendAttempt
+      summary: (M2 draft) Explicit Backend-path send
+      description: |
+        One logical attempt. The Backend chooses transmitting origins; the
+        Reader never selects gateways. Same `Idempotency-Key` with the same
+        body returns the existing attempt; with a different body returns 409.
+        A BLE-path attempt is never posted here. Until the Backend ships
+        multi-origin coordination it sends only through the caller's own
+        assigned Companion (single origin), or, on a Backend that serves the
+        relay path, through a repeater of the caller's own fleet when that
+        Companion cannot send (below), so `status_evidence.per_origin`
+        is absent.
+
+        **Which failures are definite.** Only a 4xx answer (400, 403, 404,
+        409, 422, and 429 with `Retry-After`) is a definite "not accepted". Any
+        5xx answer, 503 included, is always ambiguous: the attempt may or may
+        not have been created. The Backend deduplicates on `client_attempt_id`,
+        so re-POSTing the same attempt (same `Idempotency-Key`, same body)
+        returns the existing attempt and never sends twice. A client never
+        answers an ambiguous result by creating a new attempt.
+
+        **Sending switched off.** A Backend operator can switch Reader sending
+        off. Then this operation answers **403** with code `sending_disabled`
+        and `retryable: false`, before anything is recorded (the identity and
+        the target are resolved first, so one the caller cannot see is still
+        404): nothing was sent, and nothing will be. `GET /session` reports
+        `capabilities.send` as `unavailable` at the same time, so a client
+        that gates on capabilities never reaches this answer.
+
+        **First channel send.** The first send to a channel creates the
+        conversation server-side. Creation is idempotent per channel, so
+        concurrent first sends land in one conversation, and a `conversation`
+        event follows.
+
+        An identity or target the caller cannot see is 404 `not_found`, never
+        403, and the Backend never sends as another identity in its place.
+
+        **Chat send extensions** (only when `capabilities.send_extensions` is
+        `available`; every one of these is a definite refusal that records
+        nothing and sends nothing, so a client never retries it and a repeat of
+        the same request gets the same answer):
+
+        * 403 `identity_receive_only` or `identity_device_absent`: the identity
+          may not send. The Backend never sends as another identity in its
+          place, the primary one included.
+        * 422 `over_budget`: the text, counted in UTF-8 bytes, does not fit
+          the budget `GET /send-options` states for this identity, target and
+          scope. The answer carries that `budget` and the `used_bytes` of the
+          text. There is no hidden split into several packets.
+        * 422 `scope_not_available`: the named `scope_id` is not one this send
+          can use. The Backend never sends in a wider scope in its place.
+
+        **Accept, then fail.** Everything checkable before the attempt row
+        exists is a 4xx with no row; a refusal at dispatch is a recorded
+        attempt answered 201 that ends `failed`, never a 4xx that could hide
+        an attempt that reached the device. A direct message is sent only
+        through a Companion that holds the contact: if the sending identity's
+        Companion does not, the attempt is accepted and ends `failed` with
+        `status_evidence.detail` `contact_not_held: <the contact's name>`,
+        nothing is transmitted, no message is created and it is not listed in
+        the history. `GET /send-options` reports the same thing beforehand:
+        `paths.backend` is `unavailable` and `paths.direct` `not_permitted`
+        with reason `contact_not_held` for that identity and contact.
+
+        **Relay path** (a Backend that serves it; the same capability gates
+        it). When the sending identity's own Companion cannot send (it is
+        offline), the Backend builds the packet with that identity's key and
+        transmits it through a repeater of the caller's own fleet, by itself:
+        the client asks for nothing, adds no member to the request and
+        confirms nothing, and a client may not ask for a relay by name. The
+        attempt keeps `path: backend` (the client chose the Backend path) and
+        names the repeater in `status_evidence.relay_origin`, which the
+        message in the history repeats. Only a repeater of the caller's own
+        fleet that is online is eligible, never another fleet's. The budget,
+        scope and refusals above are the same as for the own Companion. If no
+        repeater is eligible when the attempt is dispatched, the attempt is
+        accepted and ends `failed` with `status_evidence.detail`
+        `no_eligible_relay: <the sending identity's name>`, and nothing is
+        transmitted. If the repeater has no duty-cycle time left, the attempt
+        is accepted and held (`duty_held`, detail `duty_cycle_hold: <repeater
+        label>`, with `expires_at`) and transmitted through that repeater when
+        it has, once: the radio's legal duty cycle is the only cap. The hold
+        may arise at dispatch (the Backend knows) or later (the repeater
+        refuses). A held attempt past `expires_at` reads `failed`, detail
+        `relay_lost: <repeater label>`. An attempt is never moved to another
+        origin after it is dispatched. `GET /send-options` reports
+        the same beforehand: `paths.relay`, and `paths.backend` with reason
+        `no_eligible_relay` when neither can send.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Must equal `client_attempt_id`.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendRequest' }
+      responses:
+        '201':
+          description: Attempt created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SendAttempt' }
+              examples:
+                deviceUnknown: { externalValue: fixtures/send-attempt-device-unknown.json }
+                unsupportedTransmitted: { externalValue: fixtures/send-attempt-unsupported-transmitted.json }
+                relayed: { externalValue: fixtures/send-attempt-relayed.json }
+        '200':
+          description: Idempotent repeat of an existing attempt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SendAttempt' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/SendInvalid' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /send-attempts/{attempt_id}:
+    get:
+      tags: [messaging]
+      operationId: getSendAttempt
+      summary: (M2 draft) Send attempt and its evidenced state
+      description: Never show `unknown` as failed; see `SendStatus`.
+      parameters:
+        - name: attempt_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '200':
+          description: Attempt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SendAttempt' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /send-options:
+    get:
+      tags: [messaging]
+      operationId: getSendOptions
+      summary: (M4 draft) What a send as one identity to one target can carry, before it is sent
+      description: |
+        Chat send extensions. Served only when `capabilities.send_extensions`
+        is `available`; otherwise 404 (`not_found`).
+
+        For one identity and one target it states the native payload budget,
+        the region scopes the send may use, and which paths the Backend
+        offers, so that a client counts down while the user types and says why
+        a send is not possible before it is attempted. It reads state and
+        sends nothing.
+
+        `scope_id` asks for the budget of one listed scope. Omitted, the
+        answer is for the default scope (`default: true`). A scope that is not
+        listed for this identity and target is 422 `scope_not_available`: the
+        answer never describes another scope in its place.
+
+        An identity that is not `authorized` still gets 200: its
+        `send_authorization` says why, `budget` is `null`, `scopes` is empty
+        and both paths are refused, so the client can show the reason. An
+        identity or target the caller cannot see is 404, never 403.
+
+        On a Backend that serves the relay path, `paths.relay` says whether a
+        send now would be carried through a repeater of the caller's own
+        fleet because the identity's own Companion cannot send, and why not
+        otherwise. Reading it never sends and never reserves a repeater.
+      parameters:
+        - name: identity_id
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: target_kind
+          in: query
+          required: true
+          schema: { type: string, enum: [contact, channel] }
+        - name: target_id
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+        - name: scope_id
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      responses:
+        '200':
+          description: The options for this identity and target
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SendOptions' }
+              examples:
+                authorized: { externalValue: fixtures/send-options.json }
+                ownCompanionOffline: { externalValue: fixtures/send-options-relay.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: |
+            A missing or malformed query member (code `invalid`), or a
+            `scope_id` that is not listed for this identity and target (code
+            `scope_not_available`). Neither is retryable.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /local-send-reports:
+    post:
+      tags: [messaging]
+      operationId: reportLocalSend
+      summary: (M4 draft) Record a send made directly over Bluetooth or USB
+      description: |
+        Chat send extensions. Served only when `capabilities.send_extensions`
+        is `available`; otherwise 404 (`not_found`).
+
+        The Reader reports a message its own connected device sent, so that
+        the Backend's history holds it once. **A report is a record, never a
+        send:** the Backend transmits nothing because of it
+        (`backend_transmissions` is always 0), whatever the report says and
+        whichever peer receives it. This is how a local send is reconciled
+        with the Backend's own record of the same transmission without a
+        second message and without a second transmission (see
+        cross-peer-sends/v1: the attempt key and the no-duplicate-RF
+        invariant).
+
+        The key of a report is the key of a send: the sending identity and
+        `client_attempt_id`, which `Idempotency-Key` must equal. One key is
+        one attempt on one path. A report for a key that already holds a
+        Backend attempt is 409 `path_conflict`, and `POST /send-attempts` for
+        a key that already holds a report is 409 `path_conflict`: an attempt
+        is never moved from one path to the other, and so is never
+        transmitted twice. The same key and the same body is an idempotent
+        repeat (200); the same key with another body is 409 `conflict`.
+
+        **Repeating a report is always safe**, because it cannot transmit: a
+        client may post the same report again after any 5xx, a lost answer or
+        a switch of endpoint, and the rule that an uncertain *send* is never
+        retried does not apply to it.
+
+        **Linking, and what is listed.** Only a send that went out
+        (`status` `transmitted` or `acked`) is part of the history. A report
+        of `failed`, `timed_out` or `unknown` is recorded (the record says
+        so, `message_id` is null) and adds no message, as an uncertain send
+        is never listed. A report of a send that went out is linked to a
+        message the Backend itself observed only on packet evidence: the
+        report's `packet_hash` equals that message's packet hash; or, when
+        the report carries none, it has the same text and its `sent_at` is
+        within 60 seconds of the observation, taking the oldest message not
+        yet linked first. Never by text alone, and a report whose
+        `packet_hash` differs from the observed message's is a different
+        send. A linked record has `matched: true` and the history gains no
+        message, and the message keeps the `message_id` it was first listed
+        under (whichever of the report and the observation came first);
+        otherwise the report adds one outbound message, with
+        `attempt_id` set to the record's `id`.
+
+        **Either order.** The outcome is the same whichever arrives first, a
+        report, the Backend's observation of the transmission, or an echo:
+        the history holds **one message per normalised packet hash**, and a
+        report with no hash and an observation of the same text inside the
+        window are one message in either order. A Backend may merge when it
+        writes or when it reads a history page; the contract states only the
+        outcome. The first observation of a packet is not an echo; each later
+        one raises `heard.count`.
+
+        **Clocks.** The window compares the device's own `sent_at` with the
+        Backend's clock at the moment it observed the transmission, so a
+        device clock that is off by more than the window defeats the link.
+        Skew counts against the window, and a miss costs a duplicate message,
+        never a lost one: both sends are listed.
+
+        **Privacy.** A report gives the Backend the text of a message it may
+        not have observed, so: it goes only to the user's own Backend over
+        their authenticated session (401 without one), and a Reader sends
+        none while signed out and shows the user anything queued while
+        signed out before it is sent; it is stored under the same retention
+        and access rules as an observed message, readable only by those who
+        could read that conversation; and it is held by the peer that
+        received it and never forwarded, with its text, to a federated peer
+        that did not observe it (only the key, with a digest of the body and
+        no text, travels, so that no peer transmits the same key).
+
+        The history message's `source_path` is `ble` for a Bluetooth report
+        and `unknown` for a USB one: the enum has no `usb`, and a value an
+        older client does not know could break it.
+
+        A report for an identity that is not `authorized` is 403
+        `identity_receive_only` or `identity_device_absent`: no such local
+        send can have been made, and nothing is recorded. A report is not
+        refused for its length: the device has already sent it.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Must equal `client_attempt_id`.
+          schema: { $ref: '#/components/schemas/OpaqueId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocalSendReport' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalSendRecord' }
+              examples:
+                recorded: { externalValue: fixtures/local-send-record.json }
+        '200':
+          description: Idempotent repeat of an existing record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalSendRecord' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /events:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      summary: (M2 draft) Authorized incremental updates (SSE)
+      description: |
+        `text/event-stream`. Each `data:` line is one `EventEnvelope`. Resume
+        with the standard `Last-Event-ID` header or the `cursor` query
+        parameter; both are accepted, and the header wins when both are
+        present. An expired or out-of-retention cursor yields HTTP 410 with
+        code `cursor_expired` before the stream starts; there is no separate
+        reset event kind. The Reader then reloads snapshots and reconnects
+        without a cursor. Private content is never
+        replayed after revocation.
+
+        **Cursor expiry is per endpoint.** Only `/events` cursors expire (410
+        `cursor_expired`). History cursors on `/conversations`, `/messages`,
+        `/contacts` and `/devices` are stable and never expire.
+
+        **Heartbeat.** While idle the Backend sends an SSE comment line
+        (`: heartbeat`) at least every 25 seconds, so a client can tell an idle
+        stream from a dead one. The Reader treats 2 missed intervals (no bytes
+        for 50 s) as dead and reconnects with `Last-Event-ID`. A comment line
+        counts as a heartbeat.
+
+        **Control events.** `resync_required`: the server cannot continue the
+        stream faithfully; the client reloads its snapshots.
+        `authorization_changed`: the caller's rights changed while the session
+        goes on; the client re-reads the session, then reloads its snapshots.
+        `session_revoked`: the session this stream belongs to was revoked or
+        ended on the server (signed out elsewhere, revoked by an operator);
+        the Backend sends it once, with `resource_id` null, then ends the
+        stream. Nothing after revocation is sent. The client returns to
+        sign-in, as on a 401, and never reconnects with that session. A
+        stream whose session simply expires may end without it; the reconnect
+        then answers 401.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/EventEnvelope' }
+              examples:
+                sessionRevoked: { externalValue: fixtures/event-session-revoked.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '410':
+          description: Cursor expired or outside retention; reload snapshots
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                expired: { externalValue: fixtures/error-410-events.json }
+        '422': { $ref: '#/components/responses/BadQuery' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /leases:
+    post:
+      tags: [leases]
+      operationId: createLease
+      summary: (M3 draft) Issue or renew the caller's offline lease
+      description: |
+        Issues a new lease for the authenticated caller, or renews the current
+        one (a renewal is simply a new lease with a later `expires_at`; the
+        previous one stays valid until its own expiry, since a disconnected
+        Reader cannot be told otherwise). The request has no body: the Backend
+        decides every field from its own records, so the Reader can neither ask
+        for broader rights nor a longer lifetime.
+
+        The Reader calls this whenever it is online with messaging available
+        and the stored lease is missing or past half its lifetime. Online
+        rights never come from the lease: while connected, every request is
+        authorized by the server as usual.
+
+        A Backend that does not issue leases at all answers 404 (`not_found`).
+        A Backend that issues leases but cannot sign right now (its signing key
+        is missing, unusable, or revoked and not yet replaced) answers **503
+        `lease_signing_unavailable`** with `retryable: false`. A request with a
+        body is refused (422 `invalid`). In every one of these cases the Reader
+        treats offline sending as not permitted and keeps any lease it holds
+        only until that lease's own expiry.
+
+        When the operator switches Reader sending off, a lease is still issued
+        but carries no send operations, so a switched-off Backend never
+        authorizes offline sending either.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: A signed lease
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaseIssued' }
+              examples:
+                issued: { externalValue: fixtures/lease-issued.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: The request carried a body (code `invalid`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /leases/keys:
+    get:
+      tags: [leases]
+      operationId: listLeaseKeys
+      summary: (M3 draft) Public keys that verify leases
+      description: |
+        The Backend's lease verification public keys. They are public: the
+        response carries no secret. The Reader fetches the set whenever it is
+        online and keeps it, so it can verify a lease offline. A key that
+        signs no more leases is listed as `retired` until every lease it signed
+        has expired, then dropped; after the operator revokes keys, the
+        revoked ones are dropped at once and never served again, which voids
+        every lease they signed. The list is empty when no key has ever been
+        recorded (200, `keys: []`), and lists only keys that verify: whether
+        the Backend can sign new leases right now is reported by
+        `POST /leases`, not here. The Reader accepts a lease only when its
+        `key_id` names a key in the set it holds.
+      responses:
+        '200':
+          description: Verification keys
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeaseKeyList' }
+              examples:
+                keys: { externalValue: fixtures/lease-keys.json }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-mecon_session
+
+  headers:
+    NoStore:
+      schema: { type: string, const: no-store }
+
+  parameters:
+    Csrf:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Value of `csrf_token` from `GET /session`.
+      schema: { type: string, minLength: 16 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: { type: string, maxLength: 512 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+
+  responses:
+    Unauthenticated:
+      description: No valid session
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' }, examples: { e: { externalValue: fixtures/error-401.json } } } }
+    Forbidden:
+      description: Authenticated but not permitted (also a failed CSRF or Origin check)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' }, examples: { e: { externalValue: fixtures/error-403.json } } } }
+    NotFound:
+      description: Unavailable or not found, without disclosing existence
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Conflict:
+      description: Idempotency key reused with a different request
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    OfferConflict:
+      description: |
+        The offer cannot be answered, and nothing changed: `offer_expired`
+        (past `expires_at`), `offer_answered` (already accepted or
+        declined), `offer_withdrawn` (the offerer withdrew or replaced it),
+        `offer_authority_lost` (on an accept: the offerer no longer holds
+        `device.assign` on the device), `device_assigned` (on an accept: the
+        device is assigned to another account), or `conflict` (the
+        `Idempotency-Key` was used for another request). Always
+        `retryable: false`.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Gone:
+      description: Cursor expired or outside retention
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Invalid:
+      description: Request failed validation
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    SendInvalid:
+      description: |
+        The send was refused and nothing was recorded: it failed validation
+        (code `invalid`), the text does not fit the budget (`over_budget`) or
+        the scope is not available (`scope_not_available`). Always
+        `retryable: false`. The body is an `Error` and, for `over_budget`, also
+        carries `budget` and `used_bytes`, which a client that does not know
+        them ignores.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SendRefusal' }, examples: { overBudget: { externalValue: fixtures/send-refusal-over-budget.json } } } }
+    BadQuery:
+      description: |
+        A malformed `limit` or `cursor` (code `invalid`, `retryable: false`).
+        Malformed means outside the parameter's schema (a `limit` that is not
+        an integer from 1 to 200, a `cursor` longer than 512 characters) or,
+        on a history list, a `cursor` the Backend cannot read as one it issued
+        for that list. The request is refused, never clamped or read from the
+        start. History cursors never expire, so a well-formed history cursor
+        the Backend does not recognise as one it issued for that list is 422
+        `invalid`; there is no 410 on history lists. On `/events` a
+        well-formed cursor that cannot be resumed is 410 `cursor_expired`,
+        not 422.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Throttled:
+      description: Rate limited
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unavailable:
+      description: |
+        Temporarily unavailable (code `unavailable`, `retryable: true`): the
+        Backend, or the session authority it needs to resolve the session,
+        cannot answer now. The cookie is left as it is. An operation may name
+        another code for its own 503 (`POST /leases`: `lease_signing_unavailable`,
+        `retryable: false`).
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  schemas:
+    OpaqueId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Opaque; clients never parse or construct it.
+    Timestamp:
+      type: string
+      format: date-time
+      description: UTC, ISO-8601, with `Z`.
+
+    Error:
+      type: object
+      required: [code, message, request_id, retryable]
+      additionalProperties: false
+      properties:
+        code: { type: string, examples: [unauthenticated, forbidden, csrf_failed, origin_rejected, sending_disabled, not_found, conflict, invalid, validation_failed, throttled, unavailable, lease_signing_unavailable, cursor_expired, identity_receive_only, identity_device_absent, over_budget, scope_not_available, path_conflict, invalid_link, already_held, already_member, not_held, not_member, revision_conflict, channel_not_shareable, public_channel_fixed, push_endpoint_rejected, offer_expired, offer_answered, offer_withdrawn, offer_authority_lost, device_assigned] }
+        message: { type: string }
+        request_id: { type: string }
+        retryable: { type: boolean }
+
+    Health:
+      type: object
+      required: [status, commit]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        commit:
+          type: [string, 'null']
+          description: Deployed commit, or null for a local build.
+
+    LoginRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+
+    LoginStarted:
+      type: object
+      required: [request_id, poll_after_ms, expires_at]
+      properties:
+        request_id: { type: string }
+        poll_after_ms: { type: integer, minimum: 500 }
+        expires_at: { $ref: '#/components/schemas/Timestamp' }
+
+    LoginState:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [pending, approved, delivered, expired] }
+        poll_after_ms: { type: integer, minimum: 500 }
+
+    CapabilityState:
+      type: string
+      enum: [available, unavailable, forbidden]
+      description: |
+        `available`: the Backend serves it for this user. `unavailable`: not
+        implemented or not reachable on this Backend. `forbidden`: exists but
+        this user lacks the grant. The Reader shows each truthfully and never
+        simulates an unavailable function.
+
+    Session:
+      type: object
+      required: [user, capabilities, contract_version, csrf_token, expires_at]
+      properties:
+        user:
+          type: object
+          required: [id, display_name]
+          properties:
+            id: { $ref: '#/components/schemas/OpaqueId' }
+            display_name: { type: string }
+        capabilities:
+          type: object
+          required: [devices, messaging, send, events, observations]
+          additionalProperties: { $ref: '#/components/schemas/CapabilityState' }
+          properties:
+            devices: { $ref: '#/components/schemas/CapabilityState' }
+            messaging: { $ref: '#/components/schemas/CapabilityState' }
+            send: { $ref: '#/components/schemas/CapabilityState' }
+            events: { $ref: '#/components/schemas/CapabilityState' }
+            observations: { $ref: '#/components/schemas/CapabilityState' }
+            send_extensions:
+              allOf:
+                - $ref: '#/components/schemas/CapabilityState'
+              description: |
+                Chat send extensions: `GET /send-options`, `POST
+                /local-send-reports` and the optional members of `Identity`,
+                `SendRequest` and `SendAttempt`. A Backend that does not serve
+                them omits this member, and a client reads an absent member as
+                `unavailable`. A client sends a chat extension member only when
+                this is `available`.
+            contact_channel_writes:
+              allOf:
+                - $ref: '#/components/schemas/CapabilityState'
+              description: |
+                Contact and channel writes: `POST /contacts`, `PATCH` and
+                `DELETE /contacts/{contact_id}`, `GET /channel-catalogue`,
+                `POST /channels`, `DELETE /channels/{channel_id}`, `POST
+                /channels/{channel_id}/invites`, `GET /device-writes/{write_id}`
+                and the optional members of `Contact` and `Channel`. A Backend
+                that does not serve them omits this member, and a client reads
+                an absent member as `unavailable`. A client calls these
+                operations only when this is `available`; otherwise they
+                answer 404.
+            web_push:
+              allOf:
+                - $ref: '#/components/schemas/CapabilityState'
+              description: |
+                Web Push: `GET /push/key`, `GET` and `POST
+                /push/subscriptions`, `DELETE` and `POST .../test` of one
+                subscription, and `GET` and `PATCH /push/preferences`. A
+                Backend that does not serve them omits this member, and a
+                client reads an absent member as `unavailable`. A client calls
+                these operations only when this is `available`; otherwise they
+                answer 404.
+            fleet:
+              allOf:
+                - $ref: '#/components/schemas/CapabilityState'
+              description: |
+                Session roles. `available` when the account owns at least one
+                fleet, an empty one included; `unavailable` otherwise. It is
+                independent of `admin`: an Instance Admin who owns no fleet has
+                `admin` and not `fleet`. Advisory only: it decides whether the
+                Reader shows the Fleet workspace and grants nothing, so every
+                operation on a fleet or its devices is authorized on the server
+                as before, and an account that owns one fleet is still refused
+                on another. It reads no member's conversations, in its own fleet
+                or another: it is for the Fleet workspace's own operations, which
+                are authorized in their own contracts. It is as of this session read; a role that changes
+                shows at the next one, and a refusal wins over it meanwhile. A
+                Backend that does not send it omits it, and a client reads an
+                absent member as `unavailable`.
+            admin:
+              allOf:
+                - $ref: '#/components/schemas/CapabilityState'
+              description: |
+                Session roles. `available` when the account is an enabled
+                Instance Admin; `unavailable` otherwise. It is independent of
+                `fleet` and implies no right over any fleet or its devices.
+                Advisory only, as of this session read, and read as
+                `unavailable` when absent, as `fleet` is.
+            assignment_offers:
+              allOf:
+                - $ref: '#/components/schemas/CapabilityState'
+              description: |
+                Device assignment offers: `GET /assignment-offers` and `POST
+                /assignment-offers/{offer_id}/accept` and `.../decline`. A
+                Backend that does not serve them omits this member, and a
+                client reads an absent member as `unavailable`. A client calls
+                these operations only when this is `available`; otherwise they
+                answer 404.
+        contract_version:
+          type: string
+          pattern: '^1\.[0-9]+$'
+          description: Major is fixed by the URL prefix; minor advertises additions.
+        csrf_token: { type: string, minLength: 16 }
+        expires_at: { $ref: '#/components/schemas/Timestamp' }
+
+    ListMeta:
+      type: object
+      required: [next_cursor, as_of]
+      properties:
+        next_cursor: { type: [string, 'null'] }
+        as_of: { $ref: '#/components/schemas/Timestamp' }
+
+    Device:
+      type: object
+      required: [id, role, label, capability_evidence, reachability, observed_at]
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        role: { type: string, enum: [companion, repeater, room_server, unknown] }
+        label: { type: string }
+        capability_evidence:
+          type: object
+          description: From the device's own reported capabilities, never inferred from board model.
+          additionalProperties: { type: boolean }
+        battery_pct: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        reachability: { type: string, enum: [online, stale, offline, unknown] }
+        observed_at: { $ref: '#/components/schemas/Timestamp' }
+    DeviceList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Device' } }
+
+    Identity:
+      type: object
+      required: [id, display_name, public_key_prefix, device_id, can_send]
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        display_name: { type: string }
+        public_key_prefix: { type: string, pattern: '^[0-9a-f]{2,16}$' }
+        device_id: { type: [string, 'null'] }
+        can_send: { type: boolean }
+        primary:
+          type: boolean
+          description: |
+            Chat extensions. `true` for the one identity the Backend designates
+            as the caller's primary: the lowest-id sendable identity of the
+            caller (the one created first), which is the sendable identity of
+            the caller's primary Companion. At most one identity of a caller is
+            primary, and never one that only receives. A Companion carries one
+            sendable identity; any other identity on it is a receive-only
+            delegate.
+            A caller with identities and no `primary: true` has no primary:
+            the client then has no default sender and asks the user. Absent on
+            a Backend that does not serve the chat extensions; the client then
+            assumes nothing.
+        send_authorization:
+          type: string
+          enum: [authorized, receive_only, device_absent]
+          description: |
+            Chat extensions. `authorized`: the identity may send, and `can_send`
+            is `true`. `receive_only`: the identity may receive (a delegated
+            identity) and never send, whichever path; `can_send` is `false`.
+            `device_absent`: the identity is assigned but its device is not
+            (`device_id` is `null`); `can_send` is `false`. `can_send` is `true`
+            exactly when this is `authorized`. A client that does not know the
+            member reads `can_send`, which is always present. Absent on a
+            Backend that does not serve the chat extensions.
+        paths:
+          type: object
+          required: [backend, direct]
+          additionalProperties: false
+          description: |
+            Chat extensions. What the Backend permits for this identity, whatever
+            the target. `backend`: whether a Backend-path send as this identity
+            is offered (`available`) or not (`unavailable`). `direct`: whether the
+            Backend authorizes a direct send through the identity's own device
+            over Bluetooth or USB (`permitted`) or not (`not_permitted`); it is
+            never a statement that the device is connected, which only the
+            Reader can know. Both are `unavailable` and `not_permitted` for an
+            identity that is not `authorized`. The Reader's own check that the
+            connected device is this identity's device (its key starts with
+            `public_key_prefix`) still applies.
+          properties:
+            backend: { type: string, enum: [available, unavailable] }
+            direct: { type: string, enum: [permitted, not_permitted] }
+    IdentityList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Identity' } }
+
+    Target:
+      description: |
+        What a send or a conversation is addressed to. For `kind: contact`,
+        `id` is the `Contact.id` of the peer (the same opaque id `GET
+        /contacts` lists). For `kind: channel`, `id` is the `Channel.id`.
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [contact, channel] }
+        id: { $ref: '#/components/schemas/OpaqueId' }
+
+    Conversation:
+      description: |
+        `id` is derived server-side and is opaque: clients never parse or
+        construct it, and it may change only through a resync. Ids are per
+        caller: two callers may see the same thread under different ids. When
+        the same peer is reachable through an enrolled pair of identities that
+        the Backend has merged, the pair is exposed as one conversation (one
+        `id`, one entry in lists), not two.
+
+        `identity_id` is the caller's own identity in this conversation. When a
+        Backend folds the direct messages of several of the caller's identities
+        with one contact into one conversation, it is the caller's primary
+        identity if that is among them, otherwise the one of them the Backend
+        created first; it changes only when the primary identity or the set of
+        folded identities changes, never with a message, and the conversation
+        keeps its `id`. For a channel conversation it is the caller's identity the Backend uses for
+        that channel, by the same rule: the primary identity when it can use the
+        channel, otherwise the one of them the Backend created first; a caller with
+        no identity has no conversations.
+        `unread_count` counts every row of the conversation newer than the
+        caller's read mark; the mark belongs to the caller's own side of the
+        conversation, so marking one conversation read never changes another.
+
+        `target.id` of a contact conversation equals the `Contact.id` of the
+        peer; of a channel conversation, the `Channel.id`.
+      type: object
+      required: [id, identity_id, target, title, unread_count, last_activity_at]
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        target: { $ref: '#/components/schemas/Target' }
+        title: { type: string }
+        unread_count:
+          type: integer
+          minimum: 0
+          description: |
+            Changes when the Backend marks messages read, which a client
+            requests with `POST /conversations/{conversation_id}/read`. A
+            `conversation` event carries the new count.
+        last_activity_at: { $ref: '#/components/schemas/Timestamp' }
+    ConversationList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
+
+    Message:
+      type: object
+      required: [message_id, conversation_id, identity_id, direction, source_path, observed_at, content]
+      properties:
+        message_id: { $ref: '#/components/schemas/OpaqueId' }
+        conversation_id: { $ref: '#/components/schemas/OpaqueId' }
+        identity_id:
+          description: |
+            Required (non-null) for the caller's own direct messages. Null on
+            channel traffic, where `sender_label` is the only sender
+            information.
+          oneOf:
+            - $ref: '#/components/schemas/OpaqueId'
+            - type: 'null'
+        direction:
+          type: string
+          enum: [inbound, outbound]
+          description: From the caller's perspective, including on the other party's copy in a merged pair.
+        sender_label: { type: [string, 'null'] }
+        source_path: { type: string, enum: [backend, ble, unknown] }
+        observed_at: { $ref: '#/components/schemas/Timestamp' }
+        content:
+          type: object
+          required: [kind, text]
+          properties:
+            kind: { type: string, enum: [text] }
+            text: { type: string }
+        attempt_id: { type: [string, 'null'] }
+        packet_hash:
+          description: |
+            Chat extensions. For an outbound message the Backend transmitted,
+            observed or was told of by a report that carried one:
+            the 16 hex digits that identify the native packet. It is the merge
+            key: an observed packet with the same hash IS this message, never
+            another one, and a message is never merged by its text. It is
+            exactly 16 uppercase hex digits. A Backend stores it uppercase
+            and normalises a lowercase hash it receives from a route to
+            uppercase before it uses it as the merge key, so an echo reported
+            in lowercase merges into the same message. `null` or
+            absent on any other message and on a Backend without the extensions.
+          oneOf:
+            - type: string
+              pattern: '^[0-9A-F]{16}$'
+            - type: 'null'
+        heard:
+          description: |
+            Chat extensions. Delivery evidence of a transmitted channel or
+            direct message: how many observers echoed the packet. `count` 0
+            means transmitted and heard by nothing yet. It is not an
+            acknowledgement: a direct message's delivery ACK (the recipient
+            confirmed it) is the `acked` status of the attempt, and neither
+            implies the other. Present on an outbound message the Backend
+            transmitted; absent otherwise.
+          type: object
+          required: [count, first_heard_at]
+          additionalProperties: false
+          properties:
+            count: { type: integer, minimum: 0 }
+            first_heard_at:
+              oneOf:
+                - $ref: '#/components/schemas/Timestamp'
+                - type: 'null'
+        relay_origin:
+          description: |
+            Chat extensions. Present on an outbound message a Backend that serves
+            the relay path transmitted: the repeater it went through when the sending
+            identity's own Companion could not send it (the same origin as the
+            attempt's `status_evidence.relay_origin`), `null` when the own
+            Companion sent it. Absent on any other message and on a Backend
+            without the relay path. A relayed message is merged by its packet hash like
+            any other.
+          oneOf:
+            - $ref: '#/components/schemas/RelayOrigin'
+            - type: 'null'
+    MessageList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Message' } }
+
+    Contact:
+      type: object
+      required: [id, display_name, public_key_prefix, last_heard_at]
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        display_name: { type: string }
+        public_key_prefix: { type: string, pattern: '^[0-9a-f]{2,16}$' }
+        kind: { type: string, enum: [companion, repeater, room_server, unknown] }
+        favourite:
+          type: boolean
+          description: "The caller's own favourite. Per user, so another user of the same fleet has their own."
+        label:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 64
+          description: |
+            Contact and channel writes. The caller's own label for the
+            contact (at most 64 UTF-8 bytes), `null` when there is none. Never the advertised name:
+            `display_name` is what the contact advertises and a label never
+            changes it. Per user. Absent on a Backend that does not serve the
+            writes.
+        revision:
+          type: integer
+          minimum: 0
+          description: |
+            Contact and channel writes. The caller's revision of this
+            contact's label and favourite: 0 before any change, raised by one
+            by every change. `expected_revision` of `PATCH /contacts/{contact_id}`
+            compares with it. Per user. Absent on a Backend that does not
+            serve the writes.
+        last_heard_at: { type: [string, 'null'], format: date-time }
+    ContactList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Contact' } }
+
+    Channel:
+      type: object
+      required: [id, name, visibility]
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        name: { type: string }
+        visibility: { type: string, enum: [public, private] }
+        favourite: { type: boolean }
+        hash:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{2}$'
+          description: |
+            The one-byte channel hash: the same value a device's `channel.list`
+            reports for the same channel (the first byte of the SHA-256 of the
+            channel key, as two lowercase hex digits). Non-secret: one byte
+            reveals nothing usable about the key. A client may compare it with
+            the hash a device reports as a cross-check that the device holds
+            the same channel; it is not an identifier (channels can collide on
+            it). `null`, or absent, when the Backend does not know it; a
+            client then has no hash to compare.
+        can_share:
+          type: boolean
+          description: |
+            Contact and channel writes. `true` when the Backend grants the
+            caller sharing this channel (`POST /channels/{channel_id}/invites`).
+            Being able to read a channel does not grant it. Absent on a
+            Backend that does not serve the writes.
+    ChannelList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Channel' } }
+
+    ContactSource:
+      description: |
+        Where an added contact comes from. `contact`: a contact the caller can
+        see (`Contact.id`). `public_key`: a full public key and the name to
+        show for it until the node advertises its own (at most 32 UTF-8
+        bytes; `maxLength` bounds characters, and the limit is bytes). `link`: a contact link
+        or the text of a QR code, `mecon-contact:v1?key=<64 lowercase hex>&name=<percent-encoded
+        UTF-8, 1 to 32 bytes>[&kind=companion|repeater|room_server]`.
+      oneOf:
+        - type: object
+          required: [kind, contact_id]
+          additionalProperties: false
+          properties:
+            kind: { type: string, const: contact }
+            contact_id: { $ref: '#/components/schemas/OpaqueId' }
+        - type: object
+          required: [kind, public_key, name]
+          additionalProperties: false
+          properties:
+            kind: { type: string, const: public_key }
+            public_key: { type: string, pattern: '^[0-9a-f]{64}$' }
+            name: { type: string, minLength: 1, maxLength: 32 }
+        - type: object
+          required: [kind, link]
+          additionalProperties: false
+          properties:
+            kind: { type: string, const: link }
+            link: { type: string, minLength: 1, maxLength: 512 }
+
+    ContactAdd:
+      type: object
+      required: [identity_id, source]
+      additionalProperties: false
+      properties:
+        identity_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: The identity whose Companion holds the contact.
+        source: { $ref: '#/components/schemas/ContactSource' }
+
+    ContactUpdate:
+      type: object
+      additionalProperties: false
+      anyOf:
+        - required: [label]
+        - required: [favourite]
+      properties:
+        label:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 64
+          description: The caller's own label, at most 64 UTF-8 bytes (`maxLength` bounds characters); `null` clears it. Empty after trimming, or over 64 bytes, is 422.
+        favourite: { type: boolean }
+        expected_revision:
+          type: integer
+          minimum: 0
+          description: Applied only when it equals the caller's current `revision` of the contact; otherwise 409 `revision_conflict`.
+
+    DeviceWriteKind:
+      type: string
+      enum: [contact_add, contact_remove, channel_add, channel_leave]
+
+    DeviceWrite:
+      description: |
+        What a contact or channel write did on the identity's Companion. A
+        write is accepted before it reaches the Companion (the Backend cannot
+        know the Companion's state beforehand), so its outcome is read here:
+        `queued` (the Companion is offline; the write waits and is never lost
+        silently), `applied`, or `failed`. A `failed` write has left the
+        contact or channel as it was. `detail` starts with the reason code
+        and a colon (`device_full: <contact name>`, `no_free_slot: <channel
+        name>`, `queue_expired: <name>`), and never carries a key. `slot` is
+        the channel's slot once a channel write is applied.
+      type: object
+      required: [id, kind, identity_id, target, status, detail, slot, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        kind: { $ref: '#/components/schemas/DeviceWriteKind' }
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        target: { $ref: '#/components/schemas/Target' }
+        status: { type: string, enum: [queued, applied, failed] }
+        detail: { type: [string, 'null'] }
+        slot: { type: [integer, 'null'], minimum: 1 }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+
+    ContactWrite:
+      type: object
+      required: [contact, device_write]
+      additionalProperties: false
+      properties:
+        contact:
+          description: The contact as the caller now sees it, or `null` when a removal left it unlisted.
+          oneOf:
+            - $ref: '#/components/schemas/Contact'
+            - type: 'null'
+        device_write: { $ref: '#/components/schemas/DeviceWrite' }
+
+    ChannelSource:
+      description: |
+        Where an added channel comes from. `catalogue`: a channel of the
+        caller's catalogue. `key`: a private channel by name (at most 32 UTF-8 bytes) and 16-byte key
+        (32 hex digits), write-only. `invite`: an invite link or the text of a
+        QR code, `mecon-channel:v1?invite=<token>`.
+      oneOf:
+        - type: object
+          required: [kind, channel_id]
+          additionalProperties: false
+          properties:
+            kind: { type: string, const: catalogue }
+            channel_id: { $ref: '#/components/schemas/OpaqueId' }
+        - type: object
+          required: [kind, name, key]
+          additionalProperties: false
+          properties:
+            kind: { type: string, const: key }
+            name: { type: string, minLength: 1, maxLength: 32 }
+            key:
+              type: string
+              pattern: '^[0-9a-f]{32}$'
+              writeOnly: true
+              description: Write-only. Never returned, logged or shown again.
+        - type: object
+          required: [kind, invite]
+          additionalProperties: false
+          properties:
+            kind: { type: string, const: invite }
+            invite: { type: string, minLength: 1, maxLength: 512 }
+
+    ChannelAdd:
+      type: object
+      required: [identity_id, source]
+      additionalProperties: false
+      properties:
+        identity_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: The identity whose Companion carries the channel.
+        source: { $ref: '#/components/schemas/ChannelSource' }
+
+    ChannelWrite:
+      type: object
+      required: [channel, device_write]
+      additionalProperties: false
+      properties:
+        channel:
+          description: The channel as the caller now sees it, or `null` when leaving left it unlisted.
+          oneOf:
+            - $ref: '#/components/schemas/Channel'
+            - type: 'null'
+        device_write: { $ref: '#/components/schemas/DeviceWrite' }
+
+    ChannelCatalogueEntry:
+      type: object
+      required: [id, name, visibility, joined]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        name: { type: string }
+        visibility: { type: string, enum: [public, private] }
+        joined:
+          type: boolean
+          description: Whether one of the caller's Companions already carries the channel.
+        hash: { type: [string, 'null'], pattern: '^[0-9a-f]{2}$' }
+    ChannelCatalogue:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ChannelCatalogueEntry' } }
+
+    ChannelInvite:
+      description: |
+        A bearer invite to one channel. `invite` is the link
+        `mecon-channel:v1?invite=<token>`; a QR code encodes the same string.
+        It carries no key. It stops working at `expires_at` and after
+        `max_uses` redemptions, whichever comes first, as an unknown invite
+        does. Both are the Backend's limits: at most 7 days, and never more
+        than the Backend allows whatever the request asked.
+      type: object
+      required: [channel_id, invite, expires_at, max_uses]
+      additionalProperties: false
+      properties:
+        channel_id: { $ref: '#/components/schemas/OpaqueId' }
+        invite: { type: string, pattern: '^mecon-channel:v1\?invite=[A-Za-z0-9_-]{22,128}$' }
+        expires_at: { $ref: '#/components/schemas/Timestamp' }
+        max_uses: { type: integer, minimum: 1 }
+
+    ChannelInviteRequest:
+      description: |
+        What a request may ask of an invite: a shorter life (at most 7 days) or
+        fewer uses than the Backend would give. Both are optional, and the
+        answer states what the Backend gave.
+      type: object
+      additionalProperties: false
+      properties:
+        expires_in_s: { type: integer, minimum: 1, maximum: 604800 }
+        max_uses: { type: integer, minimum: 1 }
+
+    PushKey:
+      type: object
+      required: [public_key, key_id]
+      additionalProperties: false
+      properties:
+        public_key:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{87}$'
+          description: The VAPID public key, an uncompressed P-256 point (65 bytes) as unpadded base64url.
+        key_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: Names this key. A subscription made with another `key_id` is stale after a rotation and is subscribed again.
+
+    PushSubscriptionCreate:
+      type: object
+      required: [endpoint, keys]
+      additionalProperties: false
+      properties:
+        endpoint:
+          type: string
+          minLength: 9
+          maxLength: 2048
+          description: The browser's `PushSubscription.endpoint`, an `https` URL of a push service the Backend allows.
+        keys:
+          type: object
+          required: [p256dh, auth]
+          additionalProperties: false
+          properties:
+            p256dh: { type: string, pattern: '^[A-Za-z0-9_-]{87}$', description: "The browser's P-256 public key, unpadded base64url (RFC 8291)." }
+            auth: { type: string, pattern: '^[A-Za-z0-9_-]{22}$', description: 'The 16-byte authentication secret, unpadded base64url (RFC 8291). Write-only.', writeOnly: true }
+        expiration_time:
+          type: [integer, 'null']
+          minimum: 0
+          description: "`PushSubscription.expirationTime` in milliseconds since the epoch, or null. The Backend stops pushing to it after that time."
+        key_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: The `PushKey.key_id` the browser subscribed with. A key that is not the current one is 422 and the client subscribes again.
+
+    PushSubscription:
+      description: |
+        A registered subscription as its owner sees it. Never carries the
+        `keys` or the full endpoint.
+      type: object
+      required: [id, endpoint_origin, current, created_at, last_delivered_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        endpoint_origin:
+          type: string
+          pattern: '^https://[^/?#]+$'
+          description: The scheme and host of the endpoint, to tell browsers apart.
+        current:
+          type: boolean
+          description: Bound to the session that asks.
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        last_delivered_at:
+          type: [string, 'null']
+          format: date-time
+          description: When a push was last accepted by the push service for it, or null.
+    PushSubscriptionList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PushSubscription' } }
+
+    AssignmentOfferState:
+      type: string
+      enum: [pending, accepted, declined, withdrawn, expired]
+      description: |
+        The states of an offer, shared with the offer side of device
+        management. `pending` until it is answered or ends; `accepted` and
+        `declined` by the account it was made to; `withdrawn` by the offerer
+        or by a newer offer for the same device (a device has at most one
+        `pending` offer); `expired` once the Backend's clock reaches
+        `expires_at` (`now >= expires_at`) while `pending`. Every state but
+        `pending` is final.
+    AssignmentOffer:
+      description: |
+        An offer to assign one device to the caller's account, made by an
+        account that held `device.assign` on the device when it made it. It
+        names the offerer by display name only, never by email address or
+        account id: the offerer account's own display name, or `a fleet
+        owner` when it has none, and never anything derived from an email
+        address (its local part included).
+      type: object
+      required: [id, device, offered_by, created_at, expires_at, state]
+      additionalProperties: false
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: The offer's id, the same at every peer of the Deployment and on the offer side of device management.
+        device:
+          type: object
+          required: [id, role, label]
+          additionalProperties: false
+          properties:
+            id:
+              allOf:
+                - $ref: '#/components/schemas/OpaqueId'
+              description: The id `GET /devices` lists the device by once it is assigned to the caller.
+            role: { type: string, enum: [companion, repeater, room_server, unknown] }
+            label: { type: string }
+        offered_by:
+          type: object
+          required: [display_name]
+          additionalProperties: false
+          properties:
+            display_name: { type: string, minLength: 1, maxLength: 64 }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        expires_at: { $ref: '#/components/schemas/Timestamp' }
+        state: { $ref: '#/components/schemas/AssignmentOfferState' }
+    AssignmentOfferList:
+      allOf:
+        - $ref: '#/components/schemas/ListMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AssignmentOffer' } }
+
+    PushTestResult:
+      type: object
+      required: [subscription_id, accepted_at]
+      additionalProperties: false
+      properties:
+        subscription_id: { $ref: '#/components/schemas/OpaqueId' }
+        accepted_at: { $ref: '#/components/schemas/Timestamp' }
+
+    PushPreferences:
+      type: object
+      required: [direct, channels, muted_conversation_ids, revision]
+      additionalProperties: false
+      properties:
+        direct:
+          type: boolean
+          description: Push new direct messages. On by default.
+        channels:
+          type: boolean
+          description: Push new channel messages. Off by default.
+        muted_conversation_ids:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/OpaqueId' }
+          description: Conversations never pushed, whatever `direct` and `channels` say.
+        revision: { type: integer, minimum: 0, description: Raised by one by every change. }
+    PushPreferencesUpdate:
+      type: object
+      additionalProperties: false
+      anyOf:
+        - required: [direct]
+        - required: [channels]
+        - required: [muted_conversation_ids]
+      properties:
+        direct: { type: boolean }
+        channels: { type: boolean }
+        muted_conversation_ids:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/OpaqueId' }
+        expected_revision: { type: integer, minimum: 0 }
+
+    PushPayload:
+      description: |
+        What one push carries: the plaintext the Backend encrypts for one
+        subscription (`aes128gcm`, RFC 8291) and sends with VAPID (RFC 8292).
+        Not an HTTP answer of this API; the Reader's service worker receives
+        it as the `push` event's data.
+
+        **The message text is shown** (decided by the owner, 2026-12-05). A
+        push of kind `message` carries the sender label and the text, the
+        same values the Reader's conversation view shows for that message,
+        and nothing the conversation view would not. The trade-off: the
+        browser vendor's push service carries the push. With Web Push
+        encryption it cannot read the content, but it sees that a push
+        happened, its size and its timing.
+
+        **Minimal.** Only these members; never a key, a token, an identity or
+        device id, an email address or anything of another conversation.
+        `text` is cut at a character boundary so the payload is at most 3000
+        UTF-8 bytes, and `truncated` says whether it was.
+
+        **When.** One push to each of the user's live subscriptions for a
+        new inbound message (never the user's own) in a conversation the
+        user can read, when `direct` (a direct message) or `channels` (a
+        channel message) is on and the conversation is not muted. Nothing is
+        pushed for history the Backend learns late (a backfill or an import)
+        unless it is newer than the subscription.
+
+        **Headers.** `Urgency: high` for a message, `normal` for a test. A
+        `TTL` of at most 86400 seconds. `Topic` (which the push service sees
+        in the clear) is an opaque value per user and conversation, for
+        example a keyed hash under a Backend secret cut to 32 base64url
+        characters: it lets the push service replace an undelivered push of
+        the same conversation, and it reveals no conversation, user or
+        message id. A push service answer of 404 or 410 deletes the
+        subscription.
+      oneOf:
+        - type: object
+          required: [v, kind, conversation_id, conversation_kind, sender_label, text, truncated, sent_at]
+          additionalProperties: false
+          properties:
+            v: { type: integer, const: 1 }
+            kind: { type: string, const: message }
+            conversation_id:
+              allOf:
+                - $ref: '#/components/schemas/OpaqueId'
+              description: The conversation to open on a click.
+            conversation_kind: { type: string, enum: [contact, channel] }
+            sender_label: { type: string, description: As the conversation view shows the sender. }
+            text: { type: string, description: 'The message text, maybe cut (`truncated`).' }
+            truncated: { type: boolean }
+            sent_at: { $ref: '#/components/schemas/Timestamp' }
+        - type: object
+          required: [v, kind, sent_at]
+          additionalProperties: false
+          properties:
+            v: { type: integer, const: 1 }
+            kind: { type: string, const: test }
+            sent_at: { $ref: '#/components/schemas/Timestamp' }
+
+    SendRequest:
+      type: object
+      required: [client_draft_id, client_attempt_id, identity_id, target, content]
+      additionalProperties: false
+      properties:
+        client_draft_id: { $ref: '#/components/schemas/OpaqueId' }
+        client_attempt_id: { $ref: '#/components/schemas/OpaqueId' }
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        target: { $ref: '#/components/schemas/Target' }
+        content:
+          type: object
+          required: [kind, text]
+          additionalProperties: false
+          properties:
+            kind: { type: string, enum: [text] }
+            text: { type: string, minLength: 1 }
+        scope_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: |
+            Chat extensions. The region scope the message is sent in, an `id`
+            of the `scopes` that `GET /send-options` lists for this identity and
+            target. Omitted: the default scope that answer names. The Backend
+            sends in exactly this scope or refuses with 422 `scope_not_available`;
+            it never uses a wider one, nor the default, in its place. A client
+            sends this member only when `capabilities.send_extensions` is
+            `available`: a Backend without the extensions refuses an unknown
+            member with 422.
+
+    SendStatus:
+      type: string
+      enum: [queued, duty_held, transmitted, acked, timed_out, failed, unknown]
+      description: |
+        `acked` exists only for direct messages (native ACK; not a read
+        receipt). It never appears for a channel target: channel sends have no
+        per-recipient ack, and the Backend never emits it there. A client that
+        nevertheless receives `acked` on a channel attempt treats it as
+        `transmitted`.
+
+        A failed `POST /send-attempts` is definitely not accepted only on a
+        4xx answer. A 5xx answer, 503 included, is ambiguous; the Reader
+        re-POSTs the same attempt and never creates a new one. `unknown` and `timed_out` do not prove non-transmission; the
+        Reader never resends automatically.
+
+        `unknown` and `timed_out` are reported only when the device itself
+        reports them (`status_evidence.source: device`, public-firmware
+        Companions). Legacy gateways (`source: unsupported`) map only to
+        `queued`, `transmitted`, `acked` or `failed`. The Reader must never
+        show `unknown` as failed.
+
+    RelayOrigin:
+      description: |
+        Chat extensions. The repeater that transmitted a relayed send: when
+        the sending identity's own Companion could not, the Backend built the
+        packet with that identity's key and transmitted it through a repeater
+        of the caller's own fleet, and only ever one. `id` identifies the
+        repeater (opaque, stable for that repeater, never compared by a
+        client) and `label` is its name, so that a client can show "sent via
+        <label>". A repeater of another fleet is never named here and never
+        carries the packet.
+      type: object
+      required: [id, label]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        label: { type: string }
+
+    SendAttempt:
+      description: |
+        For a channel target `status` is never `acked` (see `SendStatus`); a
+        client that receives it anyway shows the attempt as transmitted.
+      type: object
+      required: [id, client_attempt_id, path, identity_id, status, status_evidence, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        client_attempt_id: { $ref: '#/components/schemas/OpaqueId' }
+        path: { type: string, const: backend }
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        status: { $ref: '#/components/schemas/SendStatus' }
+        status_evidence:
+          type: object
+          required: [accepted_at, source]
+          description: What the Backend has actually seen. No gateway identities or fleet topology, except `relay_origin` (the one repeater of the caller's own fleet that a relayed send went through).
+          properties:
+            accepted_at: { $ref: '#/components/schemas/Timestamp' }
+            first_transmitted_at: { type: [string, 'null'], format: date-time }
+            transmissions: { type: integer, minimum: 0 }
+            acked_at: { type: [string, 'null'], format: date-time }
+            relay_origin:
+              description: |
+                Chat extensions. Present on a Backend that serves the relay path.
+                The repeater that transmitted the attempt, or holds it for
+                transmission, when the sending identity's own Companion could not (offline or unreachable):
+                the Backend then sends the attempt, automatically and
+                without a request from the client, through a repeater of the
+                caller's own fleet. `null` when the own Companion sends and when
+                the attempt failed before a repeater was chosen. The attempt's `path` stays
+                `backend`: the client chose the Backend path, and the relay is how the
+                Backend carried it, so a client that does not know this member is unaffected.
+              oneOf:
+                - $ref: '#/components/schemas/RelayOrigin'
+                - type: 'null'
+            detail:
+              type: [string, 'null']
+              description: |
+                Why, in words. For an attempt that ended `failed` before it was transmitted, or that is held, it starts with the reason code and a colon
+                (`contact_not_held: <contact name>`: the sending identity's Companion does not hold the contact;
+                `no_eligible_relay: <the sending identity's name>`: its Companion could not send and no repeater of the caller's own fleet could carry it;
+                `duty_cycle_hold: <repeater label>`: status `duty_held`, the repeater has no duty-cycle time left and the attempt is transmitted when it has;
+                `relay_lost: <repeater label>`: it was held for a repeater and its lifetime (`expires_at`) ended first, so it was never transmitted;
+                `relay_no_longer_eligible: <repeater label>`: it was held for a repeater that the sender's fleet no longer owns, so it was never transmitted).
+            source:
+              type: string
+              enum: [device, unsupported]
+              description: |
+                `device`: the status was reported by the transmitting device
+                itself. `unsupported`: the origin cannot report device-level
+                status (legacy gateway); only queued, transmitted, acked or
+                failed can occur.
+            per_origin:
+              type: array
+              description: |
+                Optional, absent until the Backend's multi-origin coordination
+                ships. Until then the Backend sends only through the caller's
+                own assigned Companion, or, when it cannot (the relay path, see
+                `relay_origin`), through one repeater of the caller's own fleet,
+                and the top-level fields describe that single origin. Items never
+                expose gateway identities.
+              items:
+                type: object
+                required: [origin_ordinal, status, transmitted_at]
+                additionalProperties: false
+                properties:
+                  origin_ordinal: { type: integer, minimum: 0, description: 'Position within this attempt only; not a gateway identifier.' }
+                  status: { $ref: '#/components/schemas/SendStatus' }
+                  transmitted_at: { type: [string, 'null'], format: date-time }
+        expires_at:
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+          description: |
+            Chat extensions, on a Backend that serves the relay path. Present
+            while the attempt is held for a repeater (`duty_held`): the end of
+            its lifetime. A held attempt that is past `expires_at` reads
+            `failed` with detail `relay_lost: <repeater label>` and was never
+            transmitted; it is never moved to another origin. Absent
+            otherwise.
+        scope_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: |
+            Chat extensions. The region scope the attempt was accepted in: the
+            scope the request named, or the default one. Never another. Absent
+            on a Backend that does not serve the chat extensions.
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+
+    RegionScope:
+      description: |
+        A region scope a send may use. `breadth` orders the scopes offered for
+        one identity and target from narrowest (0) to widest; ids are opaque
+        and clients never compare them. Exactly one is the default: the
+        fleet's configured default scope for that kind of target when the
+        fleet has one and it is offered for this target, and otherwise the
+        narrowest scope offered (decided by the owner, 2026-12-03). The
+        default may therefore be wider than the narrowest scope.
+        `wider_than_default` is true for every scope broader than the
+        default, so that a Reader can ask for confirmation before the user
+        names one.
+      type: object
+      required: [id, label, breadth, default, wider_than_default]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        label: { type: string }
+        breadth: { type: integer, minimum: 0 }
+        default: { type: boolean }
+        wider_than_default: { type: boolean }
+
+    SendBudget:
+      description: |
+        What one text may be, counted by the Backend as the native packet
+        counts it. `max_bytes` is the most UTF-8 bytes of `content.text` the
+        Backend accepts for this identity, target and scope, and
+        `max_bytes = native_payload_bytes - sender_label_bytes - scope_bytes -
+        framing_bytes`. A character is 1 to 4 bytes, so a client counts bytes,
+        never characters. There is no longer text: an over-budget send is
+        refused, never split into several packets or cut short.
+      type: object
+      required: [unit, encoding, max_bytes, native_payload_bytes, overhead]
+      additionalProperties: false
+      properties:
+        unit: { type: string, const: bytes }
+        encoding: { type: string, const: utf-8 }
+        max_bytes: { type: integer, minimum: 1 }
+        native_payload_bytes:
+          type: integer
+          minimum: 1
+          description: The most the native packet carries as message payload.
+        overhead:
+          type: object
+          required: [sender_label_bytes, scope_bytes, framing_bytes]
+          additionalProperties: false
+          properties:
+            sender_label_bytes:
+              type: integer
+              minimum: 0
+              description: |
+                The label of the sending identity (the one `identity_id` names, never the primary identity of the conversation) that the packet
+                carries in front of the text, with its separator: channel messages only; 0 for a direct message. The budget and the
+                packet use this same label.
+            scope_bytes:
+              type: integer
+              minimum: 0
+              description: What the region scope adds.
+            framing_bytes:
+              type: integer
+              minimum: 0
+              description: Everything else the native packet spends before the text.
+
+    SendOptions:
+      type: object
+      required: [identity_id, target, send_authorization, scope_id, scopes, budget, paths, as_of]
+      additionalProperties: false
+      properties:
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        target: { $ref: '#/components/schemas/Target' }
+        send_authorization:
+          type: string
+          enum: [authorized, receive_only, device_absent]
+          description: As `Identity.send_authorization`.
+        scope_id:
+          description: 'The scope `budget` is for: the one asked for, else the default. `null` when there is no scope to name.'
+          oneOf:
+            - $ref: '#/components/schemas/OpaqueId'
+            - type: 'null'
+        scopes:
+          type: array
+          description: The scopes this identity may use for this target. Empty when the identity is not `authorized` or the target takes no scope.
+          items: { $ref: '#/components/schemas/RegionScope' }
+        budget:
+          description: The budget in `scope_id`; `null` when the identity is not `authorized`.
+          oneOf:
+            - $ref: '#/components/schemas/SendBudget'
+            - type: 'null'
+        paths:
+          type: object
+          required: [backend, direct]
+          additionalProperties: false
+          description: |
+            `backend`: whether `POST /send-attempts` as this identity is offered
+            now, and if not why. `direct`: whether the Backend authorizes a
+            Bluetooth or USB send through `device_id`, and if not why. Neither
+            says a device is connected. `relay`: see below.
+          properties:
+            backend:
+              type: object
+              required: [state, reason]
+              additionalProperties: false
+              description: |
+                `unavailable` with `no_eligible_relay` when the identity's own
+                Companion cannot send and no repeater of the caller's own fleet
+                can carry the message: a send then ends `failed` with that
+                reason (`status_evidence.detail`). Otherwise a Backend-path
+                send is carried by the own Companion, or, when it cannot, by a
+                relay (`relay`), with no change in `state`.
+              properties:
+                state: { type: string, enum: [available, unavailable] }
+                reason: { type: [string, 'null'], enum: [sending_disabled, identity_receive_only, identity_device_absent, contact_not_held, no_eligible_relay, null] }
+            relay:
+              type: object
+              required: [state, reason]
+              additionalProperties: false
+              description: |
+                Chat extensions, on a Backend that serves the relay path (absent
+                otherwise: a client then assumes `unavailable`). Whether a send
+                as this identity to this target would be carried through a
+                repeater of the caller's own fleet. It is never a choice the
+                client makes: the Backend uses the relay by itself when
+                `available` and the identity's own Companion cannot send.
+                `available` when the own Companion is offline and an eligible
+                repeater (a repeater that the caller's own fleet owns, never one
+                it only sees through a share or a pairing, and that is online)
+                exists, with reason `duty_cycle_hold` when the Backend knows the
+                repeater it would use has no duty-cycle time left (the send
+                would be held, not failed), and no reason otherwise. `unavailable` otherwise, with `own_companion_available`
+                (the own Companion sends; no relay is needed),
+                `no_eligible_relay` (the own Companion cannot send and no
+                repeater of the caller's own fleet is online), or the reason
+                the send itself is refused (`sending_disabled`,
+                `identity_receive_only`, `identity_device_absent`,
+                `contact_not_held`). It never says which repeater: the
+                attempt's `status_evidence.relay_origin` does.
+              properties:
+                state: { type: string, enum: [available, unavailable] }
+                reason: { type: [string, 'null'], enum: [sending_disabled, identity_receive_only, identity_device_absent, contact_not_held, own_companion_available, no_eligible_relay, duty_cycle_hold, null] }
+            direct:
+              type: object
+              required: [state, device_id, reason]
+              additionalProperties: false
+              properties:
+                state: { type: string, enum: [permitted, not_permitted] }
+                device_id: { type: [string, 'null'] }
+                reason: { type: [string, 'null'], enum: [identity_receive_only, identity_device_absent, contact_not_held, null] }
+        as_of: { $ref: '#/components/schemas/Timestamp' }
+
+    SendRefusal:
+      description: |
+        An `Error` for a refused send, with two optional members. For
+        `over_budget`, `budget` is the budget the text was measured against
+        and `used_bytes` the UTF-8 bytes of the text. Every `Error` body is a
+        valid `SendRefusal`.
+      type: object
+      required: [code, message, request_id, retryable]
+      additionalProperties: false
+      properties:
+        code: { type: string, examples: [invalid, over_budget, scope_not_available] }
+        message: { type: string }
+        request_id: { type: string }
+        retryable: { type: boolean }
+        budget: { $ref: '#/components/schemas/SendBudget' }
+        used_bytes: { type: integer, minimum: 0 }
+
+    LocalSendReport:
+      description: |
+        A send the Reader's own connected device made, as the device itself
+        reported it. The identity is the one the device sent as.
+      type: object
+      required: [client_draft_id, client_attempt_id, identity_id, target, content, local_path, status, sent_at]
+      additionalProperties: false
+      properties:
+        client_draft_id: { $ref: '#/components/schemas/OpaqueId' }
+        client_attempt_id: { $ref: '#/components/schemas/OpaqueId' }
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        target: { $ref: '#/components/schemas/Target' }
+        content:
+          type: object
+          required: [kind, text]
+          additionalProperties: false
+          properties:
+            kind: { type: string, enum: [text] }
+            text: { type: string, minLength: 1 }
+        scope_id: { $ref: '#/components/schemas/OpaqueId' }
+        packet_hash:
+          description: |
+            The hash of the native packet the device transmitted, in either case of hex digits (the Backend
+            normalises it to uppercase). It is the evidence that links the report to a transmission the Backend
+            observed.
+          type: string
+          pattern: '^[0-9A-Fa-f]{16}$'
+        local_path: { type: string, enum: [ble, usb] }
+        status:
+          type: string
+          enum: [transmitted, acked, timed_out, failed, unknown]
+          description: What the device itself reported, with `SendStatus` semantics. `unknown` is never shown as failed.
+        sent_at: { $ref: '#/components/schemas/Timestamp' }
+
+    LocalSendRecord:
+      type: object
+      required: [id, client_attempt_id, path, identity_id, status, matched, message_id, backend_transmissions, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OpaqueId' }
+        client_attempt_id: { $ref: '#/components/schemas/OpaqueId' }
+        path: { type: string, enum: [ble, usb] }
+        identity_id: { $ref: '#/components/schemas/OpaqueId' }
+        status: { $ref: '#/components/schemas/SendStatus' }
+        matched:
+          type: boolean
+          description: "`true` when the Backend already held its own observation of this transmission and linked the record to that message."
+        message_id:
+          description: The one history message this record is, or `null` while it is not yet in history.
+          oneOf:
+            - $ref: '#/components/schemas/OpaqueId'
+            - type: 'null'
+        backend_transmissions:
+          type: integer
+          const: 0
+          description: Always 0. A report is a record; the Backend transmits nothing because of it.
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+
+    ReadRequest:
+      type: object
+      required: [up_to]
+      additionalProperties: false
+      properties:
+        up_to:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: The `message_id` of the newest message the user has seen.
+
+    EventEnvelope:
+      description: |
+        `resource_id` by `kind`: the conversation id for `message` and
+        `conversation`; the server attempt `id` for `attempt_status`; the
+        device id for `device_status`, which a client may ignore; null for the
+        control events `authorization_changed`, `resync_required` and
+        `session_revoked` (see `GET /events`). A client may refetch its open
+        attempts when it meets an unknown id.
+      type: object
+      required: [event_id, kind, occurred_at, version]
+      properties:
+        event_id: { type: string }
+        kind:
+          type: string
+          enum: [message, conversation, device_status, attempt_status, authorization_changed, resync_required, session_revoked]
+        occurred_at: { $ref: '#/components/schemas/Timestamp' }
+        resource_id: { type: [string, 'null'] }
+        version: { type: integer, minimum: 1 }
+
+    LeaseOperation:
+      type: string
+      enum: [receive, send.direct, send.channel]
+      description: |
+        `receive`: show incoming traffic a locally connected device exposes.
+        `send.direct`: send a direct message through a local device.
+        `send.channel`: send a channel message through a local device.
+
+    LeasePayload:
+      description: |
+        The signed content of a lease. It carries no secret and no key
+        material: only opaque ids, scopes and times. Everything in it is also
+        visible to the Backend and, by design, to the person it was issued to.
+
+        Offline revocation cannot be faster than expiry: a Reader that cannot
+        reach the Backend learns of a disabled user, a reassigned device or a
+        removed channel only when its lease runs out (`expires_at`, at most 7
+        days after `issued_at`).
+      type: object
+      required: [lease_id, user_id, issued_at, expires_at, key_id, contract_version, identities, devices, channels]
+      properties:
+        lease_id: { $ref: '#/components/schemas/OpaqueId' }
+        user_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: The `user.id` of the session this lease was issued to. A Reader refuses a lease for any other user.
+        issued_at: { $ref: '#/components/schemas/Timestamp' }
+        expires_at:
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+          description: At most 7 days (604800 s) after `issued_at`. A verifier refuses a longer lease even when the signature is good.
+        key_id:
+          allOf:
+            - $ref: '#/components/schemas/OpaqueId'
+          description: Names the entry of `GET /leases/keys` that verifies the signature.
+        contract_version:
+          type: string
+          pattern: '^1\.[0-9]+$'
+        identities:
+          type: array
+          description: Identities the user may use offline, and the operations granted per identity.
+          items:
+            type: object
+            required: [identity_id, operations]
+            properties:
+              identity_id: { $ref: '#/components/schemas/OpaqueId' }
+              operations:
+                type: array
+                uniqueItems: true
+                items: { $ref: '#/components/schemas/LeaseOperation' }
+        devices:
+          type: array
+          description: Ids of the devices assigned to the user (as in `GET /devices`). A local operation is permitted only on a listed device.
+          items: { $ref: '#/components/schemas/OpaqueId' }
+        channels:
+          type: array
+          description: Ids of the channels the user may use offline (as in `GET /channels`).
+          items: { $ref: '#/components/schemas/OpaqueId' }
+
+    LeaseToken:
+      type: string
+      maxLength: 16384
+      pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+      description: |
+        Compact `payload.signature`, both base64url without padding.
+        `payload` is the UTF-8 canonical JSON of a `LeasePayload`: object keys
+        sorted by code point at every level, no insignificant whitespace.
+        `signature` is an Ed25519 signature over the ASCII bytes
+        `MECON-LEASE-1` followed by one 0x00 byte, then the decoded payload
+        bytes exactly as they appear in the token. The prefix keeps a lease
+        signature from being valid for anything else. A verifier checks the
+        signature over the bytes it received, and only then parses them.
+
+    LeaseIssued:
+      type: object
+      required: [lease, expires_at]
+      properties:
+        lease: { $ref: '#/components/schemas/LeaseToken' }
+        expires_at:
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+          description: "A convenience copy of the payload `expires_at`. Never trusted: only the signed payload counts."
+
+    LeaseKey:
+      type: object
+      required: [key_id, algorithm, public_key, status, not_before, not_after]
+      properties:
+        key_id: { $ref: '#/components/schemas/OpaqueId' }
+        algorithm: { type: string, enum: [Ed25519] }
+        public_key:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: The raw 32-byte Ed25519 public key, base64url without padding.
+        status: { type: string, enum: [active, retired] }
+        not_before: { $ref: '#/components/schemas/Timestamp' }
+        not_after:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: Null while the key still signs leases.
+    LeaseKeyList:
+      type: object
+      required: [keys, as_of]
+      properties:
+        keys:
+          type: array
+          items: { $ref: '#/components/schemas/LeaseKey' }
+        as_of: { $ref: '#/components/schemas/Timestamp' }
