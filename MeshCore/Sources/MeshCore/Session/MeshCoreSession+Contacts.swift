@@ -153,7 +153,7 @@ public extension MeshCoreSession {
               case let .contactsStart(count):
                 await progressTracker.markProgress()
                 reportedTotal = count
-                receivedContacts.reserveCapacity(count)
+                receivedContacts.reserveCapacity(MeshCoreSession.contactReservation(forReported: count))
               case let .contact(contact):
                 await progressTracker.markProgress()
                 receivedContacts.append(contact)
@@ -439,5 +439,17 @@ public extension MeshCoreSession {
       latitude: contact.latitude,
       longitude: contact.longitude
     )
+  }
+}
+
+extension MeshCoreSession {
+  /// Most contacts reserved up front for a contact stream. The count in the
+  /// contactsStart frame comes from the device and is not trusted for allocation;
+  /// a larger list still arrives, the array just grows as it does.
+  static let maxReservedContacts = 512
+
+  /// Capacity to reserve for a contact stream whose header reports `count`.
+  static func contactReservation(forReported count: Int) -> Int {
+    min(max(count, 0), maxReservedContacts)
   }
 }
