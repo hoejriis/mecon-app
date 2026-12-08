@@ -14,8 +14,7 @@ Prefer the `make` targets. Simulator passes take a per-simulator lock so concurr
 make test-meshcore  # protocol/session package suite on the macOS host
 make test-services  # transport/service package suite on the macOS host
 make test-app       # full app suite on iPhone 17e / iOS 27.0
-make test-store     # StoreKit/IAP SKTestSession suites on iOS 18.x
-make test           # all four passes above
+make test           # all passes above
 ```
 
 The full app suite can take several minutes. `xcsift` prints its summary when the run ends. The periodic elapsed-time messages do not show whether tests are still making progress. Save the raw log when investigating a slow or stuck run:
@@ -53,7 +52,7 @@ Use `xcsift` to get structured output. Add `-c` for code coverage or `-w` for a 
 
 The service-only `SettingsServiceRadioWiFi` suites run in `MC1ServicesTests`; app presentation tests share their configuration-session and firmware helpers through `project.yml`.
 
-The Build workflow runs both SPM package suites and builds the app for the iOS Simulator. GitHub CI does not run the app or StoreKit test suites for now. Run those locally with the make targets above.
+The Build workflow runs both SPM package suites and builds the app for the iOS Simulator. GitHub CI does not run the app test suite for now. Run those locally with the make targets above.
 
 For a local app test run that saves logs and an `.xcresult` bundle, use `scripts/test-app-ci.py`. It runs `make test-app` on iPhone 17e / iOS 27.0 and reuses `.derivedData`.
 
@@ -65,8 +64,6 @@ The output directory contains `xcodebuild.log`, `runner.log`, `status.json`, the
 python3 scripts/test-app-ci.py --artifacts tmp/app-ci-local
 python3 -m unittest discover -s scripts/tests -v
 ```
-
-StoreKit/IAP suites run on iOS 18.x (iPhone 16e); SKTestSession serves no products under iOS 26 simulators. `make test-store` selects the iOS 18 destination automatically.
 
 ## Test Targets
 

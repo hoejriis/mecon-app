@@ -37,7 +37,6 @@ extension Error {
     case let error as KeychainError: error.userFacingMessage
     case let error as KeyGenerationError: error.userFacingMessage
     case let error as NodeConfigServiceError: error.userFacingMessage
-    case let error as StoreServiceError: error.userFacingMessage
     default: localizedDescription
     }
   }

@@ -15,7 +15,6 @@ enum SettingsDetail: Hashable {
   case maps
   case language
   case backup
-  case support
   case feedback
 
   /// The My Device rows only exist while a radio is connected; clearing their selection on
@@ -24,7 +23,7 @@ enum SettingsDetail: Hashable {
     switch self {
     case .deviceInfo, .radio, .location, .connection, .advanced:
       true
-    case .notifications, .chats, .blocksAndFilters, .appearance, .maps, .language, .backup, .support, .feedback:
+    case .notifications, .chats, .blocksAndFilters, .appearance, .maps, .language, .backup, .feedback:
       false
     }
   }

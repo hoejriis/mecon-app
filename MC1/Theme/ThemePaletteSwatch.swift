@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared theme preview for `ThemePreviewCard` and `ThemeSelectionCard`. The diagonal split
+/// Shared theme preview for `ThemeSelectionCard`. The diagonal split
 /// signals light+dark support; an un-split swatch signals a dark-only theme (Ember).
 struct ThemePaletteSwatch: View {
   let theme: Theme

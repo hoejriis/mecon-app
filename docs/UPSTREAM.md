@@ -30,6 +30,8 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project has no signing secrets in CI. |
 | `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
 | `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
+| App identity renamed to MeshContinuum (short form mecon): display name, bundle identifiers (`io.github.hoejriis.mecon.app` Release, `io.github.hoejriis.mecon.dev` Debug, `.widgets` for the extension; XcodeGen `bundleIdPrefix`), URL scheme `mecon://` (`meshcore://` is unchanged), exported backup type identifier, widget control kind, fastlane and CI-script identifiers, and the app-name values in the localized strings and generated `L10n.swift`. Strings keys, `com.pocketmesh.*` persistence and keychain keys, and upstream credits and links are kept. | The app is a separate product with its own identifiers. |
+| In-app purchases removed: `StoreCatalog`, `StoreService`, `StoreState`, `StoreServiceError`, the Support Development screens, the purchase tests and `MC1.storekit`, the `test-store` make target, and the Support rows in Settings and What's New. `Theme` loses its `productID`; `ThemeService` no longer takes a store and every theme is selectable. | Every theme is free, and the app has no tip jar or store. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
 
@@ -54,8 +56,7 @@ The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
 
 **Not yet established:**
 - the origin and license of the Live Map sounds (`MC1/Resources/Sounds/LiveMap`);
-- the icon set (`AppIcon.icon`);
-- the StoreKit products the upstream app sells.
+- the icon set (`AppIcon.icon`).
 
 These must be reviewed, and replaced or attributed, before any distribution.
 

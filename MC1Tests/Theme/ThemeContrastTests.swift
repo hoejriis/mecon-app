@@ -11,7 +11,7 @@ import UIKit
 struct ThemeContrastTests {
   /// Derived from the registry so a future paid theme is covered automatically rather than
   /// shipping with no contrast validation because someone forgot to extend a hand-written list.
-  private static let paidThemes: [Theme] = ThemeRegistry.allThemes.filter { $0.productID != nil }
+  private static let paidThemes: [Theme] = ThemeRegistry.allThemes.filter { $0.id != Theme.default.id }
 
   private static let traits: [(name: String, style: UIUserInterfaceStyle, collection: UITraitCollection)] = [
     ("light", .light, UITraitCollection(userInterfaceStyle: .light)),

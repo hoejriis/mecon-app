@@ -16,7 +16,7 @@ struct ThemeStructureTests {
   }
 
   /// Derived from the registry so a future paid theme is covered automatically.
-  private static let paidThemes: [Theme] = ThemeRegistry.allThemes.filter { $0.productID != nil }
+  private static let paidThemes: [Theme] = ThemeRegistry.allThemes.filter { $0.id != Theme.default.id }
 
   @Test
   func `Paid themes impose their accent on chrome`() {

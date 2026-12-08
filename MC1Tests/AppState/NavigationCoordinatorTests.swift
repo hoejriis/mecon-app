@@ -408,9 +408,9 @@ struct NavigationCoordinatorSettingsTests {
     let coordinator = NavigationCoordinator()
     coordinator.selectedTab = AppTab.chats.rawValue
 
-    coordinator.navigateToSetting(.support)
+    coordinator.navigateToSetting(.appearance)
 
-    #expect(coordinator.selectedSetting == .support)
+    #expect(coordinator.selectedSetting == .appearance)
     #expect(coordinator.selectedTab == AppTab.settings.rawValue)
     #expect(coordinator.settingsRootNavigationGeneration == 1)
   }

@@ -13,33 +13,16 @@ struct AppearanceView: View {
     appState.themeService
   }
 
-  private var availableThemes: [Theme] {
-    themeService.availableToCurrentUser()
-  }
-
   private var columns: [GridItem] {
     dynamicTypeSize.isAccessibilitySize
       ? [GridItem(.flexible())]
       : [GridItem(.adaptive(minimum: ThemeCardMetrics.gridItemMinimum), spacing: ThemeCardMetrics.gridSpacing)]
   }
 
-  /// "Purchase More Themes" is shown only when at least one registry theme is unavailable.
-  static func shouldShowBrowseMore(available: [Theme]) -> Bool {
-    available.count < ThemeRegistry.allThemes.count
-  }
-
   var body: some View {
     List {
       schemeSection
       themesSection
-      if Self.shouldShowBrowseMore(available: availableThemes) {
-        Section {
-          NavigationLink(value: SettingsSubpage.support) {
-            Text(L10n.Settings.Appearance.MoreThemes.link)
-          }
-        }
-        .themedRowBackground(activeTheme)
-      }
     }
     .themedCanvas(activeTheme)
     .settingsSubpageDestinations()
@@ -64,7 +47,7 @@ struct AppearanceView: View {
   private var themesSection: some View {
     Section {
       LazyVGrid(columns: columns, spacing: ThemeCardMetrics.gridSpacing) {
-        ForEach(availableThemes) { theme in
+        ForEach(ThemeRegistry.allThemes) { theme in
           ThemeSelectionCard(
             theme: theme,
             isSelected: theme.id == activeTheme.id,
@@ -98,9 +81,7 @@ struct AppearanceView: View {
   }
 
   private func select(_ theme: Theme) {
-    // The list is already filtered to accessible themes; the throw path is a defensive
-    // guard against a refund-driven revert landing mid-tap.
-    try? themeService.setCurrent(theme)
+    themeService.setCurrent(theme)
     selectionTrigger += 1
   }
 }

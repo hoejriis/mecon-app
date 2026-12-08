@@ -26,19 +26,6 @@ TEST_LOG ?=
 # Shared build settings, e.g. a CI DerivedData path.
 XCODEBUILD_TEST_FLAGS ?=
 
-# SKTestSession suites run on iOS 18 because iOS 26 simulators serve no products.
-# Override STORE_SIM to pick another iOS 18 simulator.
-STORE_SIM ?= platform=iOS Simulator,name=iPhone 16e,OS=18.6
-
-# Every suite that constructs an SKTestSession. Keep in sync with the `.enabled(if:)`
-# gates in MC1Tests; a suite missing here is never exercised on a products-serving runtime.
-STORE_SUITES := \
-	-only-testing:MC1Tests/StoreServiceTests \
-	-only-testing:MC1Tests/StoreStatePurchaseTests \
-	-only-testing:MC1Tests/AppearanceSelectionTests \
-	-only-testing:MC1Tests/RefundLinkSectionTests \
-	-only-testing:MC1Tests/ThemeServiceOwnershipTests
-
 # Same-simulator xcodebuild test runs share one connection and hang.
 # SIM_LOCK serializes them, reclaims a dead owner's lock, and releases it on exit.
 # The calling recipe sets dest first. CI skips the lock. shlock cannot reclaim a dead owner.
@@ -72,8 +59,8 @@ XCSIFT_WITH_HEARTBEAT = { \
 	}
 
 .DEFAULT_GOAL := help
-.PHONY: help generate test test-packages test-meshcore test-services test-app test-store mecp-sync
-# Package suites run on the host. The app and StoreKit passes use separate simulator OSes.
+.PHONY: help generate test test-packages test-meshcore test-services test-app mecp-sync
+# Package suites run on the host.
 # .NOTPARALLEL keeps `make -j` from colliding on shared builds and simulators.
 .NOTPARALLEL:
 
@@ -99,7 +86,7 @@ mecp-sync: ## Vendor MECP language packs and conformance vectors for VER=vX.Y.Z
 	@test -n "$(VER)" || { echo "usage: make mecp-sync VER=vX.Y.Z" >&2; exit 2; }
 	scripts/mecp-sync.sh $(VER)
 
-test: test-packages test-app test-store ## Run package suites, app tests (iOS 27), and StoreKit tests (iOS 18)
+test: test-packages test-app ## Run package suites and app tests (iOS 27)
 
 test-packages: test-meshcore test-services ## Run both Swift package suites on the macOS host
 
@@ -121,16 +108,6 @@ test-app: generate ## Run the full app suite on iOS 27
 	@dest='$(SIM)'; $(SIM_LOCK); \
 		xcodebuild test -project $(PROJECT) -scheme $(SCHEME) \
 		-destination "$$dest" $(TEST_ARGS) \
-		-parallel-testing-enabled NO $(XCODEBUILD_TEST_ARGS) \
-		$(XCODEBUILD_TEST_FLAGS) \
-		-collect-test-diagnostics never \
-		2>&1 | { if [ -n "$(TEST_LOG)" ]; then tee "$(TEST_LOG)"; else cat; fi; } \
-		| $(XCSIFT_WITH_HEARTBEAT)
-
-test-store: generate ## Run every StoreKit/IAP SKTestSession suite on iOS 18.x
-	@dest='$(STORE_SIM)'; $(SIM_LOCK); \
-		xcodebuild test -project $(PROJECT) -scheme $(SCHEME) \
-		-destination "$$dest" $(STORE_SUITES) \
 		-parallel-testing-enabled NO $(XCODEBUILD_TEST_ARGS) \
 		$(XCODEBUILD_TEST_FLAGS) \
 		-collect-test-diagnostics never \

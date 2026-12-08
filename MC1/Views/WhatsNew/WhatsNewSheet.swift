@@ -1,17 +1,10 @@
 import SwiftUI
 
 /// The "What's New" sheet. Non-safety chrome, so glass on the footer buttons is
-/// allowed; Continue, Support Development, and swipe-to-dismiss share one dismiss path that
-/// persists the baseline.
+/// allowed; Continue and swipe-to-dismiss share one dismiss path that persists the baseline.
 struct WhatsNewSheet: View {
   let release: WhatsNewRelease
 
-  #if SIDELOAD
-    @Environment(\.openURL) private var openURL
-    private static let sideloadSponsorsURL = URL(string: "https://github.com/sponsors/Avi0n")!
-  #else
-    @Environment(\.appState) private var appState
-  #endif
   @Environment(\.dismiss) private var dismiss
 
   fileprivate enum Metrics {
@@ -49,21 +42,6 @@ struct WhatsNewSheet: View {
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: Metrics.buttonSpacing) {
         Button {
-          supportMeTapped()
-        } label: {
-          Label {
-            Text(L10n.Settings.Support.title)
-          } icon: {
-            Image(systemName: "heart")
-              .foregroundStyle(.red)
-          }
-          .font(.headline)
-          .frame(maxWidth: .infinity)
-          .padding()
-        }
-        .liquidGlassSecondaryButtonStyle()
-
-        Button {
           dismiss()
         } label: {
           Text(L10n.WhatsNew.WhatsNew.continueButton)
@@ -76,20 +54,6 @@ struct WhatsNewSheet: View {
       .padding()
     }
     .presentationDragIndicator(.hidden)
-  }
-
-  private func supportMeTapped() {
-    #if SIDELOAD
-      openURL(Self.sideloadSponsorsURL)
-      dismiss()
-    #else
-      appState.navigation.navigateToSetting(.support)
-      // Let Settings mount and apply the path before the sheet dismisses.
-      Task { @MainActor in
-        await Task.yield()
-        dismiss()
-      }
-    #endif
   }
 }
 

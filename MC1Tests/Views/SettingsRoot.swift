@@ -14,7 +14,6 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
   case maps
   case language
   case backup
-  case support
   case feedback
 
   var detail: SettingsDetail {
@@ -31,7 +30,6 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .maps: .maps
     case .language: .language
     case .backup: .backup
-    case .support: .support
     case .feedback: .feedback
     }
   }
@@ -54,7 +52,6 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .maps: L10n.Settings.Maps.title
     case .language: L10n.Settings.Language.title
     case .backup: L10n.Settings.Settings.Backup.title
-    case .support: L10n.Settings.Support.title
     case .feedback: L10n.Settings.Feedback.title
     }
   }
@@ -85,8 +82,6 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
       [L10n.Settings.Language.TranslationOffers.title]
     case .backup:
       [L10n.Settings.Settings.Backup.FileBackup.header]
-    case .support:
-      [L10n.Settings.Support.Restore.button]
     case .feedback:
       [L10n.Settings.Feedback.GitHub.link]
     }
@@ -106,7 +101,6 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .maps: "maps"
     case .language: "language"
     case .backup: "backup"
-    case .support: "support"
     case .feedback: "feedback"
     }
   }

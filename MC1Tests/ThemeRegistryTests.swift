@@ -19,19 +19,9 @@ struct ThemeRegistryTests {
   }
 
   @Test
-  func `default theme has no productID; all paid themes do`() {
-    #expect(Theme.default.productID == nil)
-    let paid = ThemeRegistry.allThemes.filter { $0.id != "default" }
-    #expect(paid.count == 9)
-    #expect(paid.allSatisfy { $0.productID != nil })
-  }
-
-  @Test
-  func `paid theme productIDs match StoreCatalog's bundled theme IDs`() {
-    let registryProductIDs = Set(ThemeRegistry.allThemes.compactMap(\.productID))
-    #expect(registryProductIDs == StoreCatalog.Theme.bundledThemeIDs)
-    #expect(Theme.ember.productID == StoreCatalog.Theme.ember)
-    #expect(Theme.solarized.productID == StoreCatalog.Theme.solarized)
+  func `registry holds the default theme plus nine others`() {
+    let others = ThemeRegistry.allThemes.filter { $0.id != "default" }
+    #expect(others.count == 9)
   }
 
   @Test

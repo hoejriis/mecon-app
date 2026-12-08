@@ -80,7 +80,6 @@ extension AppState {
     updateScenePhase(.active)
     locationService.activateIfNeeded()
     offlineMapService.startNetworkMonitoringIfNeeded()
-    activateStoreIfNeeded()
     logToolbarResumeProbe(source: "returnToForeground")
     await Task.yield()
     await DebugLogBuffer.shared?.flush()

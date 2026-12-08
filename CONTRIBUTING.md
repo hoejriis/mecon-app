@@ -111,19 +111,13 @@ Run `make help` for the full list of developer shortcuts.
 
 ### Testing
 
-Two simulators are required, because the suites target different iOS versions:
+The **app suite** runs on **iPhone 17e, iOS 26.5**:
 
-- **App suite** runs on **iPhone 17e, iOS 26.5**:
-  ```bash
-  make test-app
-  ```
-- **StoreKit / IAP suites** run on **iPhone 16e, iOS 18.x**:
-  ```bash
-  make test-store
-  ```
-  These must run on iOS 18.x: under `xcodebuild test` the iOS 26.x simulators serve 0 products to StoreKit (an Apple-side `SKTestSession` regression), so the product-dependent tests would falsely fail. They auto-skip on iOS 26, so `make test-store` is how you actually exercise them.
+```bash
+make test-app
+```
 
-`make test` runs both passes. Override `SIM` or `STORE_SIM` if your machine has different simulators installed.
+`make test` runs the package suites and the app suite. Override `SIM` if your machine has a different simulator installed.
 
 ### Branch Workflow
 

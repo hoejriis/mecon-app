@@ -84,17 +84,14 @@ MeshCore One emphasizes comprehensive testing at all layers.
 Prefer the `make` targets: they regenerate the project, pin the correct simulator, and take a per-simulator lock so concurrent sessions serialize instead of hanging.
 
 ```bash
-# Full app suite on iOS 26 (StoreKit suites auto-skip here)
+# Full app suite on iOS 26
 make test-app
 
-# StoreKit/IAP SKTestSession suites on iOS 18
-make test-store
-
-# Everything: app suite + StoreKit suites
+# Everything: package suites + app suite
 make test
 ```
 
-The app suite runs on `iPhone 17e, OS=26.5`; the StoreKit suites run on `iPhone 16e, OS=18.6` (SKTestSession serves no products under iOS 26.x). To invoke `xcodebuild` directly (for a single suite, bypassing the make lock):
+The app suite runs on `iPhone 17e, OS=26.5`. To invoke `xcodebuild` directly (for a single suite, bypassing the make lock):
 
 ```bash
 # Run the app suite on iOS 26
@@ -199,7 +196,7 @@ Services are `actor`s by default. Use a `@MainActor class` only when wrapping a 
 
 ### Error Types
 
-A service's error enum is declared either inline at the top of the owning service file (`ChannelServiceError`, `ContactServiceError`) or in its own file under `Errors/` (`SettingsServiceError`, `RemoteNodeError`, `StoreServiceError`). The `Errors/` directory also holds retroactive conformances (e.g. `MeshCoreError+LocalizedError`) and error types shared across layers (`ConnectionError`, `BLEError`).
+A service's error enum is declared either inline at the top of the owning service file (`ChannelServiceError`, `ContactServiceError`) or in its own file under `Errors/` (`SettingsServiceError`, `RemoteNodeError`). The `Errors/` directory also holds retroactive conformances (e.g. `MeshCoreError+LocalizedError`) and error types shared across layers (`ConnectionError`, `BLEError`).
 
 ### Dependency Injection
 

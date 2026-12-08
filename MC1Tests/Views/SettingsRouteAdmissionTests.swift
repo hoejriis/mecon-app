@@ -19,7 +19,6 @@ struct SettingsRouteAdmissionTests {
     #expect(SettingsSubpage.presetLocation.isAdmitted(for: .radio, device: device))
     #expect(SettingsSubpage.offlineMaps.isAdmitted(for: .maps, device: device))
     #expect(SettingsSubpage.manageRegions.isAdmitted(for: .advanced, device: device))
-    #expect(SettingsSubpage.support.isAdmitted(for: .appearance, device: device))
     #expect(SettingsSubpage.bluetoothLink.isAdmitted(for: .connection, device: device))
     #expect(SettingsSubpage.wifiLink.isAdmitted(for: .connection, device: device))
     #expect(SettingsSubpage.bluetoothLink.isAdmitted(for: .connection, device: nil))
@@ -29,7 +28,6 @@ struct SettingsRouteAdmissionTests {
     #expect(!SettingsSubpage.bluetoothLink.isAdmitted(for: .advanced, device: nil))
     #expect(!SettingsSubpage.wifiLink.isAdmitted(for: .deviceInfo, device: device))
     #expect(!SettingsSubpage.offlineMaps.isAdmitted(for: .language, device: device))
-    #expect(!SettingsSubpage.support.isAdmitted(for: .support, device: device))
     #expect(!SettingsSubpage.manageRegions.isAdmitted(for: .maps, device: device))
   }
 
