@@ -1,0 +1,63 @@
+name: App Tests
+
+# mecon-app: the full MC1 app test suite on an iOS 27 simulator. Upstream
+# runs it locally (make test-app, scripts/test-app-ci.py); this workflow is
+# ours, so upstream's own workflow files stay unchanged.
+#
+# Not a pull-request gate: the suite takes over 45 minutes on a hosted runner
+# and is not green there yet (baseline on the import Issue). Run it by hand on
+# a branch (gh workflow run app-tests.yml --ref <branch>), and weekly on main.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  app-tests:
+    name: App Test Suite (iOS 27 simulator)
+    runs-on: xcode-27
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          brew install make
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          for tool in xcodegen swiftgen xcsift; do
+            command -v "$tool" >/dev/null 2>&1 || brew install "$tool"
+          done
+
+      - name: Toolchain and simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          if ! xcrun simctl list devices available | grep -q "iPhone 17e"; then
+            echo "::error::No available iPhone 17e simulator on this runner image"
+            xcrun simctl list devices available
+            exit 1
+          fi
+
+      - name: Run the app suite
+        run: python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 8400
+
+      - name: Upload logs and result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/app-tests
+          if-no-files-found: warn
+          retention-days: 14

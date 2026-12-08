@@ -29,6 +29,7 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `README.md` is this project's own. Upstream's README is kept as [docs/UPSTREAM_README.md](UPSTREAM_README.md). | The repository describes mecon-app. |
 | `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project has no signing secrets in CI. |
 | `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
+| `.github/workflows/test.yml`: the Xcode Build job's `timeout-minutes` raised from 15 to 30 | On GitHub-hosted `xcode-27` runners the build takes 12 to 15 minutes and was cancelled at the limit. |
 | `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
