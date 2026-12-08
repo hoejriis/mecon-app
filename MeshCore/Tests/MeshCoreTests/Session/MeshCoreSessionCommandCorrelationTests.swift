@@ -363,14 +363,15 @@ struct MeshCoreSessionCommandCorrelationTests {
     await session.stop()
   }
 
-  @Test
-  func `contact reservation is clamped whatever the header reports`() {
-    #expect(MeshCoreSession.contactReservation(forReported: 0) == 0)
-    #expect(MeshCoreSession.contactReservation(forReported: -1) == 0)
-    #expect(MeshCoreSession.contactReservation(forReported: 3) == 3)
-    #expect(MeshCoreSession.contactReservation(forReported: MeshCoreSession.maxReservedContacts) == MeshCoreSession.maxReservedContacts)
-    #expect(MeshCoreSession.contactReservation(forReported: MeshCoreSession.maxReservedContacts + 1) == MeshCoreSession.maxReservedContacts)
-    #expect(MeshCoreSession.contactReservation(forReported: Int(UInt32.max)) == MeshCoreSession.maxReservedContacts)
+  @Test(arguments: [0, -1, 3, ContactStreamAccumulator.maxReserved, ContactStreamAccumulator.maxReserved + 1, Int(UInt32.max)])
+  func `contact stream reservation is clamped whatever the header reports`(reported: Int) {
+    var accumulator = ContactStreamAccumulator()
+    accumulator.begin(reportedCount: reported)
+    let capacity = accumulator.contacts.capacity
+    // The standard library may round a reservation up, never down.
+    #expect(capacity >= min(max(reported, 0), ContactStreamAccumulator.maxReserved))
+    #expect(capacity < ContactStreamAccumulator.maxReserved * 2)
+    #expect(accumulator.contacts.isEmpty)
   }
 
   @Test

@@ -140,7 +140,7 @@ public extension MeshCoreSession {
         ) { group in
           let progressTracker = StreamProgressTracker()
           group.addTask {
-            var receivedContacts: [MeshContact] = []
+            var receivedContacts = ContactStreamAccumulator()
             var finalModifiedDate: Date?
             var reportedTotal: Int?
 
@@ -153,14 +153,14 @@ public extension MeshCoreSession {
               case let .contactsStart(count):
                 await progressTracker.markProgress()
                 reportedTotal = count
-                receivedContacts.reserveCapacity(MeshCoreSession.contactReservation(forReported: count))
+                receivedContacts.begin(reportedCount: count)
               case let .contact(contact):
                 await progressTracker.markProgress()
                 receivedContacts.append(contact)
               case let .contactsEnd(modifiedDate):
                 await progressTracker.markProgress()
                 finalModifiedDate = modifiedDate
-                return (receivedContacts, finalModifiedDate, reportedTotal)
+                return (receivedContacts.contacts, finalModifiedDate, reportedTotal)
               case let .error(code):
                 throw MeshCoreError.deviceError(code: code ?? 0)
               default:
@@ -442,14 +442,19 @@ public extension MeshCoreSession {
   }
 }
 
-extension MeshCoreSession {
-  /// Most contacts reserved up front for a contact stream. The count in the
-  /// contactsStart frame comes from the device and is not trusted for allocation;
-  /// a larger list still arrives, the array just grows as it does.
-  static let maxReservedContacts = 512
+/// Collects a contact stream. The count in the contactsStart frame comes from the
+/// device and is not trusted for allocation: at most `maxReserved` contacts are
+/// reserved up front, and a longer list still arrives as the array grows.
+struct ContactStreamAccumulator {
+  static let maxReserved = 512
 
-  /// Capacity to reserve for a contact stream whose header reports `count`.
-  static func contactReservation(forReported count: Int) -> Int {
-    min(max(count, 0), maxReservedContacts)
+  private(set) var contacts: [MeshContact] = []
+
+  mutating func begin(reportedCount count: Int) {
+    contacts.reserveCapacity(min(max(count, 0), Self.maxReserved))
+  }
+
+  mutating func append(_ contact: MeshContact) {
+    contacts.append(contact)
   }
 }
