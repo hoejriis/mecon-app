@@ -120,6 +120,57 @@ public actor ReaderAPIClient {
     cachedSession = nil
   }
 
+  // MARK: Sign-in by magic link
+
+  /// `POST /login`. Asks the Backend to mail a one-time link to `email`. The answer is the
+  /// same whether or not the address has an account, and whether or not a mail was sent.
+  public func startLogin(email: String) async throws -> LoginStarted {
+    let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed.count <= 254, trimmed.contains("@") else {
+      throw ReaderAPIError.invalidArgument("email must be an address of at most 254 characters")
+    }
+    let body = try JSONEncoder().encode(["email": trimmed])
+    return try await decode(LoginStarted.self, from: exchange(builder.postPreSession(["login"], body: body)))
+  }
+
+  /// `GET /login/{request_id}`: one poll. On `approved` the transport has stored the
+  /// session cookie from this response.
+  public func pollLogin(requestID: String) async throws -> LoginState {
+    guard (16...128).contains(requestID.count) else {
+      throw ReaderAPIError.invalidArgument("request_id must be 16...128 characters")
+    }
+    return try await get(LoginState.self, ["login", requestID])
+  }
+
+  /// Polls a started login until it ends, waiting as the Backend asks (at least 500 ms
+  /// between polls). On approval it reads `GET /session` and returns it. Cancel the
+  /// calling task to stop waiting.
+  public func waitForLogin(_ started: LoginStarted) async throws -> LoginOutcome {
+    var wait = max(started.pollAfterMs, Self.minimumPollMs)
+    for _ in 0..<Self.maximumPolls {
+      try await backoffSleeper.sleep(for: .milliseconds(wait))
+      try Task.checkCancellation()
+      let state = try await pollLogin(requestID: started.requestID)
+      switch state.state {
+      case .pending:
+        wait = max(state.pollAfterMs ?? wait, Self.minimumPollMs)
+      case .approved:
+        return try await .signedIn(session())
+      case .delivered:
+        return .approvalLost
+      case .expired:
+        return .expired
+      }
+    }
+    return .expired
+  }
+
+  /// The contract's minimum poll interval.
+  static let minimumPollMs = 500
+  /// Upper bound on polls for one login, so a Backend that never ends a request cannot
+  /// keep a client polling forever (at the minimum interval this is about an hour).
+  static let maximumPolls = 7200
+
   // MARK: Reads
 
   public func devices(cursor: String? = nil, limit: Int? = nil) async throws -> Page<Device> {

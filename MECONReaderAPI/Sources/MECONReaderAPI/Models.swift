@@ -445,3 +445,63 @@ public struct EventEnvelope: Codable, Sendable, Equatable {
 // MARK: Requests
 
 struct ReadRequest: Codable, Sendable { var upTo: String; enum CodingKeys: String, CodingKey { case upTo = "up_to" } }
+
+// MARK: Login
+
+/// `LoginStarted`: the answer to `POST /login`, identical whether or not a mail was sent.
+public struct LoginStarted: Codable, Sendable, Equatable {
+  public var requestID: String
+  /// Milliseconds to wait before the first poll (at least 500).
+  public var pollAfterMs: Int
+  public var expiresAt: Timestamp
+
+  enum CodingKeys: String, CodingKey {
+    case requestID = "request_id"
+    case pollAfterMs = "poll_after_ms"
+    case expiresAt = "expires_at"
+  }
+
+  public init(requestID: String, pollAfterMs: Int, expiresAt: Timestamp) {
+    self.requestID = requestID
+    self.pollAfterMs = pollAfterMs
+    self.expiresAt = expiresAt
+  }
+}
+
+/// `LoginState`: one poll of `GET /login/{request_id}`.
+public struct LoginState: Codable, Sendable, Equatable {
+  public enum State: String, Codable, Sendable {
+    /// Not yet approved; poll again after `pollAfterMs`.
+    case pending
+    /// Approved on this poll; the response carried the session cookie. Returned exactly once.
+    case approved
+    /// Approved earlier and already handed out; this client did not receive the session.
+    case delivered
+    /// The request ended without approval, or the id was malformed or unknown.
+    case expired
+  }
+
+  public var state: State
+  public var pollAfterMs: Int?
+
+  enum CodingKeys: String, CodingKey {
+    case state
+    case pollAfterMs = "poll_after_ms"
+  }
+
+  public init(state: State, pollAfterMs: Int? = nil) {
+    self.state = state
+    self.pollAfterMs = pollAfterMs
+  }
+}
+
+/// How a sign-in by magic link ended.
+public enum LoginOutcome: Sendable, Equatable {
+  /// Approved; the session cookie is held by the transport and the session was read.
+  case signedIn(Session)
+  /// The link was approved but the approval went to an earlier poll, so this client
+  /// has no session. Start a new login.
+  case approvalLost
+  /// The request expired without approval.
+  case expired
+}
