@@ -162,11 +162,8 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
     #else
       let (bytes, head) = try await session.bytes(for: Self.urlRequest(request), delegate: RedirectRefusal())
       response = head
-      if let cap = request.maxResponseBytes {
-        if let length = (head as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Length"),
-           let declared = Int(length), declared > cap
-        { throw ReaderAPIError.limitExceeded(.body) }
-      }
+      let declared = (head as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Length").flatMap { Int($0) }
+      if let cap = request.maxResponseBytes, let declared, declared > cap { throw ReaderAPIError.limitExceeded(.body) }
       var buffer = Data()
       for try await byte in bytes {
         if let cap = request.maxResponseBytes, buffer.count >= cap { throw ReaderAPIError.limitExceeded(.body) }

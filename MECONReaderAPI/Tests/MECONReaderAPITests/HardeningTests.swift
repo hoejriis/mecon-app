@@ -211,8 +211,8 @@ final class StubCookieProtocol: URLProtocol, @unchecked Sendable {
   static let jar = Lock<HTTPCookieStorage?>(nil)
   static let value = "synthetic-stub-cookie"
 
-  override class func canInit(with request: URLRequest) -> Bool { true }
-  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override static func canInit(with request: URLRequest) -> Bool { true }
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
   override func stopLoading() {}
 
   override func startLoading() {
@@ -287,8 +287,8 @@ final class RedirectStubProtocol: URLProtocol, @unchecked Sendable {
   static let loaded = Lock<[URL]>([])
   static let target = URL(string: "https://other.example.invalid/api/reader/v1/health")!
 
-  override class func canInit(with request: URLRequest) -> Bool { true }
-  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override static func canInit(with request: URLRequest) -> Bool { true }
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
   override func stopLoading() {}
 
   override func startLoading() {
@@ -320,20 +320,22 @@ final class RedirectStubProtocol: URLProtocol, @unchecked Sendable {
     #endif
   }
 
-  @Test func `a redirect is not followed and the call fails`() async {
-    RedirectStubProtocol.loaded.with { $0 = [] }
-    do {
-      _ = try await ReaderAPIClient(baseURL: baseURL, transport: transport()).health()
-      failTest("expected an error")
-    } catch let error as ReaderAPIError {
-      guard case .unexpectedStatus(302, _) = error else { return failTest("wrong error \(error)") }
-    } catch { failTest("wrong error \(error)") }
-    let loaded = RedirectStubProtocol.loaded.with { $0 }
-    expectEqual(loaded.count, 1, "only the original request may load")
-    expectFalse(loaded.contains(RedirectStubProtocol.target))
-  }
-
+  // swift-corelibs-foundation traps when a URLProtocol reports a redirect, so on Linux the
+  // refusal is not testable with a stub; there it is documented as unverified.
   #if !canImport(FoundationNetworking)
+    @Test func `a redirect is not followed and the call fails`() async {
+      RedirectStubProtocol.loaded.with { $0 = [] }
+      do {
+        _ = try await ReaderAPIClient(baseURL: baseURL, transport: transport()).health()
+        failTest("expected an error")
+      } catch let error as ReaderAPIError {
+        guard case .unexpectedStatus(302, _) = error else { return failTest("wrong error \(error)") }
+      } catch { failTest("wrong error \(error)") }
+      let loaded = RedirectStubProtocol.loaded.with { $0 }
+      expectEqual(loaded.count, 1, "only the original request may load")
+      expectFalse(loaded.contains(RedirectStubProtocol.target))
+    }
+
     @Test func `a redirect on the stream is not followed either`() async throws {
       RedirectStubProtocol.loaded.with { $0 = [] }
       let response = try await transport().openStream(HTTPRequest(method: .get, url: baseURL.appendingPathComponent("events")))
