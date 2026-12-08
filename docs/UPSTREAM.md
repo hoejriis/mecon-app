@@ -30,7 +30,6 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project has no signing secrets in CI. |
 | `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
 | `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
-| `.github/workflows/test.yml` and `lint.yml` run on GitHub-hosted `macos-26` runners and select Xcode 27 | Upstream uses its own self-hosted runners. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
 
@@ -70,4 +69,4 @@ make generate          # writes MC1.xcodeproj and an empty dev.yml for local sig
 make test-packages     # MeshCore and MC1Services package tests on the macOS host
 ```
 
-CI builds the app for the iOS Simulator without code signing and runs the package tests on every pull request. The bundle identifier and app identity are still upstream's at this stage; a distinct identity is a separate change.
+CI uses upstream's workflows unchanged, on GitHub's hosted `xcode-27` runner image: it builds the app for the iOS Simulator without code signing and runs the package tests on every pull request. The bundle identifier and app identity are still upstream's at this stage; a distinct identity is a separate change.

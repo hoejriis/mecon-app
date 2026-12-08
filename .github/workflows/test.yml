@@ -14,26 +14,14 @@ concurrency:
 jobs:
   spm-tests:
     name: SPM Package Tests
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: xcode-27
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           submodules: recursive
-
-      # mecon-app: GitHub-hosted runners carry several Xcode versions; the
-      # project needs Xcode 27 (project.yml xcodeVersion, Swift 6.2+).
-      - name: Select Xcode 27
-        run: |
-          ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "::error::No Xcode 27 on this runner image"; exit 1; fi
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-          swift --version
-          xcrun simctl list runtimes
 
       - name: Test MeshCore
         run: |
@@ -117,26 +105,14 @@ jobs:
 
   xcode-build:
     name: Xcode Build
-    runs-on: macos-26
-    timeout-minutes: 45
+    runs-on: xcode-27
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           submodules: recursive
-
-      # mecon-app: GitHub-hosted runners carry several Xcode versions; the
-      # project needs Xcode 27 (project.yml xcodeVersion, Swift 6.2+).
-      - name: Select Xcode 27
-        run: |
-          ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "::error::No Xcode 27 on this runner image"; exit 1; fi
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-          swift --version
-          xcrun simctl list runtimes
 
       - name: Install dependencies
         run: |
