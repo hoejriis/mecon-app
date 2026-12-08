@@ -1,3 +1,5 @@
+> **Historical upstream reference.** This is MeshCore One's original README, kept unchanged below for attribution. It describes the upstream app, including its App Store listing and releases, which are not this project's. mecon-app has no published release; see the [project README](../README.md).
+
 # MeshCore One (MC1)
 
 A MeshCore client built for Apple devices in Swift.   

@@ -1,13 +1,13 @@
 # Application architecture
 
-This document describes the target, not shipped functionality. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
+This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a standalone, mock-tested Reader API package (`MECONReaderAPI`) that is not wired into the app; everything about Backend connection, observation and coverage below is planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
 
 ## Boundaries
 
 | Component | Responsibility |
 | --- | --- |
 | Native MeshCore client | Existing Companion protocol, local messaging, contacts, channels, maps and device interaction. |
-| Backend API client | Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
+| Backend API client | (Package `MECONReaderAPI` covers part of the read surface against mocks; see its README.) Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
 | Client state | Separate standalone and Deployment/account data; secure credential storage, bounded cache, drafts and attempt reconciliation. |
 | Packet observer | Collect eligible Companion reception events without transmitting or consuming the native message queue; deliver through an authorized ingestion interface. |
 | Coverage collector | Optional observer position and RF measurements, independent consent and durable upload queue. |
@@ -30,7 +30,11 @@ Pin contract revisions in client tests. Draft contracts and synthetic conformanc
 
 Native standalone functionality remains independent of Backend availability. For MECON-mediated activity, use Backend-authorized identities and explicit send paths. Online messaging is a Backend service; a compatible authorized directly connected Companion provides a local radio path. Never silently switch or retry an uncertain send. Distinguish actual RF transmission, native acknowledgement, timeout, failure and unknown; do not infer receipt from submission. Reconcile history without duplicate sends or cross-user disclosure.
 
-Initial integration uses a user-configured trusted HTTPS endpoint and published session flow. Multi-endpoint operation follows the signed catalogue and preference local trusted endpoint, Cloud peer, then Local via Proxy. Use one endpoint per command, preserve attempt identity and reconcile rather than retransmit. Native credential storage and offline leases require native-specific conformance; do not bypass account revocation or assume browser implementations transfer directly.
+Initial integration uses a user-configured trusted HTTPS endpoint and published session flow.
+
+**Planned, not built.** The native app will sign in to the Backend the same way the web Reader does, with a browser-model session. Push notifications to the app will carry minimal content, a conversation reference and an unread count; the app reads the message from the Backend after the notification arrives. Neither is implemented, and the pinned Reader API contract does not yet define native push registration.
+
+Multi-endpoint Multi-endpoint operation follows the signed catalogue and preference local trusted endpoint, Cloud peer, then Local via Proxy. Use one endpoint per command, preserve attempt identity and reconcile rather than retransmit. Native credential storage and offline leases require native-specific conformance; do not bypass account revocation or assume browser implementations transfer directly.
 
 ## Mobile observation
 
