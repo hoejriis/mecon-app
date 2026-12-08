@@ -31,6 +31,8 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
 | `.github/workflows/test.yml`: the Xcode Build job's `timeout-minutes` raised from 15 to 30 | On GitHub-hosted `xcode-27` runners the build takes 12 to 15 minutes and was cancelled at the limit. |
 | `.github/FUNDING.yml` and `.github/PULL_REQUEST_TEMPLATE.md` removed | They name upstream's maintainer and process. |
+| `.github/workflows/*.yml` (app-tests, lint, meshcore-portability, reader-api-adapter, test): actions pinned by commit SHA; read-only token permissions | Supply-chain hardening. |
+| `.gitignore` and `MeshCore/.gitignore`: the `Package.resolved` rule removed | Swift package lock files are committed (supply-chain hardening). |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
 
