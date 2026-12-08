@@ -92,4 +92,33 @@ struct WiFiFrameCodecTests {
     #expect(frames3.count == 1)
     #expect(frames3[0] == Data([0xAA, 0xBB, 0xCC]))
   }
+
+  @Test
+  func `Skips junk before the delimiter and decodes the frame`() {
+    var decoder = WiFiFrameDecoder()
+    var data = Data(repeating: 0x00, count: 1000)
+    data.append(contentsOf: [0x3E, 0x02, 0x00, 0xAA, 0xBB])
+
+    let frames = decoder.decode(data)
+
+    #expect(frames == [Data([0xAA, 0xBB])])
+  }
+
+  @Test
+  func `Drops a chunk with no delimiter and decodes the next frame`() {
+    var decoder = WiFiFrameDecoder()
+
+    #expect(decoder.decode(Data(repeating: 0x41, count: 64 * 1024)).isEmpty)
+
+    let frames = decoder.decode(Data([0x3E, 0x01, 0x00, 0x7F]))
+    #expect(frames == [Data([0x7F])])
+  }
+
+  @Test
+  func `Junk between two frames is skipped`() {
+    var decoder = WiFiFrameDecoder()
+    let data = Data([0x3E, 0x01, 0x00, 0x01, 0x10, 0x20, 0x3E, 0x01, 0x00, 0x02])
+
+    #expect(decoder.decode(data) == [Data([0x01]), Data([0x02])])
+  }
 }

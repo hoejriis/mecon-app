@@ -52,9 +52,14 @@ public struct WiFiFrameDecoder: Sendable {
 
   /// Extracts a single complete frame from the buffer, if available.
   private mutating func extractFrame() -> Data? {
-    // Skip any bytes until we find the delimiter
-    while buffer.count > 0, buffer[buffer.startIndex] != WiFiFrameCodec.inboundDelimiter {
-      buffer.removeFirst()
+    // Skip any bytes before the delimiter in one step; dropping them one at a time is
+    // quadratic in the junk length.
+    if let delimiter = buffer.firstIndex(of: WiFiFrameCodec.inboundDelimiter) {
+      if delimiter != buffer.startIndex {
+        buffer.removeSubrange(buffer.startIndex..<delimiter)
+      }
+    } else {
+      buffer.removeAll(keepingCapacity: true)
     }
 
     // Need at least header
