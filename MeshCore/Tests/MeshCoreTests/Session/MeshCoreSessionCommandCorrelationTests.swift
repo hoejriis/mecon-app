@@ -363,6 +363,56 @@ struct MeshCoreSessionCommandCorrelationTests {
     await session.stop()
   }
 
+  @Test(arguments: [0, -1, 3, ContactStreamAccumulator.maxReserved, ContactStreamAccumulator.maxReserved + 1, Int(UInt32.max)])
+  func `contact stream reservation is clamped whatever the header reports`(reported: Int) {
+    var accumulator = ContactStreamAccumulator()
+    accumulator.begin(reportedCount: reported)
+    let capacity = accumulator.contacts.capacity
+    // The standard library may round a reservation up, never down.
+    #expect(capacity >= min(max(reported, 0), ContactStreamAccumulator.maxReserved))
+    #expect(capacity < ContactStreamAccumulator.maxReserved * 2)
+    #expect(accumulator.contacts.isEmpty)
+  }
+
+  @Test
+  func `a hostile contactsStart count does not drive the allocation`() async throws {
+    let transport = MockTransport()
+    let session = MeshCoreSession(
+      transport: transport,
+      configuration: SessionConfiguration(
+        defaultTimeout: 10,
+        clientIdentifier: "MCTst",
+        contactStreamInactivityTimeout: 1.0,
+        contactStreamHardTimeout: 10.0
+      )
+    )
+
+    try await startSession(session, transport: transport)
+
+    let fetchTask = Task {
+      try await session.getContactsReportingTotal()
+    }
+
+    try await waitUntil("getContacts should be sent") {
+      await transport.sentData.count == 2
+    }
+
+    // Reserving UInt32.max contacts would ask for hundreds of gigabytes and end
+    // the process; the stream must complete with what actually arrived.
+    await transport.simulateReceive(makeContactsStartPacket(count: UInt32.max))
+    for index in 0..<2 {
+      await transport.simulateReceive(
+        makeContactPacket(publicKey: Data(repeating: UInt8(index + 1), count: 32), name: "Node \(index)")
+      )
+    }
+    await transport.simulateReceive(makeContactsEndPacket(lastModified: 1_704_067_200))
+
+    let result = try await fetchTask.value
+    #expect(result.contacts.count == 2)
+    #expect(result.reportedTotal == Int(UInt32.max))
+    await session.stop()
+  }
+
   @Test
   func `getContactsReportingTotal returns a nil total when contactsStart never arrives`() async throws {
     let transport = MockTransport()
