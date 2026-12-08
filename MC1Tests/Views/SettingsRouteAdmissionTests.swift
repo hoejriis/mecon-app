@@ -64,7 +64,6 @@ struct SettingsRouteAdmissionTests {
       .translateIntoLanguage,
       .offlineMaps,
       .manageRegions,
-      .support,
       .presetLocation
     ]
 
@@ -72,7 +71,7 @@ struct SettingsRouteAdmissionTests {
     #expect(SettingsSubpage.admitted(path, for: .language, device: device) == [.translateIntoLanguage])
     #expect(SettingsSubpage.admitted(path, for: .maps, device: device) == [.offlineMaps])
     #expect(SettingsSubpage.admitted(path, for: .advanced, device: device) == [.manageRegions])
-    #expect(SettingsSubpage.admitted(path, for: .appearance, device: device) == [.support])
+    #expect(SettingsSubpage.admitted(path, for: .appearance, device: device).isEmpty)
     #expect(SettingsSubpage.admitted(path, for: .radio, device: device) == [.presetLocation])
     #expect(SettingsSubpage.admitted(path, for: .radio, device: makeDevice(firmware: 11, clientRepeat: true)).isEmpty)
     #expect(SettingsSubpage.admitted(path, for: nil, device: device).isEmpty)
