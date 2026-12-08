@@ -1,6 +1,6 @@
 # Translations
 
-MeshCore One supports multiple languages. You can help improve translations entirely through GitHub's website — no coding tools or experience required.
+The app inherits MeshCore One's translations and supports multiple languages. This guide is adapted from upstream for this repository. You can help improve translations entirely through GitHub's website — no coding tools or experience required.
 
 ## Supported Languages
 
@@ -40,7 +40,7 @@ Translation files use a simple format:
 
 You can fix a translation directly on GitHub — no tools needed.
 
-1. Go to the [Localization folder](https://github.com/Avi0n/MeshCoreOne/tree/dev/MC1/Resources/Localization) and open your language's folder (e.g., `de.lproj` for German).
+1. Go to the [Localization folder](https://github.com/hoejriis/mecon-app/tree/main/MC1/Resources/Localization) and open your language's folder (e.g., `de.lproj` for German).
 2. Click the `.strings` file you want to edit (e.g., `Settings.strings`).
 3. Click the **pencil icon** (Edit this file) near the top-right of the file.
 4. GitHub will ask you to **fork the repository** — click **"Fork this repository"**. This creates your own copy so you can make changes.
@@ -49,7 +49,7 @@ You can fix a translation directly on GitHub — no tools needed.
 
 **If you want to edit more files** before submitting, don't create the pull request yet. Instead, go to your fork (GitHub shows a link to it at the top of the page). Find the branch it created (e.g., `patch-1`), navigate to the next file you want to edit, and repeat steps 5–6. Each edit adds another commit to the same branch.
 
-**When you're done with all your edits**, go to the "Comparing changes" page (GitHub shows this after each commit, or you can find it on your fork under "Contribute" → "Open pull request"). Use the **base** dropdown to select **`dev`** as the target branch, then click **Create pull request**.
+**When you're done with all your edits**, go to the "Comparing changes" page (GitHub shows this after each commit, or you can find it on your fork under "Contribute" → "Open pull request"). Use the **base** dropdown to select **`main`** as the target branch, then click **Create pull request**.
 
 **Example:** Fixing a German translation in `de.lproj/Settings.strings`:
 
@@ -63,7 +63,7 @@ You can fix a translation directly on GitHub — no tools needed.
 
 ## How to Add Missing Translations
 
-If you see English text while using MeshCore One in another language, a translation is missing. Here's how to add it:
+If you see English text while using the app in another language, a translation is missing. Here's how to add it:
 
 1. First, find the English text. Go to `MC1/Resources/Localization/en.lproj/` and search through the `.strings` files until you find the line with that English text.
 2. Note the **key** (the left side of the `=` sign) and which **file** it's in.
@@ -75,16 +75,16 @@ If you see English text while using MeshCore One in another language, a translat
    ```
 6. Click **"Commit changes…"**, then click **"Propose changes"**.
 7. To add more missing translations, navigate to the next file on your fork's branch and repeat steps 5–6.
-8. When you're done, go to the "Comparing changes" page, use the **base** dropdown to select **`dev`**, then click **Create pull request**.
+8. When you're done, go to the "Comparing changes" page, use the **base** dropdown to select **`main`**, then click **Create pull request**.
 
 ## How to Request a New Language
 
-Open an [issue](https://github.com/Avi0n/MeshCoreOne/issues) and include:
+Open an [issue](https://github.com/hoejriis/mecon-app/issues) and include:
 
 - The language name and code (e.g., "Japanese — ja")
 - Whether you'd be willing to help review translations
 
-We can generate AI translations for new languages, but native speaker review makes a big difference.
+New languages are welcome; native speaker review makes a big difference.
 
 ## File Structure
 
@@ -220,7 +220,7 @@ Example for Russian:
 
 1. Build the app
 2. Change the simulator/device language in Settings
-3. Launch MeshCore One and verify strings appear correctly
+3. Launch the app and verify strings appear correctly
 
 For German translations, test at the largest Dynamic Type size since German words are often longer than English.
 

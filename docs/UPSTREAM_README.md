@@ -1,3 +1,5 @@
+> **Historical upstream reference.** This is MeshCore One's original README, kept unchanged below for attribution. It describes the upstream app, including its App Store listing and releases, which are not this project's. mecon-app has no published release; see the [project README](../README.md).
+
 # MeshCore One (MC1)
 
 A MeshCore client built for Apple devices in Swift.   
@@ -78,7 +80,7 @@ Download from the App Store or sideload using unsigned IPA files under [Releases
 2.  Run `make generate` (creates a gitignored `dev.yml` — set your Apple team ID there for local signing).
 3.  Open `MC1.xcodeproj`.
 
-For more details, see the [Development Guide](docs/Development.md).
+For more details, see the [Development Guide](Development.md).
 
 ## Acknowledgements
 Thank you to the MeshCore dev team and all its contributors for contributing their time, money, and energy. This project would not exist without their hard work and dedication.

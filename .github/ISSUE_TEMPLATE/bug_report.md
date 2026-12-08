@@ -7,6 +7,8 @@ assignees: ''
 
 ---
 
+This repository is experimental and has no published app release; builds are made from source. Do not include tokens, session cookies, device keys, message content or precise locations in a report.
+
 **Describe the bug**
 A clear and concise description of what the bug is.
 
@@ -25,9 +27,9 @@ If applicable, add screenshots to help explain your problem.
 
 **Device (please complete the following information):**
  - Device: [e.g. iPhone 14 Pro]
- - OS: [e.g. iOS 26.2]
- - Version [e.g. 0.1.0]
- - Build [e.g. 18]
+ - OS: [e.g. iOS 27.0]
+ - Commit or branch built [e.g. a short commit hash]
+ - Built from source with Xcode [version]
 
 **Additional context**
 Add any other context about the problem here.

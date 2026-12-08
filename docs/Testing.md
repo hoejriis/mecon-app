@@ -1,5 +1,7 @@
 # Testing
 
+Inherited from MeshCore One and adjusted to this repository. Simulator versions below are the ones in the `Makefile`, `scripts/test-app-ci.py` and the workflows; project and scheme names (`MC1`) are still upstream's.
+
 ## Running Tests
 
 ### Xcode
@@ -13,8 +15,8 @@ Prefer the `make` targets. Simulator passes take a per-simulator lock so concurr
 ```bash
 make test-meshcore  # protocol/session package suite on the macOS host
 make test-services  # transport/service package suite on the macOS host
-make test-app       # full app suite on iPhone 17e / iOS 27.0
-make test           # all passes above
+make test-app       # full app suite on iPhone 17e / iOS 27 simulator (Makefile default OS=27.2)
+make test           # all three passes above
 ```
 
 The full app suite can take several minutes. `xcsift` prints its summary when the run ends. The periodic elapsed-time messages do not show whether tests are still making progress. Save the raw log when investigating a slow or stuck run:
@@ -48,15 +50,17 @@ make test-services 2>&1 | xcsift -f toon
 make test-meshcore 2>&1 | xcsift -f toon
 ```
 
-Use `xcsift` to get structured output. Add `-c` for code coverage or `-w` for a detailed warnings list. See CLAUDE.md for the full flag reference.
+Use `xcsift` to get structured output. Add `-c` for code coverage or `-w` for a detailed warnings list. Run `xcsift --help` for the full flag reference.
 
 The service-only `SettingsServiceRadioWiFi` suites run in `MC1ServicesTests`; app presentation tests share their configuration-session and firmware helpers through `project.yml`.
 
-The Build workflow runs both SPM package suites and builds the app for the iOS Simulator. GitHub CI does not run the app test suite for now. Run those locally with the make targets above.
+On every pull request, CI (GitHub-hosted `xcode-27` runners) runs lint, formatting and code-generation checks, the MeshCore and MC1Services package tests, an unsigned iOS Simulator build, the MeshCore Linux build, and the `MECONReaderAPI` package tests on Linux and macOS.
 
-For a local app test run that saves logs and an `.xcresult` bundle, use `scripts/test-app-ci.py`. It runs `make test-app` on iPhone 17e / iOS 27.0 and reuses `.derivedData`.
+The full app suite is not a pull-request check. It runs only by hand (`workflow_dispatch`) or weekly on `main` ("App Tests" workflow, 150-minute limit) and is not green yet; a baseline is still being recorded. The StoreKit suites are not run in CI. Run them locally with the make targets above.
 
-The script allows 12 minutes for building and testing. If the run exceeds that limit, it saves a process list and short stack samples to help diagnose the stall. It samples the test host only when it can identify it unambiguously on the pinned simulator. It then interrupts Xcode, gives it time to save results, and stops the process group it started. Failed runs are not retried.
+For a local app test run that saves logs and an `.xcresult` bundle, use `scripts/test-app-ci.py`. It runs `make test-app` on iPhone 17e / iOS 27.0 (the CI workflow passes a longer `--timeout`) and reuses `.derivedData`.
+
+By default the script allows 12 minutes for building and testing; the weekly CI run raises that limit. If the run exceeds that limit, it saves a process list and short stack samples to help diagnose the stall. It samples the test host only when it can identify it unambiguously on the pinned simulator. It then interrupts Xcode, gives it time to save results, and stops the process group it started. Failed runs are not retried.
 
 The output directory contains `xcodebuild.log`, `runner.log`, `status.json`, the `.xcresult` bundle, and any stall diagnostics that were saved. If the process stops abruptly, these files may be incomplete. Choose a new output directory for each run:
 
