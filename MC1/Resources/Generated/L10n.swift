@@ -6362,6 +6362,60 @@ public enum L10n {
           }
         }
       }
+      public enum MeconBackend {
+        /// Shown while waiting for the sign-in link to be opened; %@ is the expiry time
+        public static func awaiting(_ p1: Any) -> String {
+          return L10n.tr("Settings", "settings.mecon_backend.awaiting", String(describing: p1), fallback: "Open the sign-in link sent to your email. It expires at %@.")
+        }
+        /// Button that stops waiting for the sign-in link
+        public static let cancel = L10n.tr("Settings", "settings.mecon_backend.cancel", fallback: "Stop Waiting")
+        /// Shown when the Backend could not be reached; %@ is the error
+        public static func error(_ p1: Any) -> String {
+          return L10n.tr("Settings", "settings.mecon_backend.error", String(describing: p1), fallback: "Could not reach the Backend: %@")
+        }
+        /// Button that asks the Backend to send a sign-in link
+        public static let signIn = L10n.tr("Settings", "settings.mecon_backend.sign_in", fallback: "Send Sign-in Link")
+        /// Button that signs out of the Backend
+        public static let signOut = L10n.tr("Settings", "settings.mecon_backend.sign_out", fallback: "Sign Out")
+        /// Shown when signed in; %@ is the account's display name
+        public static func signedIn(_ p1: Any) -> String {
+          return L10n.tr("Settings", "settings.mecon_backend.signed_in", String(describing: p1), fallback: "Signed in as %@")
+        }
+        /// Settings row and navigation title for the MECON Backend account page
+        public static let title = L10n.tr("Settings", "settings.mecon_backend.title", fallback: "MECON Backend")
+        public enum Account {
+          /// Section header for the Backend account
+          public static let header = L10n.tr("Settings", "settings.mecon_backend.account.header", fallback: "Account")
+        }
+        public enum Email {
+          /// Placeholder for the e-mail address used to sign in
+          public static let placeholder = L10n.tr("Settings", "settings.mecon_backend.email.placeholder", fallback: "Email")
+        }
+        public enum Ended {
+          /// Shown when the Backend refused access
+          public static let accessDenied = L10n.tr("Settings", "settings.mecon_backend.ended.access_denied", fallback: "The Backend refused access.")
+          /// Shown when the link was opened but this app did not receive the sign-in
+          public static let approvalLost = L10n.tr("Settings", "settings.mecon_backend.ended.approval_lost", fallback: "The link was opened, but this app did not receive the sign-in. Send a new link.")
+          /// Shown when the sign-in link expired
+          public static let linkExpired = L10n.tr("Settings", "settings.mecon_backend.ended.link_expired", fallback: "The link expired before it was opened. Send a new link.")
+          /// Shown when a stored session is no longer valid
+          public static let sessionExpired = L10n.tr("Settings", "settings.mecon_backend.ended.session_expired", fallback: "Your session has ended. Sign in again.")
+        }
+        public enum Endpoint {
+          /// Footer explaining the Backend endpoint
+          public static let footer = L10n.tr("Settings", "settings.mecon_backend.endpoint.footer", fallback: "The app works without a Backend. A Backend adds online messaging and is reached over HTTPS only.")
+          /// Section header for the Backend endpoint
+          public static let header = L10n.tr("Settings", "settings.mecon_backend.endpoint.header", fallback: "Endpoint")
+          /// Error when the entered endpoint is not an https address
+          public static let invalid = L10n.tr("Settings", "settings.mecon_backend.endpoint.invalid", fallback: "Enter an https address.")
+          /// Placeholder for the Backend endpoint address
+          public static let placeholder = L10n.tr("Settings", "settings.mecon_backend.endpoint.placeholder", fallback: "https://example.org/api/reader/v1")
+          /// Button that removes the Backend endpoint and signs out of it
+          public static let remove = L10n.tr("Settings", "settings.mecon_backend.endpoint.remove", fallback: "Remove Endpoint")
+          /// Button that saves the entered Backend endpoint
+          public static let save = L10n.tr("Settings", "settings.mecon_backend.endpoint.save", fallback: "Use Endpoint")
+        }
+      }
     }
     public enum Telemetry {
       /// Toggle label for allowing telemetry requests

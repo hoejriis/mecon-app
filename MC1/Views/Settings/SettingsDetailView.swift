@@ -40,6 +40,8 @@ struct SettingsDetailView: View {
       if let backupPresentation {
         BackupRestoreView(presentation: backupPresentation)
       }
+    case .meconBackend:
+      MeconBackendView()
     case .feedback:
       FeedbackView()
     }
