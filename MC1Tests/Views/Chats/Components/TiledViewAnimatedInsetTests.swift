@@ -6,7 +6,7 @@ import UIKit
 @Suite(
   "TiledView animated bottom inset",
   .serialized,
-  .disabled(if: HostedCI.skipsAnimationFrameChecks, "Animation-frame sampling is unreliable on the hosted CI simulator; see docs/Testing.md")
+  .disabled(if: HostedCI.skipsAnimationFrameChecks, "Animation-frame sampling is unreliable on the hosted CI simulator; see docs/Testing.md and Issue #40")
 )
 @MainActor
 struct TiledViewAnimatedInsetTests {
