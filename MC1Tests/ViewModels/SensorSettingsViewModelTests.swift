@@ -51,7 +51,13 @@ struct SensorSettingsViewModelTests {
       try await start.value
       try #require(clock.sleeperCount == 0)
       await transport.clearSentData()
+      // The monitor subscribes from a utility-priority task. A reply dispatched before it
+      // subscribes is lost, and the CLI poll then runs to its deadline (Issue #44).
+      let subscribers = await session.subscriberCountForTest
       await remote.startEventMonitoring()
+      try await waitUntil("remote should subscribe to CLI replies") {
+        await self.session.subscriberCountForTest > subscribers
+      }
       configure()
       try await waitUntil("persisted authorization should load") { self.model.isAuthorized }
     }
@@ -65,8 +71,18 @@ struct SensorSettingsViewModelTests {
       get async { await transport.sentData.filter { $0.first == CommandCode.sendMessage.rawValue } }
     }
 
+    /// `getMessage` frames the session has sent, and how many of them have had an answer.
+    /// A device answers every one; the release loop below answers any the scripted reply missed.
+    var getMessageFrames: Int {
+      get async { await transport.sentData.filter { $0.first == CommandCode.getMessage.rawValue }.count }
+    }
+
+    private var answeredGetMessages = 0
+
     func reply(_ text: String, index: Int, hostFirst: Bool = true) async throws {
       try await waitUntil("CLI command should send") { await self.commands.count > index }
+      // Frames already sent are subscribed, so the scripted events below answer them.
+      answeredGetMessages = await getMessageFrames
       let frame = await commands[index]
       let headerSize = 13
       let command = String(decoding: frame.dropFirst(headerSize), as: UTF8.self)
@@ -85,6 +101,25 @@ struct SensorSettingsViewModelTests {
     /// A follow-up command then parks on the full command timeout; leave that wait for the next reply.
     private func releaseCLIPoll() async throws {
       let sentAtRelease = await commands.count
+      do {
+        try await waitForCLIPollRelease(sentAtRelease: sentAtRelease)
+      } catch {
+        // Say what the helper saw, so a hosted-CI timeout can be diagnosed (Issue #44).
+        let callers = await session.getMessageCallerCountForTest
+        let sent = await commands.count
+        let asked = await getMessageFrames
+        throw PollReleaseTimeout(description: "cli poll should release the session: sleepers \(clock.sleeperCount), "
+          + "next sleep \(clock.nextSleepDuration.map { "\($0)" } ?? "none"), getMessage callers \(callers), "
+          + "commands \(sent) (\(sentAtRelease) at release), getMessage frames \(asked) (\(answeredGetMessages) answered), "
+          + "mutating \(model.isMutating)")
+      }
+    }
+
+    private struct PollReleaseTimeout: Error, CustomStringConvertible {
+      let description: String
+    }
+
+    private func waitForCLIPollRelease(sentAtRelease: Int) async throws {
       var idleSince: ContinuousClock.Instant?
       try await waitUntil(timeout: .seconds(10), "cli poll should release the session") {
         if self.clock.sleeperCount > 0,
