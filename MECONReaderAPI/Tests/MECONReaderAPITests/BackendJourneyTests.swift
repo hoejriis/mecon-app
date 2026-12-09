@@ -11,6 +11,12 @@
   /// `MECON_READER_JOURNEY_URL` names the API root, for example
   /// `https://127.0.0.1:8787/api/reader/v1`.
   ///
+  /// Sign-in ends in the typed confirmation code (draft 19). The facade approves the link
+  /// itself; the code is what a user would read from the link's page. `ci/backend-journey`
+  /// relays it as a file, `$MECON_READER_JOURNEY_CODES/<address>`, which the journeys read
+  /// and type in. Without that directory (a hosted endpoint) a journey that has to sign in
+  /// is skipped, unless the Backend still signs in on the poll (draft 17).
+  ///
   /// The session cookie is `Secure`, and Foundation does not store a `Secure` cookie from
   /// plain http, even on loopback. So the facade serves TLS with a throwaway certificate, and
   /// `MECON_READER_JOURNEY_CA` names that certificate (PEM). The tests trust it and nothing
@@ -18,6 +24,31 @@
   enum JourneyBackend {
     static var baseURL: URL? {
       ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_URL"].flatMap(URL.init(string:))
+    }
+
+    /// Where the relay leaves each address's newest confirmation code, if the run has one.
+    static var codesDirectory: URL? {
+      ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CODES"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    /// The code the relay holds for `email`, waiting up to `timeout` seconds for it. Never
+    /// printed or recorded.
+    static func code(for email: String, timeout: Double = 10) async -> String? {
+      guard let file = codesDirectory?.appendingPathComponent(email) else { return nil }
+      let deadline = Date().addingTimeInterval(timeout)
+      repeat {
+        if let text = try? String(contentsOf: file, encoding: .utf8) {
+          let code = text.trimmingCharacters(in: .whitespacesAndNewlines)
+          if !code.isEmpty { return code }
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+      } while Date() < deadline
+      return nil
+    }
+
+    /// Forgets a code left from an earlier sign-in of the same address.
+    static func discardCode(for email: String) {
+      if let file = codesDirectory?.appendingPathComponent(email) { try? FileManager.default.removeItem(at: file) }
     }
 
     static var anchor: SecCertificate? {
@@ -85,8 +116,17 @@
         makeClient: JourneyBackend.client
       )
       try await account.configure(baseURL: url)
+      JourneyBackend.discardCode(for: email)
       try await account.signIn(email: email)
-      let state = await account.state
+      var state = await account.state
+      if case .awaitingCode = state {
+        guard JourneyBackend.codesDirectory != nil else {
+          try Test.cancel("sign-in needs a confirmation code and MECON_READER_JOURNEY_CODES names no directory of them")
+        }
+        let code = try #require(await JourneyBackend.code(for: email), "no confirmation code arrived for \(email)")
+        try await account.confirm(code: code)
+        state = await account.state
+      }
       guard case let .signedIn(session) = state else {
         throw ReaderAPIError.unsupportedOperation("sign-in as \(email) ended in \(state)")
       }

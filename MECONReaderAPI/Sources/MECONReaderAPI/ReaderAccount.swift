@@ -41,6 +41,9 @@ public actor ReaderAccount {
     case signedOut
     /// A link was mailed (or silently not sent); waiting for it to be opened.
     case awaitingApproval(expiresAt: Date)
+    /// The link was confirmed; the user types the code its page showed (`confirm(code:)`).
+    /// `attemptsLeft` is known after a wrong code (the fifth wrong one ends the request).
+    case awaitingCode(expiresAt: Date, attemptsLeft: Int?)
     case signedIn(Session)
     /// The last sign-in or session ended without one; tell the user why.
     case ended(EndReason)
@@ -51,8 +54,10 @@ public actor ReaderAccount {
     case sessionExpired
     /// The link was opened, but the approval went to an earlier poll.
     case approvalLost
-    /// The link was not opened in time.
+    /// The link was not opened in time, or the request ended before the code was accepted.
     case linkExpired
+    /// The fifth wrong code ended the request; sign in again.
+    case codeAttemptsExhausted
     /// The Backend refused access (`code` from its error body, if any).
     case accessDenied(String?)
   }
@@ -67,6 +72,8 @@ public actor ReaderAccount {
   private let cookieStoreFor: CookieStoreFactory
   private let makeClient: ClientFactory
   private let allowInsecureLoopback: Bool
+  /// The login request waiting for its code; never exposed.
+  private var pendingRequestID: String?
   private var current: (client: ReaderAPIClient, cookies: any SessionCookieStore)?
 
   /// - Parameters:
@@ -111,6 +118,7 @@ public actor ReaderAccount {
   public func configure(baseURL newURL: URL) throws {
     try ReaderAPIClient.validate(baseURL: newURL, allowInsecureLoopback: allowInsecureLoopback)
     try endpointStore.save(newURL)
+    pendingRequestID = nil
     activate(newURL)
     state = .signedOut
   }
@@ -119,15 +127,19 @@ public actor ReaderAccount {
   public func removeEndpoint() throws {
     try current?.cookies.clear()
     try endpointStore.save(nil)
+    pendingRequestID = nil
     current = nil
     baseURL = nil
     state = .noEndpoint
   }
 
-  /// Signs in by magic link and waits for the link to be opened. Cancel the calling task
-  /// to stop waiting; the state then returns to signed out.
+  /// Signs in by magic link and waits for the link to be opened and confirmed. Then the
+  /// state is `awaitingCode` and this returns: the user types the code the link's page
+  /// showed and the caller passes it to `confirm(code:)`. Cancel the calling task to stop
+  /// waiting; the state then returns to signed out. A new sign-in forgets a pending one.
   public func signIn(email: String) async throws {
     guard let client = current?.client else { throw ReaderAPIError.invalidArgument("no endpoint configured") }
+    pendingRequestID = nil
     let started: LoginStarted
     do {
       started = try await client.startLogin(email: email)
@@ -139,6 +151,9 @@ public actor ReaderAccount {
     do {
       switch try await client.waitForLogin(started) {
       case let .signedIn(session): state = .signedIn(session)
+      case .codeRequired:
+        pendingRequestID = started.requestID
+        state = .awaitingCode(expiresAt: started.expiresAt.date, attemptsLeft: nil)
       case .approvalLost: state = .ended(.approvalLost)
       case .expired: state = .ended(.linkExpired)
       }
@@ -150,8 +165,45 @@ public actor ReaderAccount {
     }
   }
 
+  /// Sends the confirmation code of the pending sign-in. Only in `awaitingCode`. On success
+  /// the session is read and the state is `signedIn`. A wrong code (422 `code_rejected`)
+  /// updates the attempts left, or ends the sign-in with `codeAttemptsExhausted` when none
+  /// are left; an ended request (404) ends it as `linkExpired`. Each is rethrown. A code
+  /// that is not 8 characters of the alphabet is refused locally and changes nothing.
+  /// Throttling and other failures leave the state as it was.
+  public func confirm(code: String) async throws {
+    guard let client = current?.client, let requestID = pendingRequestID,
+          case let .awaitingCode(expiresAt, _) = state
+    else { throw ReaderAPIError.invalidArgument("no sign-in is waiting for a code") }
+    do {
+      try await client.confirmLogin(requestID: requestID, code: code)
+    } catch {
+      // A sign-out or a new sign-in while the request was in flight owns the state now.
+      guard pendingRequestID == requestID else { throw error }
+      switch error {
+      case let ReaderAPIError.invalidRequest(body) where body?.code == "code_rejected":
+        if body?.attemptsLeft == 0 {
+          pendingRequestID = nil
+          state = .ended(.codeAttemptsExhausted)
+        } else if let left = body?.attemptsLeft {
+          state = .awaitingCode(expiresAt: expiresAt, attemptsLeft: left)
+        }
+      case ReaderAPIError.notFound:
+        pendingRequestID = nil
+        state = .ended(.linkExpired)
+      default:
+        break
+      }
+      throw error
+    }
+    guard pendingRequestID == requestID else { return }
+    pendingRequestID = nil
+    await refreshSession()
+  }
+
   /// Signs out at the Backend when it can, and always forgets the session locally.
   public func signOut() async {
+    pendingRequestID = nil
     if let client = current?.client { try? await client.logout() }
     try? current?.cookies.clear()
     state = current == nil ? .noEndpoint : .signedOut

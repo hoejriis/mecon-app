@@ -136,8 +136,8 @@ public actor ReaderAPIClient {
     return try await decode(LoginStarted.self, from: exchange(builder.postPreSession(["login"], body: body)))
   }
 
-  /// `GET /login/{request_id}`: one poll. On `approved` the transport has stored the
-  /// session cookie from this response.
+  /// `GET /login/{request_id}`: one poll. Since draft 19 it never sets the session cookie;
+  /// `approved` means the user is to be asked for the confirmation code.
   public func pollLogin(requestID: String) async throws -> LoginState {
     guard (16...128).contains(requestID.count) else {
       throw ReaderAPIError.invalidArgument("request_id must be 16...128 characters")
@@ -145,9 +145,46 @@ public actor ReaderAPIClient {
     return try await get(LoginState.self, ["login", requestID])
   }
 
+  /// The characters a confirmation code is made of (no `0 1 I L O`, which are confused).
+  public static let confirmationCodeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+  /// The length of a confirmation code.
+  public static let confirmationCodeLength = 8
+
+  /// The code as the Backend will read it: whitespace and `-` removed, upper-cased. Returns
+  /// `nil` when the result is not exactly 8 characters of the alphabet.
+  public static func normalizedConfirmationCode(_ typed: String) -> String? {
+    let code = String(typed.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) && $0 != "-" })
+      .uppercased()
+    guard code.count == confirmationCodeLength, code.allSatisfy({ confirmationCodeAlphabet.contains($0) }) else {
+      return nil
+    }
+    return code
+  }
+
+  /// `POST /login/{request_id}/confirm`: signs in with the code the link's page showed.
+  /// Pre-session (`Origin`, no CSRF token). A code that is not 8 characters of the alphabet
+  /// is refused here and no request is made, so it costs no attempt. 204 returns, and the
+  /// transport has stored the session cookie from it. 409 `not_approved` is `.conflict`
+  /// (the link is not confirmed yet; no attempt counted); 422 `code_rejected` is
+  /// `.invalidRequest` with `attemptsLeft` in the body (the fifth wrong code ends the
+  /// request); 404 is `.notFound` (unknown, expired, ended or signed in already); 429 is
+  /// `.rateLimited`.
+  public func confirmLogin(requestID: String, code: String) async throws {
+    guard (16...128).contains(requestID.count) else {
+      throw ReaderAPIError.invalidArgument("request_id must be 16...128 characters")
+    }
+    guard let normalized = Self.normalizedConfirmationCode(code) else {
+      throw ReaderAPIError.invalidArgument("code must be 8 characters from the confirmation alphabet")
+    }
+    let body = try Self.stableEncoder.encode(["code": normalized])
+    let response = try await exchange(builder.postPreSession(["login", requestID, "confirm"], body: body))
+    guard response.status == 204 else { throw ReaderAPIError.unexpectedStatus(response.status, nil) }
+  }
+
   /// Polls a started login until it ends, waiting as the Backend asks (at least 500 ms
-  /// between polls). On approval it reads `GET /session` and returns it. Cancel the
-  /// calling task to stop waiting.
+  /// between polls). On `approved` it reads `GET /session`: a session means an older
+  /// Backend signed in on the poll (`.signedIn`); none means the user must type the code
+  /// (`.codeRequired`). Cancel the calling task to stop waiting.
   public func waitForLogin(_ started: LoginStarted) async throws -> LoginOutcome {
     var wait = max(started.pollAfterMs, Self.minimumPollMs)
     for _ in 0..<Self.maximumPolls {
@@ -158,7 +195,11 @@ public actor ReaderAPIClient {
       case .pending:
         wait = max(state.pollAfterMs ?? wait, Self.minimumPollMs)
       case .approved:
-        return try await .signedIn(session())
+        do {
+          return try await .signedIn(session())
+        } catch ReaderAPIError.unauthenticated {
+          return .codeRequired
+        }
       case .delivered:
         return .approvalLost
       case .expired:
