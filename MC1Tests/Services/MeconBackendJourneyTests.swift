@@ -161,8 +161,8 @@ struct MeconBackendJourneyTests {
     let aliceList = try await rendered(
       ChatsContentColumn(viewModel: ChatViewModel(), backendModel: alice).environment(\.appState, AppState())
     ) { Self.shows($0, Self.aliceConversation) }
-    #expect(aliceList.contains(L10n.Chats.Chats.Backend.section))
-    #expect(Self.shows(aliceList, Self.aliceConversation))
+    #expect(aliceList.contains(L10n.Chats.Chats.Backend.section), "labels: \(aliceList)")
+    #expect(Self.shows(aliceList, Self.aliceConversation), "labels: \(aliceList); chats: \(alice.chats.map(\.title))")
     let carolChats = carol.chats
     #expect(!carolChats.isEmpty)
     let carolList = try await rendered(
