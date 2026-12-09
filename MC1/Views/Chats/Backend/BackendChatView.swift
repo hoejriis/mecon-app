@@ -54,7 +54,8 @@ struct BackendChatView: View {
   private func history(_ conversation: MECONReaderAPI.Conversation) -> some View {
     ScrollViewReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 10) {
+        // At most one history page (50 messages), so a plain stack: every row exists.
+        VStack(alignment: .leading, spacing: 10) {
           if model.snapshot?.moreHistory.contains(conversationID) == true {
             Text(Strings.olderHistory)
               .font(.footnote)
@@ -76,6 +77,7 @@ struct BackendChatView: View {
       } action: { _, atBottom in
         isAtBottom = atBottom
       }
+      .onAppear { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
       .onChange(of: messages.last?.messageID) { _, _ in
         guard isAtBottom else { return }
         withAnimation { proxy.scrollTo(Self.bottomID, anchor: .bottom) }

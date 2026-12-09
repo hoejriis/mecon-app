@@ -212,6 +212,7 @@ private struct ChatsFilterHost: View {
         pinnedConversations: [],
         otherConversations: probe.conversations.filtered(by: probe.selectedFilter, searchText: probe.searchText),
         backendChats: probe.backendChats.filtered(by: probe.selectedFilter, searchText: probe.searchText),
+        hasBackendChats: !probe.backendChats.isEmpty,
         selectedFilter: $probe.selectedFilter,
         searchText: probe.searchText,
         hasLoadedOnce: probe.hasLoadedOnce,

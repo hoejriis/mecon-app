@@ -6,6 +6,7 @@ struct ChatsSplitSidebarContent: View {
   let filteredPinned: [Conversation]
   let filteredOthers: [Conversation]
   var backendChats: [BackendChat] = []
+  var hasBackendChats = false
   let emptyStateMessage: (title: String, description: String, systemImage: String)
   let hasLoadedOnce: Bool
   let selectedRoute: ChatRoute?
@@ -25,6 +26,7 @@ struct ChatsSplitSidebarContent: View {
       pinnedConversations: filteredPinned,
       otherConversations: filteredOthers,
       backendChats: backendChats,
+      hasBackendChats: hasBackendChats,
       selectedFilter: $selectedFilter,
       searchText: searchText,
       hasLoadedOnce: hasLoadedOnce,

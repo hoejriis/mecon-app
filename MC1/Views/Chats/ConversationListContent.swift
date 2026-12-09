@@ -16,6 +16,9 @@ struct ConversationListContent: View {
   private let otherConversations: [Conversation]
   /// The MECON Backend account's conversations, listed in their own section.
   private let backendChats: [BackendChat]
+  /// Whether the Backend account has any conversation, filtered or not. With one, the
+  /// list leaves its loading state even when no Companion ever loads the radio list.
+  private let hasBackendChats: Bool
   private let selectedRoute: ChatRoute?
   private let onSelect: (ChatRoute) -> Void
   private let hasLoadedOnce: Bool
@@ -35,6 +38,7 @@ struct ConversationListContent: View {
     pinnedConversations: [Conversation],
     otherConversations: [Conversation],
     backendChats: [BackendChat] = [],
+    hasBackendChats: Bool = false,
     selectedFilter: Binding<ChatFilter>,
     searchText: String,
     hasLoadedOnce: Bool,
@@ -47,6 +51,7 @@ struct ConversationListContent: View {
     self.pinnedConversations = pinnedConversations
     self.otherConversations = otherConversations
     self.backendChats = backendChats
+    self.hasBackendChats = hasBackendChats
     self.selectedRoute = selectedRoute
     self.onSelect = onSelect
     _selectedFilter = selectedFilter
@@ -59,7 +64,7 @@ struct ConversationListContent: View {
   var body: some View {
     Group {
       // With no Companion the radio list never loads; the Backend's conversations still show.
-      if !hasLoadedOnce, backendChats.isEmpty {
+      if !hasLoadedOnce, !hasBackendChats {
         loadingBody
       } else {
         TimelineView(ForegroundMinuteSchedule(isPaused: scenePhase == .background)) { context in
