@@ -27,13 +27,13 @@ final class UserDefaultsEndpointStore: ReaderEndpointStore, @unchecked Sendable 
 
 /// The MECON Backend account shown in Settings: one endpoint and the session on it.
 /// The app works without it; nothing here grants device or MECON privileges.
-@MainActor
 @Observable
+@MainActor
 final class MeconBackendModel {
   static let shared = MeconBackendModel()
 
   /// Keychain service for session cookies; the account is the endpoint host.
-  static let keychainService = "io.github.hoejriis.mecon.reader-session"
+  nonisolated static let keychainService = "io.github.hoejriis.mecon.reader-session"
 
   private(set) var state: ReaderAccount.State = .noEndpoint
   private(set) var endpoint: URL?
@@ -87,7 +87,7 @@ final class MeconBackendModel {
         // Mirror the account's state while it waits for the link.
         while !Task.isCancelled {
           let state = await account.state
-          await MainActor.run { self?.state = state }
+          self?.state = state
           try? await Task.sleep(for: .milliseconds(300))
         }
       }

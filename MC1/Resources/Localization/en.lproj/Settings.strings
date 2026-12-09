@@ -2384,58 +2384,58 @@
 // MARK: - MECON Backend
 
 /* Settings row and navigation title for the MECON Backend account page */
-"settings.mecon_backend.title" = "MECON Backend";
+"mecon_backend.title" = "MECON Backend";
 
 /* Section header for the Backend endpoint */
-"settings.mecon_backend.endpoint.header" = "Endpoint";
+"mecon_backend.endpoint.header" = "Endpoint";
 
 /* Placeholder for the Backend endpoint address */
-"settings.mecon_backend.endpoint.placeholder" = "https://example.org/api/reader/v1";
+"mecon_backend.endpoint.placeholder" = "https://example.org/api/reader/v1";
 
 /* Button that saves the entered Backend endpoint */
-"settings.mecon_backend.endpoint.save" = "Use Endpoint";
+"mecon_backend.endpoint.save" = "Use Endpoint";
 
 /* Footer explaining the Backend endpoint */
-"settings.mecon_backend.endpoint.footer" = "The app works without a Backend. A Backend adds online messaging and is reached over HTTPS only.";
+"mecon_backend.endpoint.footer" = "The app works without a Backend. A Backend adds online messaging and is reached over HTTPS only.";
 
 /* Error when the entered endpoint is not an https address */
-"settings.mecon_backend.endpoint.invalid" = "Enter an https address.";
+"mecon_backend.endpoint.invalid" = "Enter an https address.";
 
 /* Button that removes the Backend endpoint and signs out of it */
-"settings.mecon_backend.endpoint.remove" = "Remove Endpoint";
+"mecon_backend.endpoint.remove" = "Remove Endpoint";
 
 /* Section header for the Backend account */
-"settings.mecon_backend.account.header" = "Account";
+"mecon_backend.account.header" = "Account";
 
 /* Placeholder for the e-mail address used to sign in */
-"settings.mecon_backend.email.placeholder" = "Email";
+"mecon_backend.email.placeholder" = "Email";
 
 /* Button that asks the Backend to send a sign-in link */
-"settings.mecon_backend.sign_in" = "Send Sign-in Link";
+"mecon_backend.sign_in" = "Send Sign-in Link";
 
 /* Shown while waiting for the sign-in link to be opened; %@ is the expiry time */
-"settings.mecon_backend.awaiting" = "Open the sign-in link sent to your email. It expires at %@.";
+"mecon_backend.awaiting" = "Open the sign-in link sent to your email. It expires at %@.";
 
 /* Button that stops waiting for the sign-in link */
-"settings.mecon_backend.cancel" = "Stop Waiting";
+"mecon_backend.cancel" = "Stop Waiting";
 
 /* Shown when signed in; %@ is the account's display name */
-"settings.mecon_backend.signed_in" = "Signed in as %@";
+"mecon_backend.signed_in" = "Signed in as %@";
 
 /* Button that signs out of the Backend */
-"settings.mecon_backend.sign_out" = "Sign Out";
+"mecon_backend.sign_out" = "Sign Out";
 
 /* Shown when a stored session is no longer valid */
-"settings.mecon_backend.ended.session_expired" = "Your session has ended. Sign in again.";
+"mecon_backend.ended.session_expired" = "Your session has ended. Sign in again.";
 
 /* Shown when the link was opened but this app did not receive the sign-in */
-"settings.mecon_backend.ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
+"mecon_backend.ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
 
 /* Shown when the sign-in link expired */
-"settings.mecon_backend.ended.link_expired" = "The link expired before it was opened. Send a new link.";
+"mecon_backend.ended.link_expired" = "The link expired before it was opened. Send a new link.";
 
 /* Shown when the Backend refused access */
-"settings.mecon_backend.ended.access_denied" = "The Backend refused access.";
+"mecon_backend.ended.access_denied" = "The Backend refused access.";
 
 /* Shown when the Backend could not be reached; %@ is the error */
-"settings.mecon_backend.error" = "Could not reach the Backend: %@";
+"mecon_backend.error" = "Could not reach the Backend: %@";
