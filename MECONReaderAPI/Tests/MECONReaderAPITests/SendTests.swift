@@ -201,6 +201,25 @@ import Testing
     expectEqual(posts.compactMap { $0.header("Idempotency-Key") }, ["att_synthetic_1", "att_synthetic_1"])
   }
 
+  @Test func `a revoked session ends the send as definite and forgets the session`() async throws {
+    let sessions = Lock(0)
+    let transport = MockTransport(handler: router([
+      "/session": { _ in sessions.with { $0 += 1 }; return jsonResponse(self.sendSession()) },
+      "/send-attempts": { _ in jsonResponse(401, errorBody("unauthenticated")) },
+    ]))
+    let client = makeClient(transport)
+    do {
+      _ = try await client.createSendAttempt(request()); failTest()
+    } catch let error as ReaderAPIError {
+      guard case .unauthenticated = error else { failTest("\(error)"); return }
+      expectTrue(error.isDefiniteSendRefusal)
+    }
+    expectEqual(transport.requests.filter { $0.url.path.hasSuffix("/send-attempts") }.count, 1, "never retried")
+    let before = sessions.with { $0 }
+    _ = try? await client.createSendAttempt(request())
+    expectGreater(sessions.with { $0 }, before)
+  }
+
   @Test func `over budget carries the budget and bytes used`() async throws {
     let refusal = try Contract.fixture("send-refusal-over-budget")
     let transport = MockTransport(handler: router([

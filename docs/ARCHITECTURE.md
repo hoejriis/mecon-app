@@ -1,13 +1,13 @@
 # Application architecture
 
-This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a standalone, mock-tested Reader API package (`MECONReaderAPI`) that is not wired into the app; everything about Backend connection, observation and coverage below is planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
+This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a Reader API package (`MECONReaderAPI`), tested against mocks and in CI against the public facade's synthetic world. The app uses it only for a read-only settings page (endpoint, sign-in, synced conversations); sending through the Backend, observation and coverage below are planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
 
 ## Boundaries
 
 | Component | Responsibility |
 | --- | --- |
 | Native MeshCore client | Existing Companion protocol, local messaging, contacts, channels, maps and device interaction. |
-| Backend API client | (Package `MECONReaderAPI` covers part of the read surface against mocks; see its README.) Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
+| Backend API client | (Package `MECONReaderAPI` implements sign-in, the read surface, the event stream and the send operations, which the app does not use yet; see its README.) Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
 | Client state | Separate standalone and Deployment/account data; secure credential storage, bounded cache, drafts and attempt reconciliation. |
 | Packet observer | Collect eligible Companion reception events without transmitting or consuming the native message queue; deliver through an authorized ingestion interface. |
 | Coverage collector | Optional observer position and RF measurements, independent consent and durable upload queue. |
