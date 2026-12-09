@@ -83,7 +83,7 @@ CI runs it on macOS in the `journey` job, against the mecon-backend commit named
 
 ## Compatibility findings
 
-Places where the contract (pinned version `1.0.0-draft.16`) is awkward or insufficient for a native, non-browser client.
+Places where the contract (pinned version `1.0.0-draft.17`) is awkward or insufficient for a native, non-browser client.
 
 1. **Browser cookie session.** Authentication is the host-only `__Host-mecon_session` cookie (`securitySchemes.sessionCookie`); "no bearer tokens, no CORS". A native client has to keep a cookie jar, so credential storage, background use and app extensions all depend on `HTTPCookieStorage` rather than an explicit token the app could keep in the Keychain and scope. There is no operation to renew or exchange a session: `Session.expires_at` ends it.
 2. **CSRF and Origin built for browsers.** Every write needs `X-CSRF-Token` (from `GET /session`) and an `Origin` the Backend allowlists (`parameters.Csrf`; the cases' "same / foreign / absent" origin). A native client sends no `Origin` of its own, so it must claim the web Reader's origin, which makes it indistinguishable from the web Reader and ties it to that deployment's allowlist. This package takes the origin as configuration.
