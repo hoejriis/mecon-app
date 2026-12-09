@@ -44,7 +44,7 @@ import Testing
 
   @Test func `pin names commit and the contract version of the spec`() throws {
     let pin = try pinText()
-    expectTrue(pin.contains("626dcb97f9fa3359124353467704730905c39777"))
+    expectTrue(pin.contains("2c734bc1795c31f31d0709f5a75d750c296ff401"))
     expectTrue(pin.contains("https://github.com/hoejriis/mecon-backend"))
     let spec = try String(contentsOf: Contract.v1.appendingPathComponent("openapi.yaml"), encoding: .utf8)
     let version = try unwrap(spec.split(separator: "\n").first { $0.hasPrefix("  version: ") })
