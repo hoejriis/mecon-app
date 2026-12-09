@@ -82,7 +82,8 @@ private final class JourneyPinnedTrust: NSObject, URLSessionDelegate, Sendable {
 @MainActor
 struct MeconBackendJourneyTests {
   /// Text only Alice may read in the synthetic world, and the title of her conversation with it.
-  static let aliceOnly = "hello alice (synthetic)"
+  static let domain = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_DOMAIN"] ?? "example.test"
+  static let aliceOnly = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_ALICE_TEXT"] ?? "hello alice (synthetic)"
   static let aliceConversation = "Bob (synthetic)"
 
   private func signedIn(_ email: String) async throws -> MeconBackendModel {
@@ -116,8 +117,8 @@ struct MeconBackendJourneyTests {
   }
 
   @Test func `the Backend page and conversation show only the signed-in user's history`() async throws {
-    let alice = try await signedIn("alice@example.test")
-    let carol = try await signedIn("carol@example.test")
+    let alice = try await signedIn("alice@\(Self.domain)")
+    let carol = try await signedIn("carol@\(Self.domain)")
 
     // Alice's Backend page lists her conversation, and the conversation shows her message.
     let page = try await rendered(MeconBackendView(model: alice)) { Self.shows($0, Self.aliceConversation) }
