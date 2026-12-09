@@ -85,6 +85,23 @@ struct SensorSettingsViewModelTests {
     /// A follow-up command then parks on the full command timeout; leave that wait for the next reply.
     private func releaseCLIPoll() async throws {
       let sentAtRelease = await commands.count
+      do {
+        try await waitForCLIPollRelease(sentAtRelease: sentAtRelease)
+      } catch {
+        // Say what the helper saw, so a hosted-CI timeout can be diagnosed (Issue #44).
+        let callers = await session.getMessageCallerCountForTest
+        let sent = await commands.count
+        throw PollReleaseTimeout(description: "cli poll should release the session: sleepers \(clock.sleeperCount), "
+          + "next sleep \(clock.nextSleepDuration.map { "\($0)" } ?? "none"), getMessage callers \(callers), "
+          + "commands \(sent) (\(sentAtRelease) at release), mutating \(model.isMutating)")
+      }
+    }
+
+    private struct PollReleaseTimeout: Error, CustomStringConvertible {
+      let description: String
+    }
+
+    private func waitForCLIPollRelease(sentAtRelease: Int) async throws {
       var idleSince: ContinuousClock.Instant?
       try await waitUntil(timeout: .seconds(10), "cli poll should release the session") {
         if self.clock.sleeperCount > 0,

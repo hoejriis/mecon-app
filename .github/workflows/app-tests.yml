@@ -19,6 +19,10 @@ on:
         description: "Space-separated test identifiers to run alone (e.g. MC1Tests/GlassFilterBarTests); empty runs the full suite"
         required: false
         default: ""
+      iterations:
+        description: "Repeat the selected tests up to this many times, stopping at the first failure (1-100); empty runs once"
+        required: false
+        default: ""
   schedule:
     - cron: "17 3 * * 1"
 
@@ -102,6 +106,7 @@ jobs:
       - name: Run the app suite
         env:
           ONLY: ${{ inputs.only }}
+          ITERATIONS: ${{ inputs.iterations }}
           # Passed to the test host without the prefix; see docs/Testing.md.
           TEST_RUNNER_MC1_SKIP_SEARCH_PRESERVATION: "1"
           TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: "1"
@@ -114,6 +119,15 @@ jobs:
             esac
             args+=("-only-testing:$id")
           done
+          if [ -n "$ITERATIONS" ]; then
+            case "$ITERATIONS" in
+              *[!0-9]*) echo "::error::iterations must be a number"; exit 1 ;;
+            esac
+            if [ "$ITERATIONS" -lt 1 ] || [ "$ITERATIONS" -gt 100 ]; then
+              echo "::error::iterations must be 1 to 100"; exit 1
+            fi
+            args+=("-test-iterations" "$ITERATIONS" "-run-tests-until-failure")
+          fi
           ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python -- \
             python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 4800 -- "${args[@]}"
 
