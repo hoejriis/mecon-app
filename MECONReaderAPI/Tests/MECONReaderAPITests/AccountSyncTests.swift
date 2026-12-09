@@ -1,0 +1,378 @@
+import Foundation
+@testable import MECONReaderAPI
+import Testing
+
+@Suite(.timeLimit(.minutes(1))) struct AccountSyncTests {
+  // MARK: Synthetic Backend
+
+  /// A Backend whose state the test changes between reads. Message ids are `m<n>`;
+  /// a higher n is newer. Histories are served newest first, paged by `limit`.
+  final class Server: @unchecked Sendable {
+    struct State {
+      var userID = "usr_synthetic_alice"
+      var secret = "ALICE-ONLY-7f3a"
+      var history: [String: [Int]] = ["conv_1": [1]]
+      var conversationStatus: [String: Int] = [:]
+      /// Answers for the next `GET /conversations/{id}` calls, before the normal one.
+      var conversationFailures: [Int] = []
+      /// Runs once, on the first `GET /conversations/{id}`, before it is answered.
+      var onConversationRead: (@Sendable (inout State) -> Void)?
+      /// From this many session reads on, the session belongs to Bob.
+      var bobAfterSessionReads: Int?
+      var sessionReads = 0
+    }
+
+    let state = Lock(State())
+
+    func set(_ change: (inout State) -> Void) {
+      state.with { change(&$0) }
+    }
+
+    static func list(_ items: [[String: Any]], next: String? = nil) -> Data {
+      jsonData(["items": items, "next_cursor": next as Any? ?? NSNull(), "as_of": "2030-01-15T10:00:00Z"] as [String: Any])
+    }
+
+    static func conversation(_ id: String, _ s: State) -> [String: Any] {
+      [
+        "id": id, "identity_id": "ident_x_1", "target": ["kind": "contact", "id": "contact_x_1"], "title": "Chat \(s.secret)",
+        "unread_count": 0, "last_activity_at": "2030-01-15T09:00:00Z",
+      ]
+    }
+
+    static func message(_ n: Int, conv: String, secret: String) -> [String: Any] {
+      let at = Date(timeIntervalSince1970: 1_900_000_000 + Double(n) * 60)
+      return [
+        "message_id": "m\(n)", "conversation_id": conv, "identity_id": NSNull(), "direction": "inbound", "sender_label": "Peer",
+        "source_path": "backend", "observed_at": ISO8601DateFormatter().string(from: at),
+        "content": ["kind": "text", "text": "Text \(n) \(secret)"],
+      ]
+    }
+
+    var handler: MockTransport.Handler {
+      { [state] request in
+        let parts = request.url.pathComponents
+        state.with { st in
+          if request.url.path.hasSuffix("/session") {
+            st.sessionReads += 1
+            if let n = st.bobAfterSessionReads, st.sessionReads > n { st.userID = "usr_synthetic_bob"; st.secret = "BOB-ONLY-91c2" }
+          }
+          if parts.count >= 2, parts[parts.count - 2] == "conversations", let hook = st.onConversationRead {
+            st.onConversationRead = nil
+            hook(&st)
+          }
+        }
+        let s = state.with { $0 }
+        let path = request.url.path
+        let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let value = { (name: String) in query.first { $0.name == name }?.value }
+        if path.hasSuffix("/session") {
+          var object = (try? JSONSerialization.jsonObject(with: sessionData()) as? [String: Any]) ?? [:]
+          object["user"] = ["id": s.userID, "display_name": "User \(s.secret)"]
+          return jsonResponse(jsonData(object))
+        }
+        if path.hasSuffix("/devices") {
+          return jsonResponse(Self.list([[
+            "id": "dev_x_1", "role": "companion", "label": "Device \(s.secret)", "capability_evidence": [:] as [String: Bool],
+            "reachability": "online", "observed_at": "2030-01-15T09:00:00Z",
+          ]]))
+        }
+        if path.hasSuffix("/identities") || path.hasSuffix("/contacts") || path.hasSuffix("/channels") {
+          return jsonResponse(Self.list([]))
+        }
+        if path.hasSuffix("/conversations") {
+          return jsonResponse(Self.list(s.history.keys.sorted().map { Self.conversation($0, s) }))
+        }
+        if path.hasSuffix("/messages"), parts.count >= 3 {
+          let conv = parts[parts.count - 2]
+          let all = (s.history[conv] ?? []).sorted(by: >)
+          let offset = Int(value("cursor")?.dropFirst() ?? "0") ?? 0
+          let limit = Int(value("limit") ?? "50") ?? 50
+          let page = Array(all.dropFirst(offset).prefix(limit))
+          let next = offset + limit < all.count ? "o\(offset + limit)" : nil
+          return jsonResponse(Self.list(page.map { Self.message($0, conv: conv, secret: s.secret) }, next: next))
+        }
+        if parts.count >= 2, parts[parts.count - 2] == "conversations" {
+          let conv = parts[parts.count - 1]
+          let failure: Int? = state.with { $0.conversationFailures.isEmpty ? nil : $0.conversationFailures.removeFirst() }
+          if let failure { return jsonResponse(failure, errorBody("synthetic", retryable: true)) }
+          if let status = s.conversationStatus[conv] { return jsonResponse(status, errorBody("not_found")) }
+          guard s.history[conv] != nil else { return jsonResponse(404, errorBody("not_found")) }
+          return jsonResponse(jsonData(Self.conversation(conv, s)))
+        }
+        return HTTPResponse(status: 500)
+      }
+    }
+  }
+
+  static let host = "reader.example.invalid"
+  static let alice = AccountScope(host: host, userID: "usr_synthetic_alice")
+
+  static func make(_ server: Server, scripts: [StreamScript], cache: ReadModelCache = ReadModelCache(),
+                   resumeFrom: String? = nil, perConversation: Int = 50) -> (AccountSync, MockTransport) {
+    let transport = MockTransport(scripts: scripts, handler: server.handler)
+    let client = ReaderAPIClient(
+      baseURL: URL(string: "https://\(host)/api/reader/v1")!, transport: transport, eventTransport: transport,
+      sleeper: SystemSleeper(), backoffSleeper: RecordingSleeper()
+    )
+    let sync = AccountSync(client: client, scope: alice, cache: cache, resumeFrom: resumeFrom, messagesPerConversation: perConversation)
+    return (sync, transport)
+  }
+
+  static func event(_ id: String, _ kind: String, _ resource: String? = "conv_1") -> String {
+    frame(id, envelopeJSON(id, kind: kind, resource: resource))
+  }
+
+  /// Runs the sync until `stop` holds for the updates so far, or until it ends by itself.
+  static func run(_ sync: AccountSync, until stop: @escaping @Sendable ([SyncUpdate]) -> Bool) async -> [SyncUpdate] {
+    let task = Task { await sync.run() }
+    var updates: [SyncUpdate] = []
+    for await update in sync.updates {
+      updates.append(update)
+      if stop(updates) { break }
+    }
+    task.cancel()
+    await task.value
+    return updates
+  }
+
+  static func statuses(_ updates: [SyncUpdate]) -> [SyncStatus] {
+    updates.compactMap { if case let .status(s) = $0 { s } else { nil } }
+  }
+
+  static func snapshots(_ updates: [SyncUpdate]) -> [ReadSnapshot] {
+    updates.compactMap { if case let .snapshot(s) = $0 { s } else { nil } }
+  }
+
+  static func ids(_ snapshot: ReadSnapshot?, _ conv: String = "conv_1") -> [String] {
+    snapshot?.history(of: conv).map(\.messageID) ?? []
+  }
+
+  static func count(_ transport: MockTransport, _ suffix: String) -> Int {
+    transport.requests.count { $0.url.path.hasSuffix(suffix) }
+  }
+
+  // MARK: Changes
+
+  @Test func `a message event refetches the conversation and merges the new message`() async {
+    let server = Server()
+    server.set { $0.onConversationRead = { $0.history["conv_1"] = [2, 1] } }
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)])
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    expectEqual(Self.ids(Self.snapshots(updates).first), ["m1"])
+    expectEqual(Self.ids(Self.snapshots(updates).last), ["m2", "m1"])
+    let cursor = await sync.cursor
+    expectEqual(cursor, "e1")
+    expectTrue(Self.statuses(updates).contains { if case .live = $0 { true } else { false } })
+    expectTrue(transport.requests.allSatisfy { $0.method == .get })
+  }
+
+  @Test func `a replayed event is applied once and attempt status reads nothing`() async {
+    let server = Server()
+    let (sync, transport) = Self.make(server, scripts: [.frames([
+      Self.event("e1", "message"), Self.event("e1", "message"), Self.event("e2", "attempt_status", "att_1"),
+      Self.event("e3", "device_status", "dev_x_1"),
+    ], ends: false)])
+    _ = await Self.run(sync) { Self.snapshots($0).count == 3 }
+    expectEqual(Self.count(transport, "/conversations/conv_1"), 1)
+    expectEqual(Self.count(transport, "/attempts/att_1"), 0)
+    let cursor = await sync.cursor
+    expectEqual(cursor, "e3")
+  }
+
+  @Test func `events out of order end in the Backend's current state`() async {
+    let server = Server()
+    server.set { $0.history["conv_1"] = [3, 2, 1] }
+    let (sync, _) = Self.make(server, scripts: [.frames([
+      Self.event("e3", "message"), Self.event("e1", "message"), Self.event("e2", "conversation"),
+    ], ends: false)])
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 4 }
+    expectEqual(Self.ids(Self.snapshots(updates).last), ["m3", "m2", "m1"])
+  }
+
+  @Test func `a lost stream reconnects from the last event and keeps the snapshot`() async {
+    let server = Server()
+    let (sync, transport) = Self.make(server, scripts: [
+      .frames([Self.event("e1", "message")]),
+      .frames([Self.event("e2", "device_status", "dev_x_1")], ends: false),
+    ])
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 3 }
+    let statuses = Self.statuses(updates)
+    let reconnecting = statuses.firstIndex { if case .reconnecting(attempt: 1, _) = $0 { true } else { false } }
+    let liveAgain = statuses.lastIndex { if case .live = $0 { true } else { false } }
+    expectNotNil(reconnecting)
+    expectTrue((reconnecting ?? 99) < (liveAgain ?? -1))
+    let streams = transport.requests.filter { $0.url.path.hasSuffix("/events") }
+    expectEqual(streams.map { $0.header("Last-Event-ID") }, [nil, "e1"])
+    let stored = await sync.snapshot
+    expectEqual(Self.ids(stored), ["m1"])
+  }
+
+  @Test func `an expired cursor reloads the snapshot and reconnects without a cursor`() async throws {
+    let server = Server()
+    let cache = ReadModelCache()
+    let (sync, transport) = Self.make(server, scripts: [
+      .status(410, body: errorBody("cursor_expired")),
+      .frames([Self.event("e9", "message")], ends: false),
+    ], cache: cache, resumeFrom: "cursor_old")
+    // A snapshot from an earlier launch.
+    let (seed, _) = Self.make(server, scripts: [])
+    _ = await Self.run(seed) { Self.snapshots($0).count == 1 }
+    try await cache.store(#require(await seed.snapshot), for: Self.alice)
+    server.set { $0.history["conv_1"] = [5, 1] }
+
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    expectTrue(Self.statuses(updates).contains(.reloading))
+    let streams = transport.requests.filter { $0.url.path.hasSuffix("/events") }
+    expectEqual(streams.map { $0.header("Last-Event-ID") }, ["cursor_old", nil])
+    expectEqual(Self.count(transport, "/identities"), 1)
+    expectEqual(Self.ids(Self.snapshots(updates).first), ["m5", "m1"])
+  }
+
+  // MARK: Ending
+
+  @Test func `session revoked discards the account and does not reconnect`() async {
+    let server = Server()
+    let cache = ReadModelCache()
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "session_revoked", nil)])], cache: cache)
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.revoked))
+    let stored = await cache.snapshot(for: Self.alice)
+    expectNil(stored)
+    let cursor = await sync.cursor
+    expectNil(cursor)
+    expectEqual(Self.count(transport, "/events"), 1)
+  }
+
+  @Test func `a 401 on the stream signs out and discards the account`() async {
+    let server = Server()
+    let cache = ReadModelCache()
+    let (sync, _) = Self.make(server, scripts: [.status(401, body: errorBody("unauthenticated"))], cache: cache)
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.signedOut))
+    let stored = await cache.snapshot(for: Self.alice)
+    expectNil(stored)
+  }
+
+  @Test func `another user after authorization changed discards and shows none of their data`() async {
+    let server = Server()
+    let cache = ReadModelCache()
+    // The first load reads the session twice; the reload after the event sees Bob.
+    server.set { $0.bobAfterSessionReads = 2 }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "authorization_changed", nil)], ends: false)], cache: cache)
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.accountChanged))
+    let stored = await cache.snapshot(for: Self.alice)
+    expectNil(stored)
+    let shown = Self.snapshots(updates).flatMap { s in
+      s.conversations.map(\.title) + s.devices.map(\.label) + s.messages.values.flatMap { $0.map(\.content.text) }
+    }
+    expectTrue(shown.allSatisfy { !$0.contains("BOB-ONLY") })
+    let scopes = await cache.scopes
+    expectTrue(scopes.isEmpty)
+  }
+
+  @Test func `a user change in the middle of a reload discards the account`() async {
+    let server = Server()
+    let cache = ReadModelCache()
+    // The reload's first session read is still Alice; its closing read is Bob.
+    server.set { $0.bobAfterSessionReads = 3 }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "resync_required", nil)], ends: false)], cache: cache)
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.accountChanged))
+    expectEqual(Self.snapshots(updates).count, 1)
+    let scopes = await cache.scopes
+    expectTrue(scopes.isEmpty)
+  }
+
+  // MARK: Conversations
+
+  @Test func `a conversation the user can no longer read is dropped with its history`() async throws {
+    let server = Server()
+    server.set { $0.history["conv_2"] = [7] }
+    server.set { $0.onConversationRead = { $0.conversationStatus["conv_2"] = 403 } }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "conversation", "conv_2")], ends: false)])
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    expectEqual(Self.snapshots(updates).first?.conversations.map(\.id), ["conv_1", "conv_2"])
+    let last = try unwrap(Self.snapshots(updates).last)
+    expectEqual(last.conversations.map(\.id), ["conv_1"])
+    expectNil(last.messages["conv_2"])
+  }
+
+  @Test func `a gap is read back until a held message`() async throws {
+    let server = Server()
+    server.set { $0.onConversationRead = { $0.history["conv_1"] = Array(1...28) } }
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 5)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let last = try unwrap(Self.snapshots(updates).last)
+    expectEqual(Self.ids(last), (1...28).reversed().map { "m\($0)" })
+    expectFalse(last.moreHistory.contains("conv_1"))
+    expectEqual(Self.count(transport, "/messages"), 1 + 6)
+  }
+
+  @Test func `a gap too long to close leaves no hole`() async throws {
+    let server = Server()
+    server.set { $0.onConversationRead = { $0.history["conv_1"] = Array(1...100) } }
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 5)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let last = try unwrap(Self.snapshots(updates).last)
+    // Ten pages of five: the newest 50, without the old m1 below the gap.
+    expectEqual(Self.ids(last), (51...100).reversed().map { "m\($0)" })
+    expectTrue(last.moreHistory.contains("conv_1"))
+    expectEqual(Self.count(transport, "/messages"), 1 + AccountSync.maximumGapPages)
+  }
+
+  @Test func `history is capped per conversation`() async throws {
+    let server = Server()
+    server.set {
+      $0.history["conv_1"] = Array(1...200)
+      $0.onConversationRead = { $0.history["conv_1"] = Array(1...600) }
+    }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 200)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let last = try unwrap(Self.snapshots(updates).last)
+    expectEqual(last.history(of: "conv_1").count, AccountSync.maximumMessagesPerConversation)
+    expectEqual(last.history(of: "conv_1").first?.messageID, "m600")
+    expectTrue(last.moreHistory.contains("conv_1"))
+  }
+
+  @Test func `a failed refresh reloads before the next change`() async {
+    let server = Server()
+    server.set { $0.conversationFailures = [503] }
+    let (sync, transport) = Self.make(server, scripts: [.frames([
+      Self.event("e1", "message"), Self.event("e2", "device_status", "dev_x_1"),
+    ], ends: false)])
+    _ = await Self.run(sync) { Self.snapshots($0).count == 3 }
+    expectEqual(Self.count(transport, "/identities"), 2)
+  }
+
+  // MARK: Bounds and merge
+
+  @Test func `remembered event ids are bounded`() async throws {
+    let server = Server()
+    let (sync, _) = Self.make(server, scripts: [])
+    let envelope = { (id: String) in
+      try JSONDecoder().decode(EventEnvelope.self, from: Data(envelopeJSON(id, kind: "typing_started", resource: nil).utf8))
+    }
+    for i in 0...AccountSync.rememberedEventIDs {
+      _ = try await sync.apply(envelope("e\(i)"))
+    }
+    _ = try await sync.apply(envelope("e_last"))
+    _ = try await sync.apply(envelope("e\(AccountSync.rememberedEventIDs)"))
+    let afterReplay = await sync.cursor
+    expectEqual(afterReplay, "e_last")
+    _ = try await sync.apply(envelope("e0"))
+    let afterForgotten = await sync.cursor
+    expectEqual(afterForgotten, "e0")
+  }
+
+  @Test func `merge keeps one copy per id, the fresh one, newest first`() throws {
+    let decode = { (n: Int, text: String) -> Message in
+      var o = Server.message(n, conv: "c", secret: "")
+      o["content"] = ["kind": "text", "text": text]
+      return try JSONDecoder().decode(Message.self, from: jsonData(o))
+    }
+    let merged = try mergeNewestFirst([decode(3, "new"), decode(2, "fresh")], [decode(2, "held"), decode(1, "held")])
+    expectEqual(merged.map(\.messageID), ["m3", "m2", "m1"])
+    expectEqual(merged[1].content.text, "fresh")
+  }
+}

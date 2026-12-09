@@ -5540,6 +5540,18 @@ public enum L10n {
         /// Section header for the Backend account
         public static let header = L10n.tr("Settings", "mecon_backend.account.header", fallback: "Account")
       }
+      public enum Conversations {
+        /// MECON Backend: no conversations on the Backend
+        public static let empty = L10n.tr("Settings", "mecon_backend.conversations.empty", fallback: "No conversations.")
+        /// MECON Backend: footer under the Backend conversations
+        public static let footer = L10n.tr("Settings", "mecon_backend.conversations.footer", fallback: "Read-only. This app does not send through the Backend yet.")
+        /// MECON Backend: read-only conversations from the Backend
+        public static let header = L10n.tr("Settings", "mecon_backend.conversations.header", fallback: "Backend Conversations")
+        /// MECON Backend: unread count of a conversation
+        public static func unread(_ p1: Int) -> String {
+          return L10n.tr("Settings", "mecon_backend.conversations.unread", p1, fallback: "%d unread")
+        }
+      }
       public enum Email {
         /// Placeholder for the e-mail address used to sign in
         public static let placeholder = L10n.tr("Settings", "mecon_backend.email.placeholder", fallback: "Email")
@@ -5567,6 +5579,42 @@ public enum L10n {
         public static let remove = L10n.tr("Settings", "mecon_backend.endpoint.remove", fallback: "Remove Endpoint")
         /// Button that saves the entered Backend endpoint
         public static let save = L10n.tr("Settings", "mecon_backend.endpoint.save", fallback: "Use Endpoint")
+      }
+      public enum History {
+        /// MECON Backend: footer when older messages are not loaded
+        public static let more = L10n.tr("Settings", "mecon_backend.history.more", fallback: "Older messages are not loaded.")
+      }
+      public enum Identities {
+        /// MECON Backend: identities section header
+        public static let header = L10n.tr("Settings", "mecon_backend.identities.header", fallback: "Identities")
+      }
+      public enum Message {
+        /// MECON Backend: sender label for the user's own messages
+        public static let you = L10n.tr("Settings", "mecon_backend.message.you", fallback: "You")
+      }
+      public enum Role {
+        /// MECON Backend: identity role, another identity the user may send from
+        public static let alternate = L10n.tr("Settings", "mecon_backend.role.alternate", fallback: "Alternate")
+        /// MECON Backend: identity role, no device holds it
+        public static let deviceAbsent = L10n.tr("Settings", "mecon_backend.role.device_absent", fallback: "No device")
+        /// MECON Backend: identity role, the user's primary identity
+        public static let primary = L10n.tr("Settings", "mecon_backend.role.primary", fallback: "Primary")
+        /// MECON Backend: identity role, receive only
+        public static let receiveOnly = L10n.tr("Settings", "mecon_backend.role.receive_only", fallback: "Receive only")
+      }
+      public enum Sync {
+        /// MECON Backend: sync status, connecting
+        public static let connecting = L10n.tr("Settings", "mecon_backend.sync.connecting", fallback: "Connecting…")
+        /// MECON Backend: sync status, live
+        public static let live = L10n.tr("Settings", "mecon_backend.sync.live", fallback: "Up to date")
+        /// MECON Backend: sync status, reconnecting
+        public static let reconnecting = L10n.tr("Settings", "mecon_backend.sync.reconnecting", fallback: "Reconnecting…")
+        /// MECON Backend: sync status, reloading
+        public static let reloading = L10n.tr("Settings", "mecon_backend.sync.reloading", fallback: "Reloading…")
+        /// MECON Backend: retry a stopped sync
+        public static let retry = L10n.tr("Settings", "mecon_backend.sync.retry", fallback: "Retry")
+        /// MECON Backend: sync status, stopped after an error
+        public static let stopped = L10n.tr("Settings", "mecon_backend.sync.stopped", fallback: "Updates stopped. The list may be out of date.")
       }
     }
     public enum Messages {
