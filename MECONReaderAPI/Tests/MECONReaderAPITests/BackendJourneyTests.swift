@@ -115,6 +115,50 @@
       await #expect(throws: ReaderAPIError.self) { _ = try await aliceClient.session() }
     }
 
+    /// Sends as Carol (south), so the history the other journeys read as Alice is untouched.
+    @Test func `a send is accepted once, repeats idempotently and conflicts on another body`() async throws {
+      let (account, client, _) = try await signedIn("carol@example.test")
+      let capabilities = try await client.capabilities()
+      #expect(capabilities.isAvailable(.send))
+      let identity = try #require(try await client.identities().items.first { $0.canSend })
+      let erin = try #require(try await client.contacts().items.first { $0.displayName.hasPrefix("Erin") })
+      let target = Target(kind: .contact, id: erin.id)
+      let attemptID = "att_journey_\(UUID().uuidString)"
+      let send = SendRequest(clientDraftID: "drf_journey_1", clientAttemptID: attemptID,
+                             identityID: identity.id, target: target, text: "journey send (synthetic)")
+
+      let first = try await client.createSendAttempt(send)
+      #expect(first.clientAttemptID == attemptID)
+      #expect(first.identityID == identity.id)
+      let repeated = try await client.createSendAttempt(send)
+      #expect(repeated.id == first.id, "the same request is the same attempt")
+      let read = try await client.sendAttempt(id: first.id)
+      #expect(read.id == first.id)
+      #expect(read.status != .failed, "sent through a Companion that holds the contact: \(read.status)")
+
+      var other = send
+      other.text = "another body (synthetic)"
+      do {
+        _ = try await client.createSendAttempt(other)
+        Issue.record("the same key with another body must conflict")
+      } catch let error as ReaderAPIError {
+        guard case .conflict = error else { Issue.record("expected 409, got \(error)"); return }
+        #expect(error.isDefiniteSendRefusal)
+      }
+
+      if !capabilities.isAvailable(.sendExtensions) {
+        await #expect(throws: ReaderAPIError.self) { _ = try await client.sendOptions(identityID: identity.id, target: target) }
+        var scoped = send
+        scoped.clientAttemptID = "att_journey_scoped_\(UUID().uuidString)"
+        scoped.scopeID = "scp_any"
+        do {
+          _ = try await client.createSendAttempt(scoped)
+          Issue.record("a scope without send_extensions must be refused locally")
+        } catch ReaderAPIError.unsupportedOperation {}
+      }
+      await account.signOut()
+    }
+
     @Test func `the event stream follows a change and the account ends on sign-out`() async throws {
       let (account, client, session) = try await signedIn("alice@example.test")
       let scope = AccountScope(host: client.host, userID: session.user.id)

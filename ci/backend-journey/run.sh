@@ -64,7 +64,7 @@ MECON_READER_JOURNEY_URL="$url" MECON_READER_JOURNEY_CA="$work/cert.pem" \
 cat "$work/test.log"
 [ "$status" -eq 0 ] || exit "$status"
 # A suite that skipped itself would also pass; require that the journey actually ran.
-grep -q "Test run with 2 tests in 1 suite passed" "$work/test.log" || {
+grep -q "Test run with 3 tests in 1 suite passed" "$work/test.log" || {
   echo "the journey tests did not run" >&2
   exit 1
 }
