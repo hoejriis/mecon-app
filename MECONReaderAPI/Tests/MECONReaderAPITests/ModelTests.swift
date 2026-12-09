@@ -31,12 +31,13 @@ import Testing
       "login-started": d(LoginStarted.self), "login-pending": d(LoginState.self),
       "login-approved": d(LoginState.self), "login-delivered": d(LoginState.self),
       "login-expired": d(LoginState.self),
+      "channels-list": d(Page<Channel>.self), "channels-list-no-hash": d(Page<Channel>.self),
     ]
   }
 
   /// Fixtures of operations this package does not implement (see the README).
   private let notModelled: Set<String> = [
-    "assignment-offers", "channel-catalogue", "channel-invite", "channels-list", "channels-list-no-hash",
+    "assignment-offers", "channel-catalogue", "channel-invite",
     "contact-write-queued", "device-write-failed", "lease-issued", "lease-keys", "local-send-record",
     "push-key",
     "push-subscription", "send-attempt-device-unknown", "send-attempt-relayed",

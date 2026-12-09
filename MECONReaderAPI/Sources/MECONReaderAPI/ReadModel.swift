@@ -1,0 +1,218 @@
+import Foundation
+
+/// Whose data a read model holds: one user on one Backend host. Nothing loaded for one
+/// scope is ever returned for another.
+public struct AccountScope: Sendable, Hashable, CustomStringConvertible {
+  public var host: String
+  public var userID: String
+
+  public init(host: String, userID: String) {
+    self.host = host.lowercased()
+    self.userID = userID
+  }
+
+  public var description: String {
+    "\(userID)@\(host)"
+  }
+}
+
+/// How the read model sorts an identity: primary or alternate when send-authorized,
+/// otherwise receive-only or device-absent. Read-only: it decides nothing about sending.
+public enum IdentityRole: Sendable, Equatable {
+  /// The caller's primary identity (send-authorized).
+  case primary
+  /// Another send-authorized identity.
+  case alternate
+  /// The Backend reports the identity but grants no send on it.
+  case receiveOnly
+  /// Sending would be allowed, but no assigned device holds the identity.
+  case deviceAbsent
+}
+
+/// A read-only picture of one account at one moment: the session, its devices,
+/// identities, conversations, contacts and channels, and the first page of each
+/// conversation's history.
+public struct ReadSnapshot: Sendable, Equatable {
+  public var scope: AccountScope
+  public var user: Session.User
+  public var capabilities: ReaderCapabilities
+  public var devices: [Device]
+  public var identities: [Identity]
+  public var conversations: [Conversation]
+  public var contacts: [Contact]
+  public var channels: [Channel]
+  /// Messages per conversation id, newest first (as the Backend lists them).
+  public var messages: [String: [Message]]
+  /// Conversations with more history than was loaded.
+  public var moreHistory: Set<String>
+  /// Lists the Backend does not serve yet (M2 drafts answer 404); shown as empty.
+  public var unservedLists: Set<String>
+  public var loadedAt: Date
+
+  public func role(of identity: Identity) -> IdentityRole {
+    switch identity.sendAuthorization {
+    case .receiveOnly: return .receiveOnly
+    case .deviceAbsent: return .deviceAbsent
+    case .authorized: break
+    case nil: if !identity.canSend { return .receiveOnly }
+    }
+    return identity.id == primaryIdentity?.id ? .primary : .alternate
+  }
+
+  /// The identity the Backend marks primary; on an older Backend without the marker, the
+  /// lowest-id sendable identity (the rule the contract states for the marker).
+  public var primaryIdentity: Identity? {
+    if let marked = identities.first(where: { $0.primary == true }) { return marked }
+    guard !identities.contains(where: { $0.primary != nil }) else { return nil }
+    return identities.filter { $0.canSend && ($0.sendAuthorization ?? .authorized) == .authorized }
+      .min { $0.id < $1.id }
+  }
+
+  public func identities(onDevice deviceID: String) -> [Identity] {
+    identities.filter { $0.deviceID == deviceID }
+  }
+
+  /// Conversations of one identity, most recent activity first.
+  public func conversations(of identityID: String) -> [Conversation] {
+    conversations.filter { $0.identityID == identityID }
+      .sorted { $0.lastActivityAt.date > $1.lastActivityAt.date }
+  }
+
+  public func history(of conversationID: String) -> [Message] {
+    messages[conversationID] ?? []
+  }
+}
+
+/// Builds a `ReadSnapshot` from one client. Read-only: it sends nothing but GETs.
+public struct ReadModelLoader: Sendable {
+  /// Pages followed per list before the loader stops, so a Backend that never ends a
+  /// cursor chain cannot keep it reading forever.
+  public static let maximumPages = 50
+
+  public let client: ReaderAPIClient
+  public var messagesPerConversation: Int
+  public var now: @Sendable () -> Date
+
+  public init(client: ReaderAPIClient, messagesPerConversation: Int = 50, now: @escaping @Sendable () -> Date = Date.init) {
+    self.client = client
+    self.messagesPerConversation = min(max(messagesPerConversation, 1), 200)
+    self.now = now
+  }
+
+  public func load() async throws -> ReadSnapshot {
+    let session = try await client.session()
+    let capabilities = ReaderCapabilities(session: session)
+    let scope = AccountScope(host: client.host, userID: session.user.id)
+    var unserved = Set<String>()
+
+    let devices: [Device] = capabilities.isAvailable(.devices)
+      ? try await all { try await client.devices(cursor: $0, limit: 200) } : []
+
+    var identities: [Identity] = []
+    var conversations: [Conversation] = []
+    var contacts: [Contact] = []
+    var channels: [Channel] = []
+    var messages: [String: [Message]] = [:]
+    var more = Set<String>()
+
+    if capabilities.isAvailable(.messaging) {
+      identities = try await all { _ in try await client.identities() }
+      conversations = try await all { try await client.conversations(cursor: $0, limit: 200) }
+      contacts = try await draft("contacts", &unserved) { try await all { try await client.contacts(cursor: $0, limit: 200) } }
+      channels = try await draft("channels", &unserved) { try await all { _ in try await client.channels() } }
+      for conversation in conversations {
+        let page = try await client.messages(conversationID: conversation.id, limit: messagesPerConversation)
+        // A message filed under another conversation is dropped, never shown here.
+        messages[conversation.id] = dedupe(page.items.filter { $0.conversationID == conversation.id }, by: \.messageID)
+        if page.nextCursor != nil { more.insert(conversation.id) }
+      }
+    }
+
+    // The session must still be the same user after the reads: a sign-in as someone
+    // else in between would otherwise file their data under this scope.
+    let after = try await client.session()
+    guard after.user.id == session.user.id else { throw ReadModelError.accountChanged }
+
+    return ReadSnapshot(
+      scope: scope, user: session.user, capabilities: capabilities, devices: devices,
+      identities: identities, conversations: conversations, contacts: contacts, channels: channels,
+      messages: messages, moreHistory: more, unservedLists: unserved, loadedAt: now()
+    )
+  }
+
+  /// Follows `next_cursor` until it ends (or `maximumPages`), dropping repeated ids.
+  private func all<Item: Identifiable>(_ fetch: (String?) async throws -> Page<Item>) async throws -> [Item] where Item.ID == String {
+    var items: [Item] = []
+    var cursor: String?
+    var seenCursors = Set<String>()
+    for _ in 0..<Self.maximumPages {
+      let page = try await fetch(cursor)
+      items += page.items
+      guard let next = page.nextCursor, seenCursors.insert(next).inserted else { break }
+      cursor = next
+    }
+    return dedupe(items, by: \.id)
+  }
+
+  private func draft<T>(_ name: String, _ unserved: inout Set<String>, _ body: () async throws -> [T]) async throws -> [T] {
+    do {
+      return try await body()
+    } catch ReaderAPIError.notFound {
+      unserved.insert(name)
+      return []
+    }
+  }
+}
+
+private func dedupe<T>(_ items: [T], by key: KeyPath<T, String>) -> [T] {
+  var seen = Set<String>()
+  return items.filter { seen.insert($0[keyPath: key]).inserted }
+}
+
+public enum ReadModelError: Error, Sendable, Equatable {
+  /// The session changed user while the snapshot was read; nothing was kept.
+  case accountChanged
+  /// A snapshot was offered for a scope other than the one asked for.
+  case scopeMismatch
+}
+
+/// Holds the latest snapshot per account and hands one out only for its own scope.
+/// Signing out or a session ending discards that account's snapshot.
+public actor ReadModelCache {
+  private var snapshots: [AccountScope: ReadSnapshot] = [:]
+
+  public init() {}
+
+  public func store(_ snapshot: ReadSnapshot, for scope: AccountScope) throws {
+    guard snapshot.scope == scope else { throw ReadModelError.scopeMismatch }
+    snapshots[scope] = snapshot
+  }
+
+  public func snapshot(for scope: AccountScope) -> ReadSnapshot? {
+    snapshots[scope]
+  }
+
+  public func discard(_ scope: AccountScope) {
+    snapshots[scope] = nil
+  }
+
+  /// Drops every account on a host (endpoint removed).
+  public func discard(host: String) {
+    let host = host.lowercased()
+    snapshots = snapshots.filter { $0.key.host != host }
+  }
+
+  public func discardAll() {
+    snapshots.removeAll()
+  }
+
+  public var scopes: Set<AccountScope> {
+    Set(snapshots.keys)
+  }
+}
+
+extension Device: Identifiable {}
+extension Identity: Identifiable {}
+extension Conversation: Identifiable {}
+extension Contact: Identifiable {}
+extension Channel: Identifiable {}

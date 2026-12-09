@@ -367,6 +367,76 @@ public struct Message: Codable, Sendable, Equatable {
   }
 }
 
+// MARK: Contacts and channels
+
+/// `Contact` (M2 draft). The label, favourite and revision are the caller's own.
+public struct Contact: Codable, Sendable, Equatable {
+  public enum Kind: String, Codable, Sendable { case companion, repeater, roomServer = "room_server", unknown }
+  public var id: String
+  public var displayName: String
+  public var publicKeyPrefix: String
+  public var kind: Kind?
+  public var favourite: Bool?
+  public var label: String?
+  public var revision: Int?
+  public var lastHeardAt: Timestamp?
+
+  enum CodingKeys: String, CodingKey {
+    case id, kind, favourite, label, revision
+    case displayName = "display_name"
+    case publicKeyPrefix = "public_key_prefix"
+    case lastHeardAt = "last_heard_at"
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    displayName = try c.decode(String.self, forKey: .displayName)
+    publicKeyPrefix = try c.decode(String.self, forKey: .publicKeyPrefix)
+    // An unknown kind reads as `unknown`, so a newer Backend does not fail the list.
+    if let raw = try c.decodeIfPresent(String.self, forKey: .kind) { kind = Kind(rawValue: raw) ?? .unknown } else { kind = nil }
+    favourite = try c.decodeIfPresent(Bool.self, forKey: .favourite)
+    label = try c.decodeIfPresent(String.self, forKey: .label)
+    revision = try c.decodeIfPresent(Int.self, forKey: .revision)
+    lastHeardAt = try c.decode(Timestamp?.self, forKey: .lastHeardAt)
+    let hex = Set("0123456789abcdef")
+    guard (2...16).contains(publicKeyPrefix.count), publicKeyPrefix.allSatisfy({ hex.contains($0) }) else {
+      throw invalid(decoder, "public_key_prefix must match ^[0-9a-f]{2,16}$")
+    }
+    if let r = revision, r < 0 { throw invalid(decoder, "revision below 0") }
+  }
+}
+
+/// `Channel` (M2 draft). The key is never part of any answer; `hash` is its first byte's hex.
+public struct Channel: Codable, Sendable, Equatable {
+  public enum Visibility: String, Codable, Sendable { case `public`, `private` }
+  public var id: String
+  public var name: String
+  public var visibility: Visibility
+  public var favourite: Bool?
+  public var hash: String?
+  public var canShare: Bool?
+
+  enum CodingKeys: String, CodingKey {
+    case id, name, visibility, favourite, hash
+    case canShare = "can_share"
+  }
+
+  public init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decode(String.self, forKey: .name)
+    visibility = try c.decode(Visibility.self, forKey: .visibility)
+    favourite = try c.decodeIfPresent(Bool.self, forKey: .favourite)
+    hash = try c.decodeIfPresent(String.self, forKey: .hash)
+    canShare = try c.decodeIfPresent(Bool.self, forKey: .canShare)
+    if let h = hash {
+      let hex = Set("0123456789abcdef")
+      guard h.count == 2, h.allSatisfy({ hex.contains($0) }) else { throw invalid(decoder, "hash must match ^[0-9a-f]{2}$") }
+    }
+  }
+}
+
 // MARK: Events
 
 public enum EventKind: Sendable, Equatable, Hashable {

@@ -18,6 +18,8 @@ public actor ReaderAPIClient {
   private let limits: ResponseLimits
   private let baseURLError: ReaderAPIError?
   private var cachedSession: Session?
+  /// The endpoint host, lowercased: what a read model is scoped by beside the user.
+  public nonisolated let host: String
 
   /// - Parameters:
   ///   - baseURL: the API root, for example `https://reader.example.invalid/api/reader/v1`.
@@ -40,6 +42,7 @@ public actor ReaderAPIClient {
     limits: ResponseLimits = ResponseLimits()
   ) {
     self.limits = limits
+    host = baseURL.host?.lowercased() ?? ""
     do {
       try Self.validate(baseURL: baseURL, allowInsecureLoopback: allowInsecureLoopback)
       baseURLError = nil
@@ -199,6 +202,19 @@ public actor ReaderAPIClient {
     let query = try RequestBuilder.pageQuery(cursor: cursor, limit: limit)
     try await require(.messaging, "listMessages")
     return try await get(Page<Message>.self, ["conversations", conversationID, "messages"], query)
+  }
+
+  /// `GET /contacts` (M2 draft).
+  public func contacts(cursor: String? = nil, limit: Int? = nil) async throws -> Page<Contact> {
+    let query = try RequestBuilder.pageQuery(cursor: cursor, limit: limit)
+    try await require(.messaging, "listContacts")
+    return try await get(Page<Contact>.self, ["contacts"], query)
+  }
+
+  /// `GET /channels` (M2 draft). Not paged: the whole list comes in one answer.
+  public func channels() async throws -> Page<Channel> {
+    try await require(.messaging, "listChannels")
+    return try await get(Page<Channel>.self, ["channels"])
   }
 
   // MARK: Writes
