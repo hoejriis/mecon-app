@@ -60,7 +60,7 @@ struct PixelPaintPresentationTests {
     }
     #expect(presentedController(in: window) != nil)
     #expect(draft.image == pixels)
-    try #require(await activate(L10n.Chats.Chats.Mcoimg.discard, in: window))
+    try #require(tapAlertAction(L10n.Chats.Chats.Mcoimg.discard, from: window.rootViewController))
     try await waitUntil("Discard should dismiss the editor") { presentedController(in: window) == nil }
     #expect(draft.image.pixels.allSatisfy { $0 == PixelPaintDraft.background })
 
@@ -571,6 +571,24 @@ struct PixelPaintPresentationTests {
     }
     if alertTitled(title, message: message, from: controller.presentedViewController) { return true }
     return controller.children.contains { alertTitled(title, message: message, from: $0) }
+  }
+
+  /// Taps an action of a presented alert or confirmation dialog the way UIKit does: the
+  /// alert is dismissed, then the action's handler runs. On a fresh iOS 27 simulator the
+  /// alert's buttons are not reachable through the accessibility tree, so the action is
+  /// found on the `UIAlertController` itself.
+  private func tapAlertAction(_ title: String, from controller: UIViewController?) -> Bool {
+    guard let controller else { return false }
+    if let alert = controller as? UIAlertController,
+       let action = alert.actions.first(where: { $0.title == title }),
+       let block = action.value(forKey: "handler") {
+      typealias Handler = @convention(block) (UIAlertAction) -> Void
+      let handler = unsafeBitCast(block as AnyObject, to: Handler.self)
+      alert.dismiss(animated: false) { handler(action) }
+      return true
+    }
+    if tapAlertAction(title, from: controller.presentedViewController) { return true }
+    return controller.children.contains { tapAlertAction(title, from: $0) }
   }
 
   private func alertTitled(_ title: String, from controller: UIViewController?) -> Bool {
