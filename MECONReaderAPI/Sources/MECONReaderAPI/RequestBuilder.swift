@@ -55,11 +55,18 @@ struct RequestBuilder: Sendable {
   /// A state-changing request: carries `X-CSRF-Token` and `Origin`, as the contract requires.
   func post(_ segments: [String], csrfToken: String, body: Data? = nil,
             extraHeaders: [String: String] = [:]) throws -> HTTPRequest {
+    try change(.post, segments, csrfToken: csrfToken, body: body, extraHeaders: extraHeaders)
+  }
+
+  /// A state-changing request with any method (`PATCH`, `DELETE`), with an optional query.
+  func change(_ method: HTTPMethod, _ segments: [String], query: [(String, String)] = [],
+              csrfToken: String, body: Data? = nil,
+              extraHeaders: [String: String] = [:]) throws -> HTTPRequest {
     var headers = Self.jsonHeaders.merging(extraHeaders) { _, extra in extra }
     headers["X-CSRF-Token"] = csrfToken
     headers["Origin"] = origin
     if body != nil { headers["Content-Type"] = "application/json" }
-    return try HTTPRequest(method: .post, url: url(segments: segments), headers: headers,
+    return try HTTPRequest(method: method, url: url(segments: segments, query: query), headers: headers,
                            body: body, timeout: timeout)
   }
 
