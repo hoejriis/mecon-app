@@ -127,6 +127,12 @@ public actor AccountSync {
 
   /// Applies one envelope; false when synchronization must stop.
   func apply(_ envelope: EventEnvelope) async -> Bool {
+    // Checked before de-duplication: the Backend gives `session_revoked` the stream's
+    // current cursor as its id, which is the id of the last event already applied.
+    if envelope.kind == .sessionRevoked {
+      await end(.revoked, discard: true)
+      return false
+    }
     guard remember(envelope.eventID) else { return true }
     cursor = envelope.eventID
     do {
@@ -141,10 +147,7 @@ public actor AccountSync {
         set(.reloading)
         guard await reload() else { return false }
         set(.live(since: now()))
-      case .sessionRevoked:
-        await end(.revoked, discard: true)
-        return false
-      case .attemptStatus, .unknown:
+      case .sessionRevoked, .attemptStatus, .unknown:
         return true
       }
       lastSyncedAt = now()

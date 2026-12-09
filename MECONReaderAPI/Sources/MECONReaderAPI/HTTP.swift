@@ -105,6 +105,24 @@ final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
   ) {
     completionHandler(nil)
   }
+
+  #if !canImport(FoundationNetworking)
+    /// A per-task delegate otherwise hides server-trust challenges from the session's own
+    /// delegate, so a caller-supplied session could not apply its trust policy. Those
+    /// challenges go to that delegate; everything else gets the system's handling.
+    func urlSession(
+      _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+      completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+      if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+         let owner = session.delegate, owner !== self,
+         let handle = owner.urlSession(_:didReceive:completionHandler:) {
+        handle(session, challenge, completionHandler)
+      } else {
+        completionHandler(.performDefaultHandling, nil)
+      }
+    }
+  #endif
 }
 
 /// `URLSession` implementation of both transports.
