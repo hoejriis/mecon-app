@@ -51,7 +51,13 @@ struct SensorSettingsViewModelTests {
       try await start.value
       try #require(clock.sleeperCount == 0)
       await transport.clearSentData()
+      // The monitor subscribes from a utility-priority task. A reply dispatched before it
+      // subscribes is lost, and the CLI poll then runs to its deadline (Issue #44).
+      let subscribers = await session.subscriberCountForTest
       await remote.startEventMonitoring()
+      try await waitUntil("remote should subscribe to CLI replies") {
+        await self.session.subscriberCountForTest > subscribers
+      }
       configure()
       try await waitUntil("persisted authorization should load") { self.model.isAuthorized }
     }
@@ -125,13 +131,6 @@ struct SensorSettingsViewModelTests {
         }
         let callers = await self.session.getMessageCallerCountForTest
         guard callers == 0 else {
-          // A poll that subscribed after the scripted `.noMoreMessages` waits for an answer
-          // nothing would send; answer it as the device would (Issue #44).
-          let asked = await self.getMessageFrames
-          if asked > self.answeredGetMessages {
-            self.answeredGetMessages = asked
-            await self.session.dispatcher.dispatch(.noMoreMessages)
-          }
           idleSince = nil
           return false
         }
