@@ -21,9 +21,10 @@ Experimental, in initial development. There is no published app release and no s
 | Area | State |
 | --- | --- |
 | MeshCore One baseline (v1.8.0) | Imported with its history. The app has its own identity (display name MeshContinuum, bundle prefix `io.github.hoejriis.mecon`, URL scheme `mecon://`); upstream's in-app purchases are removed and every theme is free. |
-| CI | On GitHub-hosted `xcode-27` runners (Xcode 27, iOS 27 simulator, iPhone 17e). Every pull request runs lint, format and code-generation checks, the package tests and an unsigned simulator build. The full app test suite runs only by hand or weekly on `main` and is not green yet; a baseline is being recorded. |
+| CI | On GitHub-hosted `xcode-27` runners (Xcode 27, iOS 27 simulator, iPhone 17e). Every pull request runs lint, format and code-generation checks, the package tests and an unsigned simulator build. The full app test suite runs only by hand or weekly on `main` and is not green yet. |
 | `MECONReaderAPI` | A standalone Swift package for the Backend Reader API, tested against mock HTTP and event-stream transports with synthetic data only. See its [README](MECONReaderAPI/README.md) for what it implements and does not, and [PIN.md](MECONReaderAPI/Contract/PIN.md) for the pinned contract version. |
-| Not yet done | The package is not wired into the app interface. There is no real Backend login, no test against a real Backend, no real Bluetooth interoperability test and no release. |
+| App | Settings has a MECON Backend page: an https endpoint, sign-in by e-mailed link, sign-out and removing the endpoint. The session is kept in the Keychain, one item per endpoint host. Nothing else in the app uses the Backend yet. |
+| Not yet done | Backend conversations, identities and events are not shown in the app. There is no sign-in against a real Backend yet, no test against a real Backend, no real Bluetooth interoperability test and no release. |
 
 ## Documentation
 

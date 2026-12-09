@@ -2379,3 +2379,63 @@
 "Appearance.Accessibility.ThemeCard.SelectedLabel" = "Theme %@, currently selected";
 "Appearance.Accessibility.Swatch.DualMode" = "%@, light and dark variants";
 "Appearance.Accessibility.Swatch.DarkOnly" = "%@, dark only";
+
+
+// MARK: - MECON Backend
+
+/* Settings row and navigation title for the MECON Backend account page */
+"mecon_backend.title" = "MECON Backend";
+
+/* Section header for the Backend endpoint */
+"mecon_backend.endpoint.header" = "Endpoint";
+
+/* Placeholder for the Backend endpoint address */
+"mecon_backend.endpoint.placeholder" = "https://example.org/api/reader/v1";
+
+/* Button that saves the entered Backend endpoint */
+"mecon_backend.endpoint.save" = "Use Endpoint";
+
+/* Footer explaining the Backend endpoint */
+"mecon_backend.endpoint.footer" = "The app works without a Backend. A Backend adds online messaging and is reached over HTTPS only.";
+
+/* Error when the entered endpoint is not an https address */
+"mecon_backend.endpoint.invalid" = "Enter an https address.";
+
+/* Button that removes the Backend endpoint and signs out of it */
+"mecon_backend.endpoint.remove" = "Remove Endpoint";
+
+/* Section header for the Backend account */
+"mecon_backend.account.header" = "Account";
+
+/* Placeholder for the e-mail address used to sign in */
+"mecon_backend.email.placeholder" = "Email";
+
+/* Button that asks the Backend to send a sign-in link */
+"mecon_backend.sign_in" = "Send Sign-in Link";
+
+/* Shown while waiting for the sign-in link to be opened; %@ is the expiry time */
+"mecon_backend.awaiting" = "Open the sign-in link sent to your email. It expires at %@.";
+
+/* Button that stops waiting for the sign-in link */
+"mecon_backend.cancel" = "Stop Waiting";
+
+/* Shown when signed in; %@ is the account's display name */
+"mecon_backend.signed_in" = "Signed in as %@";
+
+/* Button that signs out of the Backend */
+"mecon_backend.sign_out" = "Sign Out";
+
+/* Shown when a stored session is no longer valid */
+"mecon_backend.ended.session_expired" = "Your session has ended. Sign in again.";
+
+/* Shown when the link was opened but this app did not receive the sign-in */
+"mecon_backend.ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
+
+/* Shown when the sign-in link expired */
+"mecon_backend.ended.link_expired" = "The link expired before it was opened. Send a new link.";
+
+/* Shown when the Backend refused access */
+"mecon_backend.ended.access_denied" = "The Backend refused access.";
+
+/* Shown when the Backend could not be reached; %@ is the error */
+"mecon_backend.error" = "Could not reach the Backend: %@";

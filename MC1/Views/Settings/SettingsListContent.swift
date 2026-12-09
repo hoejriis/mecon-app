@@ -137,6 +137,10 @@ struct SettingsListContent: View {
       SettingsDetailRow(detail: .backup) {
         TintedLabel(L10n.Settings.Settings.Backup.title, systemImage: "archivebox.fill")
       }
+
+      SettingsDetailRow(detail: .meconBackend) {
+        TintedLabel(L10n.Settings.MeconBackend.title, systemImage: "server.rack")
+      }
     } header: {
       Text(L10n.Settings.AppSettings.header)
     }
