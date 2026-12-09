@@ -15,7 +15,8 @@ The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document a
 | Session | `getHealth`, `getSession`, `logout` |
 | Sign-in by magic link | `startLogin` (pre-session `POST /login` with `Origin`, no CSRF token), `pollLogin`, and `waitForLogin`, which polls at the interval the Backend asks (never below 500 ms), reads the session on `approved`, and reports `delivered` as a lost approval and `expired` as expired |
 | Account | `ReaderAccount`: the configured endpoint (`https` only) and its session; one cookie store per endpoint host, so switching endpoints never sends one Backend's session to another; restore on launch (a rejected stored session ends as expired and is forgotten; an unreachable Backend keeps it), sign-in by link with the reason when it does not complete, sign-out, and removing the endpoint to return to standalone |
-| Read surface | `listDevices`, `listIdentities`, `listConversations`, `getConversation`, `listMessages` |
+| Read surface | `listDevices`, `listIdentities`, `listConversations`, `getConversation`, `listMessages`, `listContacts`, `listChannels` |
+| Read model | `ReadModelLoader` reads one account into a `ReadSnapshot`: devices, identities, conversations, contacts, channels and the newest page of each conversation's history, using GET requests only. It follows cursors (at most 50 pages per list), drops repeated ids, and drops a message filed under another conversation. Contacts or channels answering 404 read as empty and are listed in `unservedLists`. Identities are sorted as primary, alternate, receive-only or device-absent; on a Backend without the `primary` marker, the lowest-id sendable identity is primary. The snapshot is scoped to one user on one host (`AccountScope`). If the session's user changes during the reads, nothing is kept. `ReadModelCache` returns a snapshot only for its own scope and discards one account, or every account on a host |
 | One write (CSRF demonstration) | `markConversationRead`: sends `X-CSRF-Token` and `Origin`; on 403 `csrf_failed` it re-reads the session once and retries, as the contract says |
 | Events | `streamEvents`: SSE parser, frame decoding, resume with `Last-Event-ID`, bounded backoff, idle-stream detection (50 s without bytes), stop on 401 / 410 / `session_revoked` |
 
@@ -25,7 +26,7 @@ Models decode strictly: a missing required member, a wrong type, a value outside
 
 ## Not implemented
 
-Contacts and channels (M5), Web Push (M6), assignment offers (M8), `createSendAttempt`, `getSendAttempt`, `getSendOptions`, `reportLocalSend`, leases (`createLease`, `listLeaseKeys`) and the write operations other than those above. Their fixtures are listed as not modelled in the tests; a test fails if a new fixture is neither modelled nor listed.
+Contact and channel writes (M5), the channel catalogue and invites, Web Push (M6), assignment offers (M8), `createSendAttempt`, `getSendAttempt`, `getSendOptions`, `reportLocalSend`, leases (`createLease`, `listLeaseKeys`) and the write operations other than those above. Their fixtures are listed as not modelled in the tests; a test fails if a new fixture is neither modelled nor listed.
 
 `URLSessionTransport` streams with `URLSession.bytes(for:)`, which Apple platforms provide; on Linux its `openStream` throws a transport error. The stream logic itself is tested through the protocol on every platform.
 
