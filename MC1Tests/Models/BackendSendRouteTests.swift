@@ -30,22 +30,23 @@ private enum Fixture {
         ["id": "scp_wide", "label": "Wide", "breadth": 2, "default": false, "wider_than_default": true],
       ],
       "paths": [
-        "backend": ["state": backend, "reason": reason ?? NSNull()],
+        "backend": ["state": backend, "reason": reason.map { $0 as Any } ?? NSNull()],
         "direct": ["state": "permitted", "device_id": "dev_synthetic", "reason": NSNull()],
       ],
       "as_of": "2030-01-01T00:00:00Z",
     ]
-    object["budget"] = budget
-      ? ["unit": "bytes", "encoding": "utf-8", "max_bytes": 85, "native_payload_bytes": 100,
-         "overhead": ["sender_label_bytes": 7, "scope_bytes": 4, "framing_bytes": 4]]
-      : NSNull()
+    let budgetObject: [String: Any] = [
+      "unit": "bytes", "encoding": "utf-8", "max_bytes": 85, "native_payload_bytes": 100,
+      "overhead": ["sender_label_bytes": 7, "scope_bytes": 4, "framing_bytes": 4],
+    ]
+    object["budget"] = budget ? budgetObject as Any : NSNull()
     return try decode(SendOptions.self, object)
   }
 
   static func attempt(_ id: String, client: String, status: String, detail: String? = nil) throws -> SendAttempt {
     try decode(SendAttempt.self, [
       "id": id, "client_attempt_id": client, "path": "backend", "identity_id": "idn_synthetic", "status": status,
-      "status_evidence": ["accepted_at": "2030-01-01T00:00:00Z", "source": "device", "detail": detail ?? NSNull()],
+      "status_evidence": ["accepted_at": "2030-01-01T00:00:00Z", "source": "device", "detail": detail.map { $0 as Any } ?? NSNull()],
       "created_at": "2030-01-01T00:00:00Z", "updated_at": "2030-01-01T00:00:00Z",
     ])
   }
