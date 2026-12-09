@@ -56,7 +56,7 @@ The service-only `SettingsServiceRadioWiFi` suites run in `MC1ServicesTests`; ap
 
 On every pull request, CI (GitHub-hosted `xcode-27` runners) runs lint, formatting and code-generation checks, the MeshCore and MC1Services package tests, an unsigned iOS Simulator build, the MeshCore Linux build, and the `MECONReaderAPI` package tests on Linux and macOS.
 
-The full app suite is not a pull-request check. It runs only by hand (`workflow_dispatch`) or weekly on `main` ("App Tests" workflow, 150-minute limit) and is not green yet; a baseline is still being recorded. The StoreKit suites are not run in CI. Run them locally with the make targets above.
+The full app suite ("App Tests" workflow) also runs on every pull request to `main`, by hand (`workflow_dispatch`, optionally with `only` for chosen tests) and weekly on `main`. A full run takes about 35 to 50 minutes; the job limit is 90 minutes. Checks switched off on the hosted simulator are listed under "Checks skipped on hosted CI" below. The StoreKit suites are not run in CI. Run them locally with the make targets above.
 
 For a local app test run that saves logs and an `.xcresult` bundle, use `scripts/test-app-ci.py`. It runs `make test-app` on iPhone 17e / iOS 27.0 (the CI workflow passes a longer `--timeout`) and reuses `.derivedData`.
 
@@ -169,7 +169,8 @@ The App Tests workflow runs on GitHub-hosted `xcode-27` runners (iPhone 17e, iOS
 
 | Check | Switch | Reason |
 | --- | --- | --- |
-| Settings navigation tests (`SettingsTabNavigationTests`): typing a search query on the Translate Into page and expecting it to survive a tab switch, a resize or a disconnect | `MC1_SKIP_SEARCH_PRESERVATION` | On the hosted simulator the page's search controller intermittently drops the query after a resize to compact height, or never settles after activation. It failed this way in several runs and passed in others. The navigation itself is still checked. Whether a real device drops the query on rotation is a separate open question. |
+| Settings navigation tests (`SettingsTabNavigationTests`): typing a search query on the Translate Into page and expecting it to survive a tab switch, a resize or a disconnect | `MC1_SKIP_SEARCH_PRESERVATION` | On the hosted simulator the page's search controller intermittently drops the query after a resize to compact height, or never settles after activation. It failed this way in several runs and passed in others. The navigation itself is still checked. Whether a real device drops the query on rotation is open as Issue #36. |
+| Chat keyboard transitions (`ChatKeyboardTransitionTests`) and the animated bottom inset (`TiledViewAnimatedInsetTests`), whole suites | `MC1_SKIP_ANIMATION_FRAME_CHECKS` | They sample intermediate animation frames and measure positions to within 2 points. On a shared hosted runner, frames are dropped or late: in some runs no usable intermediate frames were captured, in others rows were left 7 to 13 points unpainted. In other runs they passed. Hosted CI is the only CI, so for now they run only locally; Issue #40 is to run them in CI again. |
 
 ## File Organization
 
