@@ -50,6 +50,13 @@ final class MeconBackendModel {
   private var syncTask: Task<Void, Never>?
   private var syncScope: AccountScope?
   private var loaded = false
+  /// Sends from Backend conversations, oldest first. Kept here, not in a view, so a send
+  /// keeps its attempt identity while the user moves around the app.
+  private(set) var outgoing: [BackendOutgoing] = []
+  private var sendTasks: [String: Task<Void, Never>] = [:]
+  /// How often an open send's status is read again, and how many times.
+  var sendPollInterval: Duration = .seconds(3)
+  var sendPollLimit = 40
 
   init(account: ReaderAccount? = nil) {
     self.account = account ?? ReaderAccount(
@@ -155,6 +162,111 @@ final class MeconBackendModel {
     try? await client.markConversationRead(conversationID: conversationID, upTo: newest.messageID)
   }
 
+  // MARK: Sending
+
+  /// What the signed-in session offers; nil when not signed in.
+  var capabilities: ReaderCapabilities? {
+    if case let .signedIn(session) = state { ReaderCapabilities(session: session) } else { nil }
+  }
+
+  /// `GET /send-options` for a conversation's own identity and target. Nil when the
+  /// Backend does not serve the chat send extensions or the conversation is gone.
+  func sendOptions(conversationID: String, scopeID: String?) async throws -> SendOptions? {
+    guard let conversation = snapshot?.conversations.first(where: { $0.id == conversationID }),
+          capabilities?.isAvailable(.sendExtensions) == true,
+          let client = await account.client
+    else { return nil }
+    return try await client.sendOptions(identityID: conversation.identityID, target: conversation.target,
+                                        scopeID: scopeID)
+  }
+
+  /// The sends started in one conversation, oldest first.
+  func outgoing(in conversationID: String) -> [BackendOutgoing] {
+    outgoing.filter { $0.conversationID == conversationID }
+  }
+
+  /// Sends `text` through the Backend as the conversation's own identity. Returns the
+  /// send's id, or nil when there is nothing to send. It is posted once; it is never
+  /// posted again unless the user asks with `checkAgain`.
+  @discardableResult
+  func send(text: String, conversationID: String, scopeID: String?) -> String? {
+    guard !text.isEmpty, let conversation = snapshot?.conversations.first(where: { $0.id == conversationID })
+    else { return nil }
+    let request = SendRequest(
+      clientDraftID: "drf_" + UUID().uuidString.lowercased(),
+      clientAttemptID: "att_" + UUID().uuidString.lowercased(),
+      identityID: conversation.identityID, target: conversation.target, text: text, scopeID: scopeID
+    )
+    outgoing.append(BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
+                                    request: request, createdAt: .now, phase: .submitting))
+    submit(request.clientAttemptID)
+    return request.clientAttemptID
+  }
+
+  /// An unconfirmed send posts the identical request again, which the Backend
+  /// deduplicates; an accepted send still open reads its status again.
+  func checkAgain(_ id: String) {
+    guard let item = outgoing.first(where: { $0.id == id }), item.canCheckAgain else { return }
+    if case .notConfirmed = item.phase { submit(id) } else { follow(id) }
+  }
+
+  private func submit(_ id: String) {
+    guard let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
+    guard let scope = syncScope else {
+      outgoing[index].phase = .refused(.signedOut)
+      return
+    }
+    outgoing[index].phase = .submitting
+    let request = outgoing[index].request
+    sendTasks[id]?.cancel()
+    sendTasks[id] = Task { [weak self] in
+      guard let client = await self?.account.client else {
+        self?.update(id, scope, .refused(.signedOut))
+        return
+      }
+      do {
+        let attempt = try await client.createSendAttempt(request)
+        self?.update(id, scope, .accepted(attempt))
+        await self?.poll(id, scope: scope, client: client)
+      } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        self?.update(id, scope, .refused(BackendOutgoing.refusal(for: error)))
+      } catch {
+        // A lost answer, a timeout or a 5xx: the attempt may exist.
+        self?.update(id, scope, .notConfirmed)
+      }
+    }
+  }
+
+  private func follow(_ id: String) {
+    guard let scope = syncScope else { return }
+    sendTasks[id]?.cancel()
+    sendTasks[id] = Task { [weak self] in
+      guard let client = await self?.account.client else { return }
+      await self?.poll(id, scope: scope, client: client, waitFirst: false)
+    }
+  }
+
+  /// Reads an accepted send's status until it is final or the limit is reached.
+  private func poll(_ id: String, scope: AccountScope, client: ReaderAPIClient, waitFirst: Bool = true) async {
+    var wait = waitFirst
+    for _ in 0..<sendPollLimit {
+      guard syncScope == scope, let item = outgoing.first(where: { $0.id == id }),
+            item.isOpen, let attemptID = item.attemptID
+      else { return }
+      if wait { try? await Task.sleep(for: sendPollInterval) }
+      wait = true
+      guard !Task.isCancelled else { return }
+      if let attempt = try? await client.sendAttempt(id: attemptID) {
+        update(id, scope, .accepted(attempt))
+      }
+    }
+  }
+
+  private func update(_ id: String, _ scope: AccountScope, _ phase: BackendOutgoing.Phase) {
+    guard syncScope == scope, let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
+    outgoing[index].phase = phase
+  }
+
   /// Starts the read-only sync again after it stopped on an error.
   func retrySync() async {
     await stopSync()
@@ -208,5 +320,11 @@ final class MeconBackendModel {
     syncScope = nil
     snapshot = nil
     syncStatus = nil
+    // Another account's sends are never shown; an open one simply stops being followed.
+    for task in sendTasks.values {
+      task.cancel()
+    }
+    sendTasks = [:]
+    outgoing = []
   }
 }

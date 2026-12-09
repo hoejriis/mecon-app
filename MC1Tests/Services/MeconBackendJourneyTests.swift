@@ -178,12 +178,48 @@ struct MeconBackendJourneyTests {
       Self.shows($0, newest.content.text) && alice.chats.first { $0.id == unread.id }?.unreadCount == 0
     }
     #expect(Self.shows(history, newest.content.text))
-    #expect(Self.shows(history, L10n.Chats.Chats.Backend.readOnly))
+    // Alice's identity may send and no Companion is connected: the Backend path is shown.
+    #expect(Self.shows(history, L10n.Chats.Chats.Backend.Send.Route.backend))
     #expect(alice.chats.first { $0.id == unread.id }?.unreadCount == 0)
 
     await alice.signOut()
     await carol.signOut()
     #expect(alice.chats.isEmpty)
     #expect(carol.chats.isEmpty)
+  }
+
+  /// Sends as Carol to Erin, so the history the other journeys read as Alice is untouched.
+  @Test func `a send from a Backend conversation is accepted once and shows its state`() async throws {
+    let carol = try await signedIn("carol@\(Self.domain)")
+    let erin = try #require(carol.chats.first { $0.targetKind == .contact && $0.title.hasPrefix("Erin") },
+                            "the world gives Carol a conversation with Erin")
+    let text = "app journey send (synthetic) \(UUID().uuidString.prefix(8))"
+    let id = try #require(carol.send(text: text, conversationID: erin.conversationID, scopeID: nil))
+    let accepted = try await Self.wait("the Backend accepts the send") {
+      if case .accepted? = carol.outgoing.first(where: { $0.id == id })?.phase { true } else { false }
+    }
+    #expect(accepted)
+    let item = try #require(carol.outgoing.first { $0.id == id })
+    #expect(item.request.identityID == carol.snapshot?.conversations.first { $0.id == erin.conversationID }?.identityID)
+
+    // The conversation lists the send once, with its state, and offers the Backend path.
+    let history = try await rendered(BackendChatView(model: carol, conversationID: erin.conversationID)) { labels in
+      let current = carol.outgoing.first { $0.id == id }
+      return labels.filter { $0.contains(text) }.count == 1 && current.map { Self.shows(labels, $0.statusText) } == true
+    }
+    #expect(history.filter { $0.contains(text) }.count == 1)
+    #expect(Self.shows(history, L10n.Chats.Chats.Backend.Send.Route.backend))
+
+    await carol.signOut()
+    #expect(carol.outgoing.isEmpty)
+  }
+
+  private static func wait(_ what: String, _ condition: () -> Bool) async throws -> Bool {
+    for _ in 0..<200 {
+      if condition() { return true }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    Issue.record("Timed out: \(what)")
+    return false
   }
 }
