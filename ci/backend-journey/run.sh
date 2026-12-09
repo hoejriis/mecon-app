@@ -1,14 +1,23 @@
 #!/bin/sh
 # Runs BackendJourneyTests against a fresh public Reader API facade on its synthetic world.
 #
-# Usage: ci/backend-journey/run.sh <mecon-backend checkout> [python]
+# Usage: ci/backend-journey/run.sh <mecon-backend checkout> [python] [-- command ...]
 # The Python must have the facade's dependencies (reader-backend/requirements.lock).
 # A throwaway certificate for 127.0.0.1 is made for the run and deleted afterwards.
+# With "-- command", runs that command instead of the package suite, with
+# MECON_READER_JOURNEY_URL and MECON_READER_JOURNEY_CA set, and their TEST_RUNNER_
+# copies for an xcodebuild test host.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 backend="$(cd "$1" && pwd)"
-python="${2:-python3}"
+shift
+python=python3
+if [ $# -gt 0 ] && [ "$1" != "--" ]; then
+  python="$1"
+  shift
+fi
+[ $# -gt 0 ] && [ "$1" = "--" ] && shift
 port="${JOURNEY_PORT:-8787}"
 
 work="$(mktemp -d)"
@@ -39,6 +48,14 @@ until curl -s --cacert "$work/cert.pem" -o /dev/null "$url/session"; do
   kill -0 "$server" 2>/dev/null || { echo "facade exited" >&2; exit 1; }
   sleep 1
 done
+
+if [ $# -gt 0 ]; then
+  export MECON_READER_JOURNEY_URL="$url" MECON_READER_JOURNEY_CA="$work/cert.pem"
+  export TEST_RUNNER_MECON_READER_JOURNEY_URL="$url" TEST_RUNNER_MECON_READER_JOURNEY_CA="$work/cert.pem"
+  status=0
+  "$@" || status=$?
+  exit "$status"
+fi
 
 status=0
 MECON_READER_JOURNEY_URL="$url" MECON_READER_JOURNEY_CA="$work/cert.pem" \

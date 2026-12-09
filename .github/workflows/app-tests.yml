@@ -79,6 +79,26 @@ jobs:
             xcrun simctl spawn "$udid" defaults write com.apple.Accessibility "$key" -bool true
           done
 
+      # MeconBackendJourneyTests run the app's MECON Backend screens against the public
+      # Reader API facade on its synthetic world; ci/backend-journey/run.sh starts it on
+      # loopback for the length of the suite. Same commit as the Reader API adapter's journey.
+      - name: Journey Backend checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hoejriis/mecon-backend
+          ref: 2c734bc1795c31f31d0709f5a75d750c296ff401
+          path: .journey/mecon-backend
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Journey Backend dependencies (hash-pinned)
+        run: |
+          python -m venv .journey/venv
+          .journey/venv/bin/pip install --require-hashes --no-deps -r .journey/mecon-backend/reader-backend/requirements.lock
+
       - name: Run the app suite
         env:
           ONLY: ${{ inputs.only }}
@@ -94,7 +114,8 @@ jobs:
             esac
             args+=("-only-testing:$id")
           done
-          python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 4800 -- "${args[@]}"
+          ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python -- \
+            python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 4800 -- "${args[@]}"
 
       - name: Upload logs and result bundle
         if: always()

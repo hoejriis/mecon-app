@@ -1,0 +1,154 @@
+import Foundation
+@testable import MC1
+import MECONReaderAPI
+import Security
+import SwiftUI
+import Testing
+import UIKit
+
+/// The app's MECON Backend screens against a running Reader API Backend: the public facade
+/// on its synthetic `two-fleets` world, with logins approved at once (`ci/backend-journey`).
+/// Runs only when `MECON_READER_JOURNEY_URL` names the API root and
+/// `MECON_READER_JOURNEY_CA` the facade's throwaway certificate (PEM); on CI they reach the
+/// test host through xcodebuild's `TEST_RUNNER_` prefix.
+private enum AppJourney {
+  static var environment: [String: String] {
+    ProcessInfo.processInfo.environment
+  }
+
+  static var baseURL: URL? {
+    environment["MECON_READER_JOURNEY_URL"].flatMap(URL.init(string:))
+  }
+
+  static var anchor: SecCertificate? {
+    guard let path = environment["MECON_READER_JOURNEY_CA"],
+          let pem = try? String(contentsOfFile: path, encoding: .utf8)
+    else { return nil }
+    let base64 = pem.split(separator: "\n").filter { !$0.hasPrefix("-----") }.joined()
+    return Data(base64Encoded: base64).flatMap { SecCertificateCreateWithData(nil, $0 as CFData) }
+  }
+
+  static var isConfigured: Bool {
+    baseURL != nil && environment["MECON_READER_JOURNEY_CA"] != nil
+  }
+
+  /// The app's model over an account that keeps its cookie in memory (the Keychain is not
+  /// usable on the unsigned CI simulator) and trusts only the journey certificate.
+  @MainActor
+  static func model(anchor: SecCertificate) -> MeconBackendModel {
+    let cookies = InMemorySessionCookieStore()
+    let account = ReaderAccount(
+      endpointStore: InMemoryEndpointStore(), cookieStores: { _ in cookies },
+      makeClient: { baseURL, cookies in
+        // The same settings as the transport's own session: ephemeral, private cookie jar.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieAcceptPolicy = .always
+        configuration.httpShouldSetCookies = true
+        configuration.urlCache = nil
+        let session = URLSession(
+          configuration: configuration, delegate: JourneyPinnedTrust(anchor: anchor), delegateQueue: nil
+        )
+        return ReaderAPIClient(baseURL: baseURL, transport: URLSessionTransport(cookieStore: cookies, session: session))
+      }
+    )
+    return MeconBackendModel(account: account)
+  }
+}
+
+/// Accepts a server whose chain ends in the one given certificate.
+private final class JourneyPinnedTrust: NSObject, URLSessionDelegate, Sendable {
+  let anchor: SecCertificate
+  init(anchor: SecCertificate) {
+    self.anchor = anchor
+  }
+
+  func urlSession(
+    _ session: URLSession, didReceive challenge: URLAuthenticationChallenge
+  ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+    guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+          let trust = challenge.protectionSpace.serverTrust
+    else { return (.performDefaultHandling, nil) }
+    SecTrustSetAnchorCertificates(trust, [anchor] as CFArray)
+    SecTrustSetAnchorCertificatesOnly(trust, true)
+    guard SecTrustEvaluateWithError(trust, nil) else { return (.cancelAuthenticationChallenge, nil) }
+    return (.useCredential, URLCredential(trust: trust))
+  }
+}
+
+@Suite(
+  .enabled(if: AppJourney.isConfigured, "set MECON_READER_JOURNEY_URL and MECON_READER_JOURNEY_CA to run against a Backend"),
+  .serialized
+)
+@MainActor
+struct MeconBackendJourneyTests {
+  /// Text only Alice may read in the synthetic world, and the title of her conversation with it.
+  static let aliceOnly = "hello alice (synthetic)"
+  static let aliceConversation = "Bob (synthetic)"
+
+  private func signedIn(_ email: String) async throws -> MeconBackendModel {
+    let url = try #require(AppJourney.baseURL)
+    let anchor = try #require(AppJourney.anchor, "MECON_READER_JOURNEY_CA is not a readable PEM certificate")
+    let model = AppJourney.model(anchor: anchor)
+    let saved = await model.useEndpoint(url.absoluteString)
+    try #require(saved, "endpoint refused: \(model.errorText ?? "")")
+    model.signIn(email: email)
+    let deadline = ContinuousClock.now + .seconds(30)
+    while model.snapshot == nil, model.errorText == nil, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    try #require(model.snapshot != nil, "no snapshot for \(email): \(model.state), \(model.errorText ?? "no error")")
+    return model
+  }
+
+  /// Hosts `view` in a window and returns the text it renders once `ready` holds.
+  private func rendered(_ view: some View, until ready: ([String]) -> Bool) async throws -> [String] {
+    let host = try SettingsTabHarness.make(connected: false)
+    defer { host.tearDown() }
+    host.window.rootViewController = UIHostingController(rootView: NavigationStack { view })
+    host.window.makeKeyAndVisible()
+    host.window.layoutIfNeeded()
+    _ = try await host.waitUntil { ready(host.labels(in: host.window)) }
+    return host.labels(in: host.window)
+  }
+
+  private static func shows(_ labels: [String], _ text: String) -> Bool {
+    labels.contains { $0.contains(text) }
+  }
+
+  @Test func `the Backend page and conversation show only the signed-in user's history`() async throws {
+    let alice = try await signedIn("alice@example.test")
+    let carol = try await signedIn("carol@example.test")
+
+    // Alice's Backend page lists her conversation, and the conversation shows her message.
+    let page = try await rendered(MeconBackendView(model: alice)) { Self.shows($0, Self.aliceConversation) }
+    #expect(Self.shows(page, Self.aliceConversation))
+    let conversation = try #require(alice.snapshot?.conversations.first { $0.title == Self.aliceConversation })
+    let history = try await rendered(MeconConversationView(model: alice, conversationID: conversation.id)) {
+      Self.shows($0, Self.aliceOnly)
+    }
+    #expect(Self.shows(history, Self.aliceOnly))
+
+    // Carol, in the other fleet, sees neither on her page nor in any of her conversations.
+    let carolSnapshot = try #require(carol.snapshot)
+    #expect(!carolSnapshot.conversations.isEmpty)
+    let carolPage = try await rendered(MeconBackendView(model: carol)) { labels in
+      carolSnapshot.conversations.allSatisfy { Self.shows(labels, $0.title) }
+    }
+    #expect(!Self.shows(carolPage, Self.aliceConversation))
+    for other in carolSnapshot.conversations {
+      // Wait for her own messages, so the absence of Alice's is read from a rendered page.
+      let own = carolSnapshot.history(of: other.id).map(\.content.text)
+      #expect(!own.isEmpty)
+      let labels = try await rendered(MeconConversationView(model: carol, conversationID: other.id)) { labels in
+        own.allSatisfy { Self.shows(labels, $0) }
+      }
+      #expect(own.allSatisfy { Self.shows(labels, $0) })
+      #expect(!Self.shows(labels, Self.aliceOnly))
+    }
+
+    await alice.signOut()
+    await carol.signOut()
+    #expect(alice.snapshot == nil)
+    #expect(carol.snapshot == nil)
+  }
+}
