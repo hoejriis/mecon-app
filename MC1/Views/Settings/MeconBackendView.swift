@@ -4,9 +4,14 @@ import SwiftUI
 /// Settings page for the optional MECON Backend: the endpoint, and sign-in by e-mailed link.
 struct MeconBackendView: View {
   @Environment(\.appTheme) private var theme
-  @State private var model = MeconBackendModel.shared
+  @State private var model: MeconBackendModel
   @State private var endpointText = ""
   @State private var email = ""
+
+  /// - Parameter model: the app's shared model; tests pass their own.
+  init(model: MeconBackendModel = .shared) {
+    _model = State(initialValue: model)
+  }
 
   var body: some View {
     List {
