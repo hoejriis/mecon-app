@@ -2439,3 +2439,54 @@
 
 /* Shown when the Backend could not be reached; %@ is the error */
 "mecon_backend.error" = "Could not reach the Backend: %@";
+
+/* MECON Backend: read-only conversations from the Backend */
+"mecon_backend.conversations.header" = "Backend Conversations";
+
+/* MECON Backend: footer under the Backend conversations */
+"mecon_backend.conversations.footer" = "Read-only. This app does not send through the Backend yet.";
+
+/* MECON Backend: no conversations on the Backend */
+"mecon_backend.conversations.empty" = "No conversations.";
+
+/* MECON Backend: unread count of a conversation */
+"mecon_backend.conversations.unread" = "%d unread";
+
+/* MECON Backend: identities section header */
+"mecon_backend.identities.header" = "Identities";
+
+/* MECON Backend: identity role, the user's primary identity */
+"mecon_backend.role.primary" = "Primary";
+
+/* MECON Backend: identity role, another identity the user may send from */
+"mecon_backend.role.alternate" = "Alternate";
+
+/* MECON Backend: identity role, receive only */
+"mecon_backend.role.receive_only" = "Receive only";
+
+/* MECON Backend: identity role, no device holds it */
+"mecon_backend.role.device_absent" = "No device";
+
+/* MECON Backend: sync status, connecting */
+"mecon_backend.sync.connecting" = "Connecting…";
+
+/* MECON Backend: sync status, live */
+"mecon_backend.sync.live" = "Up to date";
+
+/* MECON Backend: sync status, reconnecting */
+"mecon_backend.sync.reconnecting" = "Reconnecting…";
+
+/* MECON Backend: sync status, reloading */
+"mecon_backend.sync.reloading" = "Reloading…";
+
+/* MECON Backend: sync status, stopped after an error */
+"mecon_backend.sync.stopped" = "Updates stopped. The list may be out of date.";
+
+/* MECON Backend: retry a stopped sync */
+"mecon_backend.sync.retry" = "Retry";
+
+/* MECON Backend: sender label for the user's own messages */
+"mecon_backend.message.you" = "You";
+
+/* MECON Backend: footer when older messages are not loaded */
+"mecon_backend.history.more" = "Older messages are not loaded.";

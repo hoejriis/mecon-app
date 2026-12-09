@@ -39,9 +39,16 @@ final class MeconBackendModel {
   private(set) var endpoint: URL?
   private(set) var errorText: String?
   private(set) var isBusy = false
+  /// The signed-in account's read-only snapshot, kept in memory only.
+  private(set) var snapshot: ReadSnapshot?
+  /// Freshness of `snapshot`; nil when not signed in.
+  private(set) var syncStatus: SyncStatus?
 
   private let account: ReaderAccount
+  private let cache = ReadModelCache()
   private var signInTask: Task<Void, Never>?
+  private var syncTask: Task<Void, Never>?
+  private var syncScope: AccountScope?
   private var loaded = false
 
   init(account: ReaderAccount? = nil) {
@@ -130,8 +137,58 @@ final class MeconBackendModel {
     await sync()
   }
 
+  /// Starts the read-only sync again after it stopped on an error.
+  func retrySync() async {
+    await stopSync()
+    await sync()
+  }
+
   private func sync() async {
     state = await account.state
     endpoint = await account.baseURL
+    if case let .signedIn(session) = state, let client = await account.client {
+      let scope = AccountScope(host: client.host, userID: session.user.id)
+      guard scope != syncScope else { return }
+      await stopSync()
+      startSync(client: client, scope: scope)
+    } else {
+      await stopSync()
+    }
+  }
+
+  // MARK: Read-only sync
+
+  private func startSync(client: ReaderAPIClient, scope: AccountScope) {
+    syncScope = scope
+    syncStatus = .connecting
+    let sync = AccountSync(client: client, scope: scope, cache: cache)
+    syncTask = Task { [weak self] in
+      let runner = Task { await sync.run() }
+      defer { runner.cancel() }
+      for await update in sync.updates {
+        guard let self, self.syncScope == scope else { return }
+        switch update {
+        case let .snapshot(snapshot): self.snapshot = snapshot
+        case let .status(status): self.syncStatus = status
+        }
+      }
+      guard let self, self.syncScope == scope, case let .ended(reason)? = self.syncStatus else { return }
+      // A failed sync keeps its last snapshot on screen, marked stopped, with Retry.
+      if case .failed = reason { return }
+      // The session ended or changed hands: forget what was shown and let the account
+      // read its session again, which moves to signed out or to the new user.
+      self.snapshot = nil
+      self.syncTask = nil
+      Task { await self.refresh() }
+    }
+  }
+
+  private func stopSync() async {
+    syncTask?.cancel()
+    syncTask = nil
+    if let scope = syncScope { await cache.discard(scope) }
+    syncScope = nil
+    snapshot = nil
+    syncStatus = nil
   }
 }

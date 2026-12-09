@@ -44,6 +44,41 @@ struct MeconBackendView: View {
         .themedRowBackground(theme)
       }
 
+      if case .signedIn = model.state {
+        Section {
+          syncRow
+          if let snapshot = model.snapshot {
+            if snapshot.conversations.isEmpty {
+              Text(L10n.Settings.MeconBackend.Conversations.empty)
+                .foregroundStyle(.secondary)
+            }
+            ForEach(Self.byRecentActivity(snapshot.conversations)) { conversation in
+              NavigationLink {
+                MeconConversationView(model: model, conversationID: conversation.id)
+              } label: {
+                conversationRow(conversation)
+              }
+            }
+          }
+        } header: {
+          Text(L10n.Settings.MeconBackend.Conversations.header)
+        } footer: {
+          Text(L10n.Settings.MeconBackend.Conversations.footer)
+        }
+        .themedRowBackground(theme)
+
+        if let snapshot = model.snapshot, !snapshot.identities.isEmpty {
+          Section {
+            ForEach(snapshot.identities) { identity in
+              LabeledContent(identity.displayName, value: Self.label(for: snapshot.role(of: identity)))
+            }
+          } header: {
+            Text(L10n.Settings.MeconBackend.Identities.header)
+          }
+          .themedRowBackground(theme)
+        }
+      }
+
       if let errorText = model.errorText {
         Section {
           Text(errorText)
@@ -88,6 +123,52 @@ struct MeconBackendView: View {
         model.signIn(email: email)
       }
       .disabled(email.isEmpty || model.isBusy)
+    }
+  }
+
+  @ViewBuilder
+  private var syncRow: some View {
+    switch model.syncStatus {
+    case .connecting, nil:
+      Text(L10n.Settings.MeconBackend.Sync.connecting).foregroundStyle(.secondary)
+    case .live:
+      Text(L10n.Settings.MeconBackend.Sync.live).foregroundStyle(.secondary)
+    case .reconnecting:
+      Text(L10n.Settings.MeconBackend.Sync.reconnecting).foregroundStyle(.secondary)
+    case .reloading:
+      Text(L10n.Settings.MeconBackend.Sync.reloading).foregroundStyle(.secondary)
+    case .ended:
+      Text(L10n.Settings.MeconBackend.Sync.stopped).foregroundStyle(.secondary)
+      Button(L10n.Settings.MeconBackend.Sync.retry) {
+        Task { await model.retrySync() }
+      }
+    }
+  }
+
+  private func conversationRow(_ conversation: MECONReaderAPI.Conversation) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(conversation.title)
+      HStack {
+        Text(conversation.lastActivityAt.date.formatted(date: .abbreviated, time: .shortened))
+        if conversation.unreadCount > 0 {
+          Text(L10n.Settings.MeconBackend.Conversations.unread(conversation.unreadCount))
+        }
+      }
+      .font(.caption)
+      .foregroundStyle(.secondary)
+    }
+  }
+
+  private static func byRecentActivity(_ conversations: [MECONReaderAPI.Conversation]) -> [MECONReaderAPI.Conversation] {
+    conversations.sorted { $0.lastActivityAt.date > $1.lastActivityAt.date }
+  }
+
+  private static func label(for role: IdentityRole) -> String {
+    switch role {
+    case .primary: L10n.Settings.MeconBackend.Role.primary
+    case .alternate: L10n.Settings.MeconBackend.Role.alternate
+    case .receiveOnly: L10n.Settings.MeconBackend.Role.receiveOnly
+    case .deviceAbsent: L10n.Settings.MeconBackend.Role.deviceAbsent
     }
   }
 
