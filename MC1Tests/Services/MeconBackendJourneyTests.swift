@@ -108,8 +108,40 @@ struct MeconBackendJourneyTests {
     host.window.rootViewController = UIHostingController(rootView: NavigationStack { view })
     host.window.makeKeyAndVisible()
     host.window.layoutIfNeeded()
-    _ = try await host.waitUntil { ready(host.labels(in: host.window)) }
-    return host.labels(in: host.window)
+    let read = { host.labels(in: host.window) + Self.accessibilityLabels(in: host.window) }
+    _ = try await host.waitUntil { ready(read()) }
+    return read()
+  }
+
+  /// Labels from the accessibility tree. SwiftUI text in a scroll view is there and not a
+  /// subview, so the subview walk above misses a scrolling list's rows.
+  private static func accessibilityLabels(in root: NSObject) -> [String] {
+    var labels: [String] = []
+    var seen = Set<ObjectIdentifier>()
+    func visit(_ object: NSObject) {
+      guard seen.insert(ObjectIdentifier(object)).inserted else { return }
+      if let view = object as? UIView, view.accessibilityElementsHidden || view.isHidden { return }
+      if let label = object.accessibilityLabel, !label.isEmpty { labels.append(label) }
+      let count = object.accessibilityElementCount()
+      if count != NSNotFound, count > 0 {
+        for index in 0..<count {
+          if let child = object.accessibilityElement(at: index) as? NSObject, child !== object { visit(child) }
+        }
+        return
+      }
+      if let elements = object.accessibilityElements, !elements.isEmpty {
+        for case let child as NSObject in elements where child !== object {
+          visit(child)
+        }
+        return
+      }
+      guard let view = object as? UIView else { return }
+      for subview in view.subviews where subview.alpha > 0 {
+        visit(subview)
+      }
+    }
+    visit(root)
+    return labels
   }
 
   private static func shows(_ labels: [String], _ text: String) -> Bool {
