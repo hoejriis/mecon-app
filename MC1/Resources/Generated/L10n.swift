@@ -5518,7 +5518,7 @@ public enum L10n {
     public enum MeconBackend {
       /// Shown while waiting for the sign-in link to be opened; %@ is the expiry time
       public static func awaiting(_ p1: Any) -> String {
-        return L10n.tr("Settings", "mecon_backend.awaiting", String(describing: p1), fallback: "Open the sign-in link sent to your email. It expires at %@.")
+        return L10n.tr("Settings", "mecon_backend.awaiting", String(describing: p1), fallback: "Open the sign-in link sent to your email and confirm there. It expires at %@.")
       }
       /// Button that stops waiting for the sign-in link
       public static let cancel = L10n.tr("Settings", "mecon_backend.cancel", fallback: "Stop Waiting")
@@ -5539,6 +5539,32 @@ public enum L10n {
       public enum Account {
         /// Section header for the Backend account
         public static let header = L10n.tr("Settings", "mecon_backend.account.header", fallback: "Account")
+      }
+      public enum Code {
+        /// Attempts left after a wrong code; %d is the number
+        public static func attemptsLeft(_ p1: Int) -> String {
+          return L10n.tr("Settings", "mecon_backend.code.attempts_left", p1, fallback: "Wrong code. %d attempts left.")
+        }
+        /// Button that sends the confirmation code
+        public static let confirm = L10n.tr("Settings", "mecon_backend.code.confirm", fallback: "Sign In")
+        /// Hint under the code field
+        public static let hint = L10n.tr("Settings", "mecon_backend.code.hint", fallback: "Letters and digits; the code has no 0, O, 1, I or L.")
+        /// The code is not in the expected form
+        public static let invalid = L10n.tr("Settings", "mecon_backend.code.invalid", fallback: "Enter the 8-character code the sign-in page shows.")
+        /// The link was not confirmed yet
+        public static let notApproved = L10n.tr("Settings", "mecon_backend.code.not_approved", fallback: "Confirm on the sign-in page first, then enter its code.")
+        /// Placeholder of the confirmation code field
+        public static let placeholder = L10n.tr("Settings", "mecon_backend.code.placeholder", fallback: "8-character code")
+        /// Shown once the link is confirmed: type the code the link's page shows; %@ is the expiry time
+        public static func prompt(_ p1: Any) -> String {
+          return L10n.tr("Settings", "mecon_backend.code.prompt", String(describing: p1), fallback: "Enter the code the sign-in page shows. It expires at %@.")
+        }
+        /// Too many tries; %d is the seconds to wait
+        public static func throttled(_ p1: Int) -> String {
+          return L10n.tr("Settings", "mecon_backend.code.throttled", p1, fallback: "Too many tries. Try again in %d seconds.")
+        }
+        /// Too many tries, no wait given
+        public static let throttledPlain = L10n.tr("Settings", "mecon_backend.code.throttled_plain", fallback: "Too many tries. Try again shortly.")
       }
       public enum Conversations {
         /// MECON Backend: no conversations on the Backend
@@ -5561,6 +5587,8 @@ public enum L10n {
         public static let accessDenied = L10n.tr("Settings", "mecon_backend.ended.access_denied", fallback: "The Backend refused access.")
         /// Shown when the link was opened but this app did not receive the sign-in
         public static let approvalLost = L10n.tr("Settings", "mecon_backend.ended.approval_lost", fallback: "The link was opened, but this app did not receive the sign-in. Send a new link.")
+        /// Shown when five wrong confirmation codes ended the sign-in
+        public static let codeAttemptsExhausted = L10n.tr("Settings", "mecon_backend.ended.code_attempts_exhausted", fallback: "Too many wrong codes. Send a new link.")
         /// Shown when the sign-in link expired
         public static let linkExpired = L10n.tr("Settings", "mecon_backend.ended.link_expired", fallback: "The link expired before it was opened. Send a new link.")
         /// Shown when a stored session is no longer valid

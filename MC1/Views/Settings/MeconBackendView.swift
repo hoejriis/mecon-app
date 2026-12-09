@@ -7,6 +7,7 @@ struct MeconBackendView: View {
   @State private var model: MeconBackendModel
   @State private var endpointText = ""
   @State private var email = ""
+  @State private var code = ""
 
   /// - Parameter model: the app's shared model; tests pass their own.
   init(model: MeconBackendModel = .shared) {
@@ -114,6 +115,29 @@ struct MeconBackendView: View {
       Button(L10n.Settings.MeconBackend.cancel) {
         model.cancelSignIn()
       }
+    case let .awaitingCode(expiresAt, attemptsLeft):
+      Text(L10n.Settings.MeconBackend.Code.prompt(expiresAt.formatted(date: .omitted, time: .shortened)))
+      TextField(L10n.Settings.MeconBackend.Code.placeholder, text: $code)
+        .textContentType(.oneTimeCode)
+        .textInputAutocapitalization(.characters)
+        .autocorrectionDisabled()
+        .font(.body.monospaced())
+        .onSubmit { confirmCode() }
+      if let attemptsLeft, model.errorText == nil {
+        Text(L10n.Settings.MeconBackend.Code.attemptsLeft(attemptsLeft))
+          .foregroundStyle(.secondary)
+      } else {
+        Text(L10n.Settings.MeconBackend.Code.hint)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+      Button(L10n.Settings.MeconBackend.Code.confirm) { confirmCode() }
+        .disabled(MeconBackendModel.normalizedCode(code) == nil || model.isBusy)
+      Button(L10n.Settings.MeconBackend.cancel) {
+        code = ""
+        model.cancelSignIn()
+        Task { await model.signOut() }
+      }
     case .noEndpoint, .signedOut, .ended:
       if case let .ended(reason) = model.state {
         Text(Self.message(for: reason))
@@ -128,6 +152,15 @@ struct MeconBackendView: View {
         model.signIn(email: email)
       }
       .disabled(email.isEmpty || model.isBusy)
+    }
+  }
+
+  private func confirmCode() {
+    guard MeconBackendModel.normalizedCode(code) != nil else { return }
+    let typed = code
+    Task {
+      await model.confirm(code: typed)
+      if case .signedIn = model.state { code = "" }
     }
   }
 
@@ -183,6 +216,7 @@ struct MeconBackendView: View {
     case .approvalLost: L10n.Settings.MeconBackend.Ended.approvalLost
     case .linkExpired: L10n.Settings.MeconBackend.Ended.linkExpired
     case .accessDenied: L10n.Settings.MeconBackend.Ended.accessDenied
+    case .codeAttemptsExhausted: L10n.Settings.MeconBackend.Ended.codeAttemptsExhausted
     }
   }
 }
