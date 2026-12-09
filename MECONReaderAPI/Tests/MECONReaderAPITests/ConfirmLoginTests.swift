@@ -1,6 +1,9 @@
 import Foundation
 @testable import MECONReaderAPI
 import Testing
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
 
 /// Sign-in with the typed confirmation code (Reader API draft 19).
 @Suite(.timeLimit(.minutes(1))) struct ConfirmLoginTests {
@@ -209,7 +212,15 @@ import Testing
   /// A Backend at draft 19: the poll approves without a cookie; the session exists only
   /// after the right code. `codes` counts the answers given to confirm.
   private final class World: @unchecked Sendable {
-    let lock = Lock<(signedIn: Bool, wrong: Int, approved: Bool, confirms: Int, ended: Bool)>((false, 0, true, 0, false))
+    struct State {
+      var signedIn = false
+      var wrong = 0
+      var approved = true
+      var confirms = 0
+      var ended = false
+    }
+
+    let lock = Lock(State())
     let startFails = Lock(false)
     func handler() -> MockTransport.Handler {
       { [self] request in
