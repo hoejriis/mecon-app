@@ -78,6 +78,8 @@ jobs:
       - name: Run the app suite
         env:
           ONLY: ${{ inputs.only }}
+          # Passed to the test host without the prefix; see docs/Testing.md.
+          TEST_RUNNER_MC1_SKIP_SEARCH_PRESERVATION: "1"
         run: |
           set -f
           args=()

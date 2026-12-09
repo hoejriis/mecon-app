@@ -159,6 +159,14 @@ The Companion interoperability matrix, with the simulated-fixture test for each 
 - **Service-layer tests** use `ServiceContainer.forTesting()` or inject individual mock actors.
 - **MeshCore tests** are self-contained with no external dependencies.
 
+## Checks skipped on hosted CI
+
+The App Tests workflow runs on GitHub-hosted `xcode-27` runners (iPhone 17e, iOS 27 simulator). It turns these checks off there. Local runs keep them.
+
+| Check | Switch | Reason |
+| --- | --- | --- |
+| Settings navigation tests (`SettingsTabNavigationTests`): typing a search query on the Translate Into page and expecting it to survive a tab switch, a resize or a disconnect | `MC1_SKIP_SEARCH_PRESERVATION` | On the hosted simulator the page's search controller intermittently drops the query after a resize to compact height, or never settles after activation. It failed this way in several runs and passed in others. The navigation itself is still checked. Whether a real device drops the query on rotation is a separate open question. |
+
 ## File Organization
 
 ```

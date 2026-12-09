@@ -135,7 +135,10 @@ struct SettingsTabNavigationTests {
     harness.selectTab(.chats)
     harness.disconnect()
     try await leaveAndReturn(harness)
-    try #require(try await harness.waitUntil { showsChild(.translateInto, on: harness, searching: true) }, "\(harness.describe())")
+    try #require(
+      try await harness.waitUntil { showsChild(.translateInto, on: harness, searching: SettingsDestination.translateInto.preservesSearch) },
+      "\(harness.describe())"
+    )
     try await requireSearchPreserved(.translateInto, on: harness)
   }
 
