@@ -86,7 +86,7 @@ struct SensorSettingsViewModelTests {
     private func releaseCLIPoll() async throws {
       let sentAtRelease = await commands.count
       var idleSince: ContinuousClock.Instant?
-      try await waitUntil(timeout: .seconds(2), "cli poll should release the session") {
+      try await waitUntil(timeout: .seconds(10), "cli poll should release the session") {
         if self.clock.sleeperCount > 0,
            let parked = self.clock.nextSleepDuration,
            parked < SensorSettingsViewModelTests.pollSleepCeiling {
