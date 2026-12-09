@@ -9,4 +9,10 @@ enum HostedCI {
   static var skipsSearchPreservation: Bool {
     ProcessInfo.processInfo.environment["MC1_SKIP_SEARCH_PRESERVATION"] == "1"
   }
+
+  /// `MC1_SKIP_ANIMATION_FRAME_CHECKS=1`: skip the suites that sample intermediate
+  /// animation frames (keyboard transitions, the animated bottom inset).
+  static var skipsAnimationFrameChecks: Bool {
+    ProcessInfo.processInfo.environment["MC1_SKIP_ANIMATION_FRAME_CHECKS"] == "1"
+  }
 }

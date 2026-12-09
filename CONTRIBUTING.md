@@ -58,7 +58,7 @@ make test-services   # MC1Services package, macOS host
 make test-app        # full app suite, iPhone 17e on an iOS 27 simulator
 ```
 
-The full app suite is not green yet and is slow; prefer the package suites and targeted `-only-testing` filters while developing. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
+The full app suite runs on every pull request but is slow (about 35 to 50 minutes); while developing, prefer the package suites and targeted `-only-testing` filters while developing. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
 
 ### Branches
 

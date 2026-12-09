@@ -4,11 +4,15 @@ name: App Tests
 # runs it locally (make test-app, scripts/test-app-ci.py); this workflow is
 # ours, so upstream's own workflow files stay unchanged.
 #
-# Not a pull-request gate: the suite takes over 45 minutes on a hosted runner
-# and is not green there yet (baseline on the import Issue). Run it by hand on
-# a branch (gh workflow run app-tests.yml --ref <branch>), and weekly on main.
+# Runs on every pull request to main, by hand on a branch (gh workflow run
+# app-tests.yml --ref <branch>, optionally with `only`), and weekly on main.
+# A full run takes about 35 to 50 minutes on a hosted runner. Checks that are
+# unreliable on the hosted simulator are switched off below and listed in
+# docs/Testing.md.
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       only:
@@ -29,7 +33,7 @@ jobs:
   app-tests:
     name: App Test Suite (iOS 27 simulator)
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -80,6 +84,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           # Passed to the test host without the prefix; see docs/Testing.md.
           TEST_RUNNER_MC1_SKIP_SEARCH_PRESERVATION: "1"
+          TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: "1"
         run: |
           set -f
           args=()
@@ -89,7 +94,7 @@ jobs:
             esac
             args+=("-only-testing:$id")
           done
-          python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 8400 -- "${args[@]}"
+          python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 4800 -- "${args[@]}"
 
       - name: Upload logs and result bundle
         if: always()

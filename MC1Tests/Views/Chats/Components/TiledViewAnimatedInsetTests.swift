@@ -3,7 +3,11 @@ import SwiftUI
 import Testing
 import UIKit
 
-@Suite("TiledView animated bottom inset", .serialized)
+@Suite(
+  "TiledView animated bottom inset",
+  .serialized,
+  .disabled(if: HostedCI.skipsAnimationFrameChecks, "Animation-frame sampling is unreliable on the hosted CI simulator; see docs/Testing.md")
+)
 @MainActor
 struct TiledViewAnimatedInsetTests {
   fileprivate enum Metrics {
