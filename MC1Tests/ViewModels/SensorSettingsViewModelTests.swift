@@ -65,8 +65,18 @@ struct SensorSettingsViewModelTests {
       get async { await transport.sentData.filter { $0.first == CommandCode.sendMessage.rawValue } }
     }
 
+    /// `getMessage` frames the session has sent, and how many of them have had an answer.
+    /// A device answers every one; the release loop below answers any the scripted reply missed.
+    var getMessageFrames: Int {
+      get async { await transport.sentData.filter { $0.first == CommandCode.getMessage.rawValue }.count }
+    }
+
+    private var answeredGetMessages = 0
+
     func reply(_ text: String, index: Int, hostFirst: Bool = true) async throws {
       try await waitUntil("CLI command should send") { await self.commands.count > index }
+      // Frames already sent are subscribed, so the scripted events below answer them.
+      answeredGetMessages = await getMessageFrames
       let frame = await commands[index]
       let headerSize = 13
       let command = String(decoding: frame.dropFirst(headerSize), as: UTF8.self)
@@ -91,9 +101,11 @@ struct SensorSettingsViewModelTests {
         // Say what the helper saw, so a hosted-CI timeout can be diagnosed (Issue #44).
         let callers = await session.getMessageCallerCountForTest
         let sent = await commands.count
+        let asked = await getMessageFrames
         throw PollReleaseTimeout(description: "cli poll should release the session: sleepers \(clock.sleeperCount), "
           + "next sleep \(clock.nextSleepDuration.map { "\($0)" } ?? "none"), getMessage callers \(callers), "
-          + "commands \(sent) (\(sentAtRelease) at release), mutating \(model.isMutating)")
+          + "commands \(sent) (\(sentAtRelease) at release), getMessage frames \(asked) (\(answeredGetMessages) answered), "
+          + "mutating \(model.isMutating)")
       }
     }
 
@@ -113,6 +125,13 @@ struct SensorSettingsViewModelTests {
         }
         let callers = await self.session.getMessageCallerCountForTest
         guard callers == 0 else {
+          // A poll that subscribed after the scripted `.noMoreMessages` waits for an answer
+          // nothing would send; answer it as the device would (Issue #44).
+          let asked = await self.getMessageFrames
+          if asked > self.answeredGetMessages {
+            self.answeredGetMessages = asked
+            await self.session.dispatcher.dispatch(.noMoreMessages)
+          }
           idleSince = nil
           return false
         }
