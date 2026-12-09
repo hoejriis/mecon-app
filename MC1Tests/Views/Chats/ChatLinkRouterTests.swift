@@ -33,7 +33,7 @@ struct ChatLinkRouterTests {
     let url = try #require(URL(string: "mecon://hashtag/general"))
     let result = ChatLinkRouter.route(url, appState: appState)
     #expect(result == true)
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitUntil("pending link should be staged") { appState.navigation.pendingHashtag?.id == "#general" }
     #expect(appState.navigation.pendingHashtag?.id == "#general")
   }
 
@@ -69,7 +69,7 @@ struct ChatLinkRouterTests {
 
     #expect(handled)
     #expect(appState.navigation.selectedTab == AppTab.chats.rawValue)
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitUntil("pending link should be staged") { appState.navigation.pendingContactLink != nil }
     #expect(appState.navigation.pendingContactLink != nil)
   }
 
@@ -86,7 +86,7 @@ struct ChatLinkRouterTests {
 
     #expect(handled)
     #expect(appState.navigation.selectedTab == AppTab.chats.rawValue)
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitUntil("pending link should be staged") { appState.navigation.pendingChannelLink?.name == "Test" }
     #expect(appState.navigation.pendingChannelLink?.name == "Test")
     #expect(appState.navigation.pendingChannelLink?.regionScope == "testregion")
   }
@@ -127,7 +127,7 @@ struct ChatLinkRouterTests {
     )
     let handled = ChatLinkRouter.route(url, appState: appState)
     #expect(handled)
-    try await Task.sleep(for: .milliseconds(80))
+    try await waitUntil("existing channel should open") { appState.navigation.chatsSelectedRoute == .channel(existing) }
 
     #expect(appState.navigation.pendingChannelLink == nil)
     #expect(appState.navigation.chatsSelectedRoute == .channel(existing))
@@ -186,7 +186,7 @@ struct ChatLinkRouterTests {
 
     #expect(handled)
     #expect(appState.navigation.selectedTab == AppTab.chats.rawValue)
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitUntil("pending link should be staged") { appState.navigation.pendingHashtag?.id == "#general" }
     #expect(appState.navigation.pendingHashtag?.id == "#general")
   }
 }
