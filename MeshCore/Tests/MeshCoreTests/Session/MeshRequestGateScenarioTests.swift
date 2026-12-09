@@ -535,6 +535,11 @@ struct MeshRequestGateScenarioTests {
       contactFrame.appendLittleEndian(Int32(0))
       contactFrame.appendLittleEndian(UInt32(0))
       await harness.transport.simulateReceive(contactFrame)
+      // A radio link delivers frames spaced out, never 350 at once. Pause after every 50,
+      // half the dispatcher's 100-event buffer, so a slow test host cannot overflow it.
+      if index % 50 == 49 {
+        try await Task.sleep(for: .milliseconds(20))
+      }
     }
     var endFrame = Data([ResponseCode.contactEnd.rawValue])
     endFrame.appendLittleEndian(UInt32(100))
