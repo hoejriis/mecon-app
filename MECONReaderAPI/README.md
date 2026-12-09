@@ -2,7 +2,7 @@
 
 A standalone Swift package: the transport and service boundary for the MECON Reader API v1, independent of any UI and of the native radio stack. It has no third-party dependencies (Foundation only) and builds on iOS 18, macOS 15 and Linux.
 
-Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. No test touches a network, a real Backend, a token or a real account. The package is not used by the app interface yet, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
+Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against the public Reader API facade on its synthetic world, on loopback in CI. No test touches a real Backend, a token or a real account. The package is not used by the app interface yet, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
 
 ## Pinned contract
 
@@ -43,7 +43,7 @@ Contact and channel writes (M5), the channel catalogue and invites, Web Push (M6
 
 The transport loads the stored cookie before its first request, saves it when the Backend sets or changes it, and clears the store when the cookie is removed or the Backend answers 401. `clearSession()` signs out on the device. A `SessionCookie` prints as `<redacted>`; the value is never logged or put in an error.
 
-**Redirects.** `URLSessionTransport` refuses every redirect: the 3xx comes back as the response and the client throws `ReaderAPIError.unexpectedStatus`. On Linux this covers only the session the transport builds itself, and it is not tested there (the platform's URLSession cannot report a redirect from a test stub); a session passed in by the caller is not covered there.
+**Redirects.** `URLSessionTransport` refuses every redirect: the 3xx comes back as the response and the client throws `ReaderAPIError.unexpectedStatus`. On Linux this covers only the session the transport builds itself, and it is not tested there (the platform's URLSession cannot report a redirect from a test stub); a session passed in by the caller is not covered there. On Apple platforms a per-task delegate would otherwise hide server-trust challenges from the session's own delegate, so the refusal passes those to it: a caller-supplied session keeps its trust policy.
 
 **Size caps.** `ResponseLimits` (passed as `limits:` to the client, and in `EventStreamConfiguration.limits` for a custom stream configuration) bounds untrusted input:
 
@@ -63,6 +63,24 @@ swift test --package-path MECONReaderAPI
 
 The tests use Swift Testing, shipped with the Swift 6 toolchains. On a machine with only the Command Line Tools (no Xcode) use `scripts/swift-test-local.sh`, which adds the framework search paths. CI runs both on Linux (`swift:6.2-noble`) and macOS: `.github/workflows/reader-api-adapter.yml`.
 
+### Backend journey
+
+`BackendJourneyTests` signs in as two synthetic users of different fleets against the public mecon-backend Reader API facade, running its synthetic `two-fleets` world with logins approved at once. It checks four things:
+- each user reads only their own fleet's devices, identities, conversations and messages;
+- the event stream announces a change (a conversation marked read);
+- sign-out ends the stream with `session_revoked`;
+- the account's cached data is then discarded.
+
+```
+ci/backend-journey/run.sh <mecon-backend checkout> [python]
+```
+
+The script makes a throwaway certificate for `127.0.0.1` and serves the facade over TLS, then runs the suite and deletes the certificate. TLS is needed because the session cookie is `Secure`, and Foundation keeps no `Secure` cookie from plain http, even on loopback. The tests trust only that certificate, passing it in through a caller-supplied `URLSession`. The transport, cookie jar and client are otherwise the package's own.
+
+The Python must have the facade's dependencies (`reader-backend/requirements.lock`). The suite is skipped unless `MECON_READER_JOURNEY_URL` is set; the script fails if it did not run. Each run needs a fresh facade, because the second test marks a conversation read.
+
+CI runs it on macOS in the `journey` job, against the mecon-backend commit named there. It is macOS only, because the Linux transport has no streaming.
+
 ## Compatibility findings
 
 Places where the contract (pinned version `1.0.0-draft.16`) is awkward or insufficient for a native, non-browser client.
@@ -79,3 +97,4 @@ Places where the contract (pinned version `1.0.0-draft.16`) is awkward or insuff
 10. **API root is not discoverable.** `servers` is the relative `/api/reader/v1`, "same origin as the Reader". A native client needs the user to supply an absolute URL, and there is no well-known document to find the API root, the Reader origin or the allowlisted origin from a Backend address.
 11. **Open error codes.** `Error.code` is a free string with examples only; behaviour keys on codes (`csrf_failed` retries once, `origin_rejected` does not, `cursor_expired`, `throttled`). A closed, documented list per status would let a client branch safely. `Retry-After` is declared as an integer; the HTTP-date form is not covered, and this package reads only the integer.
 12. **Fixture and case gaps.** There is no fixture for `Identity` (the tests build synthetic ones), none for `Session` with the optional capability members, and the only event fixture is a bare envelope, not a wire transcript of an SSE stream with heartbeats, `id:` fields and CRLF. The cases' stream replay "stops once caught up", and "an open stream receiving `session_revoked`" is listed as not covered, so reconnect and revocation on a live stream have no contract-level case.
+13. **`session_revoked` reuses an event id.** The facade sends the revocation envelope without an SSE `id:` and with the stream's current cursor as its `event_id`, which is the id of the last event already delivered. A client that drops repeated event ids would therefore drop the revocation. This package handles `session_revoked` before de-duplicating, and the Backend journey covers it.

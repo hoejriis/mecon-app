@@ -5,11 +5,13 @@ on:
     paths:
       - 'MECONReaderAPI/**'
       - '.github/workflows/reader-api-adapter.yml'
+      - 'ci/backend-journey/**'
   push:
     branches: [main]
     paths:
       - 'MECONReaderAPI/**'
       - '.github/workflows/reader-api-adapter.yml'
+      - 'ci/backend-journey/**'
 
 permissions:
   contents: read
@@ -32,3 +34,29 @@ jobs:
         run: swift --version
       - name: Test
         run: swift test --package-path MECONReaderAPI
+
+  journey:
+    # The adapter against the public Reader API facade on its synthetic world, over HTTP and
+    # the event stream (macOS: the Linux transport has no streaming). See docs/Testing.md.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # The public mecon-backend commit whose facade and contract the journey runs against.
+      MECON_BACKEND_REF: 2c734bc1795c31f31d0709f5a75d750c296ff401
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hoejriis/mecon-backend
+          ref: ${{ env.MECON_BACKEND_REF }}
+          path: .journey/mecon-backend
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Facade dependencies (hash-pinned)
+        run: |
+          python -m venv .journey/venv
+          .journey/venv/bin/pip install --require-hashes --no-deps -r .journey/mecon-backend/reader-backend/requirements.lock
+      - name: Journey
+        run: ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python

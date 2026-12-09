@@ -1,0 +1,163 @@
+#if canImport(Security)
+  import Foundation
+  @testable import MECONReaderAPI
+  import Security
+  import Testing
+
+  /// Journey against a running Reader API Backend: the public facade on its synthetic
+  /// `two-fleets` world, with logins approved at once (`ci/backend-journey`). Runs only when
+  /// `MECON_READER_JOURNEY_URL` names the API root, for example
+  /// `https://127.0.0.1:8787/api/reader/v1`.
+  ///
+  /// The session cookie is `Secure`, and Foundation does not store a `Secure` cookie from
+  /// plain http, even on loopback. So the facade serves TLS with a throwaway certificate, and
+  /// `MECON_READER_JOURNEY_CA` names that certificate (PEM). The tests trust it and nothing
+  /// else; the transport, cookie jar and client are the app's own.
+  enum JourneyBackend {
+    static var baseURL: URL? {
+      ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_URL"].flatMap(URL.init(string:))
+    }
+
+    static var anchor: SecCertificate? {
+      guard let path = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CA"],
+            let pem = try? String(contentsOfFile: path, encoding: .utf8)
+      else { return nil }
+      let base64 = pem.split(separator: "\n").filter { !$0.hasPrefix("-----") }.joined()
+      return Data(base64Encoded: base64).flatMap { SecCertificateCreateWithData(nil, $0 as CFData) }
+    }
+
+    /// The app's transport over a session that trusts only the journey certificate.
+    static func client(baseURL: URL, cookies: any SessionCookieStore) -> ReaderAPIClient {
+      let session = anchor.map {
+        URLSession(configuration: URLSessionTransport.makeConfiguration(), delegate: PinnedTrust(anchor: $0), delegateQueue: nil)
+      }
+      return ReaderAPIClient(
+        baseURL: baseURL, transport: URLSessionTransport(cookieStore: cookies, session: session),
+        allowInsecureLoopback: true
+      )
+    }
+  }
+
+  /// Accepts a server whose chain ends in the one given certificate.
+  final class PinnedTrust: NSObject, URLSessionDelegate, Sendable {
+    let anchor: SecCertificate
+    init(anchor: SecCertificate) {
+      self.anchor = anchor
+    }
+
+    func urlSession(
+      _ session: URLSession, didReceive challenge: URLAuthenticationChallenge
+    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+      guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+            let trust = challenge.protectionSpace.serverTrust
+      else { return (.performDefaultHandling, nil) }
+      SecTrustSetAnchorCertificates(trust, [anchor] as CFArray)
+      SecTrustSetAnchorCertificatesOnly(trust, true)
+      guard SecTrustEvaluateWithError(trust, nil) else { return (.cancelAuthenticationChallenge, nil) }
+      return (.useCredential, URLCredential(trust: trust))
+    }
+  }
+
+  @Suite(
+    .enabled(if: JourneyBackend.baseURL != nil, "set MECON_READER_JOURNEY_URL to run against a Backend"),
+    .serialized,
+    .timeLimit(.minutes(2))
+  )
+  struct BackendJourneyTests {
+    /// Text only Alice may read in the synthetic world.
+    static let aliceOnly = "hello alice (synthetic)"
+
+    private func signedIn(_ email: String) async throws -> (ReaderAccount, ReaderAPIClient, Session) {
+      let url = try unwrap(JourneyBackend.baseURL)
+      if ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CA"] != nil {
+        _ = try #require(JourneyBackend.anchor, "MECON_READER_JOURNEY_CA is set but is not a readable PEM certificate")
+      }
+      let cookies = InMemorySessionCookieStore()
+      let account = ReaderAccount(
+        endpointStore: InMemoryEndpointStore(), cookieStores: { _ in cookies }, allowInsecureLoopback: true,
+        makeClient: JourneyBackend.client
+      )
+      try await account.configure(baseURL: url)
+      try await account.signIn(email: email)
+      let state = await account.state
+      guard case let .signedIn(session) = state else {
+        throw ReaderAPIError.unsupportedOperation("sign-in as \(email) ended in \(state)")
+      }
+      let maybeClient = await account.client
+      let client = try unwrap(maybeClient)
+      return (account, client, session)
+    }
+
+    private static func texts(_ snapshot: ReadSnapshot) -> [String] {
+      snapshot.messages.values.flatMap { $0.map(\.content.text) }
+    }
+
+    @Test func `two users of different fleets each read only their own history`() async throws {
+      let (alice, aliceClient, aliceSession) = try await signedIn("alice@example.test")
+      let (carol, carolClient, carolSession) = try await signedIn("carol@example.test")
+      #expect(aliceSession.user.id != carolSession.user.id)
+
+      let a = try await ReadModelLoader(client: aliceClient).load()
+      let c = try await ReadModelLoader(client: carolClient).load()
+      #expect(a.scope != c.scope)
+      #expect(!a.conversations.isEmpty)
+      #expect(Self.texts(a).contains(Self.aliceOnly))
+      #expect(!Self.texts(c).contains(Self.aliceOnly))
+      #expect(Set(a.conversations.map(\.id)).isDisjoint(with: c.conversations.map(\.id)))
+      #expect(Set(a.identities.map(\.id)).isDisjoint(with: c.identities.map(\.id)))
+      #expect(Set(a.devices.map(\.id)).isDisjoint(with: c.devices.map(\.id)))
+      #expect(a.primaryIdentity != nil)
+
+      await alice.signOut()
+      await carol.signOut()
+      let aliceState = await alice.state
+      #expect(aliceState == .signedOut)
+      await #expect(throws: ReaderAPIError.self) { _ = try await aliceClient.session() }
+    }
+
+    @Test func `the event stream follows a change and the account ends on sign-out`() async throws {
+      let (account, client, session) = try await signedIn("alice@example.test")
+      let scope = AccountScope(host: client.host, userID: session.user.id)
+      let cache = ReadModelCache()
+      let sync = AccountSync(client: client, scope: scope, cache: cache)
+      let runner = Task { await sync.run() }
+      defer { runner.cancel() }
+
+      var updates = sync.updates.makeAsyncIterator()
+      var live = false
+      var first: ReadSnapshot?
+      while !live, let update = await updates.next() {
+        switch update {
+        case let .snapshot(s): first = s
+        case .status(.live): live = true
+        case let .status(.ended(reason)): Issue.record("sync ended: \(reason)"); return
+        case .status: break
+        }
+      }
+      let snapshot = try unwrap(first)
+      let unread = try #require(
+        snapshot.conversations.first { $0.unreadCount > 0 }, "no unread conversation: start a fresh facade, this test marks one read"
+      )
+      let newest = try unwrap(snapshot.history(of: unread.id).first)
+
+      // Marking it read is a change the Backend announces on the stream.
+      try await client.markConversationRead(conversationID: unread.id, upTo: newest.messageID)
+      var refreshed: ReadSnapshot?
+      while refreshed == nil, let update = await updates.next() {
+        if case let .snapshot(s) = update, s.conversations.first(where: { $0.id == unread.id })?.unreadCount == 0 { refreshed = s }
+        if case let .status(.ended(reason)) = update { Issue.record("sync ended: \(reason)"); return }
+      }
+      #expect(refreshed != nil)
+
+      // Sign-out ends the session; the stream stops and the account's data is discarded.
+      await account.signOut()
+      var ended: SyncEnd?
+      while ended == nil, let update = await updates.next() {
+        if case let .status(.ended(reason)) = update { ended = reason }
+      }
+      #expect(ended == .revoked || ended == .signedOut)
+      let stored = await cache.snapshot(for: scope)
+      #expect(stored == nil)
+    }
+  }
+#endif

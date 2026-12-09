@@ -243,6 +243,19 @@ import Testing
     expectEqual(Self.count(transport, "/events"), 1)
   }
 
+  /// The Backend gives `session_revoked` the stream's current cursor as its event id, which
+  /// is the id of the last event already delivered. It must not be dropped as a repeat.
+  @Test func `session revoked ends the account even when it reuses the last event id`() async {
+    let server = Server()
+    let cache = ReadModelCache()
+    let frames = [Self.event("e1", "conversation"), Self.event("e1", "session_revoked", nil)]
+    let (sync, _) = Self.make(server, scripts: [.frames(frames)], cache: cache)
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.revoked))
+    let stored = await cache.snapshot(for: Self.alice)
+    expectNil(stored)
+  }
+
   @Test func `a 401 on the stream signs out and discards the account`() async {
     let server = Server()
     let cache = ReadModelCache()

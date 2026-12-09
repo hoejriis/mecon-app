@@ -69,6 +69,10 @@ python3 scripts/test-app-ci.py --artifacts tmp/app-ci-local
 python3 -m unittest discover -s scripts/tests -v
 ```
 
+### Backend journey
+
+`ci/backend-journey/run.sh <mecon-backend checkout>` runs the Reader API package against the public facade on its synthetic world, over loopback TLS. CI runs it in the Reader API adapter workflow. See the package [README](../MECONReaderAPI/README.md#backend-journey).
+
 ## Test Targets
 
 | Target | Package | Framework | Scope |
