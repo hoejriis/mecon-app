@@ -227,6 +227,74 @@ public actor ReaderAPIClient {
     try await write(segments: ["conversations", conversationID, "read"], body: body)
   }
 
+  // MARK: Sending
+
+  /// `GET /send-options` (chat send extensions): the budget, scopes and paths for a send as
+  /// `identityID` to `target`. Reads state and sends nothing.
+  public func sendOptions(identityID: String, target: Target, scopeID: String? = nil) async throws -> SendOptions {
+    try Self.checkOpaqueID(identityID, "identity_id")
+    try Self.checkOpaqueID(target.id, "target_id")
+    if let scopeID { try Self.checkOpaqueID(scopeID, "scope_id") }
+    try await require(.sendExtensions, "getSendOptions")
+    var query = [("identity_id", identityID), ("target_kind", target.kind.rawValue), ("target_id", target.id)]
+    if let scopeID { query.append(("scope_id", scopeID)) }
+    return try await get(SendOptions.self, ["send-options"], query)
+  }
+
+  /// `POST /send-attempts`: one Backend-path send. `Idempotency-Key` is the request's
+  /// `clientAttemptID`.
+  ///
+  /// Nothing here retries a send. On an error, read `isDefiniteSendRefusal`: when it is
+  /// false the attempt may exist, and the only safe follow-up is this call again with
+  /// the same `SendRequest`, which the Backend answers with the existing attempt. A
+  /// `scopeID` needs `send_extensions`; without it this throws before sending, rather than
+  /// dropping the scope and sending wider than asked.
+  public func createSendAttempt(_ request: SendRequest) async throws -> SendAttempt {
+    try Self.checkSendFields(draft: request.clientDraftID, attempt: request.clientAttemptID,
+                             identity: request.identityID, target: request.target,
+                             text: request.text, scope: request.scopeID)
+    try await require(.send, "createSendAttempt")
+    if request.scopeID != nil { try await require(.sendExtensions, "createSendAttempt with scope_id") }
+    let body = try Self.stableEncoder.encode(SendRequestBody(request: request))
+    let response = try await write(segments: ["send-attempts"], body: body,
+                                   headers: ["Idempotency-Key": request.clientAttemptID])
+    let attempt = try decode(SendAttempt.self, from: response)
+    guard attempt.clientAttemptID == request.clientAttemptID else {
+      throw ReaderAPIError.decoding("attempt answers another client_attempt_id")
+    }
+    return attempt
+  }
+
+  /// `GET /send-attempts/{id}`: the attempt and its evidenced state. Show `status.shown(for:)`,
+  /// and never `unknown` or `timed_out` as failed.
+  public func sendAttempt(id: String) async throws -> SendAttempt {
+    try Self.checkOpaqueID(id, "attempt_id")
+    try await require(.messaging, "getSendAttempt")
+    return try await get(SendAttempt.self, ["send-attempts", id])
+  }
+
+  /// `POST /local-send-reports` (chat send extensions): records a send the Reader's own
+  /// device made over Bluetooth or USB. The Backend transmits nothing because of it, so
+  /// posting the same report again after any failure is safe.
+  public func reportLocalSend(_ report: LocalSendReport) async throws -> LocalSendRecord {
+    try Self.checkSendFields(draft: report.clientDraftID, attempt: report.clientAttemptID,
+                             identity: report.identityID, target: report.target,
+                             text: report.text, scope: report.scopeID)
+    if let hash = report.packetHash {
+      guard hash.utf8.count == 16, hash.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) })
+      else { throw ReaderAPIError.invalidArgument("packet_hash must be 16 hex digits") }
+    }
+    try await require(.sendExtensions, "reportLocalSend")
+    let body = try Self.stableEncoder.encode(LocalSendReportBody(report: report))
+    let response = try await write(segments: ["local-send-reports"], body: body,
+                                   headers: ["Idempotency-Key": report.clientAttemptID])
+    let record = try decode(LocalSendRecord.self, from: response)
+    guard record.clientAttemptID == report.clientAttemptID else {
+      throw ReaderAPIError.decoding("record answers another client_attempt_id")
+    }
+    return record
+  }
+
   // MARK: Events
 
   /// `GET /events` as a stream that reconnects with backoff and resumes from the last
@@ -283,17 +351,43 @@ public actor ReaderAPIClient {
     try await decode(type, from: exchange(builder.get(segments, query: query)))
   }
 
-  private func write(segments: [String], body: Data?) async throws {
+  /// A state-changing POST. The one retry is on 403 `csrf_failed`, which the Backend
+  /// answers before it records anything, so it is safe for a send too.
+  @discardableResult
+  private func write(segments: [String], body: Data?, headers: [String: String] = [:]) async throws -> HTTPResponse {
     for attempt in 0..<2 {
       if attempt > 0 || cachedSession == nil { try await session() }
       guard let token = cachedSession?.csrfToken else { throw ReaderAPIError.unauthenticated(nil) }
       do {
-        _ = try await exchange(builder.post(segments, csrfToken: token, body: body))
-        return
+        return try await exchange(builder.post(segments, csrfToken: token, body: body, extraHeaders: headers))
       } catch let ReaderAPIError.forbidden(error) where attempt == 0 && error?.code == "csrf_failed" {
         continue
       }
     }
+    throw ReaderAPIError.forbidden(nil)
+  }
+
+  /// Encodes with sorted keys, so a repeated send is byte-for-byte the same body.
+  private static var stableEncoder: JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    return encoder
+  }
+
+  private static func checkOpaqueID(_ value: String, _ name: String) throws {
+    guard (1...128).contains(value.count) else {
+      throw ReaderAPIError.invalidArgument("\(name) must be 1 to 128 characters")
+    }
+  }
+
+  private static func checkSendFields(draft: String, attempt: String, identity: String, target: Target,
+                                      text: String, scope: String?) throws {
+    try checkOpaqueID(draft, "client_draft_id")
+    try checkOpaqueID(attempt, "client_attempt_id")
+    try checkOpaqueID(identity, "identity_id")
+    try checkOpaqueID(target.id, "target.id")
+    if let scope { try checkOpaqueID(scope, "scope_id") }
+    guard !text.isEmpty else { throw ReaderAPIError.invalidArgument("text must not be empty") }
   }
 
   private func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {

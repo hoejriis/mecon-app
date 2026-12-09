@@ -261,6 +261,11 @@ public struct Target: Codable, Sendable, Equatable {
   public enum Kind: String, Codable, Sendable { case contact, channel }
   public var kind: Kind
   public var id: String
+
+  public init(kind: Kind, id: String) {
+    self.kind = kind
+    self.id = id
+  }
 }
 
 public struct Conversation: Codable, Sendable, Equatable {

@@ -53,8 +53,9 @@ struct RequestBuilder: Sendable {
   }
 
   /// A state-changing request: carries `X-CSRF-Token` and `Origin`, as the contract requires.
-  func post(_ segments: [String], csrfToken: String, body: Data? = nil) throws -> HTTPRequest {
-    var headers = Self.jsonHeaders
+  func post(_ segments: [String], csrfToken: String, body: Data? = nil,
+            extraHeaders: [String: String] = [:]) throws -> HTTPRequest {
+    var headers = Self.jsonHeaders.merging(extraHeaders) { _, extra in extra }
     headers["X-CSRF-Token"] = csrfToken
     headers["Origin"] = origin
     if body != nil { headers["Content-Type"] = "application/json" }
@@ -107,8 +108,14 @@ func apiError(status: Int, headers: [String: String], body: Data) -> ReaderAPIEr
   case 401: return .unauthenticated(parsed)
   case 403: return .forbidden(parsed)
   case 404: return .notFound(parsed)
+  case 409: return .conflict(parsed)
   case 410: return .gone(parsed)
-  case 422: return .invalidRequest(parsed)
+  case 422:
+    if parsed?.code == "over_budget" {
+      let detail = try? JSONDecoder().decode(SendRefusalDetail.self, from: body)
+      return .overBudget(budget: detail?.budget, usedBytes: detail?.usedBytes, parsed)
+    }
+    return .invalidRequest(parsed)
   case 429:
     // The contract declares an integer number of seconds.
     let seconds = headers["retry-after"].flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
