@@ -5,7 +5,9 @@
   import Testing
 
   /// Journey against a running Reader API Backend: the public facade on its synthetic
-  /// `two-fleets` world, with logins approved at once (`ci/backend-journey`). Runs only when
+  /// `two-fleets` world, with logins approved at once (`ci/backend-journey`), or a hosted
+  /// test endpoint serving the same world. The journeys change the world (a conversation
+  /// marked read, a send), so each run needs a fresh one. Runs only when
   /// `MECON_READER_JOURNEY_URL` names the API root, for example
   /// `https://127.0.0.1:8787/api/reader/v1`.
   ///
@@ -64,8 +66,13 @@
     .timeLimit(.minutes(2))
   )
   struct BackendJourneyTests {
-    /// Text only Alice may read in the synthetic world.
-    static let aliceOnly = "hello alice (synthetic)"
+    /// The world's mail domain: `example.test` in the cases' world the CI facade serves;
+    /// a hosted test endpoint may use another (`MECON_READER_JOURNEY_DOMAIN`).
+    static let domain = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_DOMAIN"] ?? "example.test"
+    /// Text only Alice may read in the synthetic world (`MECON_READER_JOURNEY_ALICE_TEXT`).
+    static let aliceOnly = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_ALICE_TEXT"] ?? "hello alice (synthetic)"
+    static let alice = "alice@\(domain)"
+    static let carol = "carol@\(domain)"
 
     private func signedIn(_ email: String) async throws -> (ReaderAccount, ReaderAPIClient, Session) {
       let url = try unwrap(JourneyBackend.baseURL)
@@ -93,8 +100,8 @@
     }
 
     @Test func `two users of different fleets each read only their own history`() async throws {
-      let (alice, aliceClient, aliceSession) = try await signedIn("alice@example.test")
-      let (carol, carolClient, carolSession) = try await signedIn("carol@example.test")
+      let (alice, aliceClient, aliceSession) = try await signedIn(Self.alice)
+      let (carol, carolClient, carolSession) = try await signedIn(Self.carol)
       #expect(aliceSession.user.id != carolSession.user.id)
 
       let a = try await ReadModelLoader(client: aliceClient).load()
@@ -117,7 +124,7 @@
 
     /// Sends as Carol (south), so the history the other journeys read as Alice is untouched.
     @Test func `a send is accepted once, repeats idempotently and conflicts on another body`() async throws {
-      let (account, client, _) = try await signedIn("carol@example.test")
+      let (account, client, _) = try await signedIn(Self.carol)
       let capabilities = try await client.capabilities()
       #expect(capabilities.isAvailable(.send))
       let identity = try #require(try await client.identities().items.first { $0.canSend })
@@ -160,7 +167,7 @@
     }
 
     @Test func `the event stream follows a change and the account ends on sign-out`() async throws {
-      let (account, client, session) = try await signedIn("alice@example.test")
+      let (account, client, session) = try await signedIn(Self.alice)
       let scope = AccountScope(host: client.host, userID: session.user.id)
       let cache = ReadModelCache()
       let sync = AccountSync(client: client, scope: scope, cache: cache)
