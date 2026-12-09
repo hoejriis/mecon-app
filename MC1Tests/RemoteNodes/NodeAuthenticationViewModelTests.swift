@@ -52,6 +52,10 @@ struct NodeAuthenticationViewModelTests {
     let generation = UUID()
     let viewModel = NodeAuthenticationViewModel(contact: contact, role: .repeater, requireAdmin: true)
     viewModel.password = "wrong"
+    // This test is about the flood fallback, not password storage. On the hosted iOS
+    // simulator, with no signing, `SecItemAdd` blocks, so a successful login that
+    // remembers its password never finishes there.
+    viewModel.rememberPassword = false
     viewModel.configure(.init(
       roomServerService: { services.roomServerService },
       remoteNodeService: { services.remoteNodeService },
@@ -167,8 +171,9 @@ struct NodeAuthenticationViewModelTests {
     await transport.simulateReceive(makeMessageSentPacket(expectedAck: Data([0x15, 0x16, 0x17, 0x18]), suggestedTimeoutMs: 1000))
     await transport.simulateReceive(makeLoginSuccessPacket(publicKeyPrefix: Data(repeaterKey.prefix(6)), isAdmin: true))
 
-    try await waitUntil("second auth succeeds") { successCount == 1 }
-    #expect(!viewModel.isAuthenticating)
+    try await waitUntil("second auth finishes") { !viewModel.isAuthenticating }
+    #expect(viewModel.errorMessage == nil)
+    #expect(successCount == 1)
   }
 }
 
