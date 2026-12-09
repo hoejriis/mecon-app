@@ -30,8 +30,14 @@ public enum ReaderAPIError: Error, Sendable, Equatable {
   case notFound(APIErrorBody?)
   /// 410: an event cursor expired or is outside retention.
   case gone(APIErrorBody?)
+  /// 409: the `Idempotency-Key` was used for another request, or (code `path_conflict`) the
+  /// attempt key already belongs to the other send path. Nothing was sent because of it.
+  case conflict(APIErrorBody?)
   /// 422: the request failed validation on the server.
   case invalidRequest(APIErrorBody?)
+  /// 422 `over_budget` on a send: the text does not fit, counted in UTF-8 bytes. Carries
+  /// the budget and the bytes used when the Backend sent them. Nothing was sent.
+  case overBudget(budget: SendBudget?, usedBytes: Int?, APIErrorBody?)
   /// 429, with the `Retry-After` seconds when present.
   case rateLimited(retryAfter: TimeInterval?, APIErrorBody?)
   /// 5xx. `body.retryable` says whether trying again can help.
