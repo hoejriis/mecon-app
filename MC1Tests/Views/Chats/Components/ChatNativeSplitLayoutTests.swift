@@ -1078,6 +1078,8 @@ private struct ChatNativeSplitHarness: View {
       channel.displayName
     case let .room(session):
       session.name
+    case let .backend(chat):
+      chat.title
     case .none:
       "Chats"
     }

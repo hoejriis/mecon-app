@@ -26,7 +26,7 @@ Experimental, in initial development. There is no published app release and no s
 | App | Settings has a MECON Backend page: an https endpoint, sign-in by e-mailed link, sign-out and removing the endpoint. The session is kept in the Keychain, one item per endpoint host. Once signed in, the page shows the account's Backend conversations, read-only and kept current from the event stream, with their history and the account's identities. The Backend data is held in memory only and dropped on sign-out. Nothing else in the app uses the Backend yet, and nothing is sent through it. |
 | Verified so far | Simulated only. The package and the app's MECON Backend page are tested against the public facade's synthetic two-fleet world in CI: sign-in, read-only history, the event stream, sign-out and isolation between fleets. Nothing has yet been verified on a real device or against a deployed Backend. |
 | Distribution | A TestFlight workflow (`testflight.yml`, run by hand on `main`) builds and uploads a signed Release build. It is not run yet: the developer team, the App Store Connect app record and the upload key are still to be set up. Nothing is published. |
-| Not yet done | Backend conversations appear only on the Settings page, not in Chats. Nothing is sent through the Backend. There is no sign-in against a deployed Backend, no test on a real iPhone, no real Bluetooth interoperability test and no release. |
+| Not yet done | Backend conversations are listed read-only in Chats, in their own section; nothing is sent through the Backend from the app. The package journeys have run against a deployed test endpoint, but there is no test on a real iPhone, no real Bluetooth interoperability test and no release. |
 
 ## Documentation
 

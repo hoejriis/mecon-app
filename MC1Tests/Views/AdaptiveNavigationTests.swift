@@ -212,7 +212,7 @@ struct AdaptiveNavigationTests {
 
   // MARK: - Hosted ChatsView
 
-  @Test(arguments: [ChatRoute.Kind.direct, .channel, .room])
+  @Test(arguments: [ChatRoute.Kind.direct, .channel, .room, .backend])
   func `hosted chats split back from collapsed root clears the route`(
     _ kind: ChatRoute.Kind
   ) throws {
@@ -237,7 +237,7 @@ struct AdaptiveNavigationTests {
     )
   }
 
-  @Test(arguments: [ChatRoute.Kind.direct, .channel, .room])
+  @Test(arguments: [ChatRoute.Kind.direct, .channel, .room, .backend])
   func `hosted chats split keeps the route across compact and regular`(
     _ kind: ChatRoute.Kind
   ) throws {
@@ -1427,6 +1427,8 @@ struct AdaptiveNavigationTests {
       .channel(makeChannel())
     case .room:
       .room(makeRoom())
+    case .backend:
+      .backend(BackendChat.sample())
     }
   }
 

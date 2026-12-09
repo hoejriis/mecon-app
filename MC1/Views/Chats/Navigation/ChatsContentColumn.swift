@@ -11,6 +11,8 @@ struct ChatsContentColumn: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   let viewModel: ChatViewModel
+  /// The MECON Backend account whose conversations are listed beside the radio's.
+  var backendModel: MeconBackendModel = .shared
 
   @State private var searchText = ""
   @State private var selectedFilter: ChatFilter = .all
@@ -31,6 +33,10 @@ struct ChatsContentColumn: View {
 
   private var filteredOthers: [Conversation] {
     viewModel.unpinnedConversations.filtered(by: selectedFilter, searchText: searchText)
+  }
+
+  private var filteredBackend: [BackendChat] {
+    backendModel.chats.filtered(by: selectedFilter, searchText: searchText)
   }
 
   private var emptyStateMessage: (title: String, description: String, systemImage: String) {
@@ -66,6 +72,7 @@ struct ChatsContentColumn: View {
       viewModel: viewModel,
       filteredPinned: filteredPinned,
       filteredOthers: filteredOthers,
+      backendChats: filteredBackend,
       emptyStateMessage: emptyStateMessage,
       hasLoadedOnce: viewModel.hasLoadedOnce,
       selectedRoute: appState.navigation.chatsSelectedRoute,
@@ -82,6 +89,13 @@ struct ChatsContentColumn: View {
         prefetch(route)
       }
       actions.consumePendingRoomAuthentication()
+    }
+    .task {
+      // Restores a configured Backend account and starts its sync; nothing without one.
+      await backendModel.loadIfNeeded()
+    }
+    .onChange(of: backendModel.chats) { _, chats in
+      appState.navigation.refreshBackendSelection(from: chats)
     }
     .onChange(of: appState.navigation.pendingRoomAuthentication) { _, _ in
       actions.consumePendingRoomAuthentication()

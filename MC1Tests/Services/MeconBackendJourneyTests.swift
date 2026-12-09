@@ -152,4 +152,38 @@ struct MeconBackendJourneyTests {
     #expect(alice.snapshot == nil)
     #expect(carol.snapshot == nil)
   }
+
+  @Test func `Chats lists each user's Backend conversations and opening an unread one marks it read`() async throws {
+    let alice = try await signedIn("alice@\(Self.domain)")
+    let carol = try await signedIn("carol@\(Self.domain)")
+
+    // With no Companion connected, Chats still lists the Backend's conversations.
+    let aliceList = try await rendered(
+      ChatsContentColumn(viewModel: ChatViewModel(), backendModel: alice).environment(\.appState, AppState())
+    ) { Self.shows($0, Self.aliceConversation) }
+    #expect(aliceList.contains(L10n.Chats.Chats.Backend.section))
+    #expect(Self.shows(aliceList, Self.aliceConversation))
+    let carolChats = carol.chats
+    #expect(!carolChats.isEmpty)
+    let carolList = try await rendered(
+      ChatsContentColumn(viewModel: ChatViewModel(), backendModel: carol).environment(\.appState, AppState())
+    ) { labels in carolChats.allSatisfy { Self.shows(labels, $0.title) } }
+    #expect(!Self.shows(carolList, Self.aliceConversation))
+
+    // Opening an unread conversation shows its history, newest last, and marks it read.
+    let unread = try #require(alice.chats.first { $0.unreadCount > 0 }, "the world gives each account an unread conversation")
+    let newest = try #require(alice.snapshot?.history(of: unread.conversationID).first)
+    // Wait while the view is on screen: its mark-read task ends when it disappears.
+    let history = try await rendered(BackendChatView(model: alice, conversationID: unread.conversationID)) {
+      Self.shows($0, newest.content.text) && alice.chats.first { $0.id == unread.id }?.unreadCount == 0
+    }
+    #expect(Self.shows(history, newest.content.text))
+    #expect(Self.shows(history, L10n.Chats.Chats.Backend.readOnly))
+    #expect(alice.chats.first { $0.id == unread.id }?.unreadCount == 0)
+
+    await alice.signOut()
+    await carol.signOut()
+    #expect(alice.chats.isEmpty)
+    #expect(carol.chats.isEmpty)
+  }
 }

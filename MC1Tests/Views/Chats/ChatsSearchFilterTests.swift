@@ -105,6 +105,37 @@ struct ChatsSearchFilterTests {
     #expect(viewModel.reloadTask == nil)
   }
 
+  @Test
+  func `with no Companion the Backend's conversations show under their own header`() async throws {
+    let chat = BackendChat.sample(title: "Backend synthetic chat", unread: 2)
+    let probe = ChatsFilterProbe(hasLoadedOnce: false, backendChats: [chat])
+    let host = try mount(probe)
+    defer { host.tearDown() }
+    try await settle(host)
+    let labels = accessNodes(in: host.window).map(\.label)
+    #expect(labels.contains(L10n.Chats.Chats.Backend.section))
+    #expect(labels.contains { $0.localizedStandardContains("Backend synthetic chat") })
+    #expect(labels.contains { $0.localizedStandardContains(L10n.Chats.Chats.Backend.source) })
+    #expect(!labels.contains(L10n.Chats.Chats.EmptyState.NoConversations.title))
+
+    probe.selectedFilter = .rooms
+    try await settle(host)
+    let rooms = accessNodes(in: host.window).map(\.label)
+    #expect(!rooms.contains { $0.localizedStandardContains("Backend synthetic chat") })
+    #expect(rooms.contains(L10n.Chats.Chats.EmptyState.NoRooms.title))
+  }
+
+  @Test
+  func `no Backend conversations and no radio keeps the loading state`() async throws {
+    let probe = ChatsFilterProbe(hasLoadedOnce: false)
+    let host = try mount(probe)
+    defer { host.tearDown() }
+    try await settle(host)
+    let labels = accessNodes(in: host.window).map(\.label)
+    #expect(!labels.contains(L10n.Chats.Chats.Backend.section))
+    #expect(!labels.contains(L10n.Chats.Chats.EmptyState.NoConversations.title))
+  }
+
   private func filterTop(in window: UIWindow) throws -> CGFloat {
     let tops = try filterOptions(in: window).map(\.frame.minY)
     return try #require(tops.min())
@@ -149,19 +180,22 @@ private final class ChatsFilterProbe {
   var focusSearch: Bool
   var hasLoadedOnce: Bool
   var conversations: [Conversation]
+  var backendChats: [BackendChat]
 
   init(
     searchText: String = "",
     selectedFilter: ChatFilter = .all,
     focusSearch: Bool = false,
     hasLoadedOnce: Bool = true,
-    conversations: [Conversation] = []
+    conversations: [Conversation] = [],
+    backendChats: [BackendChat] = []
   ) {
     self.searchText = searchText
     self.selectedFilter = selectedFilter
     self.focusSearch = focusSearch
     self.hasLoadedOnce = hasLoadedOnce
     self.conversations = conversations
+    self.backendChats = backendChats
   }
 }
 
@@ -177,6 +211,7 @@ private struct ChatsFilterHost: View {
         viewModel: viewModel,
         pinnedConversations: [],
         otherConversations: probe.conversations.filtered(by: probe.selectedFilter, searchText: probe.searchText),
+        backendChats: probe.backendChats.filtered(by: probe.selectedFilter, searchText: probe.searchText),
         selectedFilter: $probe.selectedFilter,
         searchText: probe.searchText,
         hasLoadedOnce: probe.hasLoadedOnce,
