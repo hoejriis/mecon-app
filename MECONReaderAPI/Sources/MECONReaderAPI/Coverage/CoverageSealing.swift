@@ -3,7 +3,7 @@ import Foundation
   import CryptoKit
 
   /// AES-256-GCM over the whole outbox blob; a fresh random nonce per seal, authenticated.
-  /// The 32-byte key is supplied by the app (Keychain storage is not part of this package).
+  /// The 32-byte key comes from a `CoverageKeyStore` (see `KeyStoreCoverageSealer`).
   public struct AESGCMCoverageSealer: CoverageSealer {
     private let key: SymmetricKey
 
