@@ -19,6 +19,10 @@ struct DangerZoneRemovalOverlapTests {
       connectedDevice: { env.manager.connectedDevice }, connectionManager: env.manager
     )
     let gate = Gate()
+    // The reset must still be in its reboot grace when the current forget is admitted. A real one-second sleep
+    // made that a race on a loaded runner, so the grace waits on this gate instead.
+    let rebootGrace = Gate()
+    env.manager.testFactoryResetRebootGrace = { await rebootGrace.wait() }
     var resetting: Task<Bool, Never>?
     var connecting: Task<ConnectionResult, Error>?
     var forgetting: Task<Bool, Never>?
@@ -77,6 +81,7 @@ struct DangerZoneRemovalOverlapTests {
       try await waitUntil("current forget should hold its real ASK confirmation") { gate.entered }
       try #require(removalsAtForgetEntry == 1, "source reset cleanup must start after current forget admission")
       let operation = try #require(heldOperationID)
+      rebootGrace.release()
       #expect(await reset.value == false)
       #expect(env.manager.isCurrent(current))
       #expect(env.manager.removalOperationID == operation)
@@ -92,6 +97,8 @@ struct DangerZoneRemovalOverlapTests {
       #expect(model.errorMessage == nil)
     } catch {
       gate.release()
+      rebootGrace.release()
+      env.manager.testFactoryResetRebootGrace = nil
       env.pairing.beforeRemovalResult = nil
       await env.bluetooth.releaseAllGates()
       await env.wifi.releaseAllGates()
@@ -102,6 +109,7 @@ struct DangerZoneRemovalOverlapTests {
       throw error
     }
     env.pairing.beforeRemovalResult = nil
+    env.manager.testFactoryResetRebootGrace = nil
     await env.close()
   }
 

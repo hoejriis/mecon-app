@@ -82,7 +82,7 @@ extension ConnectionManager {
           // The radio usually reboots before it can acknowledge the command.
           do {
             try await settings.factoryReset()
-            try await Task.sleep(for: Self.factoryResetRebootGracePeriod)
+            try await sleepForFactoryResetReboot()
           } catch {
             logger.info("Factory reset response interrupted: \(error.localizedDescription)")
           }
@@ -218,4 +218,11 @@ extension ConnectionManager {
   }
 
   private static let factoryResetRebootGracePeriod: Duration = .seconds(1)
+
+  private func sleepForFactoryResetReboot() async throws {
+    #if DEBUG
+      if let grace = testFactoryResetRebootGrace { try await grace(); return }
+    #endif
+    try await Task.sleep(for: Self.factoryResetRebootGracePeriod)
+  }
 }
