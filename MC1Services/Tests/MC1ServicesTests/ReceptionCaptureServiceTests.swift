@@ -272,10 +272,11 @@ struct ReceptionCaptureServiceTests {
     #expect(decoded == record)
     let keys = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any]).keys.sorted()
     #expect(keys == [
-      "device_key_authenticated", "device_key_hex", "id", "parsed", "payload_type", "raw_bytes",
+      "device_key", "device_key_authenticated", "device_key_hex", "id", "parsed", "payload_type", "raw_bytes",
       "received_at_ms", "route_type", "rssi_dbm", "sequence", "session_epoch", "snr_db", "source"
     ])
     #expect(decoded.source == .rxLog)
+    #expect(decoded.deviceKey == .claimed)
   }
 }
 

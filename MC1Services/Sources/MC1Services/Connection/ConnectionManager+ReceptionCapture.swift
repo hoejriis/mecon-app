@@ -14,10 +14,15 @@ public struct ReceptionCaptureSummary: Sendable, Equatable {
   public var observationsActive: Bool
   /// Observations the radio itself did not send: its own drop counts plus gaps in its sequence.
   public var radioDroppedCount: Int
+  /// Whether the radio proved its key on the current connection.
+  public var deviceKeyProof: DeviceKeyProof
+  /// Radio signatures that failed on the current connection: a refused key proof or a failed or replayed event.
+  public var signatureFailureCount: Int
 
   public init(
     enabled: Bool, capturedCount: Int, droppedCount: Int, storedCount: Int,
-    observationsActive: Bool = false, radioDroppedCount: Int = 0
+    observationsActive: Bool = false, radioDroppedCount: Int = 0,
+    deviceKeyProof: DeviceKeyProof = .claimed, signatureFailureCount: Int = 0
   ) {
     self.enabled = enabled
     self.capturedCount = capturedCount
@@ -25,6 +30,8 @@ public struct ReceptionCaptureSummary: Sendable, Equatable {
     self.storedCount = storedCount
     self.observationsActive = observationsActive
     self.radioDroppedCount = radioDroppedCount
+    self.deviceKeyProof = deviceKeyProof
+    self.signatureFailureCount = signatureFailureCount
   }
 }
 
@@ -55,7 +62,9 @@ public extension ConnectionManager {
       droppedCount: capture.droppedCount + store.droppedCount + store.discardedCorruptCount,
       storedCount: store.storedCount,
       observationsActive: capture.observationsActive,
-      radioDroppedCount: capture.deviceDroppedCount + capture.deviceSequenceGapCount
+      radioDroppedCount: capture.deviceDroppedCount + capture.deviceSequenceGapCount,
+      deviceKeyProof: capture.deviceKeyProof,
+      signatureFailureCount: capture.signatureFailureCount
     )
   }
 }

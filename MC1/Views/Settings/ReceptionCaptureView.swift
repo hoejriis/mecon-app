@@ -27,6 +27,10 @@ struct ReceptionCaptureView: View {
         if summary?.observationsActive == true {
           LabeledContent(L10n.Settings.ReceptionCapture.Status.radioDropped, value: count(\.radioDroppedCount))
         }
+        LabeledContent(L10n.Settings.ReceptionCapture.Status.deviceKey, value: deviceKeyText)
+        if let failures = summary?.signatureFailureCount, failures > 0 {
+          LabeledContent(L10n.Settings.ReceptionCapture.Status.signatureFailures, value: failures.formatted())
+        }
       } header: {
         Text(L10n.Settings.ReceptionCapture.Status.header)
       }
@@ -88,6 +92,13 @@ struct ReceptionCaptureView: View {
     return summary.observationsActive
       ? L10n.Settings.ReceptionCapture.Status.Source.observations
       : L10n.Settings.ReceptionCapture.Status.Source.rxLog
+  }
+
+  private var deviceKeyText: String {
+    guard let summary else { return "–" }
+    return summary.deviceKeyProof == .proven
+      ? L10n.Settings.ReceptionCapture.Status.DeviceKey.proven
+      : L10n.Settings.ReceptionCapture.Status.DeviceKey.notProven
   }
 
   private func refresh() async {

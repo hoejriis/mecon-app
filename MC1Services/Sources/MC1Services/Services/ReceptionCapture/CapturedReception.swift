@@ -9,13 +9,24 @@ public enum ReceptionSource: String, Codable, Sendable, Equatable {
   case observations
 }
 
+/// How far the device key on a captured record is proven.
+public enum DeviceKeyProof: String, Codable, Sendable, Equatable {
+  /// The device signed a fresh challenge from this app with this key, or signed this event with it.
+  case proven
+  /// Only what the device reports about itself: no proof was offered or asked for.
+  case claimed
+  /// A proof was offered and failed: a bad signature, a different key, a wrong challenge or a replayed event.
+  case refused
+}
+
 /// One packet heard by the connected Companion, recorded locally for later observation.
 ///
 /// Holds the raw RF bytes exactly as pushed by the device plus the radio metadata.
 /// It carries no decrypted content and no location.
 ///
-/// Records written before `source` existed decode as `.rxLog`, and every field added with the
-/// observations source is optional, so files stored by earlier versions still load.
+/// Records written before `source` existed decode as `.rxLog`, every field added with the
+/// observations source is optional, and records written before `deviceKey` existed decode as `.claimed`,
+/// so files stored by earlier versions still load.
 public struct CapturedReception: Codable, Sendable, Equatable, Identifiable {
   /// Stable id of this reception.
   public let id: UUID
@@ -23,9 +34,11 @@ public struct CapturedReception: Codable, Sendable, Equatable, Identifiable {
   public let sequence: UInt64
   /// Identifies one enabled-to-disabled capture session; `sequence` restarts with each epoch.
   public let sessionEpoch: UUID
-  /// Hex of the public key the device reports for itself. Claimed by the device, not authenticated.
+  /// Hex of the public key the device reports for itself; `deviceKey` says whether it is proven.
   public let deviceKeyHex: String?
-  /// Always false in this slice: the key is only what the device reports about itself.
+  /// Whether `deviceKeyHex` is proven for this record.
+  public let deviceKey: DeviceKeyProof
+  /// True only when `deviceKey` is `.proven`. Still written so that earlier versions of the app read new files.
   public let deviceKeyAuthenticated: Bool
   /// Receive time in milliseconds since the Unix epoch (UTC), from the service clock.
   public let receivedAtMs: Int64
@@ -72,7 +85,7 @@ public struct CapturedReception: Codable, Sendable, Equatable, Identifiable {
     sequence: UInt64,
     sessionEpoch: UUID,
     deviceKeyHex: String?,
-    deviceKeyAuthenticated: Bool = false,
+    deviceKey: DeviceKeyProof = .claimed,
     receivedAtMs: Int64,
     rawBytes: Data,
     snrDb: Double?,
@@ -87,7 +100,8 @@ public struct CapturedReception: Codable, Sendable, Equatable, Identifiable {
     self.sequence = sequence
     self.sessionEpoch = sessionEpoch
     self.deviceKeyHex = deviceKeyHex
-    self.deviceKeyAuthenticated = deviceKeyAuthenticated
+    self.deviceKey = deviceKey
+    deviceKeyAuthenticated = deviceKey == .proven
     self.receivedAtMs = receivedAtMs
     self.rawBytes = rawBytes
     self.snrDb = snrDb
@@ -115,7 +129,9 @@ public struct CapturedReception: Codable, Sendable, Equatable, Identifiable {
     sequence = try container.decode(UInt64.self, forKey: .sequence)
     sessionEpoch = try container.decode(UUID.self, forKey: .sessionEpoch)
     deviceKeyHex = try container.decodeIfPresent(String.self, forKey: .deviceKeyHex)
-    deviceKeyAuthenticated = try container.decode(Bool.self, forKey: .deviceKeyAuthenticated)
+    // Written before the proof existed: nothing was proven then. The stored flag is not trusted on its own.
+    deviceKey = try container.decodeIfPresent(DeviceKeyProof.self, forKey: .deviceKey) ?? .claimed
+    deviceKeyAuthenticated = deviceKey == .proven
     receivedAtMs = try container.decode(Int64.self, forKey: .receivedAtMs)
     rawBytes = try container.decode(Data.self, forKey: .rawBytes)
     snrDb = try container.decodeIfPresent(Double.self, forKey: .snrDb)
@@ -143,6 +159,7 @@ public struct CapturedReception: Codable, Sendable, Equatable, Identifiable {
     case sequence
     case sessionEpoch = "session_epoch"
     case deviceKeyHex = "device_key_hex"
+    case deviceKey = "device_key"
     case deviceKeyAuthenticated = "device_key_authenticated"
     case receivedAtMs = "received_at_ms"
     case rawBytes = "raw_bytes"
@@ -216,8 +233,12 @@ public struct ReceptionCaptureStatus: Sendable, Equatable {
   public var droppedCount: Int
   public var sinkFailureCount: Int
   public var lastReceivedAtMs: Int64?
-  /// Public key the device claims; not authenticated.
+  /// Public key the device reports for itself.
   public var deviceKeyHex: String?
+  /// Whether the device proved `deviceKeyHex` on this capture session.
+  public var deviceKeyProof: DeviceKeyProof
+  /// Signatures that failed: a refused device-key proof, and observation events whose signature failed or was replayed.
+  public var signatureFailureCount: Int
   /// Whether the device advertised the `observations` stream and the subscription to it is running.
   public var observationsActive: Bool
   /// Observations the device reported it did not send (its own `dropped` counts, over the stream's rate).
@@ -233,6 +254,8 @@ public struct ReceptionCaptureStatus: Sendable, Equatable {
     sinkFailureCount: Int = 0,
     lastReceivedAtMs: Int64? = nil,
     deviceKeyHex: String? = nil,
+    deviceKeyProof: DeviceKeyProof = .claimed,
+    signatureFailureCount: Int = 0,
     observationsActive: Bool = false,
     deviceDroppedCount: Int = 0,
     deviceSequenceGapCount: Int = 0
@@ -244,6 +267,8 @@ public struct ReceptionCaptureStatus: Sendable, Equatable {
     self.sinkFailureCount = sinkFailureCount
     self.lastReceivedAtMs = lastReceivedAtMs
     self.deviceKeyHex = deviceKeyHex
+    self.deviceKeyProof = deviceKeyProof
+    self.signatureFailureCount = signatureFailureCount
     self.observationsActive = observationsActive
     self.deviceDroppedCount = deviceDroppedCount
     self.deviceSequenceGapCount = deviceSequenceGapCount
