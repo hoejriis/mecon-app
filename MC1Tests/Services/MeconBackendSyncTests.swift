@@ -313,7 +313,10 @@ struct MeconBackendSyncTests {
 
   @Test
   func `a definite refusal ends the send and check again sends nothing`() async throws {
-    let refusal = #"{"code":"over_budget","message":"synthetic","request_id":"req_1","retryable":false,"budget":{"unit":"bytes","encoding":"utf-8","max_bytes":85,"native_payload_bytes":100,"overhead":{"sender_label_bytes":7,"scope_bytes":4,"framing_bytes":4}},"used_bytes":93}"#
+    let budget = #"{"unit":"bytes","encoding":"utf-8","max_bytes":85,"native_payload_bytes":100,"#
+      + #""overhead":{"sender_label_bytes":7,"scope_bytes":4,"framing_bytes":4}}"#
+    let refusal = #"{"code":"over_budget","message":"synthetic","request_id":"req_1","retryable":false,"#
+      + #""budget":\#(budget),"used_bytes":93}"#
     let backend = FakeBackend(sendCapability: "available", sendAnswers: [.refuse(422, refusal)])
     let model = try await sendingModel(backend)
     let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
