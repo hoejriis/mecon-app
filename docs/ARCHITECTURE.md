@@ -1,13 +1,13 @@
 # Application architecture
 
-This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a Reader API package (`MECONReaderAPI`), tested against mocks and in CI against the public facade's synthetic world. The app uses it for a settings page (endpoint, sign-in) and lists the synced Backend conversations in Chats, in their own section, with a composer that sends through the Backend as the conversation's own identity; the direct Companion path for Backend conversations, observation and coverage below are planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
+This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a Reader API package (`MECONReaderAPI`), tested against mocks and in CI against the public facade's synthetic world. The app uses it for a settings page (endpoint, sign-in) and lists the synced Backend conversations in Chats, in their own section, with a composer that sends as the conversation's own identity, through the connected Companion when it holds that identity and otherwise through the Backend; observation and coverage below are planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
 
 ## Boundaries
 
 | Component | Responsibility |
 | --- | --- |
 | Native MeshCore client | Existing Companion protocol, local messaging, contacts, channels, maps and device interaction. |
-| Backend API client | (Package `MECONReaderAPI` implements sign-in, the read surface, the event stream and the send operations; the app uses the Backend-path send, not yet the local-send report; see its README.) Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
+| Backend API client | (Package `MECONReaderAPI` implements sign-in, the read surface, the event stream and the send operations; the app uses the Backend-path send, the local-send report and the local destination mapping; see its README.) Authenticated session, authorized identities and history, event reconciliation and online send attempts. |
 | Client state | Separate standalone and Deployment/account data; secure credential storage, bounded cache, drafts and attempt reconciliation. |
 | Packet observer | Collect eligible Companion reception events without transmitting or consuming the native message queue; deliver through an authorized ingestion interface. |
 | Coverage collector | Optional observer position and RF measurements, independent consent and durable upload queue. |

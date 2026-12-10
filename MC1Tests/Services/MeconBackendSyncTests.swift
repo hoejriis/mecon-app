@@ -1,6 +1,8 @@
 import Foundation
 @testable import MC1
+import MC1Services
 import MECONReaderAPI
+import MeshCore
 import Testing
 
 /// A synthetic Backend for one signed-in user. Its event stream sends the given frames
@@ -27,14 +29,49 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
   /// The status `GET /send-attempts/{id}` answers.
   private var polledStatus: String
   private var lastClientAttemptID = ""
+  /// The session's `send_extensions` capability.
+  let extensions: Bool
+  /// How `POST /local-send-reports` answers, one per call; past the end it records.
+  private var reportAnswers: [SendAnswer]
+  /// Once set, `GET /identities` no longer lists the identity (it was revoked).
+  private var identityRevoked = false
+  /// While set, `POST /send-attempts` waits before it answers.
+  private var holdingSends = false
+  private var stream: AsyncThrowingStream<Data, Error>.Continuation?
 
   init(streamFrames: [String] = [], revokeAfterStream: Bool = false, sendCapability: String = "unavailable",
-       sendAnswers: [SendAnswer] = [], polledStatus: String = "transmitted") {
+       sendAnswers: [SendAnswer] = [], polledStatus: String = "transmitted", extensions: Bool = false,
+       reportAnswers: [SendAnswer] = []) {
     self.streamFrames = streamFrames
     self.revokeAfterStream = revokeAfterStream
     self.sendCapability = sendCapability
     self.sendAnswers = sendAnswers
     self.polledStatus = polledStatus
+    self.extensions = extensions
+    self.reportAnswers = reportAnswers
+  }
+
+  /// Revokes the identity and tells the reader through the event stream.
+  func revokeIdentity() {
+    let frame = #"{"event_id":"e_revoke","kind":"authorization_changed","occurred_at":"2030-01-15T10:00:00Z","resource_id":null,"version":1}"#
+    let stream = lock.withLock {
+      identityRevoked = true
+      return self.stream
+    }
+    stream?.yield(Data("id: e_revoke\ndata: \(frame)\n\n".utf8))
+  }
+
+  func holdSends(_ hold: Bool) {
+    lock.withLock { holdingSends = hold }
+  }
+
+  var identitiesRevoked: Bool {
+    lock.withLock { identityRevoked }
+  }
+
+  /// The `POST /local-send-reports` requests, in order.
+  var reportRequests: [HTTPRequest] {
+    lock.withLock { requests.filter { $0.method == .post && $0.url.path.hasSuffix("/local-send-reports") } }
   }
 
   /// The `POST /send-attempts` requests, in order.
@@ -82,7 +119,25 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
     guard valid else {
       return HTTPResponse(status: 401, body: Data(#"{"code":"unauthenticated","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
     }
+    if path.hasSuffix("/local-send-reports"), request.method == .post {
+      let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+      let answer: SendAnswer = lock.withLock { reportAnswers.isEmpty ? .accept("transmitted") : reportAnswers.removeFirst() }
+      switch answer {
+      case let .accept(status):
+        return Self.json([
+          "id": "lsr_server_1", "client_attempt_id": body?["client_attempt_id"] as? String ?? "", "path": "ble",
+          "identity_id": "ident_1", "status": status, "matched": false, "message_id": "m_local_1",
+          "backend_transmissions": 0, "created_at": "2030-01-15T10:00:00Z", "updated_at": "2030-01-15T10:00:00Z",
+        ])
+      case .lose: return HTTPResponse(status: 503)
+      case let .refuse(status, body):
+        return HTTPResponse(status: status, headers: ["Content-Type": "application/json"], body: Data(body.utf8))
+      }
+    }
     if path.hasSuffix("/send-attempts"), request.method == .post {
+      while lock.withLock({ holdingSends }) {
+        try await Task.sleep(for: .milliseconds(5))
+      }
       let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
       let clientAttemptID = body?["client_attempt_id"] as? String ?? ""
       let answer: SendAnswer = lock.withLock {
@@ -103,12 +158,16 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
     if path.hasSuffix("/session") {
       return Self.json([
         "user": ["id": "usr_synthetic_alice", "display_name": "Alice (synthetic)"],
-        "capabilities": ["devices": "available", "messaging": "available", "send": sendCapability, "events": "available", "observations": "unavailable"],
+        "capabilities": [
+          "devices": "available", "messaging": "available", "send": sendCapability, "events": "available", "observations": "unavailable",
+          "send_extensions": extensions ? "available" : "unavailable",
+        ],
         "contract_version": "1.0", "csrf_token": "synthetic-csrf-not-a-secret", "expires_at": "2030-01-31T00:00:00Z",
       ])
     }
     if path.hasSuffix("/devices") || path.hasSuffix("/contacts") || path.hasSuffix("/channels") { return Self.list([]) }
     if path.hasSuffix("/identities") {
+      if identitiesRevoked { return Self.list([]) }
       return Self.list([[
         "id": "ident_1", "display_name": "Alice primary", "public_key_prefix": "ab12", "device_id": "dev_1", "can_send": true, "primary": true,
       ]])
@@ -133,6 +192,7 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
     let frames = streamFrames
     let revoke = revokeAfterStream
     let stream = AsyncThrowingStream<Data, Error> { continuation in
+      self.lock.withLock { self.stream = continuation }
       for frame in frames {
         continuation.yield(Data(frame.utf8))
       }
@@ -343,9 +403,208 @@ struct MeconBackendSyncTests {
   }
 
   @Test
+  func `a scope the options did not list is refused before sending and never widened`() async throws {
+    let backend = FakeBackend(sendCapability: "available", extensions: true)
+    let model = try await sendingModel(backend)
+    let local = try JSONDecoder().decode(RegionScope.self, from: Data(
+      #"{"id":"scp_local","label":"Local","breadth":1,"default":true,"wider_than_default":false}"#.utf8
+    ))
+    let refused = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: "scp_wide",
+                                          offeredScopes: [local]))
+    #expect(phase(model, refused) == .refused(.scopeUnavailable))
+    let unlisted = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: "scp_wide"))
+    #expect(phase(model, unlisted) == .refused(.scopeUnavailable))
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(backend.sendRequests.isEmpty, "nothing is posted for a scope that is not offered")
+
+    // A listed scope is sent in exactly that scope.
+    let sent = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: "scp_local",
+                                       offeredScopes: [local]))
+    try await waitUntil("accepted") { status(model, sent) != nil }
+    let body = try #require(backend.sendRequests.first?.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+    #expect(body["scope_id"] as? String == "scp_local")
+    await model.signOut()
+  }
+
+  @Test
+  func `the Backend's scope refusal ends the send and nothing is sent in another scope`() async throws {
+    let refusal = #"{"code":"scope_not_available","message":"synthetic","request_id":"req_1","retryable":false}"#
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [.refuse(422, refusal)], extensions: true)
+    let model = try await sendingModel(backend)
+    let local = try JSONDecoder().decode(RegionScope.self, from: Data(
+      #"{"id":"scp_local","label":"Local","breadth":1,"default":true,"wider_than_default":false}"#.utf8
+    ))
+    let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: "scp_local",
+                                     offeredScopes: [local]))
+    try await waitUntil("refused") { phase(model, id) == .refused(.scopeUnavailable) }
+    model.checkAgain(id)
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(backend.sendRequests.count == 1)
+    await model.signOut()
+  }
+
+  @Test
+  func `after the identity is revoked the composer's sends post nothing`() async throws {
+    let backend = FakeBackend(sendCapability: "available", extensions: true)
+    let model = try await sendingModel(backend)
+    try await waitUntil("stream live") { if case .live = model.syncStatus { true } else { false } }
+    backend.revokeIdentity()
+    try await waitUntil("identity gone") { model.snapshot?.identities.isEmpty == true }
+
+    #expect(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil) == nil)
+    let transmits = Counter()
+    let local = model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                  destination: .contact(publicKey: Data(repeating: 0xAB, count: 32)), link: .ble) { _, _ in
+      transmits.add()
+      return .sent
+    }
+    #expect(local == nil)
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(backend.sendRequests.isEmpty)
+    #expect(backend.reportRequests.isEmpty)
+    #expect(transmits.value == 0)
+    await model.signOut()
+  }
+
+  @Test
+  func `a send in flight when the identity is revoked ends refused, never accepted by guess`() async throws {
+    let refusal = #"{"code":"identity_device_absent","message":"synthetic","request_id":"req_1","retryable":false}"#
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [.refuse(403, refusal), .lose], extensions: true)
+    let model = try await sendingModel(backend)
+    try await waitUntil("stream live") { if case .live = model.syncStatus { true } else { false } }
+    backend.holdSends(true)
+    let refused = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    let lost = try #require(model.send(text: "hello again (synthetic)", conversationID: "conv_1", scopeID: nil))
+    backend.revokeIdentity()
+    try await waitUntil("identity gone") { model.snapshot?.identities.isEmpty == true }
+    #expect(phase(model, refused) == .submitting)
+    backend.holdSends(false)
+
+    try await waitUntil("both resolved") { phase(model, refused) != .submitting && phase(model, lost) != .submitting }
+    let phases = [phase(model, refused), phase(model, lost)]
+    #expect(phases.contains(.refused(.notAllowed)))
+    #expect(phases.contains(.notConfirmed))
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(backend.sendRequests.count == 2, "neither is posted again")
+    await model.signOut()
+  }
+
+  // MARK: Local sends
+
+  @Test
+  func `a local send transmits once, is reported as a record and listed once`() async throws {
+    let backend = FakeBackend(sendCapability: "available", extensions: true)
+    let model = try await sendingModel(backend)
+    let transmits = Counter()
+    let destination = LocalDestination.contact(publicKey: Data(repeating: 0xAB, count: 32))
+    let id = try #require(model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                            destination: destination, link: .ble) { text, to in
+        transmits.add()
+        return text == "hello (synthetic)" && to == destination ? .sent : .failed
+      })
+    try await waitUntil("reported") { model.outgoing.first { $0.id == id }?.record != nil }
+    #expect(transmits.value == 1)
+    #expect(backend.sendRequests.isEmpty, "a local send never goes through the Backend")
+    let report = try #require(backend.reportRequests.first)
+    #expect(backend.reportRequests.count == 1)
+    #expect(report.headers["Idempotency-Key"] == id)
+    let body = try #require(report.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+    #expect(body["client_attempt_id"] as? String == id)
+    #expect(body["identity_id"] as? String == "ident_1")
+    #expect(body["status"] as? String == "transmitted")
+    #expect(body["local_path"] as? String == "ble")
+    #expect(body["target"] as? [String: String] == ["kind": "contact", "id": "contact_1"])
+    #expect(model.outgoing.first { $0.id == id }?.record?.messageID == "m_local_1")
+    await model.signOut()
+  }
+
+  @Test
+  func `a Bluetooth drop mid-send is not confirmed and nothing is sent again`() async throws {
+    let backend = FakeBackend(sendCapability: "available", extensions: true)
+    let model = try await sendingModel(backend)
+    let transmits = Counter()
+    let id = try #require(model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                            destination: .channel(slot: 3), link: .ble) { _, _ in
+        transmits.add()
+        return LocalSendOutcome.classify(MessageServiceError.sessionError(.notConnected))
+      })
+    try await waitUntil("not confirmed") { phase(model, id) == .notConfirmed }
+    try await waitUntil("reported as unknown") { !backend.reportRequests.isEmpty }
+    model.checkAgain(id)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(transmits.value == 1, "never transmitted again")
+    #expect(backend.sendRequests.isEmpty, "never moved to the Backend path")
+    #expect(phase(model, id) == .notConfirmed)
+    let body = try #require(backend.reportRequests.first?.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+    #expect(body["status"] as? String == "unknown")
+    #expect(backend.reportRequests.count == 1)
+    await model.signOut()
+  }
+
+  @Test
+  func `a send the Companion refuses fails and is not reported`() async throws {
+    let backend = FakeBackend(sendCapability: "available", extensions: true)
+    let model = try await sendingModel(backend)
+    let id = try #require(model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                            destination: .channel(slot: 3), link: .ble) { _, _ in .failed })
+    try await waitUntil("failed") { phase(model, id) == .failedLocally }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(backend.reportRequests.isEmpty)
+    #expect(backend.sendRequests.isEmpty)
+    await model.signOut()
+  }
+
+  @Test
+  func `a lost report is posted again unchanged, and the radio send is not repeated`() async throws {
+    let backend = FakeBackend(sendCapability: "available", extensions: true, reportAnswers: [.lose, .accept("transmitted")])
+    let model = try await sendingModel(backend)
+    let transmits = Counter()
+    let id = try #require(model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                            destination: .channel(slot: 3), link: .ble) { _, _ in
+        transmits.add()
+        return .sent
+      })
+    try await waitUntil("reported") { model.outgoing.first { $0.id == id }?.record != nil }
+    let reports = backend.reportRequests
+    #expect(reports.count == 2)
+    #expect(reports[0].body == reports[1].body)
+    #expect(transmits.value == 1)
+    await model.signOut()
+  }
+
+  @Test
+  func `without the extensions, or over Wi-Fi, a local send is not reported`() async throws {
+    let plain = FakeBackend(sendCapability: "available")
+    let model = try await sendingModel(plain)
+    let id = try #require(model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                            destination: .channel(slot: 3), link: .ble) { _, _ in .sent })
+    try await waitUntil("sent") { phase(model, id) == .sentLocally(nil) }
+    let wifi = try #require(model.sendLocally(text: "hello (synthetic)", conversationID: "conv_1",
+                                              destination: .channel(slot: 3), link: nil) { _, _ in .sent })
+    try await waitUntil("sent") { phase(model, wifi) == .sentLocally(nil) }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(plain.reportRequests.isEmpty)
+    await model.signOut()
+  }
+
+  @Test
   func `without the chat send extensions there are no send options`() async throws {
     let model = try await sendingModel(FakeBackend(sendCapability: "available"))
     #expect(try await model.sendOptions(conversationID: "conv_1", scopeID: nil) == nil)
     await model.signOut()
+  }
+}
+
+/// Counts calls from a sending closure.
+private final class Counter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var count = 0
+
+  func add() {
+    lock.withLock { count += 1 }
+  }
+
+  var value: Int {
+    lock.withLock { count }
   }
 }

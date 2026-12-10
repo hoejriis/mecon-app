@@ -92,15 +92,51 @@ public enum L10n {
           public static func scope(_ p1: Any) -> String {
             return L10n.tr("Chats", "chats.backend.send.scope", String(describing: p1), fallback: "Region: %@")
           }
+          /// Location: BackendComposer.swift - Button to go back to the default region scope
+          public static let scopeDefault = L10n.tr("Chats", "chats.backend.send.scope_default", fallback: "Use the default region")
+          /// Location: BackendComposer.swift - The chosen region scope is not offered for this send
+          public static let scopeUnavailable = L10n.tr("Chats", "chats.backend.send.scope_unavailable", fallback: "That region is not offered for this conversation. Nothing was sent.")
+          public enum Local {
+            /// Location: BackendComposer.swift - The connected Companion holds the identity but the target does not map; %@ is the reason
+            public static func refused(_ p1: Any) -> String {
+              return L10n.tr("Chats", "chats.backend.send.local.refused", String(describing: p1), fallback: "Your connected Companion holds this identity, but cannot send here: %@ Nothing is sent through the Backend instead.")
+            }
+            public enum Reason {
+              /// Location: BackendComposer.swift - Local mapping refused: several device channels share the hash; %d is how many
+              public static func channelAmbiguous(_ p1: Int) -> String {
+                return L10n.tr("Chats", "chats.backend.send.local.reason.channel_ambiguous", p1, fallback: "%d channels on your Companion have this channel's hash.")
+              }
+              /// Location: BackendComposer.swift - Local mapping refused: the Backend gives no channel hash
+              public static let channelHashUnknown = L10n.tr("Chats", "chats.backend.send.local.reason.channel_hash_unknown", fallback: "the Backend does not give this channel's hash to check against.")
+              /// Location: BackendComposer.swift - Local mapping refused: the device channel with the hash has another name
+              public static let channelNameMismatch = L10n.tr("Chats", "chats.backend.send.local.reason.channel_name_mismatch", fallback: "the channel on your Companion with this hash has another name.")
+              /// Location: BackendComposer.swift - Local mapping refused: the channel is not on the Companion
+              public static let channelNotOnDevice = L10n.tr("Chats", "chats.backend.send.local.reason.channel_not_on_device", fallback: "this channel isn't on your Companion.")
+              /// Location: BackendComposer.swift - Local mapping refused: several device contacts match; %d is how many
+              public static func contactAmbiguous(_ p1: Int) -> String {
+                return L10n.tr("Chats", "chats.backend.send.local.reason.contact_ambiguous", p1, fallback: "%d contacts on your Companion match this contact's key.")
+              }
+              /// Location: BackendComposer.swift - Local mapping refused: the contact is not on the Companion
+              public static let contactNotOnDevice = L10n.tr("Chats", "chats.backend.send.local.reason.contact_not_on_device", fallback: "this contact isn't on your Companion.")
+              /// Location: BackendComposer.swift - Local mapping refused: the contact's key prefix is too short
+              public static let prefixTooShort = L10n.tr("Chats", "chats.backend.send.local.reason.prefix_too_short", fallback: "the contact's key prefix is too short to identify it.")
+              /// Location: BackendComposer.swift - Local mapping refused: the Backend does not list the contact or channel
+              public static let targetUnknown = L10n.tr("Chats", "chats.backend.send.local.reason.target_unknown", fallback: "the Backend does not list this contact or channel.")
+            }
+          }
           public enum Refused {
             /// Location: BackendChatView.swift - Send refused: the attempt id conflicts
             public static let conflict = L10n.tr("Chats", "chats.backend.send.refused.conflict", fallback: "Not sent: conflict")
+            /// Location: BackendChatView.swift - Send refused: the identity or conversation is no longer available
+            public static let gone = L10n.tr("Chats", "chats.backend.send.refused.gone", fallback: "Not sent: no longer available")
             /// Location: BackendChatView.swift - Send refused: not allowed
             public static let notAllowed = L10n.tr("Chats", "chats.backend.send.refused.not_allowed", fallback: "Not sent: not allowed")
             /// Location: BackendChatView.swift - Send refused for another reason
             public static let other = L10n.tr("Chats", "chats.backend.send.refused.other", fallback: "Not sent")
             /// Location: BackendChatView.swift - Send refused: too many sends
             public static let rateLimited = L10n.tr("Chats", "chats.backend.send.refused.rate_limited", fallback: "Not sent: too many sends, try again later")
+            /// Location: BackendChatView.swift - Send refused: the region scope is not offered
+            public static let scopeUnavailable = L10n.tr("Chats", "chats.backend.send.refused.scope_unavailable", fallback: "Not sent: region not offered")
             /// Location: BackendChatView.swift - Send refused: signed out
             public static let signedOut = L10n.tr("Chats", "chats.backend.send.refused.signed_out", fallback: "Not sent: signed out")
             /// Location: BackendChatView.swift - Send refused: too long
@@ -113,8 +149,8 @@ public enum L10n {
           public enum Route {
             /// Location: BackendComposer.swift - The path a send takes, shown before Send
             public static let backend = L10n.tr("Chats", "chats.backend.send.route.backend", fallback: "Sends through the MECON Backend")
-            /// Location: BackendComposer.swift - The connected Companion holds this identity, so the radio conversation is the path
-            public static let direct = L10n.tr("Chats", "chats.backend.send.route.direct", fallback: "Your connected Companion holds this identity. Send from its radio conversation.")
+            /// Location: BackendComposer.swift - Route shown when the connected Companion sends
+            public static let local = L10n.tr("Chats", "chats.backend.send.route.local", fallback: "Sends from your connected Companion")
             /// Location: BackendComposer.swift - Sending: the send options are loading
             public static let pending = L10n.tr("Chats", "chats.backend.send.route.pending", fallback: "Checking how this conversation can send…")
           }
@@ -123,12 +159,18 @@ public enum L10n {
             public static let acked = L10n.tr("Chats", "chats.backend.send.status.acked", fallback: "Delivered")
             /// Location: BackendChatView.swift - Send status: failed
             public static let failed = L10n.tr("Chats", "chats.backend.send.status.failed", fallback: "Failed")
+            /// Location: BackendChatView.swift - A local send the Companion refused before transmitting
+            public static let failedLocally = L10n.tr("Chats", "chats.backend.send.status.failed_locally", fallback: "Failed: your Companion did not send it")
             /// Location: BackendChatView.swift - Send status: held until a repeater may transmit
             public static let held = L10n.tr("Chats", "chats.backend.send.status.held", fallback: "Waiting for the repeater")
             /// Location: BackendChatView.swift - Send status: no answer proves whether the Backend has it
             public static let notConfirmed = L10n.tr("Chats", "chats.backend.send.status.not_confirmed", fallback: "Not confirmed")
+            /// Location: BackendChatView.swift - A local send with no answer from the Companion; never sent again by itself
+            public static let notConfirmedLocally = L10n.tr("Chats", "chats.backend.send.status.not_confirmed_locally", fallback: "Not confirmed by your Companion; not sent again")
             /// Location: BackendChatView.swift - Send status: queued on the Backend
             public static let queued = L10n.tr("Chats", "chats.backend.send.status.queued", fallback: "Queued")
+            /// Location: BackendChatView.swift - A local send the Companion took for transmission
+            public static let sentLocally = L10n.tr("Chats", "chats.backend.send.status.sent_locally", fallback: "Sent from your Companion")
             /// Location: BackendChatView.swift - Send status: on its way to the Backend
             public static let submitting = L10n.tr("Chats", "chats.backend.send.status.submitting", fallback: "Sending…")
             /// Location: BackendChatView.swift - Send status: no acknowledgement came in time; it may still have arrived
@@ -147,6 +189,8 @@ public enum L10n {
             }
             /// Location: BackendComposer.swift - Sending unavailable: the Companion holding the identity is not reachable
             public static let deviceAbsent = L10n.tr("Chats", "chats.backend.send.unavailable.device_absent", fallback: "The Companion that holds this identity is not reachable. Read-only for now.")
+            /// Location: BackendComposer.swift - No Companion holding the identity is connected and the Backend does not offer sending
+            public static let noDevice = L10n.tr("Chats", "chats.backend.send.unavailable.no_device", fallback: "No Companion that holds this identity is connected, and this Backend does not offer sending. Read-only.")
             /// Location: BackendComposer.swift - Sending unavailable: the identity is gone from the account
             public static let noIdentity = L10n.tr("Chats", "chats.backend.send.unavailable.no_identity", fallback: "This identity is no longer on your account. Read-only.")
             /// Location: BackendComposer.swift - Sending unavailable: the Backend does not offer sending

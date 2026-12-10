@@ -179,6 +179,17 @@ import Testing
     expectEqual(cursor, "e3")
   }
 
+  @Test func `the same message delivered by two events, or twice on a page, is held once`() async {
+    let server = Server()
+    // Two event ids for one change, and a page that lists the new message twice.
+    server.set { $0.onConversationRead = { $0.history["conv_1"] = [2, 2, 1] } }
+    let (sync, _) = Self.make(server, scripts: [.frames([
+      Self.event("e1", "message"), Self.event("e2", "message"),
+    ], ends: false)])
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 3 }
+    expectEqual(Self.ids(Self.snapshots(updates).last), ["m2", "m1"])
+  }
+
   @Test func `events out of order end in the Backend's current state`() async {
     let server = Server()
     server.set { $0.history["conv_1"] = [3, 2, 1] }
