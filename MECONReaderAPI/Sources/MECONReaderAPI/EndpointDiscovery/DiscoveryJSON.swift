@@ -11,13 +11,21 @@ public enum JSONValue: Sendable, Equatable, Codable {
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.singleValueContainer()
-    if c.decodeNil() { self = .null }
-    else if let v = try? c.decode(Bool.self) { self = .bool(v) }
-    else if let v = try? c.decode(Int.self) { self = .int(v) }
-    else if let v = try? c.decode(String.self) { self = .string(v) }
-    else if let v = try? c.decode([JSONValue].self) { self = .array(v) }
-    else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }
-    else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "not an integer-only JSON value") }
+    if c.decodeNil() {
+      self = .null
+    } else if let v = try? c.decode(Bool.self) {
+      self = .bool(v)
+    } else if let v = try? c.decode(Int.self) {
+      self = .int(v)
+    } else if let v = try? c.decode(String.self) {
+      self = .string(v)
+    } else if let v = try? c.decode([JSONValue].self) {
+      self = .array(v)
+    } else if let v = try? c.decode([String: JSONValue].self) {
+      self = .object(v)
+    } else {
+      throw DecodingError.dataCorruptedError(in: c, debugDescription: "not an integer-only JSON value")
+    }
   }
 
   public func encode(to encoder: any Encoder) throws {

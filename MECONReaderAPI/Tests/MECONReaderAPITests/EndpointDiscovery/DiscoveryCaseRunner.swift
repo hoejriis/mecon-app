@@ -78,7 +78,7 @@ enum DiscoveryCaseRunner {
       }
     }
 
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    // swiftlint:disable:next cyclomatic_complexity
     func run(_ verb: String, _ st: JSONValue) async -> JSONValue? {
       let ep = st["endpoint"]?.stringValue ?? st["target"]?.stringValue ?? ""
       switch verb {
