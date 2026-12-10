@@ -179,10 +179,10 @@ struct Rig {
   init(
     endpoints: [URL] = [endpointA], credentials values: [String: String]? = nil, consent granted: Bool = true,
     limits: CoverageOutboxLimits = CoverageOutboxLimits(), contactOptIn: Bool = false, retry: CoverageRetryPolicy = CoverageRetryPolicy(),
-    storage: MemoryStorage = MemoryStorage(), handler: @escaping ScriptedTransport.Handler
+    storage: MemoryStorage = MemoryStorage(), randomFixed: UInt64 = 0, handler: @escaping ScriptedTransport.Handler
   ) async throws {
     clock = FakeClock()
-    random = FakeRandom(fixed: 0)
+    random = FakeRandom(fixed: randomFixed)
     self.storage = storage
     consent = FakeConsent(granted)
     credentials = FakeCredentials(values ?? Dictionary(uniqueKeysWithValues: endpoints.map { ($0.absoluteString, "tok-\($0.host ?? "")") }))
