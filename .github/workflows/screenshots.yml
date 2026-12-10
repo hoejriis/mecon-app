@@ -8,14 +8,6 @@ name: Screenshots
 
 on:
   workflow_dispatch:
-  # TEMPORARY: a workflow file can be dispatched only once it is on the default branch. Until
-  # then a push to the feature branch that touches the test or this file runs it. Removed
-  # before the branch is merged.
-  push:
-    branches: [feat/meshcontinuum-brand]
-    paths:
-      - .github/workflows/screenshots.yml
-      - MC1ScreenshotUITests/**
 
 permissions:
   contents: read
