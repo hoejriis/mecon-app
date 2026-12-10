@@ -13,17 +13,17 @@ struct AppStateThemeWiringTests {
   }
 
   @Test
-  func `AppState exposes a themeService defaulting to the default theme`() {
+  func `AppState exposes a themeService defaulting to the MeshContinuum theme on a fresh install`() {
     let appState = AppState(defaults: defaults)
     defer { appState.shutdown() }
-    #expect(appState.themeService.current.id == Theme.default.id)
+    #expect(appState.themeService.current.id == Theme.meshContinuum.id)
   }
 
   @Test
   func `notifyDataRestored adopts a restored theme`() async {
     let appState = AppState(defaults: defaults)
     defer { appState.shutdown() }
-    #expect(appState.themeService.current.id == Theme.default.id)
+    #expect(appState.themeService.current.id == Theme.meshContinuum.id)
 
     defaults.set(Theme.ember.id, forKey: PersistenceKeys.selectedThemeID)
     await appState.notifyDataRestored().value

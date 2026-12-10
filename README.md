@@ -28,6 +28,20 @@ Experimental, in initial development. There is no published app release and no s
 | Distribution | A TestFlight workflow (`testflight.yml`, run by hand on `main`) builds and uploads a signed Release build. It is not run yet: the developer team, the App Store Connect app record and the upload key are still to be set up. Nothing is published. |
 | Not yet done | Sending through a connected Companion from a Backend conversation, and reporting such a send to the Backend. Sending through the Backend is tested only against mocks and the synthetic world. The package journeys have run against a deployed test endpoint, but there is no test on a real iPhone, no real Bluetooth interoperability test and no release. |
 
+## Appearance
+
+The app uses the MeshContinuum palette, and the MeshContinuum theme is the default on a fresh install (a stored theme choice is kept, and the inherited themes stay selectable in Settings → Appearance). The app icon is the Continuum mark. The palette and the usage rules come from the MeshContinuum [brand guide](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md); the artwork is [Apache-2.0](https://github.com/hoejriis/MeshContinuum/tree/main/brand).
+
+| Colour | Hex | Role |
+|---|---|---|
+| Navy | `#0D1736` | The icon's tile; outgoing text on the dark accent |
+| Violet | `#8B7CFF` | The accent in dark mode; a deeper `#5B4BE0` is the light-mode accent, because violet on white is 3.3:1 |
+| Turquoise | `#25D6C9` | Links and hashtags in dark mode only, never text on a light background |
+| Light surface | `#F5F7FB` | The light canvas |
+| Dark page, dark panel | `#0A1230`, `#131D45` | The dark canvas and cards |
+
+`ci/theme-contrast.py` prints the WCAG ratio of every foreground and background pair the theme draws, in light, dark and increased contrast; each text pair is at least 4.5:1. Demo screenshots, taken on the simulator's synthetic demo data in light and dark appearance, are in [`docs/screenshots/`](docs/screenshots/) (regenerate them with the Screenshots workflow).
+
 ## Documentation
 
 - [Architecture and integration boundaries](docs/ARCHITECTURE.md)

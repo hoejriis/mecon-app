@@ -11,11 +11,19 @@ struct ThemeServicePureTests {
   }
 
   @Test
-  func `missing selectedThemeID uses default in memory and does NOT write back`() {
+  func `missing selectedThemeID uses the MeshContinuum theme in memory and does NOT write back`() {
     let defaults = freshDefaults()
     let service = ThemeService(defaults: defaults)
-    #expect(service.current.id == Theme.default.id)
+    #expect(service.current.id == Theme.meshContinuum.id)
     #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil)
+  }
+
+  @Test
+  func `a stored System theme choice stays System, not the fresh-install theme`() {
+    let defaults = freshDefaults()
+    defaults.set(Theme.default.id, forKey: PersistenceKeys.selectedThemeID)
+    let service = ThemeService(defaults: defaults)
+    #expect(service.current.id == Theme.default.id)
   }
 
   @Test

@@ -105,6 +105,24 @@ extension Theme {
     )
   )
 
+  /// The MeshContinuum brand theme and the theme a fresh install starts on. Palette and contrast
+  /// rules: the MeshContinuum repository's `docs/BRAND.md`. Turquoise appears only on the dark
+  /// canvas (never as text on light); the light accent is a deeper violet that clears 4.5:1.
+  static let meshContinuum = Theme(
+    id: "meshcontinuum",
+    displayNameKey: nil,
+    accentColor: Color("Theme/MeshContinuum/Accent"),
+    outgoingTextColor: Color("Theme/MeshContinuum/OutgoingText"),
+    hashtagColor: Color("Theme/MeshContinuum/Hashtag"),
+    preferredColorScheme: nil,
+    surfaces: .init(canvas: Color("Theme/MeshContinuum/Canvas"), card: Color("Theme/MeshContinuum/Card")),
+    identityGamut: IdentityGamut(
+      hueAnchors: [168, 176, 186, 205, 232, 247, 262, 278],
+      saturation: 0.40...0.70
+    ),
+    categoryHues: CategoryHues(channel: 247, repeater: 176, room: 278)
+  )
+
   static let ember = Theme(
     id: "ember",
     displayNameKey: "Settings.Support.Theme.Ember",

@@ -127,6 +127,21 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MC1.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MC1"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  # Demo screenshots for the public page (.github/workflows/screenshots.yml). Not in the MC1
+  # scheme's test list, so the App Test Suite does not run it.
+  MC1ScreenshotUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MC1ScreenshotUITests
+    dependencies:
+      - target: MC1
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.screenshots
+        SWIFT_VERSION: "6.2"
+
   MC1Widgets:
     type: app-extension
     platform: iOS
@@ -169,3 +184,16 @@ schemes:
       config: Debug
     archive:
       config: Release
+
+  MC1Screenshots:
+    build:
+      targets:
+        MC1: all
+        MC1ScreenshotUITests: [test]
+    test:
+      config: Debug
+      language: en
+      region: US
+      targets:
+        - name: MC1ScreenshotUITests
+          parallelizable: false

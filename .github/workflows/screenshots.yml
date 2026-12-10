@@ -1,0 +1,122 @@
+name: Screenshots
+
+# mecon-app: captures the demo screenshots for the project's public page. The UI test
+# MC1ScreenshotUITests launches the app with -screenshotMode (synthetic simulator demo data
+# only) in light and dark appearance, on the same simulator model as App Tests. By hand only:
+#   gh workflow run screenshots.yml --ref <branch>
+# The PNGs (and the app icon) are uploaded as one artifact; commit them to docs/screenshots/.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Demo screenshots (iOS 27 simulator)
+    runs-on: xcode-27
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          brew install make
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          for tool in xcodegen swiftgen; do
+            command -v "$tool" >/dev/null 2>&1 || brew install "$tool"
+          done
+
+      - name: Toolchain and simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime, entries in devices.items():
+              if runtime.endswith("iOS-27-0"):
+                  for entry in entries:
+                      if entry["name"] == "iPhone 17e":
+                          print(entry["udid"]); sys.exit(0)
+          sys.exit("no iPhone 17e on iOS 27.0")')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+
+      - name: Generate the project
+        run: make generate
+
+      - name: Capture the screenshots
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          set -o pipefail
+          xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:MC1ScreenshotUITests \
+            -derivedDataPath .derivedData \
+            -resultBundlePath "$RUNNER_TEMP/shots/results.xcresult" \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee "$RUNNER_TEMP/shots/xcodebuild.log" | tail -n 60
+
+      - name: Export the attachments
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/shots"
+          [ -d "$out/results.xcresult" ] || exit 0
+          xcrun xcresulttool export attachments --path "$out/results.xcresult" --output-path "$out/raw"
+          mkdir -p "$out/png"
+          python3 - "$out/raw" "$out/png" <<'PY'
+          import json, shutil, sys
+          raw, png = sys.argv[1], sys.argv[2]
+          with open(f"{raw}/manifest.json") as handle:
+              manifest = json.load(handle)
+          for test in manifest:
+              for item in test["attachments"]:
+                  # The human-readable name is "<attachment name>_<n>_<uuid>.png"; the names
+                  # the test sets contain no underscore.
+                  name = item["suggestedHumanReadableName"].split("_")[0]
+                  shutil.copy(f"{raw}/{item['exportedFileName']}", f"{png}/{name}.png")
+                  print(name)
+          PY
+          ls -l "$out/png"
+
+      # The icon, from the same artwork actool compiled into the built app (a 120 px fallback
+      # PNG) and a 1024 px render of AppIcon.icon's layers.
+      - name: Export the app icon
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/shots/png"
+          mkdir -p "$out"
+          ci/render-app-icon.sh "$out/app-icon.png"
+          app=".derivedData/Build/Products/Debug-iphonesimulator/MC1.app"
+          ls "$app" | grep -i appicon || true
+          for f in "$app"/AppIcon60x60@2x.png; do
+            [ -f "$f" ] && cp "$f" "$out/app-icon-built-120.png"
+          done
+          true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/shots/png
+            ${{ runner.temp }}/shots/xcodebuild.log
+            ${{ runner.temp }}/shots/results.xcresult
+          if-no-files-found: warn
+          retention-days: 14
