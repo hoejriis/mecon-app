@@ -451,9 +451,6 @@ public extension MeshCoreSession {
   }
 }
 
-/// Collects a contact stream. The count in the contactsStart frame comes from the
-/// device and is not trusted for allocation: at most `maxReserved` contacts are
-/// reserved up front, and a longer list still arrives as the array grows.
 extension MeshCoreSession {
   /// Events the contact-list consumer acts on. Everything else it skips, so the
   /// sync subscription does not buffer it.
@@ -467,6 +464,9 @@ extension MeshCoreSession {
   }
 }
 
+/// Collects a contact stream. The count in the contactsStart frame comes from the
+/// device and is not trusted for allocation: at most `maxReserved` contacts are
+/// reserved up front, and a longer list still arrives as the array grows.
 struct ContactStreamAccumulator {
   static let maxReserved = 512
 
