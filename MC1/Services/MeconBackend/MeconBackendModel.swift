@@ -27,6 +27,13 @@ final class UserDefaultsEndpointStore: ReaderEndpointStore, @unchecked Sendable 
 
 /// The MECON Backend account shown in Settings: one endpoint and the session on it.
 /// The app works without it; nothing here grants device or MECON privileges.
+///
+/// Two modes. **Manual** (the default): one endpoint the user typed, as before.
+/// **Discovery**: a Deployment enrolled through endpoint discovery; the account follows the
+/// endpoint the discovery client chose (`followDiscovery`) and never picks one itself. A
+/// switch within the Deployment keeps drafts and the identity of every send, never posts an
+/// uncertain send again (on the new endpoint or anywhere), and reads the snapshot again on
+/// the new endpoint with that endpoint's own event cursor.
 @Observable
 @MainActor
 final class MeconBackendModel {
@@ -44,7 +51,23 @@ final class MeconBackendModel {
   /// Freshness of `snapshot`; nil when not signed in.
   private(set) var syncStatus: SyncStatus?
 
-  private let account: ReaderAccount
+  /// The account in use: the manual one, or the one of the discovered endpoint.
+  private var account: ReaderAccount
+  private let manualAccount: ReaderAccount
+  private let makeDiscoveredAccount: (DiscoveredEndpoint, URL) -> ReaderAccount
+  /// Set in discovery mode: the Deployment and the endpoint the account follows (nil while
+  /// the discovery client has none).
+  private(set) var discovery: (deploymentID: String, endpoint: DiscoveredEndpoint?)?
+  /// The user signed in through the Deployment's endpoints; another user's session on a
+  /// new endpoint is another account, and nothing is carried over to it.
+  private var discoveryUserID: String?
+  /// Unsent text per conversation, kept here so it outlives the composer and an endpoint
+  /// switch. Dropped with the account.
+  private(set) var drafts: [String: String] = [:]
+  /// The event-stream cursor last reached per account scope (one scope per endpoint host).
+  /// A return to an endpoint resumes from its own cursor; a cursor is never used elsewhere.
+  private var resumeCursors: [AccountScope: String] = [:]
+  private var currentSync: AccountSync?
   private let cache = ReadModelCache()
   private var signInTask: Task<Void, Never>?
   private var syncTask: Task<Void, Never>?
@@ -61,13 +84,23 @@ final class MeconBackendModel {
   /// Repeating a report is safe: it records, it never transmits.
   var reportAttemptLimit = 3
 
-  init(account: ReaderAccount? = nil) {
-    self.account = account ?? ReaderAccount(
+  /// - Parameters:
+  ///   - discoveredAccount: builds the account for a discovered endpoint, with the session
+  ///     the discovery client holds there. The default keeps that session in memory only:
+  ///     the discovery store, not this model, persists it.
+  init(account: ReaderAccount? = nil, discoveredAccount: ((DiscoveredEndpoint, URL) -> ReaderAccount)? = nil) {
+    let manual = account ?? ReaderAccount(
       endpointStore: UserDefaultsEndpointStore(),
       cookieStores: { host in
         KeychainSessionCookieStore(service: MeconBackendModel.keychainService, account: host)
       }
     )
+    manualAccount = manual
+    self.account = manual
+    makeDiscoveredAccount = discoveredAccount ?? { endpoint, url in
+      let cookies = InMemorySessionCookieStore(initial: endpoint.sessionId.map { SessionCookie(value: $0) })
+      return ReaderAccount(endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in cookies })
+    }
   }
 
   /// Restores the stored endpoint and session once per launch.
@@ -80,6 +113,7 @@ final class MeconBackendModel {
   /// Saves an endpoint. Returns false, with `errorText` set, when it is not usable.
   @discardableResult
   func useEndpoint(_ text: String) async -> Bool {
+    await leaveDiscovery()
     guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
           (try? ReaderAPIClient.validate(baseURL: url)) != nil
     else {
@@ -91,6 +125,7 @@ final class MeconBackendModel {
   }
 
   func removeEndpoint() async {
+    await leaveDiscovery()
     cancelSignIn()
     await run { try await self.account.removeEndpoint() }
   }
@@ -197,7 +232,18 @@ final class MeconBackendModel {
   /// The signed-in account's conversations for Chats; empty when not signed in, so a
   /// signed-out, revoked or switched account leaves nothing listed.
   var chats: [BackendChat] {
-    snapshot.map(BackendChat.chats(from:)) ?? []
+    guard let snapshot else { return [] }
+    return BackendChat.chats(from: snapshot, scope: chatScope(of: snapshot))
+  }
+
+  /// Manual mode: the snapshot's own scope. Discovery: the Deployment and user, so a chat
+  /// keeps its id across a switch; with the instance too when the endpoint's ids are its
+  /// instance's own.
+  private func chatScope(of snapshot: ReadSnapshot) -> AccountScope? {
+    guard let discovery else { return nil }
+    var host = discovery.deploymentID
+    if let endpoint = discovery.endpoint, endpoint.idScope != "deployment" { host += "/" + endpoint.instanceId }
+    return AccountScope(host: host, userID: snapshot.scope.userID)
   }
 
   /// Marks a conversation read up to its newest loaded message, when it has unread
@@ -262,9 +308,13 @@ final class MeconBackendModel {
   @discardableResult
   func send(text: String, conversationID: String, scopeID: String?, offeredScopes: [RegionScope]? = nil) -> String? {
     guard !text.isEmpty, let conversation = sendable(conversationID) else { return nil }
+    // In discovery mode with no signed-in endpoint (between endpoints, or waiting for a
+    // sign-in) nothing is sent and the draft stays.
+    if discovery != nil, syncScope == nil { return nil }
     let request = newRequest(conversation, text: text, scopeID: scopeID)
     var item = BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
-                               request: request, createdAt: .now, phase: .submitting)
+                               request: request, createdAt: .now, phase: .submitting,
+                               instance: discovery?.endpoint?.instanceId)
     if let scopeID, offeredScopes?.contains(where: { $0.id == scopeID }) != true {
       item.phase = .refused(.scopeUnavailable)
       outgoing.append(item)
@@ -341,9 +391,28 @@ final class MeconBackendModel {
 
   /// An unconfirmed send posts the identical request again, which the Backend
   /// deduplicates; an accepted send still open reads its status again.
+  ///
+  /// In discovery mode a send is bound to the instance it was first posted to: it is
+  /// checked only while the account is on an endpoint of that instance, and never posted
+  /// to another (another instance cannot deduplicate it).
   func checkAgain(_ id: String) {
-    guard let item = outgoing.first(where: { $0.id == id }), item.canCheckAgain else { return }
+    guard let item = outgoing.first(where: { $0.id == id }), item.canCheckAgain, isOnInstance(of: item) else { return }
     if case .notConfirmed = item.phase { submit(id) } else { follow(id) }
+  }
+
+  /// Whether the account is on the instance the send is bound to (always, in manual mode).
+  func isOnInstance(of item: BackendOutgoing) -> Bool {
+    item.instance == discovery?.endpoint?.instanceId
+  }
+
+  // MARK: Drafts
+
+  func draft(for conversationID: String) -> String {
+    drafts[conversationID] ?? ""
+  }
+
+  func setDraft(_ text: String, for conversationID: String) {
+    drafts[conversationID] = text.isEmpty ? nil : text
   }
 
   private func submit(_ id: String) {
@@ -354,12 +423,19 @@ final class MeconBackendModel {
     }
     outgoing[index].phase = .submitting
     let request = outgoing[index].request
+    // The account of the endpoint in use now: the send goes there or nowhere, even if the
+    // account switches endpoint before the request leaves.
+    let account = account
     sendTasks[id]?.cancel()
     sendTasks[id] = Task { [weak self] in
-      guard let client = await self?.account.client else {
+      guard let client = await account.client else {
         self?.update(id, scope, .refused(.signedOut))
         return
       }
+      // A switch since `submit` made this send "not confirmed"; it is not posted anywhere.
+      guard !Task.isCancelled, self?.syncScope == scope,
+            self?.outgoing.first(where: { $0.id == id })?.phase == .submitting
+      else { return }
       do {
         let attempt = try await client.createSendAttempt(request)
         self?.update(id, scope, .accepted(attempt))
@@ -375,9 +451,10 @@ final class MeconBackendModel {
 
   private func follow(_ id: String) {
     guard let scope = syncScope else { return }
+    let account = account
     sendTasks[id]?.cancel()
     sendTasks[id] = Task { [weak self] in
-      guard let client = await self?.account.client else { return }
+      guard let client = await account.client else { return }
       await self?.poll(id, scope: scope, client: client, waitFirst: false)
     }
   }
@@ -409,16 +486,122 @@ final class MeconBackendModel {
     await sync()
   }
 
-  private func sync() async {
+  /// - Parameter switching: an endpoint switch within the enrolled Deployment. Then the
+  ///   same user's drafts, sends and snapshot are kept; another user's session drops them.
+  private func sync(switching: Bool = false) async {
     state = await account.state
     endpoint = await account.baseURL
     if case let .signedIn(session) = state, let client = await account.client {
       let scope = AccountScope(host: client.host, userID: session.user.id)
       guard scope != syncScope else { return }
-      await stopSync()
+      if switching, discoveryUserID == nil || discoveryUserID == session.user.id {
+        await pauseSync()
+      } else {
+        await stopSync()
+      }
+      if discovery != nil { discoveryUserID = session.user.id }
+      // A return to an endpoint shows what was read there, and its stream resumes from its
+      // own cursor, bringing what changed meanwhile.
+      if resumeCursors[scope] != nil, let cached = await cache.snapshot(for: scope) { snapshot = cached }
       startSync(client: client, scope: scope)
+      resumeFollowing()
+    } else if switching {
+      // No session at the new endpoint yet: nothing is sent, and nothing is dropped.
+      await pauseSync()
     } else {
       await stopSync()
+    }
+  }
+
+  // MARK: Discovery
+
+  /// Follows the endpoint the discovery client chose for an enrolled Deployment. Call it
+  /// whenever the choice or its session changes; nil while there is none.
+  ///
+  /// Entering discovery from manual mode, or another Deployment, starts a new account. A
+  /// switch within the Deployment:
+  /// - turns every send still waiting for its answer into "not confirmed": it may have
+  ///   reached the endpoint left. It is never posted again by itself, and "check again"
+  ///   posts it only to an endpoint of the instance it was sent to;
+  /// - keeps drafts and every send's attempt identity;
+  /// - keeps the snapshot on screen while the new endpoint's is read, unless the two
+  ///   instances' ids cannot be matched (then it is dropped at once);
+  /// - resumes the new endpoint's event stream from its own cursor, never another's.
+  func followDiscovery(deploymentID: String, endpoint next: DiscoveredEndpoint?) async {
+    if let current = discovery, current.deploymentID == deploymentID, current.endpoint == next { return }
+    // Only the session's end moved (a renewal): nothing to switch.
+    if let current = discovery, current.deploymentID == deploymentID, var held = current.endpoint, let next {
+      held.sessionExpires = next.sessionExpires
+      if held == next {
+        discovery = (deploymentID, next)
+        return
+      }
+    }
+    guard let next, next.deploymentId == deploymentID, let url = next.readerBaseURL else {
+      await switchDiscovery(deploymentID: deploymentID, to: nil, url: nil)
+      return
+    }
+    await switchDiscovery(deploymentID: deploymentID, to: next, url: url)
+  }
+
+  private func switchDiscovery(deploymentID: String, to next: DiscoveredEndpoint?, url: URL?) async {
+    let within = discovery?.deploymentID == deploymentID
+    let previous = discovery?.endpoint
+    if !within {
+      cancelSignIn()
+      await stopSync()
+      discoveryUserID = nil
+      resumeCursors = [:]
+    } else {
+      interruptSends()
+    }
+    discovery = (deploymentID, next)
+    if let previous, let next, !previous.sharesIDs(with: next) {
+      // Ids read from the instance left mean nothing on this one.
+      snapshot = nil
+    }
+    guard let next, let url else {
+      if within { await pauseSync() }
+      state = .signedOut
+      endpoint = nil
+      return
+    }
+    // A new account for the endpoint, holding the session the discovery client has there.
+    account = makeDiscoveredAccount(next, url)
+    isBusy = true
+    defer { isBusy = false }
+    await account.restore()
+    await sync(switching: within)
+  }
+
+  /// Leaves discovery mode for the manual account, as it was before.
+  func leaveDiscovery() async {
+    guard discovery != nil else { return }
+    await stopSync()
+    discovery = nil
+    discoveryUserID = nil
+    resumeCursors = [:]
+    account = manualAccount
+    await run { await self.account.restore() }
+  }
+
+  /// At a switch: a send whose answer has not come may have reached the endpoint left, so
+  /// it becomes "not confirmed" and is never posted again by itself. Status reads stop and
+  /// start again on an endpoint of the send's own instance.
+  private func interruptSends() {
+    for task in sendTasks.values {
+      task.cancel()
+    }
+    sendTasks = [:]
+    for index in outgoing.indices where !outgoing[index].isLocal && outgoing[index].phase == .submitting {
+      outgoing[index].phase = .notConfirmed
+    }
+  }
+
+  /// After a switch: reads again the status of accepted sends of the instance now in use.
+  private func resumeFollowing() {
+    for item in outgoing where !item.isLocal && item.attemptID != nil && item.isOpen && isOnInstance(of: item) {
+      follow(item.id)
     }
   }
 
@@ -427,7 +610,8 @@ final class MeconBackendModel {
   private func startSync(client: ReaderAPIClient, scope: AccountScope) {
     syncScope = scope
     syncStatus = .connecting
-    let sync = AccountSync(client: client, scope: scope, cache: cache)
+    let sync = AccountSync(client: client, scope: scope, cache: cache, resumeFrom: resumeCursors[scope])
+    currentSync = sync
     syncTask = Task { [weak self] in
       let runner = Task { await sync.run() }
       defer { runner.cancel() }
@@ -452,7 +636,10 @@ final class MeconBackendModel {
   private func stopSync() async {
     syncTask?.cancel()
     syncTask = nil
-    if let scope = syncScope { await cache.discard(scope) }
+    currentSync = nil
+    // Every endpoint's cached snapshot of this account goes, not only the current one's.
+    await cache.discardAll()
+    resumeCursors = [:]
     syncScope = nil
     snapshot = nil
     syncStatus = nil
@@ -462,5 +649,20 @@ final class MeconBackendModel {
     }
     sendTasks = [:]
     outgoing = []
+    drafts = [:]
+  }
+
+  /// Stops following the endpoint left, at a switch within the Deployment, keeping what the
+  /// same user still needs: the snapshot on screen, drafts, sends, and the endpoint's cached
+  /// snapshot and cursor for a return to it.
+  private func pauseSync() async {
+    syncTask?.cancel()
+    syncTask = nil
+    if let scope = syncScope, let sync = currentSync, let cursor = await sync.cursor {
+      resumeCursors[scope] = cursor
+    }
+    currentSync = nil
+    syncScope = nil
+    syncStatus = snapshot == nil ? nil : .reloading
   }
 }
