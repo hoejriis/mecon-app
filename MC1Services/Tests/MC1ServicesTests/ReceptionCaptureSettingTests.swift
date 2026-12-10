@@ -8,6 +8,7 @@ import Testing
 @Suite("Reception capture setting", .timeLimit(.minutes(1)))
 @MainActor
 struct ReceptionCaptureSettingTests {
+  @MainActor
   struct Rig {
     let transport: MockTransport
     let session: MeshCoreSession
