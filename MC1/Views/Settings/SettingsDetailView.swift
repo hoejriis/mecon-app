@@ -42,6 +42,8 @@ struct SettingsDetailView: View {
       }
     case .meconBackend:
       MeconBackendView()
+    case .receptionCapture:
+      ReceptionCaptureView()
     case .feedback:
       FeedbackView()
     }

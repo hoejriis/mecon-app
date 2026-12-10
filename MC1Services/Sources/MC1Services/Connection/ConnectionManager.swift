@@ -173,12 +173,17 @@ public final class ConnectionManager {
   // MARK: - Internal Components
 
   let modelContainer: ModelContainer
-  private let defaults: UserDefaults
+  let defaults: UserDefaults
   private let lastConnectionStore: LastConnectionStore
 
   let textRulesURL: URL
   public internal(set) var textRulesPreference: TextRulesPreference?
   public internal(set) var isTextRulesLoading = true
+
+  /// On-device store of captured receptions; outlives every connection.
+  public let receptionStore: FileReceptionStore
+  /// The user's reception-capture setting, persisted in `defaults`. Off by default.
+  public internal(set) var isReceptionCaptureEnabled = false
   let transport: any iOSMeshTransport
   private(set) var wifiTransport: (any WiFiMeshTransport)?
   private(set) var session: MeshCoreSession? {
@@ -639,7 +644,8 @@ public final class ConnectionManager {
     pairing: (any DevicePairingService)? = nil,
     reconnectionClock: (any Clock<Duration>)? = nil,
     makeWiFiTransport: @escaping @Sendable () -> any WiFiMeshTransport = { WiFiTransport() },
-    textRulesURL: URL? = nil
+    textRulesURL: URL? = nil,
+    receptionStore: FileReceptionStore? = nil
   ) {
     self.modelContainer = modelContainer
     self.makeWiFiTransport = makeWiFiTransport
@@ -650,6 +656,8 @@ public final class ConnectionManager {
     self.defaults = defaults
     lastConnectionStore = LastConnectionStore(defaults: defaults)
     self.textRulesURL = textRulesURL ?? Self.defaultTextRulesURL
+    self.receptionStore = receptionStore ?? FileReceptionStore()
+    isReceptionCaptureEnabled = defaults.bool(forKey: Self.receptionCaptureEnabledKey)
     connectionIntent = .restored(from: defaults)
 
     // Use provided state machine or create default

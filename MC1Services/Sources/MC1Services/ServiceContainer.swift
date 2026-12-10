@@ -59,8 +59,11 @@ public final class ServiceContainer {
   /// Service for RX log packet capture
   public let rxLogService: RxLogService
 
-  /// Local-only capture of heard packets for later observation. Off until `setEnabled(true)`; no UI in this slice.
+  /// Local-only capture of heard packets for later observation. Off unless the user's setting turns it on.
   public let receptionCaptureService: ReceptionCaptureService
+
+  /// Reads the user's reception-capture setting when event monitoring starts.
+  private let receptionCaptureEnabled: @Sendable () async -> Bool
 
   /// Service for tracking heard repeats of sent messages
   public let heardRepeatsService: HeardRepeatsService
@@ -166,6 +169,8 @@ public final class ServiceContainer {
     ackEvents: AsyncStream<MeshEvent>? = nil,
     messageConfig: MessageServiceConfig = .default,
     textRulesPreference: @escaping @Sendable () async -> TextRulesPreference? = { nil },
+    receptionSink: (any ReceptionSink)? = nil,
+    receptionCaptureEnabled: @escaping @Sendable () async -> Bool = { false },
     onDeferredRouteRestore: (@Sendable (PendingRouteRestore) async -> Void)? = nil
   ) {
     self.session = session
@@ -185,7 +190,8 @@ public final class ServiceContainer {
       dataStore: dataStore,
       heardRepeatsService: heardRepeatsService
     )
-    receptionCaptureService = ReceptionCaptureService(session: session, sink: InMemoryReceptionSink())
+    receptionCaptureService = ReceptionCaptureService(session: session, sink: receptionSink ?? InMemoryReceptionSink())
+    self.receptionCaptureEnabled = receptionCaptureEnabled
     let contactRadioOwner = ContactRadioOwner()
     remoteNodeService = RemoteNodeService(
       session: session,
@@ -377,6 +383,7 @@ public final class ServiceContainer {
       guard eventMonitoringState == .starting, !isTornDown else { return }
     }
     await rxLogService.startEventMonitoring(radioID: radioID)
+    await receptionCaptureService.setEnabled(receptionCaptureEnabled())
     await receptionCaptureService.start()
     guard eventMonitoringState == .starting, !isTornDown else { return }
     await messageService.startEventMonitoring()

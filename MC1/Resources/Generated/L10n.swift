@@ -6193,6 +6193,36 @@ public enum L10n {
         public static let notConnected = L10n.tr("Settings", "radioWiFi.status.notConnected", fallback: "Not Connected")
       }
     }
+    public enum ReceptionCapture {
+      /// Reception capture: footer under the toggle
+      public static let footer = L10n.tr("Settings", "reception_capture.footer", fallback: "Stores the raw packets your radio receives and their signal measurements on this device only; nothing is sent.")
+      /// Settings row and navigation title for the local reception capture page
+      public static let title = L10n.tr("Settings", "reception_capture.title", fallback: "Reception Capture")
+      /// Reception capture: toggle that turns capture on and off
+      public static let toggle = L10n.tr("Settings", "reception_capture.toggle", fallback: "Capture Received Packets")
+      public enum Clear {
+        /// Reception capture: button that deletes the stored packets
+        public static let button = L10n.tr("Settings", "reception_capture.clear.button", fallback: "Clear Captured Data")
+        /// Reception capture: destructive button in the clear confirmation
+        public static let confirm = L10n.tr("Settings", "reception_capture.clear.confirm", fallback: "Clear")
+        /// Reception capture: message of the clear confirmation
+        public static let confirmMessage = L10n.tr("Settings", "reception_capture.clear.confirm_message", fallback: "This deletes every captured packet stored on this device. Capture stays on or off as it is.")
+        /// Reception capture: title of the clear confirmation
+        public static let confirmTitle = L10n.tr("Settings", "reception_capture.clear.confirm_title", fallback: "Clear captured data?")
+        /// Reception capture: shown when clearing fails
+        public static let failed = L10n.tr("Settings", "reception_capture.clear.failed", fallback: "The captured data could not be cleared.")
+      }
+      public enum Status {
+        /// Reception capture: count of packets captured since the radio connected
+        public static let captured = L10n.tr("Settings", "reception_capture.status.captured", fallback: "Captured This Connection")
+        /// Reception capture: count of packets lost because the buffer or the store was full or unreadable
+        public static let dropped = L10n.tr("Settings", "reception_capture.status.dropped", fallback: "Dropped")
+        /// Reception capture: header of the counts section
+        public static let header = L10n.tr("Settings", "reception_capture.status.header", fallback: "Status")
+        /// Reception capture: count of packets stored on this device
+        public static let stored = L10n.tr("Settings", "reception_capture.status.stored", fallback: "Stored on Device")
+      }
+    }
     public enum RegenerateIdentity {
       /// Button to generate a new key
       public static let generate = L10n.tr("Settings", "regenerateIdentity.generate", fallback: "Generate Key")
