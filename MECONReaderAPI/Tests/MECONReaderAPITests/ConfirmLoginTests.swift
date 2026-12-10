@@ -10,6 +10,7 @@ import Testing
   static let requestID = "lr_synthetic_0001_aaaaaaaaaaaa"
   static let goodCode = "ABCD2345"
   static let hostA = URL(string: "https://reader-a.example.invalid/api/reader/v1")!
+  static let hostB = URL(string: "https://reader-b.example.invalid/api/reader/v1")!
 
   private func codeBody(_ left: Int?, code: String = "code_rejected") -> Data {
     var object: [String: Any] = ["code": code, "message": "synthetic", "request_id": "req_synthetic_1", "retryable": false]
@@ -287,6 +288,20 @@ import Testing
     guard case let .awaitingCode(expires, left) = await account.state else { return failTest() }
     expectNil(left)
     try expectEqual(expires, Timestamp.parse(Contract.fixtureObject("login-started")["expires_at"] as? String ?? ""))
+  }
+
+  @Test func `a code is never sent to another endpoint than the one the sign-in started on`() async throws {
+    let (account, world, transport) = try await awaiting()
+    try await account.configure(baseURL: Self.hostB)
+    let before = transport.requests.count
+    do { try await account.confirm(code: Self.goodCode); failTest("a pending request must not follow the endpoint") } catch {
+      guard case .invalidArgument? = error as? ReaderAPIError else { return failTest("wrong error \(error)") }
+    }
+    expectEqual(transport.requests.count, before, "nothing is sent")
+    expectEqual(world.lock.with { $0.confirms }, 0)
+    expectFalse(transport.requests.contains { $0.url.path.hasSuffix("/confirm") })
+    let state = await account.state
+    expectEqual(state, .signedOut)
   }
 
   @Test func `the right code signs in`() async throws {
