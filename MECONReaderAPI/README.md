@@ -2,7 +2,7 @@
 
 A standalone Swift package: the transport and service boundary for the MECON Reader API v1, independent of any UI and of the native radio stack. It has no third-party dependencies (Foundation only) and builds on iOS 18, macOS 15 and Linux.
 
-Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against mecon-backend's app test endpoint on its synthetic world, on loopback in CI; the contact and channel writes are verified there too. No test touches a real Backend, a token or a real account. The package is not used by the app interface yet, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
+Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against mecon-backend's app test endpoint on its synthetic world, on loopback in CI; the contact and channel writes are verified there too. No test touches a real Backend, a token or a real account. The app's MECON Backend screens use the package (sign-in, the read-only snapshot, sends, and contact and channel writes); they are simulated only, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
 
 ## Pinned contract
 
