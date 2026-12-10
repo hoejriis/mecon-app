@@ -120,6 +120,15 @@ public enum CoverageBlock: Sendable, Equatable {
   /// The request itself was refused as malformed; not retried unchanged.
   case requestRefused(code: String)
   case backingOff(until: Int)
+  /// The configuration cannot work (an endpoint that is not https): no retry, no backoff. Clears only when the
+  /// endpoint configuration changes.
+  case configurationFault(CoverageConfigurationFault)
+}
+
+/// A fault in how the uploader is configured, not in the network or the Backend. Retrying cannot fix it.
+public enum CoverageConfigurationFault: String, Sendable, Equatable {
+  /// An endpoint is not https (the transport refused it before any network access).
+  case insecureEndpoint = "insecure_endpoint"
 }
 
 public enum CoverageFlushResult: Sendable, Equatable {
@@ -142,7 +151,7 @@ public actor CoverageUploader {
   private let consent: any CoverageConsentProvider
   private let clock: any CoverageClock
   private let random: any CoverageRandom
-  private let config: CoverageUploaderConfiguration
+  private var config: CoverageUploaderConfiguration
 
   private var inFlight: Batch?
   private var attempts = 0
@@ -155,6 +164,8 @@ public actor CoverageUploader {
   private var refusedCode = ""
   private var consentRefused = false
   private var requestRefused: String?
+  /// Set when the transport refuses the configuration itself; cleared only by `updateEndpoints` with other endpoints.
+  public private(set) var configurationFault: CoverageConfigurationFault?
 
   struct Batch {
     var observations: [CoverageObservation]
@@ -220,8 +231,18 @@ public actor CoverageUploader {
   }
 
   /// Clears a halt after the user acted on it (a protocol fault); a refused credential clears when a new one arrives.
+  /// A configuration fault is not cleared here: only `updateEndpoints` with a changed list clears it.
   public func resume() {
     requestRefused = nil
+  }
+
+  /// Replaces the Deployment's endpoints. A changed list clears a configuration fault and starts at the first endpoint;
+  /// the same list again changes nothing. A batch in flight stays queued and goes to the new endpoints.
+  public func updateEndpoints(_ endpoints: [URL]) {
+    guard endpoints != config.endpoints else { return }
+    config.endpoints = endpoints
+    endpointIndex = 0
+    configurationFault = nil
   }
 
   // MARK: Sending
@@ -230,6 +251,7 @@ public actor CoverageUploader {
   public func flush() async throws -> CoverageFlushResult {
     guard !withdrawn, await consent.isGranted(), !withdrawn else { return .blocked(.noConsent) }
     if consentRefused { return .blocked(.consentRefusedByBackend(code: "consent")) }
+    if let fault = configurationFault { return .blocked(.configurationFault(fault)) }
     if let code = requestRefused { return .blocked(.requestRefused(code: code)) }
     guard let (endpoint, credential) = await nextEndpointWithCredential() else { return .blocked(.noCredential) }
     if credential == refusedCredential { return .blocked(.credentialRefused(code: refusedCode)) }
@@ -240,7 +262,12 @@ public actor CoverageUploader {
     let startedIn = generation
     let request = CoverageHTTPRequest(endpoint: endpoint, bearer: credential, idempotencyKey: batch.key, body: batch.body)
     let response: CoverageHTTPResponse
-    do { response = try await transport.send(request) } catch {
+    do { response = try await transport.send(request) } catch CoverageTransportError.insecureEndpoint {
+      guard startedIn == generation else { return .blocked(.noConsent) }
+      // Not a lost answer: nothing left the device and no retry can change that. The batch stays queued.
+      configurationFault = .insecureEndpoint
+      return .blocked(.configurationFault(.insecureEndpoint))
+    } catch {
       guard startedIn == generation else { return .blocked(.noConsent) }
       return scheduleRetry(retryAfter: nil, status: nil)
     }

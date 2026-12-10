@@ -24,7 +24,8 @@ public enum CoverageTransportError: Error, Equatable, Sendable, CustomStringConv
 /// `URLSession` transport for the native coverage route. Ephemeral session: no cookies, no cache, no redirects.
 ///
 /// Any error from the network is mapped to `CoverageTransportError`, so a bearer, a URL or a header can never reach an
-/// error text. The uploader treats every throw as a lost answer and sends the same batch again.
+/// error text. The uploader treats `insecureEndpoint` as a configuration fault that halts it, and every other throw
+/// as a lost answer: it sends the same batch again.
 public final class URLSessionCoverageTransport: CoverageTransport, Sendable {
   /// Larger than any answer the contract defines (at most 200 item results).
   public static let defaultMaxResponseBytes = 1_048_576
