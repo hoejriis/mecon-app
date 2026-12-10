@@ -34,6 +34,11 @@ public actor EventDispatcher {
     let filter: (@Sendable (MeshEvent) -> Bool)?
   }
 
+  /// The buffer every subscription gets unless its caller asks for another:
+  /// the newest 100 undelivered events are kept and older ones are dropped.
+  public static let defaultBufferingPolicy: AsyncStream<MeshEvent>.Continuation.BufferingPolicy =
+    .bufferingNewest(100)
+
   /// Stores active subscriptions keyed by a unique identifier.
   private var subscriptions: [UUID: Subscription] = [:]
 
@@ -85,12 +90,20 @@ public actor EventDispatcher {
   ///
   /// Explicit finishing is useful for timeout races, where a waiting task may
   /// otherwise remain suspended on the stream after the caller has already moved on.
+  ///
+  /// - Parameters:
+  ///   - filter: An optional predicate to filter events. Pass `nil` for all events.
+  ///   - bufferingPolicy: How many undelivered events the stream keeps. The default,
+  ///     ``defaultBufferingPolicy``, drops the oldest past 100. A caller that must see
+  ///     every event of a bounded reply, such as a contact list, can pass `.unbounded`
+  ///     together with a narrow filter and finish the subscription when the reply ends.
   public func subscribeTracked(
-    filter: (@Sendable (MeshEvent) -> Bool)? = nil
+    filter: (@Sendable (MeshEvent) -> Bool)? = nil,
+    bufferingPolicy: AsyncStream<MeshEvent>.Continuation.BufferingPolicy = defaultBufferingPolicy
   ) -> (id: UUID, stream: AsyncStream<MeshEvent>) {
     let (stream, continuation) = AsyncStream.makeStream(
       of: MeshEvent.self,
-      bufferingPolicy: .bufferingNewest(100)
+      bufferingPolicy: bufferingPolicy
     )
     let id = UUID()
 

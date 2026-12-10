@@ -125,7 +125,16 @@ public extension MeshCoreSession {
   ) async throws -> (contacts: [MeshContact], modifiedDate: Date?, reportedTotal: Int?) {
     let (contacts, modifiedDate, reportedTotal): ([MeshContact], Date?, Int?) = try await requestResponseSerializer.withSerialization { [self] in
       let data = PacketBuilder.getContacts(since: lastModified)
-      let (subscriptionID, events) = await dispatcher.subscribeTracked()
+      // The Companion streams the whole list after one command, with no per-frame
+      // request. A default subscription keeps only the newest 100 undelivered events,
+      // so a consumer held back while more than 100 frames arrive would lose the
+      // oldest and return a short list. Keep every contact-reply event instead: the
+      // filter bounds the buffer to this reply, and the subscription is finished
+      // when the reply ends or times out.
+      let (subscriptionID, events) = await dispatcher.subscribeTracked(
+        filter: Self.isContactListReplyEvent,
+        bufferingPolicy: .unbounded
+      )
 
       do {
         try await sendSessionData(data)
@@ -445,6 +454,19 @@ public extension MeshCoreSession {
 /// Collects a contact stream. The count in the contactsStart frame comes from the
 /// device and is not trusted for allocation: at most `maxReserved` contacts are
 /// reserved up front, and a longer list still arrives as the array grows.
+extension MeshCoreSession {
+  /// Events the contact-list consumer acts on. Everything else it skips, so the
+  /// sync subscription does not buffer it.
+  static func isContactListReplyEvent(_ event: MeshEvent) -> Bool {
+    switch event {
+    case .contactsStart, .contact, .contactsEnd, .error:
+      true
+    default:
+      false
+    }
+  }
+}
+
 struct ContactStreamAccumulator {
   static let maxReserved = 512
 
