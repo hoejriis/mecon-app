@@ -6263,8 +6263,18 @@ public enum L10n {
         public static let dropped = L10n.tr("Settings", "reception_capture.status.dropped", fallback: "Dropped")
         /// Reception capture: header of the counts section
         public static let header = L10n.tr("Settings", "reception_capture.status.header", fallback: "Status")
+        /// Reception capture: count of observations the radio itself did not send (over its rate or lost on the link)
+        public static let radioDropped = L10n.tr("Settings", "reception_capture.status.radio_dropped", fallback: "Not Sent by Radio")
+        /// Reception capture: label of the row naming where captured packets come from
+        public static let source = L10n.tr("Settings", "reception_capture.status.source", fallback: "Source")
         /// Reception capture: count of packets stored on this device
         public static let stored = L10n.tr("Settings", "reception_capture.status.stored", fallback: "Stored on Device")
+        public enum Source {
+          /// Reception capture: source value when the radio's observations stream is used as well
+          public static let observations = L10n.tr("Settings", "reception_capture.status.source.observations", fallback: "Packet Log and Observations")
+          /// Reception capture: source value when only the radio's raw packet log is used
+          public static let rxLog = L10n.tr("Settings", "reception_capture.status.source.rx_log", fallback: "Radio Packet Log")
+        }
       }
     }
     public enum RegenerateIdentity {

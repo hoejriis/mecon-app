@@ -43,6 +43,11 @@ struct ReceptionCaptureSettingTests {
     )
     services.notificationService.isSuppressingNotifications = true
     await services.startEventMonitoring(radioID: radioID, enableAutoFetch: false, enableAdvertisementMonitoring: false)
+    if captureSetting {
+      // Capture asks the device once for the MECON observations stream; answer as a stock Companion does.
+      try await waitUntil("observations probe sent") { await transport.sentData.contains { $0.first == 0x7F } }
+      await transport.simulateReceive(Data([ResponseCode.error.rawValue, 0x01]))
+    }
     return Rig(transport: transport, session: session, services: services, store: store, directory: directory)
   }
 
