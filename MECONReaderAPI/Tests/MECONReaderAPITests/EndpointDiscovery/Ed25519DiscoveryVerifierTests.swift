@@ -42,13 +42,21 @@
       expectNotNil(verifier.deploymentID(genesisKey: key.pub))
     }
 
-    @Test func `a signature with padding or the standard alphabet or a wrong length is refused`() {
+    @Test func `a signature with padding or the standard alphabet or a wrong length is refused`() throws {
       let message = [UInt8(1)]
       let signature = key.sign(message)
       expectFalse(verifier.verify(signature: signature + "==", publicKey: key.pub, message: message))
       expectFalse(verifier.verify(signature: String(signature.dropLast()), publicKey: key.pub, message: message))
       expectFalse(verifier.verify(signature: "", publicKey: key.pub, message: message))
-      expectFalse(verifier.verify(signature: signature.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/"), publicKey: key.pub, message: message))
+      // The key is random per run, so sign messages until a signature has a URL-safe
+      // character; only then does the standard alphabet spell it differently.
+      let urlSafe = (UInt8(0)...UInt8.max).lazy.map { [$0] }.map { (message: $0, signature: key.sign($0)) }
+        .first { $0.signature.contains("-") || $0.signature.contains("_") }
+      let found = try #require(urlSafe)
+      let standard = found.signature.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+      expectTrue(standard != found.signature)
+      expectTrue(verifier.verify(signature: found.signature, publicKey: key.pub, message: found.message))
+      expectFalse(verifier.verify(signature: standard, publicKey: key.pub, message: found.message))
     }
 
     @Test func `base64url decoding is strict`() {
