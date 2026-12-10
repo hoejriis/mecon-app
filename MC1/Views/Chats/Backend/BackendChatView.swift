@@ -31,7 +31,7 @@ struct BackendChatView: View {
     (model.snapshot?.history(of: conversationID) ?? []).reversed()
   }
 
-  /// Sends from this conversation, by the Backend's attempt id once it has one.
+  /// Sends from this conversation, by the Backend's attempt or record id once it has one.
   private var outgoing: [BackendOutgoing] {
     model.outgoing(in: conversationID)
   }
@@ -42,8 +42,7 @@ struct BackendChatView: View {
   }
 
   private func send(for message: MECONReaderAPI.Message) -> BackendOutgoing? {
-    guard let attemptID = message.attemptID else { return nil }
-    return outgoing.first { $0.attemptID == attemptID }
+    BackendOutgoing.send(for: message, in: outgoing)
   }
 
   private var identityName: String? {

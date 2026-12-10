@@ -3,9 +3,12 @@ import MECONReaderAPI
 import SwiftUI
 
 /// The composer of a MECON Backend conversation. It sends only as the conversation's own
-/// identity, and only after showing the path the send takes. With the chat send
-/// extensions it shows the byte budget and the region scope; it never widens the scope
-/// without asking.
+/// identity, and only after showing the path the send takes. A connected Companion that
+/// holds the identity sends, to the one contact or channel slot the target maps to; with
+/// no unique match it refuses, and the Backend is not used instead. Otherwise it sends
+/// through the Backend: with the chat send extensions it shows the byte budget and the
+/// region scope, never widens the scope without asking, and never uses another scope
+/// when the chosen one is not offered.
 struct BackendComposer: View {
   private typealias Strings = L10n.Chats.Chats.Backend.Send
   @Environment(\.appState) private var appState
@@ -17,6 +20,12 @@ struct BackendComposer: View {
   @State private var options: SendOptions?
   @State private var optionsFailed = false
   @State private var widerScope: RegionScope?
+  /// The chosen scope is not offered for this send (`scope_not_available`).
+  @State private var scopeRefused = false
+  /// The target mapped on the connected Companion; nil while it is read or when no
+  /// Companion holding the identity is connected.
+  @State private var localMapping: LocalMapping?
+  @State private var isSendingLocally = false
 
   private var identity: Identity? {
     model.snapshot?.identities.first { $0.id == conversation.identityID }
@@ -29,8 +38,24 @@ struct BackendComposer: View {
       canSend: capabilities?.isAvailable(.send) == true,
       hasExtensions: capabilities?.isAvailable(.sendExtensions) == true,
       options: options,
-      companionPublicKey: appState.connectedDevice?.publicKey
+      companionPublicKey: appState.connectedDevice?.publicKey,
+      localMapping: localMapping
     )
+  }
+
+  /// Whether the connected Companion holds the conversation's identity.
+  private var companionHoldsIdentity: Bool {
+    guard let identity, let key = appState.connectedDevice?.publicKey else { return false }
+    return BackendSendRoute.holds(key, identity)
+  }
+
+  /// Map again when the Companion, its tables, the target or the Backend's lists change.
+  private var localKey: String {
+    [
+      companionHoldsIdentity ? "held" : "", appState.connectedDevice?.radioID.uuidString ?? "",
+      String(appState.servicesVersion), conversation.target.kind.rawValue, conversation.target.id,
+      model.snapshot?.loadedAt.timeIntervalSince1970.description ?? "",
+    ].joined(separator: "\u{0}")
   }
 
   /// Reload the options when the identity, the target or the chosen scope changes.
@@ -43,9 +68,13 @@ struct BackendComposer: View {
     VStack(alignment: .leading, spacing: 6) {
       switch route {
       case let .backend(options):
-        composer(options)
-      case .direct:
-        note(Strings.Route.direct, systemImage: "antenna.radiowaves.left.and.right")
+        if scopeRefused {
+          scopeRefusedNote
+        } else {
+          composer(options)
+        }
+      case let .direct(destination):
+        localComposer(destination)
       case .pending:
         note(optionsFailed ? Strings.optionsError : Strings.Route.pending, systemImage: "hourglass")
       case let .unavailable(reason):
@@ -53,6 +82,7 @@ struct BackendComposer: View {
       }
     }
     .task(id: optionsKey) { await loadOptions() }
+    .task(id: localKey) { await loadLocalMapping() }
     .confirmationDialog(Strings.Wider.title, isPresented: isAskingWider, titleVisibility: .visible,
                         presenting: widerScope) { scope in
       Button(Strings.Wider.confirm(scope.label)) { scopeID = scope.id }
@@ -107,6 +137,38 @@ struct BackendComposer: View {
     }
   }
 
+  private var scopeRefusedNote: some View {
+    VStack(spacing: 6) {
+      note(Strings.scopeUnavailable, systemImage: "location.slash")
+      // Only the user goes back to the default; nothing picks another scope by itself.
+      Button(Strings.scopeDefault) { scopeID = nil }
+        .font(.footnote)
+    }
+  }
+
+  private func localComposer(_ destination: LocalDestination) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Label(Strings.Route.local, systemImage: "antenna.radiowaves.left.and.right")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+
+      HStack(alignment: .bottom, spacing: 8) {
+        TextField(Strings.placeholder, text: $text, axis: .vertical)
+          .lineLimit(1...5)
+          .textFieldStyle(.roundedBorder)
+        Button(Strings.button, systemImage: "arrow.up.circle.fill") { sendLocally(destination) }
+          .labelStyle(.iconOnly)
+          .font(.title2)
+          .disabled(text.isEmpty || isSendingLocally)
+      }
+
+      Text(Strings.bytesUsed(text.utf8.count))
+        .font(.caption2)
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+    }
+  }
+
   private func scopeMenu(_ options: SendOptions) -> some View {
     let current = options.scopes.first { $0.id == options.scopeID } ?? options.defaultScope
     return Menu(Strings.scope(current?.label ?? "")) {
@@ -127,17 +189,66 @@ struct BackendComposer: View {
 
   private func send(_ options: SendOptions?) {
     guard canSend(options) else { return }
-    // The scope the options were read for, never another one.
-    model.send(text: text, conversationID: conversation.id, scopeID: options?.scopeID)
+    // The scope the options were read for, never another one; the model refuses a
+    // scope the options do not list.
+    model.send(text: text, conversationID: conversation.id, scopeID: options?.scopeID,
+               offeredScopes: options?.scopes)
     text = ""
+  }
+
+  /// Sends through the connected Companion after matching the target again against the
+  /// device's tables as they are now. A changed match sends nothing and shows why.
+  private func sendLocally(_ destination: LocalDestination) {
+    let text = text
+    guard !text.isEmpty, !isSendingLocally, let snapshot = model.snapshot, let services = appState.services,
+          let radioID = appState.connectedDevice?.radioID
+    else { return }
+    let messageService = services.messageService
+    let store = services.dataStore
+    let link = BackendLocalSend.link(appState.connectionManager.currentTransportType)
+    let target = conversation.target
+    isSendingLocally = true
+    Task {
+      defer { isSendingLocally = false }
+      let fresh = await BackendLocalSend.mapping(target, snapshot: snapshot, store: store, radioID: radioID)
+      guard fresh == .mapped(destination) else {
+        localMapping = fresh
+        return
+      }
+      let sent = model.sendLocally(text: text, conversationID: conversation.id, destination: destination,
+                                   link: link) { text, destination in
+        await BackendLocalSend.transmit(text, to: destination, messageService: messageService,
+                                        store: store, radioID: radioID)
+      }
+      if sent != nil { self.text = "" }
+    }
+  }
+
+  private func loadLocalMapping() async {
+    guard companionHoldsIdentity, let snapshot = model.snapshot, let store = appState.services?.dataStore,
+          let radioID = appState.connectedDevice?.radioID
+    else {
+      localMapping = nil
+      return
+    }
+    let mapping = await BackendLocalSend.mapping(conversation.target, snapshot: snapshot, store: store,
+                                                 radioID: radioID)
+    guard !Task.isCancelled else { return }
+    localMapping = mapping
+    optionsFailed = mapping == nil
   }
 
   private func loadOptions() async {
     optionsFailed = false
+    scopeRefused = false
     do {
       options = try await model.sendOptions(conversationID: conversation.id, scopeID: scopeID)
     } catch is CancellationError {
       return
+    } catch let error as ReaderAPIError where BackendOutgoing.refusal(for: error) == .scopeUnavailable {
+      // The chosen scope is not offered: say so, and never fall back to another one.
+      options = nil
+      scopeRefused = true
     } catch {
       options = nil
       optionsFailed = true
@@ -155,10 +266,25 @@ struct BackendComposer: View {
     switch reason {
     case .noIdentity: Strings.Unavailable.noIdentity
     case .notOffered: Strings.Unavailable.notOffered
+    case .noDevice: Strings.Unavailable.noDevice
+    case let .localUnmapped(refusal): Strings.Local.refused(text(for: refusal))
     case .receiveOnly: Strings.Unavailable.receiveOnly
     case .deviceAbsent: Strings.Unavailable.deviceAbsent
     case let .backendUnavailable(code?): Strings.Unavailable.backendReason(code)
     case .backendUnavailable(nil): Strings.Unavailable.backend
+    }
+  }
+
+  static func text(for refusal: LocalMappingRefusal) -> String {
+    switch refusal {
+    case .targetUnknown: Strings.Local.Reason.targetUnknown
+    case .prefixTooShort: Strings.Local.Reason.prefixTooShort
+    case .contactNotOnDevice: Strings.Local.Reason.contactNotOnDevice
+    case let .contactAmbiguous(count): Strings.Local.Reason.contactAmbiguous(count)
+    case .channelHashUnknown: Strings.Local.Reason.channelHashUnknown
+    case .channelNotOnDevice: Strings.Local.Reason.channelNotOnDevice
+    case let .channelAmbiguous(count): Strings.Local.Reason.channelAmbiguous(count)
+    case .channelNameMismatch: Strings.Local.Reason.channelNameMismatch
     }
   }
 }
@@ -170,7 +296,9 @@ extension BackendOutgoing {
   var statusText: String {
     switch phase {
     case .submitting: return Strings.Status.submitting
-    case .notConfirmed: return Strings.Status.notConfirmed
+    case .notConfirmed: return isLocal ? Strings.Status.notConfirmedLocally : Strings.Status.notConfirmed
+    case .sentLocally: return Strings.Status.sentLocally
+    case .failedLocally: return Strings.Status.failedLocally
     case let .refused(refusal): return Self.text(for: refusal)
     case let .accepted(attempt):
       switch attempt.status.shown(for: targetKind) {
@@ -195,6 +323,8 @@ extension BackendOutgoing {
     case .rateLimited: Strings.Refused.rateLimited
     case .conflict: Strings.Refused.conflict
     case .signedOut: Strings.Refused.signedOut
+    case .scopeUnavailable: Strings.Refused.scopeUnavailable
+    case .gone: Strings.Refused.gone
     case .other: Strings.Refused.other
     }
   }

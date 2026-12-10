@@ -1,6 +1,8 @@
 import Foundation
 @testable import MC1
+import MC1Services
 import MECONReaderAPI
+import MeshCore
 import Testing
 
 /// Synthetic values only: example keys, no real identity or endpoint.
@@ -21,9 +23,9 @@ private enum Fixture {
   }
 
   static func options(authorization: String = "authorized", backend: String = "available",
-                      reason: String? = nil, budget: Bool = true) throws -> SendOptions {
+                      reason: String? = nil, budget: Bool = true, kind: String = "contact") throws -> SendOptions {
     var object: [String: Any] = [
-      "identity_id": "idn_synthetic", "target": ["kind": "contact", "id": "cnt_synthetic"],
+      "identity_id": "idn_synthetic", "target": ["kind": kind, "id": kind == "contact" ? "cnt_synthetic" : "chan_synthetic"],
       "send_authorization": authorization, "scope_id": "scp_local",
       "scopes": [
         ["id": "scp_local", "label": "Local", "breadth": 1, "default": true, "wider_than_default": false],
@@ -51,6 +53,14 @@ private enum Fixture {
     ])
   }
 
+  static func record(_ id: String, client: String, messageID: String?, matched: Bool = false) throws -> LocalSendRecord {
+    try decode(LocalSendRecord.self, [
+      "id": id, "client_attempt_id": client, "path": "ble", "identity_id": "idn_synthetic", "status": "transmitted",
+      "matched": matched, "message_id": messageID.map { $0 as Any } ?? NSNull(), "backend_transmissions": 0,
+      "created_at": "2030-01-01T00:00:00Z", "updated_at": "2030-01-01T00:00:00Z",
+    ])
+  }
+
   static func message(_ id: String, attemptID: String?) throws -> MECONReaderAPI.Message {
     var object: [String: Any] = [
       "message_id": id, "conversation_id": "cnv_synthetic", "identity_id": "idn_synthetic", "direction": "outbound",
@@ -60,22 +70,25 @@ private enum Fixture {
     return try decode(MECONReaderAPI.Message.self, object)
   }
 
-  static func outgoing(_ client: String, _ phase: BackendOutgoing.Phase, kind: Target.Kind = .contact) -> BackendOutgoing {
+  static func outgoing(_ client: String, _ phase: BackendOutgoing.Phase, kind: Target.Kind = .contact,
+                       path: BackendOutgoing.Path = .backend) -> BackendOutgoing {
     BackendOutgoing(
       conversationID: "cnv_synthetic", targetKind: kind,
       request: SendRequest(clientDraftID: "drf_1", clientAttemptID: client, identityID: "idn_synthetic",
                            target: Target(kind: kind, id: "cnt_synthetic"), text: "hi"),
-      createdAt: Date(timeIntervalSince1970: 0), phase: phase
+      createdAt: Date(timeIntervalSince1970: 0), phase: phase, path: path
     )
   }
+
+  static let local = BackendOutgoing.Path.local(.channel(slot: 2))
 }
 
 @Suite("Backend send route")
 struct BackendSendRouteTests {
   private func decide(_ identity: Identity?, canSend: Bool = true, extensions: Bool = true,
-                      options: SendOptions? = nil, key: Data? = nil) -> BackendSendRoute {
+                      options: SendOptions? = nil, key: Data? = nil, local: LocalMapping? = nil) -> BackendSendRoute {
     BackendSendRoute.decide(identity: identity, canSend: canSend, hasExtensions: extensions,
-                            options: options, companionPublicKey: key)
+                            options: options, companionPublicKey: key, localMapping: local)
   }
 
   @Test func `a gone (revoked) identity never sends and is never replaced`() {
@@ -85,7 +98,10 @@ struct BackendSendRouteTests {
   @Test func `the connected Companion holding the identity takes precedence over the Backend`() throws {
     let identity = try Fixture.identity(prefix: "ab12")
     let key = Data([0xAB, 0x12, 0x34] + Array(repeating: 0, count: 29))
-    #expect(try decide(identity, options: Fixture.options(), key: key) == .direct)
+    let destination = LocalDestination.contact(publicKey: Data([0xCD] + Array(repeating: 1, count: 31)))
+    #expect(try decide(identity, options: Fixture.options(), key: key, local: .mapped(destination)) == .direct(destination))
+    // Until the device's tables are read, nothing is offered, not even the Backend.
+    #expect(try decide(identity, options: Fixture.options(), key: key) == .pending)
     // Another Companion is connected: the Backend path, as selected and shown.
     let other = Data([0xAB, 0x13] + Array(repeating: 0, count: 30))
     let options = try Fixture.options()
@@ -99,8 +115,32 @@ struct BackendSendRouteTests {
     #expect(decide(identity, options: options, key: key) == .backend(options))
   }
 
-  @Test func `no device and no send capability: not offered`() throws {
-    #expect(try decide(Fixture.identity(), canSend: false, options: Fixture.options()) == .unavailable(.notOffered))
+  @Test func `a target the Companion cannot map refuses with the reason and never falls back to the Backend`() throws {
+    let identity = try Fixture.identity(prefix: "ab12")
+    let key = Data([0xAB, 0x12] + Array(repeating: 0, count: 30))
+    let options = try Fixture.options()
+    for refusal: LocalMappingRefusal in [
+      .contactAmbiguous(count: 2), .contactNotOnDevice, .channelAmbiguous(count: 2), .channelHashUnknown,
+      .channelNotOnDevice, .channelNameMismatch, .prefixTooShort, .targetUnknown,
+    ] {
+      #expect(decide(identity, options: options, key: key, local: .refused(refusal)) == .unavailable(.localUnmapped(refusal)))
+    }
+  }
+
+  @MainActor @Test func `no device and no Backend sending: the composer explains and offers no send`() throws {
+    #expect(try decide(Fixture.identity(), canSend: false, options: Fixture.options()) == .unavailable(.noDevice))
+    // Another Companion is connected: the Backend's own reason.
+    let other = Data([0xEE, 0xEE] + Array(repeating: 0, count: 30))
+    #expect(try decide(Fixture.identity(), canSend: false, options: Fixture.options(), key: other)
+      == .unavailable(.notOffered))
+    #expect(BackendComposer.text(for: .noDevice) == L10n.Chats.Chats.Backend.Send.Unavailable.noDevice)
+  }
+
+  @Test func `a private channel the Backend cannot send to is refused with its reason`() throws {
+    let options = try Fixture.options(backend: "unavailable", reason: "sending_disabled", kind: "channel")
+    #expect(try decide(Fixture.identity(), options: options) == .unavailable(.backendUnavailable("sending_disabled")))
+    let open = try Fixture.options(kind: "channel")
+    #expect(try decide(Fixture.identity(), options: open) == .backend(open))
   }
 
   @Test func `receive-only and absent devices do not send`() throws {
@@ -136,6 +176,31 @@ struct BackendOutgoingTests {
     #expect(BackendOutgoing.pending([accepted, waiting], history: []).map(\.id) == ["att_c1", "att_c2"])
   }
 
+  @Test func `a reported local send is listed once, under its record or the message it linked to`() throws {
+    // The record names no message yet; the history lists the send under the record's id.
+    let unmatched = try Fixture.outgoing("att_l1", .sentLocally(Fixture.record("lsr_1", client: "att_l1", messageID: nil)),
+                                         path: Fixture.local)
+    let matched = try Fixture.outgoing("att_l2", .sentLocally(Fixture.record("lsr_2", client: "att_l2", messageID: "m7",
+                                                                             matched: true)), path: Fixture.local)
+    let unreported = Fixture.outgoing("att_l3", .sentLocally(nil), path: Fixture.local)
+    let history = try [Fixture.message("m9", attemptID: "lsr_1"), Fixture.message("m7", attemptID: nil)]
+    #expect(BackendOutgoing.pending([unmatched, matched, unreported], history: history).map(\.id) == ["att_l3"])
+    #expect(BackendOutgoing.send(for: history[0], in: [unmatched, matched])?.id == "att_l1")
+    #expect(BackendOutgoing.send(for: history[1], in: [unmatched, matched])?.id == "att_l2")
+    #expect(try BackendOutgoing.send(for: Fixture.message("m1", attemptID: nil), in: [unmatched, matched]) == nil)
+  }
+
+  @Test func `a local send never offers check again and is not followed`() {
+    for phase: BackendOutgoing.Phase in [.notConfirmed, .submitting, .failedLocally, .sentLocally(nil)] {
+      #expect(!Fixture.outgoing("a", phase, path: Fixture.local).canCheckAgain)
+    }
+    #expect(!Fixture.outgoing("a", .notConfirmed, path: Fixture.local).isOpen)
+    #expect(Fixture.outgoing("a", .notConfirmed, path: Fixture.local).statusText
+      == L10n.Chats.Chats.Backend.Send.Status.notConfirmedLocally)
+    #expect(Fixture.outgoing("a", .failedLocally, path: Fixture.local).statusText
+      == L10n.Chats.Chats.Backend.Send.Status.failedLocally)
+  }
+
   @Test func `only an unconfirmed or open send offers check again`() throws {
     #expect(Fixture.outgoing("a", .notConfirmed).canCheckAgain)
     #expect(!Fixture.outgoing("a", .submitting).canCheckAgain)
@@ -156,6 +221,10 @@ struct BackendOutgoingTests {
     #expect(BackendOutgoing.refusal(for: .rateLimited(retryAfter: 5, nil)) == .rateLimited)
     #expect(BackendOutgoing.refusal(for: .conflict(nil)) == .conflict)
     #expect(BackendOutgoing.refusal(for: .unauthenticated(nil)) == .signedOut)
+    let scope = APIErrorBody(code: "scope_not_available", message: "synthetic", requestID: "req_1", retryable: false)
+    #expect(BackendOutgoing.refusal(for: .invalidRequest(scope)) == .scopeUnavailable)
+    #expect(BackendOutgoing.refusal(for: .notFound(nil)) == .gone)
+    #expect(BackendOutgoing.refusal(for: .invalidRequest(nil)) == .other)
     #expect(BackendOutgoing.statusText(.refused(.overBudget(usedBytes: 93, maxBytes: 85)))
       == L10n.Chats.Chats.Backend.Send.Refused.tooLongBytes(93, 85))
   }
@@ -180,5 +249,49 @@ private extension BackendOutgoing {
                     request: SendRequest(clientDraftID: "d", clientAttemptID: "a", identityID: "i",
                                          target: Target(kind: .contact, id: "t"), text: "x"),
                     createdAt: .now, phase: phase).statusText
+  }
+}
+
+@Suite("Local send outcome")
+struct LocalSendOutcomeTests {
+  @Test func `only a refusal before the radio, or the radio's own, is a failure`() {
+    #expect(LocalSendOutcome.classify(MessageServiceError.notConnected) == .failed)
+    #expect(LocalSendOutcome.classify(MessageServiceError.messageTooLong) == .failed)
+    #expect(LocalSendOutcome.classify(MessageServiceError.channelNotFound) == .failed)
+    #expect(LocalSendOutcome.classify(MessageServiceError.sessionError(.deviceError(code: 2))) == .failed)
+    #expect(LocalSendOutcome.classify(MeshCoreError.deviceError(code: 2)) == .failed)
+  }
+
+  @Test func `a dropped link or a timeout mid-send is not confirmed, never failed`() {
+    #expect(LocalSendOutcome.classify(MessageServiceError.sessionError(.notConnected)) == .notConfirmed)
+    #expect(LocalSendOutcome.classify(MessageServiceError.sessionError(.timeout)) == .notConfirmed)
+    #expect(LocalSendOutcome.classify(MeshCoreError.timeout) == .notConfirmed)
+    #expect(LocalSendOutcome.classify(MessageServiceError.sendFailed("synthetic")) == .notConfirmed)
+    #expect(LocalSendOutcome.classify(CancellationError()) == .notConfirmed)
+  }
+
+  @Test func `a failure is not reported; an unconfirmed send is reported as unknown`() {
+    #expect(LocalSendOutcome.sent.reportStatus == .transmitted)
+    #expect(LocalSendOutcome.notConfirmed.reportStatus == .unknown)
+    #expect(LocalSendOutcome.failed.reportStatus == nil)
+  }
+
+  @Test func `only configured channel slots are compared, each with its key's hash`() {
+    let radio = UUID()
+    let key = Data((1...16).map(UInt8.init))
+    func channel(_ index: UInt8, _ name: String, _ secret: Data) -> ChannelDTO {
+      ChannelDTO(id: UUID(), radioID: radio, index: index, name: name, secret: secret, isEnabled: true,
+                 lastMessageDate: nil, unreadCount: 0)
+    }
+    let slots = BackendLocalSend.deviceChannels([
+      channel(0, "Synthetic", key), channel(1, "", Data(count: 16)), channel(2, "", Data()),
+    ])
+    #expect(slots == [DeviceChannelSlot(slot: 0, name: "Synthetic", hash: ChannelCrypto.channelHash(for: key))])
+  }
+
+  @Test func `only a Bluetooth link is reported; the contract has no Wi-Fi path`() {
+    #expect(BackendLocalSend.link(.bluetooth) == .ble)
+    #expect(BackendLocalSend.link(.wifi) == nil)
+    #expect(BackendLocalSend.link(nil) == nil)
   }
 }

@@ -57,6 +57,9 @@ final class MeconBackendModel {
   /// How often an open send's status is read again, and how many times.
   var sendPollInterval: Duration = .seconds(3)
   var sendPollLimit = 40
+  /// How many times a local-send report is posted after an answer that proves nothing.
+  /// Repeating a report is safe: it records, it never transmits.
+  var reportAttemptLimit = 3
 
   init(account: ReaderAccount? = nil) {
     self.account = account ?? ReaderAccount(
@@ -232,22 +235,108 @@ final class MeconBackendModel {
     outgoing.filter { $0.conversationID == conversationID }
   }
 
-  /// Sends `text` through the Backend as the conversation's own identity. Returns the
-  /// send's id, or nil when there is nothing to send. It is posted once; it is never
-  /// posted again unless the user asks with `checkAgain`.
-  @discardableResult
-  func send(text: String, conversationID: String, scopeID: String?) -> String? {
-    guard !text.isEmpty, let conversation = snapshot?.conversations.first(where: { $0.id == conversationID })
+  /// The conversation, while the account still holds its identity. Nil once either is
+  /// gone (for example the identity was revoked): nothing is sent then, and no other
+  /// identity is used in its place.
+  private func sendable(_ conversationID: String) -> MECONReaderAPI.Conversation? {
+    guard let snapshot, let conversation = snapshot.conversations.first(where: { $0.id == conversationID }),
+          snapshot.identities.contains(where: { $0.id == conversation.identityID })
     else { return nil }
-    let request = SendRequest(
+    return conversation
+  }
+
+  private func newRequest(_ conversation: MECONReaderAPI.Conversation, text: String, scopeID: String?) -> SendRequest {
+    SendRequest(
       clientDraftID: "drf_" + UUID().uuidString.lowercased(),
       clientAttemptID: "att_" + UUID().uuidString.lowercased(),
       identityID: conversation.identityID, target: conversation.target, text: text, scopeID: scopeID
     )
-    outgoing.append(BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
-                                    request: request, createdAt: .now, phase: .submitting))
+  }
+
+  /// Sends `text` through the Backend as the conversation's own identity. Returns the
+  /// send's id, or nil when there is nothing to send. It is posted once; it is never
+  /// posted again unless the user asks with `checkAgain`.
+  ///
+  /// A `scopeID` must be one of `offeredScopes` (the scopes `GET /send-options` listed);
+  /// otherwise the send is refused before anything is posted, and no other scope is used.
+  @discardableResult
+  func send(text: String, conversationID: String, scopeID: String?, offeredScopes: [RegionScope]? = nil) -> String? {
+    guard !text.isEmpty, let conversation = sendable(conversationID) else { return nil }
+    let request = newRequest(conversation, text: text, scopeID: scopeID)
+    var item = BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
+                               request: request, createdAt: .now, phase: .submitting)
+    if let scopeID, offeredScopes?.contains(where: { $0.id == scopeID }) != true {
+      item.phase = .refused(.scopeUnavailable)
+      outgoing.append(item)
+      return request.clientAttemptID
+    }
+    outgoing.append(item)
     submit(request.clientAttemptID)
     return request.clientAttemptID
+  }
+
+  /// Sends through the connected Companion, which holds the conversation's identity, to
+  /// the destination the target mapped to. `transmit` is called once; the send is never
+  /// repeated by itself, and "check again" is never offered for it, because a repeat
+  /// would transmit again.
+  ///
+  /// When the Backend serves the chat send extensions and the link is one the contract
+  /// names (`link`), the send is reported to it as a record, so its history lists the
+  /// message once. A report never transmits.
+  @discardableResult
+  func sendLocally(text: String, conversationID: String, destination: LocalDestination,
+                   link: LocalSendReport.LocalPath?, transmit: @escaping LocalTransmit) -> String? {
+    guard !text.isEmpty, let scope = syncScope, let conversation = sendable(conversationID) else { return nil }
+    let request = newRequest(conversation, text: text, scopeID: nil)
+    let id = request.clientAttemptID
+    outgoing.append(BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
+                                    request: request, createdAt: .now, phase: .submitting,
+                                    path: .local(destination)))
+    // Not cancelled with the account: a radio send in progress is left to finish, and
+    // only its result is dropped if the account has changed.
+    Task { [weak self] in
+      let outcome = await transmit(text, destination)
+      let sentAt = Date.now
+      guard let self else { return }
+      switch outcome {
+      case .sent: self.update(id, scope, .sentLocally(nil))
+      case .failed: self.update(id, scope, .failedLocally)
+      case .notConfirmed: self.update(id, scope, .notConfirmed)
+      }
+      if let link, let status = outcome.reportStatus {
+        await self.report(id, status: status, link: link, sentAt: sentAt, scope: scope)
+      }
+    }
+    return id
+  }
+
+  /// Posts the report of a local send, repeating it only after an answer that proves
+  /// nothing. A definite refusal (for example the identity is no longer authorized)
+  /// records nothing and is not repeated.
+  private func report(_ id: String, status: LocalSendReport.Status, link: LocalSendReport.LocalPath,
+                      sentAt: Date, scope: AccountScope) async {
+    guard syncScope == scope, capabilities?.isAvailable(.sendExtensions) == true,
+          let item = outgoing.first(where: { $0.id == id }), let client = await account.client
+    else { return }
+    let request = item.request
+    let report = LocalSendReport(
+      clientDraftID: request.clientDraftID, clientAttemptID: request.clientAttemptID,
+      identityID: request.identityID, target: request.target, text: request.text,
+      localPath: link, status: status, sentAt: sentAt
+    )
+    for attempt in 0..<reportAttemptLimit {
+      if attempt > 0 { try? await Task.sleep(for: sendPollInterval) }
+      guard syncScope == scope else { return }
+      do {
+        let record = try await client.reportLocalSend(report)
+        if status == .transmitted { update(id, scope, .sentLocally(record)) }
+        return
+      } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        return
+      } catch {
+        continue
+      }
+    }
   }
 
   /// An unconfirmed send posts the identical request again, which the Backend
