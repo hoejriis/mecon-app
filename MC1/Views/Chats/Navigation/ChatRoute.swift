@@ -5,11 +5,14 @@ enum ChatRoute: Hashable {
   case direct(ContactDTO)
   case channel(ChannelDTO)
   case room(RemoteNodeSessionDTO)
+  /// A read-only conversation of the signed-in MECON Backend account.
+  case backend(BackendChat)
 
   enum Kind: UInt8, Hashable {
     case direct
     case channel
     case room
+    case backend
   }
 
   var kind: Kind {
@@ -20,6 +23,8 @@ enum ChatRoute: Hashable {
       .channel
     case .room:
       .room
+    case .backend:
+      .backend
     }
   }
 
@@ -31,6 +36,8 @@ enum ChatRoute: Hashable {
       channel.id
     case let .room(session):
       session.id
+    case let .backend(chat):
+      chat.id
     }
   }
 
@@ -54,15 +61,15 @@ enum ChatRoute: Hashable {
     }
   }
 
-  /// The conversation payload to prefetch for this route, or `nil` for rooms,
-  /// which use a separate view with its own load path.
+  /// The conversation payload to prefetch for this route, or `nil` for rooms and
+  /// Backend conversations, which use separate views with their own load paths.
   var chatConversationType: ChatConversationType? {
     switch self {
     case let .direct(contact):
       .dm(contact)
     case let .channel(channel):
       .channel(channel)
-    case .room:
+    case .room, .backend:
       nil
     }
   }
@@ -72,7 +79,9 @@ enum ChatRoute: Hashable {
     return session.isConnected
   }
 
-  func toConversation() -> Conversation {
+  /// The radio conversation of this route; nil for a Backend conversation, which is
+  /// not a radio conversation.
+  func toConversation() -> Conversation? {
     switch self {
     case let .direct(contact):
       .direct(contact)
@@ -80,6 +89,8 @@ enum ChatRoute: Hashable {
       .channel(channel)
     case let .room(session):
       .room(session)
+    case .backend:
+      nil
     }
   }
 
@@ -87,6 +98,8 @@ enum ChatRoute: Hashable {
     from conversations: [Conversation],
     retainingDirectContactIDs: Set<UUID>?
   ) -> ChatRoute? {
+    // The radio list does not hold Backend conversations; `refreshedBackendPayload` does.
+    if case .backend = self { return self }
     if let match = conversations.first(where: { conversation in
       let route = ChatRoute(conversation: conversation)
       return route.kind == kind && route.conversationID == conversationID
@@ -98,5 +111,13 @@ enum ChatRoute: Hashable {
     // it completed with no contacts, which closes a messageless direct.
     guard let retainingDirectContactIDs else { return self }
     return retainingDirectContactIDs.contains(contact.id) ? self : nil
+  }
+
+  /// A Backend route against the account's current conversations: the refreshed payload,
+  /// or nil when the conversation is gone (signed out, revoked, another user). Other
+  /// routes are returned unchanged.
+  func refreshedBackendPayload(from chats: [BackendChat]) -> ChatRoute? {
+    guard case let .backend(chat) = self else { return self }
+    return chats.first { $0.id == chat.id }.map(ChatRoute.backend)
   }
 }

@@ -1,6 +1,6 @@
 # Application architecture
 
-This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a Reader API package (`MECONReaderAPI`), tested against mocks and in CI against the public facade's synthetic world. The app uses it only for a read-only settings page (endpoint, sign-in, synced conversations); sending through the Backend, observation and coverage below are planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
+This document describes the target, not shipped functionality. Today the repository holds the imported MeshCore One baseline and a Reader API package (`MECONReaderAPI`), tested against mocks and in CI against the public facade's synthetic world. The app uses it for a settings page (endpoint, sign-in) and lists the synced Backend conversations read-only in Chats, in their own section; sending through the Backend, observation and coverage below are planned. The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and versioned public contracts govern shared behavior.
 
 ## Boundaries
 

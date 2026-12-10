@@ -48,6 +48,38 @@ public enum L10n {
           public static let title = L10n.tr("Chats", "chats.alert.unableToSend.title", fallback: "Unable to Send")
         }
       }
+      public enum Backend {
+        /// Location: BackendChatRow.swift, BackendChatView.swift - The identity a Backend conversation belongs to; %@ is the identity's name
+        public static func identity(_ p1: Any) -> String {
+          return L10n.tr("Chats", "chats.backend.identity", String(describing: p1), fallback: "As %@")
+        }
+        /// Location: BackendChatView.swift - Shown above the loaded messages when the Backend holds older ones
+        public static let olderHistory = L10n.tr("Chats", "chats.backend.older_history", fallback: "Older messages are on the Backend.")
+        /// Location: BackendChatView.swift - Footer of a Backend conversation, which cannot be answered from the app yet
+        public static let readOnly = L10n.tr("Chats", "chats.backend.read_only", fallback: "Read only. Sending through the Backend is not available yet.")
+        /// Location: ConversationListContent.swift - Header of the Chats section listing the MECON Backend account's conversations
+        public static let section = L10n.tr("Chats", "chats.backend.section", fallback: "MECON Backend")
+        /// Location: BackendChatRow.swift - Accessibility label of the mark showing a conversation comes from the MECON Backend
+        public static let source = L10n.tr("Chats", "chats.backend.source", fallback: "From the MECON Backend")
+        /// Location: BackendChatView.swift - Shown when the Backend conversation is no longer available
+        public static let unavailable = L10n.tr("Chats", "chats.backend.unavailable", fallback: "This conversation is no longer available")
+        /// Location: BackendChatView.swift - Sender label of a message the user sent
+        public static let you = L10n.tr("Chats", "chats.backend.you", fallback: "You")
+        public enum Path {
+          /// Location: BackendChatView.swift - Accessibility label: the message was seen by the Backend's own devices
+          public static let backend = L10n.tr("Chats", "chats.backend.path.backend", fallback: "Seen by the Backend")
+          /// Location: BackendChatView.swift - Accessibility label: the message came over Bluetooth
+          public static let bluetooth = L10n.tr("Chats", "chats.backend.path.bluetooth", fallback: "Over Bluetooth")
+          /// Location: BackendChatView.swift - Accessibility label: how the message arrived is not known
+          public static let unknown = L10n.tr("Chats", "chats.backend.path.unknown", fallback: "Path not known")
+        }
+        public enum Status {
+          /// Location: BackendChatView.swift - Banner while the connection to the Backend is restored
+          public static let reconnecting = L10n.tr("Chats", "chats.backend.status.reconnecting", fallback: "Reconnecting to the Backend…")
+          /// Location: BackendChatView.swift - Banner when updates from the Backend have stopped
+          public static let stopped = L10n.tr("Chats", "chats.backend.status.stopped", fallback: "Updates from the Backend have stopped. Retry from Settings.")
+        }
+      }
       public enum BlockSender {
         /// Location: BlockSenderSheet.swift - Purpose: Destructive block button
         public static let blockAnyway = L10n.tr("Chats", "chats.blockSender.blockAnyway", fallback: "Block")

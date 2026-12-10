@@ -71,9 +71,9 @@ python3 -m unittest discover -s scripts/tests -v
 
 ### Backend journey
 
-`ci/backend-journey/run.sh <mecon-backend checkout>` runs the Reader API package against the public facade on its synthetic world, over loopback TLS. CI runs it in the Reader API adapter workflow. See the package [README](../MECONReaderAPI/README.md#backend-journey).
+`ci/backend-journey/run.sh <mecon-backend checkout>` runs the Reader API package against mecon-backend's app test endpoint (the public facade on the synthetic world a hosted test endpoint serves), over loopback TLS. CI runs it in the Reader API adapter workflow. See the package [README](../MECONReaderAPI/README.md#backend-journey).
 
-`MeconBackendJourneyTests` in the app suite does the same for the app's screens. Two synthetic users of different fleets sign in through `MeconBackendModel`. The MECON Backend page and the conversation view are rendered in a window. Each user's own conversations and messages must show, and the other user's must not. The suite is skipped unless the facade is running. The App Tests workflow starts the facade with `run.sh <checkout> <python> -- <command>`, which runs the command with `MECON_READER_JOURNEY_URL` and `MECON_READER_JOURNEY_CA` set, together with their `TEST_RUNNER_` copies for the simulator test host. The session cookie is kept in memory there, because Keychain writes block on the unsigned CI simulator.
+`MeconBackendJourneyTests` in the app suite does the same for the app's screens. Two synthetic users of different fleets sign in through `MeconBackendModel`. The MECON Backend page and the conversation view are rendered in a window. Each user's own conversations and messages must show, and the other user's must not. The suite is skipped unless the endpoint is running. The App Tests workflow starts the endpoint with `run.sh <checkout> <python> -- <command>`, which runs the command with `MECON_READER_JOURNEY_URL`, `_CA`, `_DOMAIN` and `_ALICE_TEXT` set, together with their `TEST_RUNNER_` copies for the simulator test host. The session cookie is kept in memory there, because Keychain writes block on the unsigned CI simulator.
 
 ## Test Targets
 

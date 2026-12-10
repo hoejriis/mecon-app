@@ -1432,3 +1432,39 @@
 
 /* Location: UnifiedMessageBubble.swift - Format string for unverified nickname display - %@ is the nickname */
 "chats.message.sender.unverifiedNicknameFormat" = "(%@)";
+
+/* Location: ConversationListContent.swift - Header of the Chats section listing the MECON Backend account's conversations */
+"chats.backend.section" = "MECON Backend";
+
+/* Location: BackendChatRow.swift - Accessibility label of the mark showing a conversation comes from the MECON Backend */
+"chats.backend.source" = "From the MECON Backend";
+
+/* Location: BackendChatRow.swift, BackendChatView.swift - The identity a Backend conversation belongs to; %@ is the identity's name */
+"chats.backend.identity" = "As %@";
+
+/* Location: BackendChatView.swift - Footer of a Backend conversation, which cannot be answered from the app yet */
+"chats.backend.read_only" = "Read only. Sending through the Backend is not available yet.";
+
+/* Location: BackendChatView.swift - Shown above the loaded messages when the Backend holds older ones */
+"chats.backend.older_history" = "Older messages are on the Backend.";
+
+/* Location: BackendChatView.swift - Shown when the Backend conversation is no longer available */
+"chats.backend.unavailable" = "This conversation is no longer available";
+
+/* Location: BackendChatView.swift - Sender label of a message the user sent */
+"chats.backend.you" = "You";
+
+/* Location: BackendChatView.swift - Banner while the connection to the Backend is restored */
+"chats.backend.status.reconnecting" = "Reconnecting to the Backend…";
+
+/* Location: BackendChatView.swift - Banner when updates from the Backend have stopped */
+"chats.backend.status.stopped" = "Updates from the Backend have stopped. Retry from Settings.";
+
+/* Location: BackendChatView.swift - Accessibility label: the message was seen by the Backend's own devices */
+"chats.backend.path.backend" = "Seen by the Backend";
+
+/* Location: BackendChatView.swift - Accessibility label: the message came over Bluetooth */
+"chats.backend.path.bluetooth" = "Over Bluetooth";
+
+/* Location: BackendChatView.swift - Accessibility label: how the message arrived is not known */
+"chats.backend.path.unknown" = "Path not known";

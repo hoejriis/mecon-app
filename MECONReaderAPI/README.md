@@ -2,7 +2,7 @@
 
 A standalone Swift package: the transport and service boundary for the MECON Reader API v1, independent of any UI and of the native radio stack. It has no third-party dependencies (Foundation only) and builds on iOS 18, macOS 15 and Linux.
 
-Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against the public Reader API facade on its synthetic world, on loopback in CI. No test touches a real Backend, a token or a real account. The package is not used by the app interface yet, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
+Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against mecon-backend's app test endpoint on its synthetic world, on loopback in CI. No test touches a real Backend, a token or a real account. The package is not used by the app interface yet, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
 
 ## Pinned contract
 
@@ -67,8 +67,9 @@ The tests use Swift Testing, shipped with the Swift 6 toolchains. On a machine w
 
 ### Backend journey
 
-`BackendJourneyTests` signs in as two synthetic users of different fleets against the public mecon-backend Reader API facade, running its synthetic `two-fleets` world with logins approved at once. It checks four things:
+`BackendJourneyTests` runs against mecon-backend's app test endpoint (`mecon_reader_backend.app_test`): the public Reader API facade on a synthetic two-fleet world, with sign-ins approved by the endpoint itself. A hosted test endpoint serves the same world. It checks:
 - each user reads only their own fleet's devices, identities, conversations and messages;
+- a send through the Backend is accepted, a repeat of the same request is the same attempt, and the same attempt key with another body is refused 409;
 - the event stream announces a change (a conversation marked read);
 - sign-out ends the stream with `session_revoked`;
 - the account's cached data is then discarded.
@@ -77,9 +78,9 @@ The tests use Swift Testing, shipped with the Swift 6 toolchains. On a machine w
 ci/backend-journey/run.sh <mecon-backend checkout> [python]
 ```
 
-The script makes a throwaway certificate for `127.0.0.1` and serves the facade over TLS, then runs the suite and deletes the certificate. TLS is needed because the session cookie is `Secure`, and Foundation keeps no `Secure` cookie from plain http, even on loopback. The tests trust only that certificate, passing it in through a caller-supplied `URLSession`. The transport, cookie jar and client are otherwise the package's own.
+The script makes a throwaway certificate for `127.0.0.1` and starts the endpoint with it (`--tls-cert`, `--tls-key`), then runs the suite and deletes the certificate. TLS is needed because the session cookie is `Secure`, and Foundation keeps no `Secure` cookie from plain http, even on loopback. The tests trust only that certificate, passing it in through a caller-supplied `URLSession`. The transport, cookie jar and client are otherwise the package's own.
 
-The Python must have the facade's dependencies (`reader-backend/requirements.lock`). The suite is skipped unless `MECON_READER_JOURNEY_URL` is set; the script fails if it did not run. Each run needs a fresh facade, because the second test marks a conversation read.
+The Python must have the facade's dependencies (`reader-backend/requirements.lock`). The suite is skipped unless `MECON_READER_JOURNEY_URL` is set; the script fails if it did not run. Each run needs a fresh endpoint, because the journeys change the world (a send, a conversation marked read). Against a hosted endpoint, set `MECON_READER_JOURNEY_URL`, `MECON_READER_JOURNEY_DOMAIN` and `MECON_READER_JOURNEY_ALICE_TEXT` and leave `MECON_READER_JOURNEY_CA` unset, so the system trust store is used.
 
 CI runs it on macOS in the `journey` job, against the mecon-backend commit named there. It is macOS only, because the Linux transport has no streaming.
 

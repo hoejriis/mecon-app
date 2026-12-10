@@ -8,6 +8,7 @@ struct ChatsSplitDetailContent: View {
   /// Passed in so this view sees the same route as the parent's `.id`. Reading
   /// it here would build the new conversation before the `.id` changes.
   let route: ChatRoute?
+  var backendModel: MeconBackendModel = .shared
 
   var body: some View {
     switch route {
@@ -32,6 +33,9 @@ struct ChatsSplitDetailContent: View {
     case let .room(session):
       RoomConversationView(session: session)
         .id(session.id)
+    case let .backend(chat):
+      BackendChatView(model: backendModel, conversationID: chat.conversationID)
+        .id(chat.id)
     case .none:
       ContentUnavailableView(L10n.Chats.Chats.EmptyState.selectConversation, systemImage: "message")
     }
