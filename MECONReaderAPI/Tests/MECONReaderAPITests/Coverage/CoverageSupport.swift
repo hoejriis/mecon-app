@@ -203,7 +203,9 @@ struct Rig {
 /// A well formed durable answer to a request, every item accepted.
 func okAnswer(for request: CoverageHTTPRequest, status: (Int, String) -> CoverageItemResult.Status = { _, _ in .accepted }) -> CoverageHTTPResponse {
   let sent = (try? JSONDecoder().decode(CoverageUploadRequest.self, from: request.body))?.observations ?? []
-  let results = sent.enumerated().map { CoverageItemResult(index: $0.offset, status: status($0.offset, $0.element.observationID), observationID: $0.element.observationID, reason: nil, retryable: nil) }
+  let results = sent.enumerated().map {
+    CoverageItemResult(index: $0.offset, status: status($0.offset, $0.element.observationID), observationID: $0.element.observationID, reason: nil, retryable: nil)
+  }
   let r = CoverageUploadResult(
     durable: true, accepted: results.filter { $0.status == .accepted }.count, duplicate: results.filter { $0.status == .duplicate }.count,
     rejected: 0, ignored: 0, results: results

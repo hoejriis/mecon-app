@@ -215,7 +215,8 @@ final class HookTransport: CoverageTransport {
   @Test func `a 200 that is not durable is not an acknowledgement`() async throws {
     let rig = try await Rig { req, n in
       if n > 0 { return okAnswer(for: req) }
-      let r = CoverageUploadResult(durable: false, accepted: 1, duplicate: 0, rejected: 0, ignored: 0, results: [CoverageItemResult(index: 0, status: .accepted, observationID: obsID(1), reason: nil, retryable: nil)])
+      let item = CoverageItemResult(index: 0, status: .accepted, observationID: obsID(1), reason: nil, retryable: nil)
+      let r = CoverageUploadResult(durable: false, accepted: 1, duplicate: 0, rejected: 0, ignored: 0, results: [item])
       return try CoverageHTTPResponse(status: 200, body: JSONEncoder().encode(r))
     }
     _ = try await rig.uploader.record(rx(1))
@@ -230,7 +231,8 @@ final class HookTransport: CoverageTransport {
 
   @Test func `a result that names another observation than its index is not trusted`() async throws {
     let rig = try await Rig { _, _ in
-      let r = CoverageUploadResult(durable: true, accepted: 1, duplicate: 0, rejected: 0, ignored: 0, results: [CoverageItemResult(index: 0, status: .accepted, observationID: obsID(99), reason: nil, retryable: nil)])
+      let item = CoverageItemResult(index: 0, status: .accepted, observationID: obsID(99), reason: nil, retryable: nil)
+      let r = CoverageUploadResult(durable: true, accepted: 1, duplicate: 0, rejected: 0, ignored: 0, results: [item])
       return try CoverageHTTPResponse(status: 200, body: JSONEncoder().encode(r))
     }
     _ = try await rig.uploader.record(rx(1))

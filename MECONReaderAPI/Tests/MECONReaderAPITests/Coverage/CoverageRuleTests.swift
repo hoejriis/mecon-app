@@ -129,7 +129,8 @@ private func obs(_ kind: CoverageKind, _ edit: (inout CoverageObservation) -> Vo
 
   @Test
   func `rule isolation: each endpoint is sent only its own credential`() async throws {
-    let rig = try await Rig(endpoints: [endpointA, endpointB], credentials: [endpointA.absoluteString: "cred-for-a", endpointB.absoluteString: "cred-for-b"]) { _, _ in errorResponse(503, "storage_unavailable") }
+    let creds = [endpointA.absoluteString: "cred-for-a", endpointB.absoluteString: "cred-for-b"]
+    let rig = try await Rig(endpoints: [endpointA, endpointB], credentials: creds) { _, _ in errorResponse(503, "storage_unavailable") }
     _ = try await rig.uploader.record(rx(1))
     for _ in 0..<2 {
       if case let .retryScheduled(at, _) = try await rig.uploader.flush() { rig.clock.set(at) }
@@ -266,7 +267,11 @@ private func obs(_ kind: CoverageKind, _ edit: (inout CoverageObservation) -> Vo
 
   @Test
   func `rule native-strict: a bad identifier, an unknown field, an altitude without reference or a foreign field is refused`() throws {
-    for bad in ["", "n_1", "N_" + String(repeating: "0", count: 32), "n_" + String(repeating: "G", count: 32), "n_" + String(repeating: "A", count: 32), "a_" + String(repeating: "0", count: 32), "n_" + String(repeating: "0", count: 33)] {
+    let badIDs = [
+      "", "n_1", "N_" + String(repeating: "0", count: 32), "n_" + String(repeating: "G", count: 32), "n_" + String(repeating: "A", count: 32),
+      "a_" + String(repeating: "0", count: 32), "n_" + String(repeating: "0", count: 33),
+    ]
+    for bad in badIDs {
       check(valid(obs(.rx) { $0.observationID = bad }), .badObservationID, bad)
     }
     var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(rx(1))) as? [String: Any] ?? [:]
@@ -306,7 +311,10 @@ private func obs(_ kind: CoverageKind, _ edit: (inout CoverageObservation) -> Vo
   func `rule altitude: an altitude is only expressible with its vertical reference`() throws {
     let noRef = Data(#"{"observation_id":"n_00000000000000000000000000000001","kind":"tx","captured_at":1768762900,"position":{"lat":1,"lon":2},"altitude":{"meters":5},"heard":[]}"#.utf8)
     try expectThrows(JSONDecoder().decode(CoverageObservation.self, from: noRef))
-    let badRef = Data(#"{"observation_id":"n_00000000000000000000000000000001","kind":"tx","captured_at":1768762900,"position":{"lat":1,"lon":2},"altitude":{"meters":5,"reference":"agl"},"heard":[]}"#.utf8)
+    let badRef = Data((
+      #"{"observation_id":"n_00000000000000000000000000000001","kind":"tx","captured_at":1768762900,"position":{"lat":1,"lon":2},"#
+        + #""altitude":{"meters":5,"reference":"agl"},"heard":[]}"#
+    ).utf8)
     try expectThrows(JSONDecoder().decode(CoverageObservation.self, from: badRef))
     check(valid(obs(.tx) { $0.altitude = CoverageAltitude(meters: 84, reference: .msl, accuracyM: 6) }), nil)
     check(valid(obs(.tx) { $0.altitude = CoverageAltitude(meters: 20001, reference: .msl) }), .badAltitude)
