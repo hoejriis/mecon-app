@@ -5,7 +5,8 @@
 #
 # Usage: ci/backend-journey/run.sh <mecon-backend checkout> [python] [-- command ...]
 # The Python must have the facade's dependencies (reader-backend/requirements.lock), and the
-# checkout must have app_test's --tls-cert/--tls-key and its confirmation codes (v0.9.28 or later).
+# checkout must have app_test's --tls-cert/--tls-key and its confirmation codes (v0.9.28 or
+# later), and a world that serves the contact and channel writes (v0.9.32 or later).
 # Sign-in needs the confirmation code a mailbox would show once the link is confirmed. The
 # endpoint approves the link itself, and a relay hands each test address's newest code to the
 # tests as a file, $MECON_READER_JOURNEY_CODES/<address>, the way a user would read it from
@@ -99,7 +100,7 @@ MECON_READER_JOURNEY_URL="$url" MECON_READER_JOURNEY_CA="$work/cert.pem" \
 cat "$work/test.log"
 [ "$status" -eq 0 ] || exit "$status"
 # A suite that skipped itself would also pass; require that the journey actually ran.
-grep -q "Test run with 3 tests in 1 suite passed" "$work/test.log" || {
+grep -q "Test run with 9 tests in 1 suite passed" "$work/test.log" || {
   echo "the journey tests did not run" >&2
   exit 1
 }
