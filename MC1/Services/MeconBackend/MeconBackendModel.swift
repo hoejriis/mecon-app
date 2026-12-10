@@ -61,6 +61,10 @@ final class MeconBackendModel {
   /// The user signed in through the Deployment's endpoints; another user's session on a
   /// new endpoint is another account, and nothing is carried over to it.
   private var discoveryUserID: String?
+  /// Hands a sign-in made at the discovered endpoint to the discovery client (endpoint id,
+  /// session id, end in whole seconds), which keeps and moves the session from then on;
+  /// returns the endpoint it chose after. Set by `DeploymentJoin` while it runs.
+  var discoverySessionRecorder: ((String, String, Int) async -> DiscoveredEndpoint?)?
   /// Unsent text per conversation, kept here so it outlives the composer and an endpoint
   /// switch. Dropped with the account.
   private(set) var drafts: [String: String] = [:]
@@ -152,6 +156,7 @@ final class MeconBackendModel {
         self?.errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
       }
       await self?.sync()
+      await self?.recordDiscoverySignIn()
     }
   }
 
@@ -179,6 +184,7 @@ final class MeconBackendModel {
       errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
     }
     await sync()
+    await recordDiscoverySignIn()
   }
 
   static func confirmErrorText(_ error: ReaderAPIError) -> String? {
@@ -572,6 +578,24 @@ final class MeconBackendModel {
     defer { isBusy = false }
     await account.restore()
     await sync(switching: within)
+  }
+
+  /// After a sign-in at the discovered endpoint: the new session goes to the discovery
+  /// client, so it is kept with the enrolment and used when the client chooses again. The
+  /// endpoint followed then carries it, so no switch is made for it.
+  func recordDiscoverySignIn() async {
+    guard let current = discovery, let held = current.endpoint, let recorder = discoverySessionRecorder,
+          case let .signedIn(session) = state, let cookie = await account.sessionCookie(), cookie.value != held.sessionId
+    else { return }
+    let expires = Int((cookie.expiresAt ?? session.expiresAt.date).timeIntervalSince1970)
+    guard let chosen = await recorder(held.endpointId, cookie.value, expires),
+          discovery?.deploymentID == current.deploymentID, discovery?.endpoint?.endpointId == held.endpointId
+    else { return }
+    if chosen.endpointId == held.endpointId, chosen.sessionId == cookie.value {
+      discovery = (current.deploymentID, chosen)
+    } else {
+      await followDiscovery(deploymentID: current.deploymentID, endpoint: chosen)
+    }
   }
 
   /// Leaves discovery mode for the manual account, as it was before.

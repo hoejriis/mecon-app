@@ -73,6 +73,9 @@ public final class EndpointDiscoveryRunner: Sendable {
     public var deploymentId: String?
     /// The last save failed (the type of its error); nil after a good one.
     public var saveError: String?
+    /// The pins of every `pinned_spki` endpoint of the catalogue held, by origin: what a transport needs to probe an endpoint
+    /// before it is chosen.
+    public var pinsByOrigin: [String: [String]] = [:]
   }
 
   private enum Input: Sendable {
@@ -135,7 +138,13 @@ public final class EndpointDiscoveryRunner: Sendable {
         case let .snapshot(done):
           done.resume(returning: client.snapshot())
         case let .state(done):
-          done.resume(returning: State(isEnrolled: client.store.catalogue != nil, deploymentId: client.store.pinned?.deploymentId, saveError: saveError))
+          var pins: [String: [String]] = [:]
+          for e in client.catalogue?.endpoints ?? [] where e.tls.isPinned {
+            pins[e.origin, default: []].append(contentsOf: e.tls.pins)
+          }
+          done.resume(returning: State(
+            isEnrolled: client.store.catalogue != nil, deploymentId: client.store.pinned?.deploymentId, saveError: saveError, pinsByOrigin: pins
+          ))
         }
       }
     }

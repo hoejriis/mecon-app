@@ -94,6 +94,8 @@ struct ChatsContentColumn: View {
     .task {
       // Restores a configured Backend account and starts its sync; nothing without one.
       await backendModel.loadIfNeeded()
+      // A Deployment joined in an earlier run follows its endpoints again.
+      if backendModel === MeconBackendModel.shared { await DeploymentJoin.shared.resumeIfEnrolled() }
     }
     .onChange(of: backendModel.chats) { _, chats in
       appState.navigation.refreshBackendSelection(from: chats)

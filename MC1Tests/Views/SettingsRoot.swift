@@ -89,7 +89,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .backup:
       [L10n.Settings.Settings.Backup.FileBackup.header]
     case .meconBackend:
-      [L10n.Settings.MeconBackend.Endpoint.header]
+      [L10n.Settings.MeconBackend.Mode.header]
     case .receptionCapture:
       [L10n.Settings.ReceptionCapture.toggle]
     case .feedback:

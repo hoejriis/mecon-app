@@ -5786,9 +5786,81 @@ public enum L10n {
         /// MECON Backend: identities section header
         public static let header = L10n.tr("Settings", "mecon_backend.identities.header", fallback: "Identities")
       }
+      public enum Join {
+        /// MECON Backend: Shown when an invitation arrives while a Deployment is already joined
+        public static let alreadyJoined = L10n.tr("Settings", "mecon_backend.join.already_joined", fallback: "This app has already joined a Deployment. Leave it before joining from another invitation.")
+        /// MECON Backend: Shown with the endpoint in use; %@ is its address
+        public static func endpoint(_ p1: Any) -> String {
+          return L10n.tr("Settings", "mecon_backend.join.endpoint", String(describing: p1), fallback: "Connected through %@")
+        }
+        /// MECON Backend: Footer under the invitation buttons
+        public static let footer = L10n.tr("Settings", "mecon_backend.join.footer", fallback: "An invitation names the Deployment and where to reach it. The app checks the Deployment's signature before using any of its addresses.")
+        /// MECON Backend: Section header for joining a Deployment from an invitation
+        public static let header = L10n.tr("Settings", "mecon_backend.join.header", fallback: "Invitation")
+        /// MECON Backend: Shown once enrolled; %@ is the Deployment id
+        public static func joined(_ p1: Any) -> String {
+          return L10n.tr("Settings", "mecon_backend.join.joined", String(describing: p1), fallback: "Joined Deployment %@")
+        }
+        /// MECON Backend: Shown while the app enrols in a Deployment
+        public static let joining = L10n.tr("Settings", "mecon_backend.join.joining", fallback: "Joining…")
+        /// MECON Backend: Button that leaves the joined Deployment
+        public static let leave = L10n.tr("Settings", "mecon_backend.join.leave", fallback: "Leave Deployment")
+        /// MECON Backend: Button that joins with the invitation link on the clipboard
+        public static let paste = L10n.tr("Settings", "mecon_backend.join.paste", fallback: "Paste Invitation")
+        /// MECON Backend: Button that opens the camera to scan an invitation QR code
+        public static let scan = L10n.tr("Settings", "mecon_backend.join.scan", fallback: "Scan Invitation QR")
+        /// MECON Backend: Shown while no endpoint of the joined Deployment is chosen yet
+        public static let searching = L10n.tr("Settings", "mecon_backend.join.searching", fallback: "Looking for an endpoint of the Deployment…")
+        public enum Failed {
+          /// MECON Backend: Enrolment failed: the secure store could not be opened
+          public static let storage = L10n.tr("Settings", "mecon_backend.join.failed.storage", fallback: "The app could not open its storage for the Deployment.")
+          /// MECON Backend: Enrolment failed: the Deployment could not be reached
+          public static let unreachable = L10n.tr("Settings", "mecon_backend.join.failed.unreachable", fallback: "The Deployment could not be reached. Check the connection and try again.")
+          /// MECON Backend: Enrolment failed: the catalogue was refused; %@ is the reason code
+          public static func unverified(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.join.failed.unverified", String(describing: p1), fallback: "The Deployment's signed catalogue was refused (%@). Nothing from it is used.")
+          }
+        }
+        public enum Refusal {
+          /// MECON Backend: Invitation refused: a field is malformed
+          public static let badField = L10n.tr("Settings", "mecon_backend.join.refusal.bad_field", fallback: "The invitation is damaged: one of its fields is not in the expected form.")
+          /// MECON Backend: Invitation refused: the Deployment address is not a plain https origin
+          public static let badOrigin = L10n.tr("Settings", "mecon_backend.join.refusal.bad_origin", fallback: "The invitation's Deployment address is not a valid https address.")
+          /// MECON Backend: Invitation refused: a required field is missing
+          public static let missingField = L10n.tr("Settings", "mecon_backend.join.refusal.missing_field", fallback: "The invitation is incomplete: it does not name the Deployment or where to reach it.")
+          /// MECON Backend: Invitation refused: not an https link
+          public static let notHttps = L10n.tr("Settings", "mecon_backend.join.refusal.not_https", fallback: "This is not an invitation: an invitation is an https link.")
+          /// MECON Backend: Invitation refused: a field appears twice
+          public static let repeatedField = L10n.tr("Settings", "mecon_backend.join.refusal.repeated_field", fallback: "The invitation is damaged: one of its fields appears twice.")
+          /// MECON Backend: Invitation refused: longer than allowed
+          public static let tooLong = L10n.tr("Settings", "mecon_backend.join.refusal.too_long", fallback: "The invitation is too long to be genuine.")
+          /// MECON Backend: Invitation refused: another format version
+          public static let unsupportedVersion = L10n.tr("Settings", "mecon_backend.join.refusal.unsupported_version", fallback: "This invitation is in a format this version of the app does not read. Update the app and try again.")
+        }
+        public enum Scanner {
+          /// MECON Backend: Button that closes the invitation QR scanner
+          public static let cancel = L10n.tr("Settings", "mecon_backend.join.scanner.cancel", fallback: "Cancel")
+          /// MECON Backend: Shown when camera access is denied
+          public static let denied = L10n.tr("Settings", "mecon_backend.join.scanner.denied", fallback: "Camera access is off. Allow it in the Settings app, or paste the invitation instead.")
+          /// MECON Backend: Navigation title of the invitation QR scanner
+          public static let title = L10n.tr("Settings", "mecon_backend.join.scanner.title", fallback: "Scan Invitation")
+          /// MECON Backend: Shown when the camera scanner is not available
+          public static let unavailable = L10n.tr("Settings", "mecon_backend.join.scanner.unavailable", fallback: "The camera scanner is not available on this device. Paste the invitation instead.")
+        }
+      }
       public enum Message {
         /// MECON Backend: sender label for the user's own messages
         public static let you = L10n.tr("Settings", "mecon_backend.message.you", fallback: "You")
+      }
+      public enum Mode {
+        /// MECON Backend: Footer explaining the two ways to connect to a MECON Backend
+        public static let footer = L10n.tr("Settings", "mecon_backend.mode.footer", fallback: "Join a Deployment from the invitation its administrator sent you, as a link or a QR code. A single endpoint is one Backend address you enter yourself.")
+        /// MECON Backend: Section header for choosing how the app connects to a MECON Backend
+        public static let header = L10n.tr("Settings", "mecon_backend.mode.header", fallback: "Connection")
+        /// MECON Backend: Choice: join a MECON Deployment from an invitation
+        public static let join = L10n.tr("Settings", "mecon_backend.mode.join", fallback: "Join a Deployment")
+        /// MECON Backend: Choice: one Backend address the user enters, for a self-hosted Backend
+        public static let single = L10n.tr("Settings", "mecon_backend.mode.single", fallback: "Single endpoint (self-hosted)")
       }
       public enum Role {
         /// MECON Backend: identity role, another identity the user may send from

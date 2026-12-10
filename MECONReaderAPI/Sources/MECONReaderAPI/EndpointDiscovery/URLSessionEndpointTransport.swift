@@ -79,7 +79,8 @@ final class EndpointSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecke
 
 /// `EndpointTransport` over `URLSession`.
 ///
-/// - The catalogue and identity routes carry no cookie and no credential of any kind, whatever the entitlement.
+/// - The catalogue and identity routes carry no cookie. The one credential either carries is the invite token, in the `Mecon-Invite`
+///   header of the catalogue fetch an enrolment makes; it is never logged or kept.
 /// - A credential-bearing route sends its session cookie only to the origin of the endpoint it is for: cookies are kept per origin and a
 ///   redirect is never followed.
 /// - A `pinned_spki` endpoint is accepted only when the SHA-256 of its leaf SubjectPublicKeyInfo is one of the pins `pinsFor` returns
@@ -119,8 +120,11 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
   // MARK: Routes
 
   public func catalogue(from endpoint: EndpointRef, entitlement: CatalogueEntitlement) async -> EndpointReply<EndpointCatalogue> {
-    // The contract names no wire form for an invitation or a session on this route; the public form is what a bare request gets.
-    let r = await fetch(endpoint, "GET", "/.well-known/mecon/endpoints/v1/catalogue", cookie: nil, body: nil)
+    // The invite token goes in the Mecon-Invite header (rule inv-token), on this bootstrap fetch only. The contract names no wire
+    // form for a session on this route, so a session sends nothing; the public form is what a bare request gets.
+    var invite: String?
+    if case let .invitation(token) = entitlement { invite = token }
+    let r = await fetch(endpoint, "GET", "/.well-known/mecon/endpoints/v1/catalogue", cookie: nil, body: nil, invite: invite)
     return decode(r) { try EndpointCatalogue(json: $0) }
   }
 
@@ -197,7 +201,9 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     cookies[origin] = value
   }
 
-  private func fetch(_ endpoint: EndpointRef, _ method: String, _ path: String, cookie: String?, body: JSONValue?) async -> Fetched {
+  private func fetch(
+    _ endpoint: EndpointRef, _ method: String, _ path: String, cookie: String?, body: JSONValue?, invite: String? = nil
+  ) async -> Fetched {
     guard endpoint.origin.hasPrefix("https://"), let url = URL(string: endpoint.origin + path) else { return .failure(.refused) }
     #if !(canImport(CryptoKit) && canImport(Security))
       if !pinsFor(endpoint.origin).isEmpty { return .failure(.refused) }
@@ -209,6 +215,9 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     if let body {
       request.httpBody = Data(JCS.canonicalBytes(body))
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    if let invite {
+      request.setValue(invite, forHTTPHeaderField: InvitationParser.tokenHeader)
     }
     if let cookie {
       setCookie(cookie, origin: endpoint.origin)

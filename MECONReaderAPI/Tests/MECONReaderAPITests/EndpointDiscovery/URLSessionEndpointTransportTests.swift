@@ -13,6 +13,7 @@
       var url: URL
       var method: String
       var cookie: String?
+      var invite: String?
       var body: Data?
     }
 
@@ -50,7 +51,10 @@
         stream.close()
         body = data
       }
-      Self.seen.with { $0.append(Seen(url: url, method: request.httpMethod ?? "", cookie: request.value(forHTTPHeaderField: "Cookie"), body: body)) }
+      Self.seen.with { $0.append(Seen(
+        url: url, method: request.httpMethod ?? "", cookie: request.value(forHTTPHeaderField: "Cookie"),
+        invite: request.value(forHTTPHeaderField: "Mecon-Invite"), body: body
+      )) }
       let reply = Self.answer.with { $0 }(url)
       let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
       client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -92,17 +96,43 @@
       let t = transport()
       let doc = try RealWorld.catalogue()
       serve { _ in .init(body: json(doc.json)) }
-      for entitlement in [CatalogueEntitlement.none, .invitation, .session("a-session-id")] {
+      for entitlement in [CatalogueEntitlement.none, .invitation(token: nil), .invitation(token: Self.token), .session("a-session-id")] {
         let r = await t.catalogue(from: a, entitlement: entitlement)
         expectEqual(r.status, 200)
         expectEqual(r.body?.version, 1)
       }
       let seen = StubEndpointProtocol.seen.with { $0 }
-      expectEqual(seen.count, 3)
+      expectEqual(seen.count, 4)
       for s in seen {
         expectEqual(s.url.absoluteString, "https://a.example.test/.well-known/mecon/endpoints/v1/catalogue")
         expectEqual(s.method, "GET")
         expectNil(s.cookie)
+      }
+      expectEqual(seen.map(\.invite), [nil, nil, Self.token, nil], "only an invitation with a token sends Mecon-Invite")
+    }
+
+    /// Synthetic.
+    static let token = "SyntheticInviteToken_0123456789-x"
+
+    @Test func `the invite token goes only in Mecon-Invite on the catalogue fetch, never in a URL or on another route`() async throws {
+      let t = transport()
+      let doc = try RealWorld.catalogue()
+      serve { _ in .init(body: json(doc.json)) }
+      _ = await t.catalogue(from: a, entitlement: .invitation(token: Self.token))
+      _ = await t.identity(from: a, nonce: "n1-ep-a")
+      _ = await t.checkSession(at: a, sessionId: "sid-a")
+      _ = await t.catalogue(from: a, entitlement: .session("sid-a"))
+      _ = try await t.exchange(at: a, grant: grant())
+      let seen = StubEndpointProtocol.seen.with { $0 }
+      expectEqual(seen.count, 5)
+      expectEqual(seen.first?.invite, Self.token)
+      for s in seen.dropFirst() {
+        expectNil(s.invite, "\(s.url.path) carries no invite token")
+      }
+      for s in seen {
+        expectFalse(s.url.absoluteString.contains(Self.token))
+        expectFalse((s.cookie ?? "").contains(Self.token))
+        expectFalse(String(decoding: s.body ?? Data(), as: UTF8.self).contains(Self.token))
       }
     }
 

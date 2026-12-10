@@ -39,7 +39,7 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>MeshContinuum uses Bluetooth to connect to MeshCore radio devices for mesh messaging.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>MeshContinuum needs camera access to scan channel QR codes.</string>
+	<string>MeshContinuum needs camera access to scan QR codes for channels, contacts and MECON Deployment invitations.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>MeshContinuum uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshContinuum also advertises your location to your mesh contacts.</string>
 	<key>UIApplicationSceneManifest</key>

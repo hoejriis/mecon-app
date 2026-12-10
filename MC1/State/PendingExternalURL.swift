@@ -14,6 +14,15 @@ import Foundation
 final class PendingExternalURL {
   private(set) var url: URL?
   private(set) var isReady = false
+  /// Takes a MECON Deployment invitation link (`https://mecon.cloud/join#…`, a universal
+  /// link) into the join flow; tests pass their own.
+  private let joinDeployment: @MainActor (URL) -> Void
+
+  init(joinDeployment: (@MainActor (URL) -> Void)? = nil) {
+    self.joinDeployment = joinDeployment ?? { url in
+      Task { await DeploymentJoin.shared.join(text: url.absoluteString) }
+    }
+  }
 
   /// Records a URL from iOS and routes it now if initialization has settled,
   /// otherwise holds it for `markReady`.
@@ -36,7 +45,13 @@ final class PendingExternalURL {
   /// until `markReady` or when nothing is held.
   private func drainIfReady(_ appState: AppState) {
     guard isReady, let url else { return }
-    ChatLinkRouter.routeExternalOpen(url, appState: appState)
     self.url = nil
+    if DeploymentJoin.isInvitationLink(url) {
+      // Settings → MECON Backend shows the join and any refusal; the fragment is never logged.
+      appState.navigation.navigateToSetting(.meconBackend)
+      joinDeployment(url)
+      return
+    }
+    ChatLinkRouter.routeExternalOpen(url, appState: appState)
   }
 }

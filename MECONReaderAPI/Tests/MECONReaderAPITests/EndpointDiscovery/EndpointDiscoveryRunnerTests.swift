@@ -11,7 +11,9 @@ import Testing
 
   private func enrol(_ world: FakeDiscoveryWorld, _ runner: EndpointDiscoveryRunner) async throws {
     let origin = try unwrap(world.endpoints["ep-local"]?.origin)
-    let r = await runner.enrol(Invitation(deploymentId: world.deploymentID("D1"), bootstrap: EndpointRef(id: "ep-local", origin: origin)))
+    let r = await runner.enrol(Invitation(
+      deploymentId: world.deploymentID("D1"), bootstrap: EndpointRef(id: "ep-local", origin: origin), inviteToken: "SyntheticInviteToken_0123456789"
+    ))
     expectTrue(r.accepted)
     for ep in ["ep-local", "ep-cloud"] {
       let s = try unwrap(world.login(ep, user: "u1"))
@@ -93,6 +95,22 @@ import Testing
     let after = await runner.recordSession(endpoint: chosen.endpointId, sid: s.sid, expires: s.expires)
     expectEqual(after?.sessionId, s.sid)
     expectEqual(after?.sessionExpires, s.expires)
+  }
+
+  @Test func `the state lists the pins of every pinned endpoint of the catalogue, chosen or not`() async throws {
+    // cat-v2 lists a pinned LAN endpoint.
+    let world = try FakeDiscoveryWorld(spec: DiscoveryFixtures.world(), defaultCatalogue: "cat-v2")
+    let runner = EndpointDiscoveryRunner(user: "u1", transport: world, verifier: FakeCrypto(), archive: nil, now: 0)
+    let before = await runner.state()
+    expectEqual(before.pinsByOrigin, [:])
+    try await enrol(world, runner)
+    let state = await runner.state()
+    var expected: [String: [String]] = [:]
+    for e in world.serveCatalogue("ep-local", sid: nil, invitation: true)?.endpoints ?? [] where e.tls.isPinned {
+      expected[e.origin, default: []].append(contentsOf: e.tls.pins)
+    }
+    expectFalse(expected.isEmpty, "the fixture world has a pinned endpoint")
+    expectEqual(state.pinsByOrigin, expected)
   }
 
   @Test func `a non-https origin has no Reader API base`() {

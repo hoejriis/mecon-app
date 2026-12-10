@@ -1,47 +1,55 @@
 import MECONReaderAPI
 import SwiftUI
 
-/// Settings page for the optional MECON Backend: the endpoint, and sign-in by e-mailed link.
+/// Settings page for the optional MECON Backend: how the app connects (joining a Deployment
+/// from an invitation, or one self-hosted endpoint), and sign-in by e-mailed link.
 struct MeconBackendView: View {
+  enum Mode: Hashable {
+    case join
+    case single
+  }
+
   @Environment(\.appTheme) private var theme
   @State private var model: MeconBackendModel
+  @State private var join: DeploymentJoin
+  @State private var mode: Mode = .join
+  @State private var scanning = false
   @State private var endpointText = ""
   @State private var email = ""
   @State private var code = ""
 
-  /// - Parameter model: the app's shared model; tests pass their own.
-  init(model: MeconBackendModel = .shared) {
+  /// - Parameters:
+  ///   - model: the app's shared model; tests pass their own.
+  ///   - join: the join flow over `model`; by default the app's own for the shared model.
+  init(model: MeconBackendModel = .shared, join: DeploymentJoin? = nil) {
     _model = State(initialValue: model)
+    _join = State(initialValue: join ?? (model === MeconBackendModel.shared ? .shared : DeploymentJoin(model: model)))
   }
 
   var body: some View {
     List {
       Section {
-        TextField(L10n.Settings.MeconBackend.Endpoint.placeholder, text: $endpointText)
-          .keyboardType(.URL)
-          .textContentType(.URL)
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-        Button(L10n.Settings.MeconBackend.Endpoint.save) {
-          Task { await model.useEndpoint(endpointText) }
+        Picker(L10n.Settings.MeconBackend.Mode.header, selection: $mode) {
+          Text(L10n.Settings.MeconBackend.Mode.join).tag(Mode.join)
+          Text(L10n.Settings.MeconBackend.Mode.single).tag(Mode.single)
         }
-        .disabled(endpointText.isEmpty || model.isBusy || endpointText == model.endpoint?.absoluteString)
-        if model.endpoint != nil {
-          Button(L10n.Settings.MeconBackend.Endpoint.remove, role: .destructive) {
-            Task {
-              await model.removeEndpoint()
-              endpointText = ""
-            }
-          }
-        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        // Leave the Deployment first; a typed endpoint never mixes with a joined one.
+        .disabled(join.phase != .idle)
       } header: {
-        Text(L10n.Settings.MeconBackend.Endpoint.header)
+        Text(L10n.Settings.MeconBackend.Mode.header)
       } footer: {
-        Text(L10n.Settings.MeconBackend.Endpoint.footer)
+        Text(L10n.Settings.MeconBackend.Mode.footer)
       }
       .themedRowBackground(theme)
 
-      if model.endpoint != nil {
+      switch mode {
+      case .join: joinSection
+      case .single: endpointSection
+      }
+
+      if showsAccount {
         Section {
           accountRows
         } header: {
@@ -50,40 +58,7 @@ struct MeconBackendView: View {
         .themedRowBackground(theme)
       }
 
-      if case .signedIn = model.state {
-        Section {
-          syncRow
-          if let snapshot = model.snapshot {
-            if snapshot.conversations.isEmpty {
-              Text(L10n.Settings.MeconBackend.Conversations.empty)
-                .foregroundStyle(.secondary)
-            }
-            ForEach(Self.byRecentActivity(snapshot.conversations)) { conversation in
-              NavigationLink {
-                MeconConversationView(model: model, conversationID: conversation.id)
-              } label: {
-                conversationRow(conversation)
-              }
-            }
-          }
-        } header: {
-          Text(L10n.Settings.MeconBackend.Conversations.header)
-        } footer: {
-          Text(L10n.Settings.MeconBackend.Conversations.footer)
-        }
-        .themedRowBackground(theme)
-
-        if let snapshot = model.snapshot, !snapshot.identities.isEmpty {
-          Section {
-            ForEach(snapshot.identities) { identity in
-              LabeledContent(identity.displayName, value: Self.label(for: snapshot.role(of: identity)))
-            }
-          } header: {
-            Text(L10n.Settings.MeconBackend.Identities.header)
-          }
-          .themedRowBackground(theme)
-        }
-      }
+      if showsAccount { conversationSections }
 
       if let errorText = model.errorText {
         Section {
@@ -96,9 +71,129 @@ struct MeconBackendView: View {
     .themedCanvas(theme)
     .navigationTitle(L10n.Settings.MeconBackend.title)
     .navigationBarTitleDisplayMode(.inline)
+    .sheet(isPresented: $scanning) {
+      InvitationScannerView { payload in
+        scanning = false
+        Task { await join.join(text: payload) }
+      } onCancel: {
+        scanning = false
+      }
+    }
+    .onChange(of: join.phase) { _, phase in
+      // A universal link can join while the page shows the single endpoint.
+      if phase != .idle { mode = .join }
+    }
     .task {
       await model.loadIfNeeded()
+      await join.resumeIfEnrolled()
       if endpointText.isEmpty { endpointText = model.endpoint?.absoluteString ?? "" }
+      mode = model.discovery == nil && model.endpoint != nil ? .single : .join
+    }
+  }
+
+  /// The account of the mode shown: the joined Deployment's, or the typed endpoint's.
+  private var showsAccount: Bool {
+    model.endpoint != nil && (mode == .join) == (model.discovery != nil)
+  }
+
+  private var joinSection: some View {
+    Section {
+      switch join.phase {
+      case .idle:
+        Button(L10n.Settings.MeconBackend.Join.scan, systemImage: "qrcode.viewfinder") {
+          scanning = true
+        }
+        Button(L10n.Settings.MeconBackend.Join.paste, systemImage: "doc.on.clipboard") {
+          let text = UIPasteboard.general.string ?? ""
+          Task { await join.join(text: text) }
+        }
+      case .joining:
+        Text(L10n.Settings.MeconBackend.Join.joining).foregroundStyle(.secondary)
+      case let .joined(deployment):
+        Text(L10n.Settings.MeconBackend.Join.joined(deployment))
+          .font(.footnote.monospaced())
+        if let endpoint = model.discovery?.endpoint {
+          Text(L10n.Settings.MeconBackend.Join.endpoint(endpoint.origin)).foregroundStyle(.secondary)
+        } else {
+          Text(L10n.Settings.MeconBackend.Join.searching).foregroundStyle(.secondary)
+        }
+        Button(L10n.Settings.MeconBackend.Join.leave, role: .destructive) {
+          Task { await join.leave() }
+        }
+      }
+      if let errorText = join.errorText {
+        Text(errorText).foregroundStyle(.red)
+      }
+    } header: {
+      Text(L10n.Settings.MeconBackend.Join.header)
+    } footer: {
+      Text(L10n.Settings.MeconBackend.Join.footer)
+    }
+    .themedRowBackground(theme)
+  }
+
+  private var endpointSection: some View {
+    Section {
+      TextField(L10n.Settings.MeconBackend.Endpoint.placeholder, text: $endpointText)
+        .keyboardType(.URL)
+        .textContentType(.URL)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+      Button(L10n.Settings.MeconBackend.Endpoint.save) {
+        Task { await model.useEndpoint(endpointText) }
+      }
+      .disabled(endpointText.isEmpty || model.isBusy || endpointText == model.endpoint?.absoluteString)
+      if model.endpoint != nil {
+        Button(L10n.Settings.MeconBackend.Endpoint.remove, role: .destructive) {
+          Task {
+            await model.removeEndpoint()
+            endpointText = ""
+          }
+        }
+      }
+    } header: {
+      Text(L10n.Settings.MeconBackend.Endpoint.header)
+    } footer: {
+      Text(L10n.Settings.MeconBackend.Endpoint.footer)
+    }
+    .themedRowBackground(theme)
+  }
+
+  @ViewBuilder
+  private var conversationSections: some View {
+    if case .signedIn = model.state {
+      Section {
+        syncRow
+        if let snapshot = model.snapshot {
+          if snapshot.conversations.isEmpty {
+            Text(L10n.Settings.MeconBackend.Conversations.empty)
+              .foregroundStyle(.secondary)
+          }
+          ForEach(Self.byRecentActivity(snapshot.conversations)) { conversation in
+            NavigationLink {
+              MeconConversationView(model: model, conversationID: conversation.id)
+            } label: {
+              conversationRow(conversation)
+            }
+          }
+        }
+      } header: {
+        Text(L10n.Settings.MeconBackend.Conversations.header)
+      } footer: {
+        Text(L10n.Settings.MeconBackend.Conversations.footer)
+      }
+      .themedRowBackground(theme)
+
+      if let snapshot = model.snapshot, !snapshot.identities.isEmpty {
+        Section {
+          ForEach(snapshot.identities) { identity in
+            LabeledContent(identity.displayName, value: Self.label(for: snapshot.role(of: identity)))
+          }
+        } header: {
+          Text(L10n.Settings.MeconBackend.Identities.header)
+        }
+        .themedRowBackground(theme)
+      }
     }
   }
 
