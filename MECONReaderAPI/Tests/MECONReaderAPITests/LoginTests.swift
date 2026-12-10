@@ -86,7 +86,7 @@ import Testing
     expectTrue(transport.requests.isEmpty)
   }
 
-  @Test func `waiting follows the asked intervals and reads the session on approval`() async throws {
+  @Test func `waiting follows the asked intervals and reads the session on approval (draft 17 Backend)`() async throws {
     let transport = try loginTransport(polls: [
       Contract.fixture("login-pending"),
       jsonData(["state": "pending", "poll_after_ms": 3000]),

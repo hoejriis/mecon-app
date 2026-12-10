@@ -6,18 +6,22 @@ public struct APIErrorBody: Codable, Sendable, Equatable {
   public var message: String
   public var requestID: String
   public var retryable: Bool
+  /// Only on a 422 `code_rejected` of the sign-in confirmation: how many codes are left (0...4).
+  public var attemptsLeft: Int?
 
-  public init(code: String, message: String, requestID: String, retryable: Bool) {
+  public init(code: String, message: String, requestID: String, retryable: Bool, attemptsLeft: Int? = nil) {
     self.code = code
     self.message = message
     self.requestID = requestID
     self.retryable = retryable
+    self.attemptsLeft = attemptsLeft
   }
 
   enum CodingKeys: String, CodingKey {
     case code, message
     case requestID = "request_id"
     case retryable
+    case attemptsLeft = "attempts_left"
   }
 }
 

@@ -90,7 +90,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hoejriis/mecon-backend
-          ref: 18da1298368f92c11abc6961318886e0a73cf0f0  # v0.9.27
+          ref: 317ea79aece3ff06bfdd9dc064500ee8833dd231  # v0.9.28
           path: .journey/mecon-backend
           persist-credentials: false
 

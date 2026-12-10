@@ -548,9 +548,11 @@ public struct LoginState: Codable, Sendable, Equatable {
   public enum State: String, Codable, Sendable {
     /// Not yet approved; poll again after `pollAfterMs`.
     case pending
-    /// Approved on this poll; the response carried the session cookie. Returned exactly once.
+    /// The link was confirmed. Since draft 19 no poll carries the session cookie: the user
+    /// types the confirmation code, which `confirmLogin` sends. An older Backend (draft 17)
+    /// still sets the cookie on this one poll.
     case approved
-    /// Approved earlier and already handed out; this client did not receive the session.
+    /// Signed in already (or approved earlier and handed out); this client did not receive the session.
     case delivered
     /// The request ended without approval, or the id was malformed or unknown.
     case expired
@@ -572,8 +574,12 @@ public struct LoginState: Codable, Sendable, Equatable {
 
 /// How a sign-in by magic link ended.
 public enum LoginOutcome: Sendable, Equatable {
-  /// Approved; the session cookie is held by the transport and the session was read.
+  /// Signed in; the session cookie is held by the transport and the session was read.
+  /// Only an older Backend (draft 17) signs in on the poll.
   case signedIn(Session)
+  /// The link was confirmed and the session is not there yet: ask the user for the
+  /// confirmation code the link's page showed and send it with `confirmLogin`.
+  case codeRequired
   /// The link was approved but the approval went to an earlier poll, so this client
   /// has no session. Start a new login.
   case approvalLost

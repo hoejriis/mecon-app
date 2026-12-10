@@ -5,8 +5,8 @@ the test suite fails when a vendored file no longer matches its checksum below.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
 - Source path: `contracts/reader-api/v1/` (`openapi.yaml` and `fixtures/`)
-- Commit: `2c734bc1795c31f31d0709f5a75d750c296ff401`
-- Contract version (`info.version`): `1.0.0-draft.17`
+- Commit: `317ea79aece3ff06bfdd9dc064500ee8833dd231`
+- Contract version (`info.version`): `1.0.0-draft.19`
 
 ## Updating
 
@@ -55,5 +55,5 @@ cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/
 8f0a533c7a20d5bf7fb8efb423e72e0afc36f158e35aa8fb67a34f0510b0c28f  reader-api-v1/fixtures/send-refusal-over-budget.json
 35f42d46e1b4798793fad1f67bc067194ae271f46b2d81d28224eaee7d28e073  reader-api-v1/fixtures/session-device-user.json
 0efe7ab0a0fbf2d6b0181a3415691873f7d6816692d2dc6cb76227c02ffa76f2  reader-api-v1/fixtures/session-no-devices.json
-2bbfa158047279bb36819c059d5fd6d90302e4d7c1e88de1d28e55a86c574b2f  reader-api-v1/openapi.yaml
+4caa2b740de76d3a65a39ee0a613bd0555776072c3909f71c148a7fb0c5b99e7  reader-api-v1/openapi.yaml
 ```

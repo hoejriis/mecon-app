@@ -130,7 +130,7 @@ import Testing
     try expectEqual(harness.cookies["reader-a.example.invalid"]?.load(), SessionCookie(value: "synthetic"))
   }
 
-  @Test func `sign in by link ends signed in`() async throws {
+  @Test func `sign in by link on an older Backend that signs in on the poll ends signed in`() async throws {
     let harness = Harness(endpoint: Self.hostA, handlerA: Self.login(poll: "login-approved"))
     let account = harness.account()
     await account.restore()

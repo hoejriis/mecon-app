@@ -117,6 +117,53 @@ final class MeconBackendModel {
     }
   }
 
+  /// The typed code as the Backend expects it (spaces and dashes dropped, upper-cased),
+  /// or nil when it is not 8 characters of the alphabet (no 0, O, 1, I or L).
+  nonisolated static func normalizedCode(_ text: String) -> String? {
+    ReaderAPIClient.normalizedConfirmationCode(text)
+  }
+
+  /// Sends the code the sign-in page showed. A wrong code leaves the attempts left in
+  /// `state`; the fifth ends the sign-in. Nothing is sent for a code of the wrong form.
+  func confirm(code text: String) async {
+    errorText = nil
+    guard let code = Self.normalizedCode(text) else {
+      errorText = L10n.Settings.MeconBackend.Code.invalid
+      return
+    }
+    isBusy = true
+    defer { isBusy = false }
+    do {
+      try await account.confirm(code: code)
+    } catch let error as ReaderAPIError {
+      errorText = Self.confirmErrorText(error)
+    } catch {
+      errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
+    }
+    await sync()
+  }
+
+  static func confirmErrorText(_ error: ReaderAPIError) -> String? {
+    switch error {
+    case let .invalidRequest(body) where body?.code == "code_rejected":
+      // With attempts left the page says how many; the last one ends the sign-in.
+      guard let left = body?.attemptsLeft, left > 0 else { return nil }
+      return L10n.Settings.MeconBackend.Code.attemptsLeft(left)
+    case let .conflict(body) where body?.code == "not_approved":
+      return L10n.Settings.MeconBackend.Code.notApproved
+    case let .rateLimited(retryAfter, _):
+      guard let retryAfter else { return L10n.Settings.MeconBackend.Code.throttledPlain }
+      return L10n.Settings.MeconBackend.Code.throttled(Int(retryAfter.rounded(.up)))
+    case .notFound:
+      // The sign-in ended; `state` says why.
+      return nil
+    case .invalidArgument:
+      return L10n.Settings.MeconBackend.Code.invalid
+    default:
+      return L10n.Settings.MeconBackend.error(error.localizedDescription)
+    }
+  }
+
   func cancelSignIn() {
     signInTask?.cancel()
     signInTask = nil

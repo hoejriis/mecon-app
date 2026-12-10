@@ -2414,7 +2414,7 @@
 "mecon_backend.sign_in" = "Send Sign-in Link";
 
 /* Shown while waiting for the sign-in link to be opened; %@ is the expiry time */
-"mecon_backend.awaiting" = "Open the sign-in link sent to your email. It expires at %@.";
+"mecon_backend.awaiting" = "Open the sign-in link sent to your email and confirm there. It expires at %@.";
 
 /* Button that stops waiting for the sign-in link */
 "mecon_backend.cancel" = "Stop Waiting";
@@ -2436,6 +2436,36 @@
 
 /* Shown when the Backend refused access */
 "mecon_backend.ended.access_denied" = "The Backend refused access.";
+
+/* Shown when five wrong confirmation codes ended the sign-in */
+"mecon_backend.ended.code_attempts_exhausted" = "Too many wrong codes. Send a new link.";
+
+/* Shown once the link is confirmed: type the code the link's page shows; %@ is the expiry time */
+"mecon_backend.code.prompt" = "Enter the code the sign-in page shows. It expires at %@.";
+
+/* Placeholder of the confirmation code field */
+"mecon_backend.code.placeholder" = "8-character code";
+
+/* Button that sends the confirmation code */
+"mecon_backend.code.confirm" = "Sign In";
+
+/* Hint under the code field */
+"mecon_backend.code.hint" = "Letters and digits; the code has no 0, O, 1, I or L.";
+
+/* Attempts left after a wrong code; %d is the number */
+"mecon_backend.code.attempts_left" = "Wrong code. %d attempts left.";
+
+/* The code is not in the expected form */
+"mecon_backend.code.invalid" = "Enter the 8-character code the sign-in page shows.";
+
+/* The link was not confirmed yet */
+"mecon_backend.code.not_approved" = "Confirm on the sign-in page first, then enter its code.";
+
+/* Too many tries; %d is the seconds to wait */
+"mecon_backend.code.throttled" = "Too many tries. Try again in %d seconds.";
+
+/* Too many tries, no wait given */
+"mecon_backend.code.throttled_plain" = "Too many tries. Try again shortly.";
 
 /* Shown when the Backend could not be reached; %@ is the error */
 "mecon_backend.error" = "Could not reach the Backend: %@";
