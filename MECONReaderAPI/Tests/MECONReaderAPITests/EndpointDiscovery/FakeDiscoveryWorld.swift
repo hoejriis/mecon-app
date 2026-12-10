@@ -152,6 +152,11 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
     return try EndpointCatalogue(json: .object(doc))
   }
 
+  /// The Deployment id of the key pair named by a label.
+  static func deploymentID(of genesisLabel: String) -> String {
+    FakeCrypto().deploymentID(genesisKey: Crypto.pub(genesisLabel)) ?? ""
+  }
+
   func deploymentID(_ deployment: String) -> String {
     FakeCrypto().deploymentID(genesisKey: Crypto.pub(deployments[deployment] ?? "")) ?? ""
   }
