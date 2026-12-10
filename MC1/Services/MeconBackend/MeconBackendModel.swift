@@ -184,6 +184,24 @@ final class MeconBackendModel {
     await sync()
   }
 
+  /// The signed-in account's conversations for Chats; empty when not signed in, so a
+  /// signed-out, revoked or switched account leaves nothing listed.
+  var chats: [BackendChat] {
+    snapshot.map(BackendChat.chats(from:)) ?? []
+  }
+
+  /// Marks a conversation read up to its newest loaded message, when it has unread
+  /// messages. The event stream then brings the new count; a failure changes nothing.
+  func markRead(conversationID: String) async {
+    guard let snapshot,
+          let conversation = snapshot.conversations.first(where: { $0.id == conversationID }),
+          conversation.unreadCount > 0,
+          let newest = snapshot.history(of: conversationID).first,
+          let client = await account.client
+    else { return }
+    try? await client.markConversationRead(conversationID: conversationID, upTo: newest.messageID)
+  }
+
   /// Starts the read-only sync again after it stopped on an error.
   func retrySync() async {
     await stopSync()

@@ -14,6 +14,11 @@ struct ConversationListContent: View {
   private let viewModel: ChatViewModel
   private let pinnedConversations: [Conversation]
   private let otherConversations: [Conversation]
+  /// The MECON Backend account's conversations, listed in their own section.
+  private let backendChats: [BackendChat]
+  /// Whether the Backend account has any conversation, filtered or not. With one, the
+  /// list leaves its loading state even when no Companion ever loads the radio list.
+  private let hasBackendChats: Bool
   private let selectedRoute: ChatRoute?
   private let onSelect: (ChatRoute) -> Void
   private let hasLoadedOnce: Bool
@@ -32,6 +37,8 @@ struct ConversationListContent: View {
     viewModel: ChatViewModel,
     pinnedConversations: [Conversation],
     otherConversations: [Conversation],
+    backendChats: [BackendChat] = [],
+    hasBackendChats: Bool = false,
     selectedFilter: Binding<ChatFilter>,
     searchText: String,
     hasLoadedOnce: Bool,
@@ -43,6 +50,8 @@ struct ConversationListContent: View {
     self.viewModel = viewModel
     self.pinnedConversations = pinnedConversations
     self.otherConversations = otherConversations
+    self.backendChats = backendChats
+    self.hasBackendChats = hasBackendChats
     self.selectedRoute = selectedRoute
     self.onSelect = onSelect
     _selectedFilter = selectedFilter
@@ -54,7 +63,8 @@ struct ConversationListContent: View {
 
   var body: some View {
     Group {
-      if !hasLoadedOnce {
+      // With no Companion the radio list never loads; the Backend's conversations still show.
+      if !hasLoadedOnce, !hasBackendChats {
         loadingBody
       } else {
         TimelineView(ForegroundMinuteSchedule(isPaused: scenePhase == .background)) { context in
@@ -99,6 +109,7 @@ struct ConversationListContent: View {
             referenceDate: referenceDate
           )
         }
+        backendSection(referenceDate: referenceDate)
       }
     }
     .swipeActionsContainerIfAvailable()
@@ -111,7 +122,7 @@ struct ConversationListContent: View {
   }
 
   private var hasNoConversations: Bool {
-    pinnedConversations.isEmpty && otherConversations.isEmpty
+    pinnedConversations.isEmpty && otherConversations.isEmpty && backendChats.isEmpty
   }
 
   private var emptyState: some View {
@@ -146,6 +157,40 @@ struct ConversationListContent: View {
         rows(conversations, referenceDate: referenceDate)
       } header: {
         Text(title)
+          .font(.headline)
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, Self.sectionHeaderHorizontalPadding)
+          .padding(.vertical, Self.sectionHeaderVerticalPadding)
+          .accessibilityAddTraits(.isHeader)
+      }
+    }
+  }
+
+  /// The Backend's conversations under their own header, after the radio's. A Backend
+  /// conversation is never merged into a radio one (see `BackendChat`).
+  @ViewBuilder
+  private func backendSection(referenceDate: Date) -> some View {
+    if !backendChats.isEmpty {
+      Section {
+        ForEach(Array(backendChats.enumerated()), id: \.element.id) { index, chat in
+          let route = ChatRoute.backend(chat)
+          Button { onSelect(route) } label: {
+            BackendChatRow(chat: chat, referenceDate: referenceDate)
+              .padding(.horizontal, ConversationRowLayout.horizontalPadding)
+              .padding(.vertical, ConversationRowLayout.verticalPadding)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .accessibilityAddTraits(selectedRoute == route ? .isSelected : [])
+          .selectedRowHighlight(isSelected: selectedRoute == route)
+          if index < backendChats.count - 1 {
+            Divider().padding(.leading, Self.rowSeparatorLeadingInset)
+          }
+        }
+      } header: {
+        Text(L10n.Chats.Chats.Backend.section)
           .font(.headline)
           .foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, alignment: .leading)

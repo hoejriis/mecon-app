@@ -133,8 +133,40 @@ struct MeconBackendJourneyTests {
     host.window.rootViewController = UIHostingController(rootView: NavigationStack { view })
     host.window.makeKeyAndVisible()
     host.window.layoutIfNeeded()
-    _ = try await host.waitUntil { ready(host.labels(in: host.window)) }
-    return host.labels(in: host.window)
+    let read = { host.labels(in: host.window) + Self.accessibilityLabels(in: host.window) }
+    _ = try await host.waitUntil { ready(read()) }
+    return read()
+  }
+
+  /// Labels from the accessibility tree. SwiftUI text in a scroll view is there and not a
+  /// subview, so the subview walk above misses a scrolling list's rows.
+  private static func accessibilityLabels(in root: NSObject) -> [String] {
+    var labels: [String] = []
+    var seen = Set<ObjectIdentifier>()
+    func visit(_ object: NSObject) {
+      guard seen.insert(ObjectIdentifier(object)).inserted else { return }
+      if let view = object as? UIView, view.accessibilityElementsHidden || view.isHidden { return }
+      if let label = object.accessibilityLabel, !label.isEmpty { labels.append(label) }
+      let count = object.accessibilityElementCount()
+      if count != NSNotFound, count > 0 {
+        for index in 0..<count {
+          if let child = object.accessibilityElement(at: index) as? NSObject, child !== object { visit(child) }
+        }
+        return
+      }
+      if let elements = object.accessibilityElements, !elements.isEmpty {
+        for case let child as NSObject in elements where child !== object {
+          visit(child)
+        }
+        return
+      }
+      guard let view = object as? UIView else { return }
+      for subview in view.subviews where subview.alpha > 0 {
+        visit(subview)
+      }
+    }
+    visit(root)
+    return labels
   }
 
   private static func shows(_ labels: [String], _ text: String) -> Bool {
@@ -176,5 +208,39 @@ struct MeconBackendJourneyTests {
     await carol.signOut()
     #expect(alice.snapshot == nil)
     #expect(carol.snapshot == nil)
+  }
+
+  @Test func `Chats lists each user's Backend conversations and opening an unread one marks it read`() async throws {
+    let alice = try await signedIn("alice@\(Self.domain)")
+    let carol = try await signedIn("carol@\(Self.domain)")
+
+    // With no Companion connected, Chats still lists the Backend's conversations.
+    let aliceList = try await rendered(
+      ChatsContentColumn(viewModel: ChatViewModel(), backendModel: alice).environment(\.appState, AppState())
+    ) { Self.shows($0, Self.aliceConversation) }
+    #expect(aliceList.contains(L10n.Chats.Chats.Backend.section), "labels: \(aliceList)")
+    #expect(Self.shows(aliceList, Self.aliceConversation), "labels: \(aliceList); chats: \(alice.chats.map(\.title))")
+    let carolChats = carol.chats
+    #expect(!carolChats.isEmpty)
+    let carolList = try await rendered(
+      ChatsContentColumn(viewModel: ChatViewModel(), backendModel: carol).environment(\.appState, AppState())
+    ) { labels in carolChats.allSatisfy { Self.shows(labels, $0.title) } }
+    #expect(!Self.shows(carolList, Self.aliceConversation))
+
+    // Opening an unread conversation shows its history, newest last, and marks it read.
+    let unread = try #require(alice.chats.first { $0.unreadCount > 0 }, "the world gives each account an unread conversation")
+    let newest = try #require(alice.snapshot?.history(of: unread.conversationID).first)
+    // Wait while the view is on screen: its mark-read task ends when it disappears.
+    let history = try await rendered(BackendChatView(model: alice, conversationID: unread.conversationID)) {
+      Self.shows($0, newest.content.text) && alice.chats.first { $0.id == unread.id }?.unreadCount == 0
+    }
+    #expect(Self.shows(history, newest.content.text))
+    #expect(Self.shows(history, L10n.Chats.Chats.Backend.readOnly))
+    #expect(alice.chats.first { $0.id == unread.id }?.unreadCount == 0)
+
+    await alice.signOut()
+    await carol.signOut()
+    #expect(alice.chats.isEmpty)
+    #expect(carol.chats.isEmpty)
   }
 }

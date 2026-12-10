@@ -22,6 +22,11 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
     lock.withLock { requests.map(\.method) }
   }
 
+  /// The POST requests, as path and body.
+  var posts: [(path: String, body: Data?)] {
+    lock.withLock { requests.filter { $0.method == .post }.map { ($0.url.path, $0.body) } }
+  }
+
   private static func json(_ object: Any) -> HTTPResponse {
     HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
   }
@@ -37,6 +42,7 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
     }
     let path = request.url.path
     if path.hasSuffix("/logout") { return HTTPResponse(status: 204) }
+    if path.hasSuffix("/read"), valid { return HTTPResponse(status: 204) }
     guard valid else {
       return HTTPResponse(status: 401, body: Data(#"{"code":"unauthenticated","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
     }
@@ -125,6 +131,47 @@ struct MeconBackendSyncTests {
     #expect(model.syncStatus == nil)
     // Read-only: the only write is the logout.
     #expect(backend.methods.filter { $0 != .get } == [.post])
+  }
+
+  @Test
+  func `Chats lists the account's conversations and nothing once signed out`() async throws {
+    let backend = FakeBackend()
+    let model = try makeModel(backend)
+    await model.loadIfNeeded()
+    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    let chats = model.chats
+    #expect(chats.count == 1)
+    let chat = try #require(chats.first)
+    #expect(chat.title == "Synthetic chat")
+    #expect(chat.conversationID == "conv_1")
+    #expect(chat.targetKind == .contact)
+    #expect(chat.identityName == "Alice primary")
+    #expect(chat.unreadCount == 1)
+    #expect(chat.preview == "Synthetic hello")
+    #expect(chat.id == BackendChat.stableID(
+      scope: AccountScope(host: "reader.example.invalid", userID: "usr_synthetic_alice"), conversationID: "conv_1"
+    ))
+
+    await model.signOut()
+    #expect(model.chats.isEmpty)
+  }
+
+  @Test
+  func `opening an unread conversation marks it read up to the newest message`() async throws {
+    let backend = FakeBackend()
+    let model = try makeModel(backend)
+    await model.loadIfNeeded()
+    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    await model.markRead(conversationID: "conv_1")
+    let read = try #require(backend.posts.first { $0.path.hasSuffix("/conversations/conv_1/read") })
+    let body = try #require(read.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
+    #expect(body == ["up_to": "m1"])
+
+    // An unknown conversation sends nothing.
+    let before = backend.posts.count
+    await model.markRead(conversationID: "conv_unknown")
+    #expect(backend.posts.count == before)
+    await model.signOut()
   }
 
   @Test

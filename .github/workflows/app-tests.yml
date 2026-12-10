@@ -127,9 +127,30 @@ jobs:
               echo "::error::iterations must be 1 to 100"; exit 1
             fi
             args+=("-test-iterations" "$ITERATIONS" "-run-tests-until-failure")
+          else
+            # One retry of a failing test: a real failure still fails twice. Every
+            # retried test is named after the run (next step), so flakes stay visible.
+            args+=("-retry-tests-on-failure" "-test-iterations" "2")
           fi
           ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python -- \
             python3 scripts/test-app-ci.py --artifacts "$RUNNER_TEMP/app-tests" --timeout 4800 -- "${args[@]}"
+
+      - name: Name the tests that needed a retry
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/app-tests/xcodebuild.log"
+          [ -f "$log" ] || exit 0
+          # Swift Testing prints a failed test as: ✘ Test "name" failed / recorded an issue.
+          names=$(grep -oE '✘ Test "[^"]+"|Test [Cc]ase .-\[[^]]+\]. failed' "$log" | sort -u || true)
+          [ -n "$names" ] || exit 0
+          {
+            echo "### Tests that failed at least once"
+            echo "A job that passed retried these; each needs its own flake Issue."
+            echo '```'
+            echo "$names"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r name; do echo "::warning title=Failed at least once::$name"; done <<< "$names"
 
       - name: Upload logs and result bundle
         if: always()

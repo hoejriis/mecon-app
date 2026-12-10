@@ -141,6 +141,14 @@ final class NavigationCoordinator {
     setChatsRoute(refreshed)
   }
 
+  /// Applies the Backend account's current conversations. An open Backend conversation
+  /// that is no longer there (signed out, revoked, another user) is closed, so no stale
+  /// data stays on screen.
+  func refreshBackendSelection(from chats: [BackendChat]) {
+    guard case .backend = chatsSelectedRoute else { return }
+    setChatsRoute(chatsSelectedRoute?.refreshedBackendPayload(from: chats))
+  }
+
   /// Sets the open chat and the room-connection flag together.
   func setChatsRoute(_ route: ChatRoute?) {
     chatsSelectedRoute = route
