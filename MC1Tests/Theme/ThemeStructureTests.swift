@@ -67,7 +67,7 @@ struct ThemeStructureTests {
 
   @Test
   func `Migrated themes' outgoingTextColor resolves differently in light vs dark`() {
-    let migrated: [Theme] = [.fern, .olive, .lavender, .sakura]
+    let migrated: [Theme] = [.fern, .olive, .lavender, .sakura, .meshContinuum]
     let light = UITraitCollection(userInterfaceStyle: .light)
     let dark = UITraitCollection(userInterfaceStyle: .dark)
     for theme in migrated {

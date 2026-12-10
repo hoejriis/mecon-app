@@ -13,8 +13,9 @@ extension Theme {
     case Theme.marine.id: return L10n.Settings.Support.Theme.marine
     case Theme.olive.id: return L10n.Settings.Support.Theme.olive
     case Theme.lavender.id: return L10n.Settings.Support.Theme.lavender
-    // Proper nouns, never translated: Sakura is romanized Japanese; Solarized, Nord, and
+    // Proper nouns, never translated: MeshContinuum is the project name; Sakura is romanized Japanese; Solarized, Nord, and
     // Catppuccin are the names of the upstream MIT-licensed palettes.
+    case Theme.meshContinuum.id: return "MeshContinuum"
     case Theme.sakura.id: return "Sakura"
     case Theme.solarized.id: return "Solarized"
     case Theme.nord.id: return "Nord"

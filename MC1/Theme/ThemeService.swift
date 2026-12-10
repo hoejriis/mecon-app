@@ -19,7 +19,7 @@ final class ThemeService {
     if let id = storedID, let theme = ThemeRegistry.theme(forID: id) {
       current = theme // adopt as-is; no write-back
     } else if storedID == nil {
-      current = .default // missing key: default in memory, no write-back
+      current = ThemeRegistry.freshInstallTheme // missing key: brand theme in memory, no write-back
     } else {
       current = .default // unknown ID: fall back and overwrite the stale value
       defaults.set(Theme.default.id, forKey: PersistenceKeys.selectedThemeID)
@@ -71,7 +71,7 @@ final class ThemeService {
   private func resolveThemeFromDefaults() -> Theme {
     let storedID = defaults.string(forKey: PersistenceKeys.selectedThemeID)
     if let id = storedID, let theme = ThemeRegistry.theme(forID: id) { return theme }
-    if storedID == nil { return .default } // missing key: no write-back
+    if storedID == nil { return ThemeRegistry.freshInstallTheme } // missing key: no write-back
     // Unknown ID (e.g., future-build theme via backup): fall back + corrective overwrite.
     defaults.set(Theme.default.id, forKey: PersistenceKeys.selectedThemeID)
     return .default

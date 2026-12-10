@@ -6,9 +6,11 @@ import Testing
 @Suite("ThemeRegistry")
 struct ThemeRegistryTests {
   @Test
-  func `allThemes holds the ten built-ins`() {
-    #expect(ThemeRegistry.allThemes.count == 10)
+  func `allThemes holds the eleven built-ins`() {
+    #expect(ThemeRegistry.allThemes.count == 11)
     #expect(ThemeRegistry.allThemes.first?.id == "default")
+    #expect(ThemeRegistry.freshInstallTheme.id == "meshcontinuum")
+    #expect(ThemeRegistry.allThemes.contains { $0.id == ThemeRegistry.freshInstallTheme.id })
   }
 
   @Test
@@ -19,9 +21,9 @@ struct ThemeRegistryTests {
   }
 
   @Test
-  func `registry holds the default theme plus nine others`() {
+  func `registry holds the default theme plus ten others`() {
     let others = ThemeRegistry.allThemes.filter { $0.id != "default" }
-    #expect(others.count == 9)
+    #expect(others.count == 10)
   }
 
   @Test
