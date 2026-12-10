@@ -27,20 +27,13 @@ final class ScreenshotTests: XCTestCase {
   private func captureAll(appearance: XCUIDevice.Appearance, suffix: String) throws {
     XCUIDevice.shared.appearance = appearance
     let app = XCUIApplication()
-    // The launch argument sets the app's appearance directly; XCUIDevice.appearance alone left
-    // the app in light mode on the hosted simulator.
-    let style = appearance == .dark ? "Dark" : "Light"
+    // The app's own appearance preference (PersistenceKeys.appColorSchemePreference), passed as an
+    // argument-domain default. XCUIDevice.appearance and -AppleInterfaceStyle alone left the app in
+    // light mode on the hosted simulator.
+    let style = appearance == .dark ? "dark" : "light"
     app.launchArguments = [
-      "-screenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", style
+      "-screenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appColorSchemePreference", style
     ]
-    // Permission prompts (notifications, location, Bluetooth) would cover the screen.
-    addUIInterruptionMonitor(withDescription: "System alert") { alert in
-      for label in ["Allow While Using App", "Allow", "OK", "Don’t Allow", "Don't Allow"] where alert.buttons[label].exists {
-        alert.buttons[label].tap()
-        return true
-      }
-      return false
-    }
     app.launch()
 
     let tabBar = app.tabBars.firstMatch
@@ -50,6 +43,7 @@ final class ScreenshotTests: XCTestCase {
     tabBar.buttons["Chats"].tap()
     let alice = app.staticTexts["Alice Chen"].firstMatch
     XCTAssertTrue(alice.waitForExistence(timeout: Self.timeout), "demo conversations never appeared")
+    dismissSystemAlerts()
     capture(app, name: "chats-\(suffix)")
 
     // A conversation with the composer.
@@ -61,6 +55,7 @@ final class ScreenshotTests: XCTestCase {
 
     // Map.
     tabBar.buttons["Map"].tap()
+    dismissSystemAlerts()
     capture(app, name: "map-\(suffix)")
 
     // Settings, then the MECON Backend page.
@@ -75,6 +70,19 @@ final class ScreenshotTests: XCTestCase {
     backend.tap()
     XCTAssertTrue(app.navigationBars["MECON Backend"].waitForExistence(timeout: Self.timeout))
     capture(app, name: "backend-\(suffix)")
+  }
+
+  /// Declines a permission prompt (location, notifications) so it does not cover a screen.
+  private func dismissSystemAlerts() {
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let alert = springboard.alerts.firstMatch
+    guard alert.waitForExistence(timeout: 5) else { return }
+    let decline = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+    if decline.exists {
+      decline.tap()
+    } else {
+      alert.buttons.firstMatch.tap()
+    }
   }
 
   private func capture(_ app: XCUIApplication, name: String) {
