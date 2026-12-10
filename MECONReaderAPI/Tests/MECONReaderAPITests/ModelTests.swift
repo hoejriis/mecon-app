@@ -36,14 +36,14 @@ import Testing
       "send-attempt-device-unknown": d(SendAttempt.self), "send-attempt-relayed": d(SendAttempt.self),
       "send-attempt-unsupported-transmitted": d(SendAttempt.self),
       "local-send-record": d(LocalSendRecord.self),
+      "contact-write-queued": d(ContactWrite.self), "device-write-failed": d(DeviceWrite.self),
+      "channel-catalogue": d(Page<ChannelCatalogueEntry>.self), "channel-invite": d(ChannelInvite.self),
     ]
   }
 
   /// Fixtures of operations this package does not implement (see the README).
   private let notModelled: Set<String> = [
-    "assignment-offers", "channel-catalogue", "channel-invite",
-    "contact-write-queued", "device-write-failed", "lease-issued", "lease-keys",
-    "push-key", "push-subscription",
+    "assignment-offers", "lease-issued", "lease-keys", "push-key", "push-subscription",
   ]
 
   @Test func `every fixture is either modelled or explicitly listed as not`() throws {

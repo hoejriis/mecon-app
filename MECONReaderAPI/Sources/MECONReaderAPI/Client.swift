@@ -336,7 +336,7 @@ public actor ReaderAPIClient {
     cachedSession = nil
   }
 
-  private func require(_ capability: Capability, _ operation: String) async throws {
+  func require(_ capability: Capability, _ operation: String) async throws {
     let capabilities = try await capabilities()
     switch capabilities.state(capability) {
     case .available: return
@@ -347,19 +347,20 @@ public actor ReaderAPIClient {
     }
   }
 
-  private func get<T: Decodable>(_ type: T.Type, _ segments: [String], _ query: [(String, String)] = []) async throws -> T {
+  func get<T: Decodable>(_ type: T.Type, _ segments: [String], _ query: [(String, String)] = []) async throws -> T {
     try await decode(type, from: exchange(builder.get(segments, query: query)))
   }
 
   /// A state-changing POST. The one retry is on 403 `csrf_failed`, which the Backend
   /// answers before it records anything, so it is safe for a send too.
   @discardableResult
-  private func write(segments: [String], body: Data?, headers: [String: String] = [:]) async throws -> HTTPResponse {
+  func write(_ method: HTTPMethod = .post, segments: [String], query: [(String, String)] = [],
+             body: Data?, headers: [String: String] = [:]) async throws -> HTTPResponse {
     for attempt in 0..<2 {
       if attempt > 0 || cachedSession == nil { try await session() }
       guard let token = cachedSession?.csrfToken else { throw ReaderAPIError.unauthenticated(nil) }
       do {
-        return try await exchange(builder.post(segments, csrfToken: token, body: body, extraHeaders: headers))
+        return try await exchange(builder.change(method, segments, query: query, csrfToken: token, body: body, extraHeaders: headers))
       } catch let ReaderAPIError.forbidden(error) where attempt == 0 && error?.code == "csrf_failed" {
         continue
       }
@@ -368,13 +369,13 @@ public actor ReaderAPIClient {
   }
 
   /// Encodes with sorted keys, so a repeated send is byte-for-byte the same body.
-  private static var stableEncoder: JSONEncoder {
+  static var stableEncoder: JSONEncoder {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     return encoder
   }
 
-  private static func checkOpaqueID(_ value: String, _ name: String) throws {
+  static func checkOpaqueID(_ value: String, _ name: String) throws {
     guard (1...128).contains(value.count) else {
       throw ReaderAPIError.invalidArgument("\(name) must be 1 to 128 characters")
     }
@@ -390,7 +391,7 @@ public actor ReaderAPIClient {
     guard !text.isEmpty else { throw ReaderAPIError.invalidArgument("text must not be empty") }
   }
 
-  private func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
+  func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
     do {
       return try JSONDecoder().decode(type, from: response.body)
     } catch let error as DecodingError {
