@@ -46,11 +46,13 @@ public enum SPKIPin {
       let ec = type == (kSecAttrKeyTypeECSECPrimeRandom as String)
       let rsa = type == (kSecAttrKeyTypeRSA as String)
       let algorithm: KeyAlgorithm
-      if ec, bits == 256 { algorithm = .ecP256 }
-      else if ec, bits == 384 { algorithm = .ecP384 }
-      else if rsa, bits == 2048 { algorithm = .rsa2048 }
-      else if rsa, bits == 4096 { algorithm = .rsa4096 }
-      else { return nil }
+      switch (ec, rsa, bits) {
+      case (true, _, 256): algorithm = .ecP256
+      case (true, _, 384): algorithm = .ecP384
+      case (_, true, 2048): algorithm = .rsa2048
+      case (_, true, 4096): algorithm = .rsa4096
+      default: return nil
+      }
       return spki(rawKey: [UInt8](raw), algorithm: algorithm)
     }
   #endif
