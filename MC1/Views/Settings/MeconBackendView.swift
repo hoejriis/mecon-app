@@ -24,6 +24,12 @@ struct MeconBackendView: View {
   init(model: MeconBackendModel = .shared, join: DeploymentJoin? = nil) {
     _model = State(initialValue: model)
     _join = State(initialValue: join ?? (model === MeconBackendModel.shared ? .shared : DeploymentJoin(model: model)))
+    _mode = State(initialValue: Self.mode(for: model))
+  }
+
+  /// The mode that shows the model's current account: single for a typed endpoint, else join.
+  private static func mode(for model: MeconBackendModel) -> Mode {
+    model.discovery == nil && model.endpoint != nil ? .single : .join
   }
 
   var body: some View {
@@ -85,9 +91,11 @@ struct MeconBackendView: View {
     }
     .task {
       await model.loadIfNeeded()
-      await join.resumeIfEnrolled()
+      // Show the loaded account at once; resuming a joined Deployment can take a while.
       if endpointText.isEmpty { endpointText = model.endpoint?.absoluteString ?? "" }
-      mode = model.discovery == nil && model.endpoint != nil ? .single : .join
+      mode = Self.mode(for: model)
+      await join.resumeIfEnrolled()
+      mode = Self.mode(for: model)
     }
   }
 
