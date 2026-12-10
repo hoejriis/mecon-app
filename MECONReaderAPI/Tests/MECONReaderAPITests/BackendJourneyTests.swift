@@ -104,6 +104,8 @@
     static let aliceOnly = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_ALICE_TEXT"] ?? "hello alice (synthetic)"
     static let alice = "alice@\(domain)"
     static let carol = "carol@\(domain)"
+    /// North, like Alice; her Companion carries north's channels but none of her identities.
+    static let dora = "dora@\(domain)"
 
     private func signedIn(_ email: String) async throws -> (ReaderAccount, ReaderAPIClient, Session) {
       let url = try unwrap(JourneyBackend.baseURL)
@@ -249,6 +251,251 @@
       #expect(ended == .revoked || ended == .signedOut)
       let stored = await cache.snapshot(for: scope)
       #expect(stored == nil)
+    }
+
+    // MARK: Contact and channel writes
+
+    // The app test world serves the contract's contact and channel writes. Each journey puts
+    // back what it changed (it leaves what it joined, removes what it added and clears what
+    // it set), so a rerun on the same endpoint starts from the same world.
+
+    private static func key(_ name: String) -> String {
+      "idem_journey_\(name)_\(UUID().uuidString)"
+    }
+
+    /// Reads the device write again until the Backend says it is applied or failed.
+    private static func followed(_ write: DeviceWrite, on client: ReaderAPIClient) async throws -> DeviceWrite {
+      var current = write
+      var reads = 0
+      while !current.status.isFinal, reads < 100 {
+        reads += 1
+        try await Task.sleep(for: .milliseconds(100))
+        current = try await client.getDeviceWrite(id: write.id)
+        #expect(current.id == write.id)
+      }
+      #expect(current.status.isFinal, "device write \(write.id) still \(current.status)")
+      return current
+    }
+
+    /// The code of the contract's error body a refusal carries.
+    private static func code(_ error: ReaderAPIError) -> String? {
+      switch error {
+      case let .forbidden(body), let .notFound(body), let .conflict(body), let .invalidRequest(body): body?.code
+      default: nil
+      }
+    }
+
+    private func sendingIdentity(_ client: ReaderAPIClient) async throws -> Identity {
+      try #require(try await client.identities().items.first { $0.canSend && $0.deviceID != nil })
+    }
+
+    @Test func `contact and channel writes are advertised with the channel catalogue`() async throws {
+      let (account, client, _) = try await signedIn(Self.alice)
+      let capabilities = try await client.capabilities(refresh: true)
+      #expect(capabilities.isAvailable(.contactChannelWrites))
+
+      // North's catalogue: the public channel and Ops, which Alice's Companion carries, and
+      // Social, which no Companion carries yet. No entry carries a key.
+      let catalogue = try await client.listChannelCatalogue().items
+      let names = catalogue.map(\.name)
+      #expect(names.contains { $0.hasPrefix("Public") }, "catalogue: \(names)")
+      #expect(names.contains { $0.hasPrefix("Ops") }, "catalogue: \(names)")
+      let social = try #require(catalogue.first { $0.name.hasPrefix("Social") }, "catalogue: \(names)")
+      #expect(social.visibility == .private)
+      #expect(!names.contains { $0.hasPrefix("Club") }, "south's catalogue-only channel is not north's")
+      #expect(catalogue.first { $0.name.hasPrefix("Ops") }?.joined == true)
+      await account.signOut()
+    }
+
+    @Test func `joining a catalogue channel is a device write that is followed to applied and then left`() async throws {
+      let (account, client, _) = try await signedIn(Self.alice)
+      let identity = try await sendingIdentity(client)
+      var social = try #require(try await client.listChannelCatalogue().items.first { $0.name.hasPrefix("Social") })
+      if social.joined {
+        // A run that stopped half way left Social joined: leave it first.
+        let left = try await client.leaveChannel(channelID: social.id, identityID: identity.id, idempotencyKey: Self.key("leave"))
+        _ = try await Self.followed(left.deviceWrite, on: client)
+        social = try #require(try await client.listChannelCatalogue().items.first { $0.id == social.id })
+        #expect(!social.joined)
+      }
+      #expect(try await !client.channels().items.contains { $0.id == social.id })
+
+      let joinKey = Self.key("join")
+      let join = try await client.addChannel(identityID: identity.id, source: .catalogue(channelID: social.id), idempotencyKey: joinKey)
+      #expect(join.deviceWrite.kind == .channelAdd)
+      #expect(join.deviceWrite.target == Target(kind: .channel, id: social.id))
+      #expect(join.channel?.id == social.id)
+      let joined = try await Self.followed(join.deviceWrite, on: client)
+      #expect(joined.status == .applied, "detail: \(joined.detail ?? "none")")
+      #expect(joined.slot != nil, "an applied channel write names its slot")
+
+      // The same key is the same write; another key for the same channel is already_member.
+      let repeated = try await client.addChannel(identityID: identity.id, source: .catalogue(channelID: social.id), idempotencyKey: joinKey)
+      #expect(repeated.deviceWrite.id == join.deviceWrite.id)
+      do {
+        _ = try await client.addChannel(identityID: identity.id, source: .catalogue(channelID: social.id), idempotencyKey: Self.key("join2"))
+        Issue.record("joining a channel the Companion carries must be refused")
+      } catch let error as ReaderAPIError {
+        #expect(Self.code(error) == "already_member", "got \(error)")
+      }
+      #expect(try await client.channels().items.contains { $0.id == social.id })
+      #expect(try await client.listChannelCatalogue().items.first { $0.id == social.id }?.joined == true)
+
+      // Leaving puts the world back.
+      let leave = try await client.leaveChannel(channelID: social.id, identityID: identity.id, idempotencyKey: Self.key("leave"))
+      #expect(leave.deviceWrite.kind == .channelLeave)
+      let left = try await Self.followed(leave.deviceWrite, on: client)
+      #expect(left.status == .applied, "detail: \(left.detail ?? "none")")
+      #expect(try await !client.channels().items.contains { $0.id == social.id })
+      #expect(try await client.listChannelCatalogue().items.first { $0.id == social.id }?.joined == false)
+      await account.signOut()
+    }
+
+    @Test func `a contact the fleet has heard is added to the Companion and removed again`() async throws {
+      let (account, client, _) = try await signedIn(Self.alice)
+      let identity = try await sendingIdentity(client)
+      // Fay is heard by the north fleet and held by no Companion of Alice's.
+      let fay = try #require(try await client.contacts().items.first { $0.displayName.hasPrefix("Fay") }, "Alice's contacts list Fay")
+
+      let addKey = Self.key("add")
+      var added: ContactWrite
+      do {
+        added = try await client.addContact(identityID: identity.id, source: .contact(id: fay.id), idempotencyKey: addKey)
+      } catch let error as ReaderAPIError where Self.code(error) == "already_held" {
+        // A run that stopped half way left Fay held: remove her first, then add again.
+        let removed = try await client.removeContact(contactID: fay.id, identityID: identity.id, idempotencyKey: Self.key("remove"))
+        _ = try await Self.followed(removed.deviceWrite, on: client)
+        added = try await client.addContact(identityID: identity.id, source: .contact(id: fay.id), idempotencyKey: addKey)
+      }
+      #expect(added.deviceWrite.kind == .contactAdd)
+      #expect(added.deviceWrite.target == Target(kind: .contact, id: fay.id))
+      #expect(added.contact?.id == fay.id)
+      let applied = try await Self.followed(added.deviceWrite, on: client)
+      #expect(applied.status == .applied, "detail: \(applied.detail ?? "none")")
+
+      let repeated = try await client.addContact(identityID: identity.id, source: .contact(id: fay.id), idempotencyKey: addKey)
+      #expect(repeated.deviceWrite.id == added.deviceWrite.id, "the same key is the same write")
+      do {
+        _ = try await client.addContact(identityID: identity.id, source: .contact(id: fay.id), idempotencyKey: Self.key("add2"))
+        Issue.record("adding a contact the Companion holds must be refused")
+      } catch let error as ReaderAPIError {
+        #expect(Self.code(error) == "already_held", "got \(error)")
+      }
+
+      let remove = try await client.removeContact(contactID: fay.id, identityID: identity.id, idempotencyKey: Self.key("remove"))
+      #expect(remove.deviceWrite.kind == .contactRemove)
+      let removed = try await Self.followed(remove.deviceWrite, on: client)
+      #expect(removed.status == .applied, "detail: \(removed.detail ?? "none")")
+      do {
+        _ = try await client.removeContact(contactID: fay.id, identityID: identity.id, idempotencyKey: Self.key("remove2"))
+        Issue.record("removing a contact the Companion no longer holds must be refused")
+      } catch let error as ReaderAPIError {
+        #expect(Self.code(error) == "not_held", "got \(error)")
+      }
+      await account.signOut()
+    }
+
+    @Test func `a contact's label and favourite are set, guarded by revision and cleared`() async throws {
+      let (account, client, _) = try await signedIn(Self.alice)
+      let bob = try #require(try await client.contacts().items.first { $0.displayName.hasPrefix("Bob") })
+      let label = "journey label (synthetic)"
+
+      let set = try await client.updateContact(contactID: bob.id, ContactUpdate(label: .set(label), favourite: true))
+      #expect(set.label == label)
+      #expect(set.favourite == true)
+      let revision = try #require(set.revision)
+      let listed = try #require(try await client.contacts().items.first { $0.id == bob.id })
+      #expect(listed.label == label)
+      #expect(listed.favourite == true)
+
+      // A write against an older revision changes nothing.
+      do {
+        _ = try await client.updateContact(contactID: bob.id, ContactUpdate(favourite: false, expectedRevision: revision - 1))
+        Issue.record("a stale expected_revision must be refused")
+      } catch let error as ReaderAPIError {
+        #expect(Self.code(error) == "revision_conflict", "got \(error)")
+      }
+      #expect(try await client.contacts().items.first { $0.id == bob.id }?.favourite == true)
+
+      let cleared = try await client.updateContact(contactID: bob.id, ContactUpdate(label: .clear, favourite: false, expectedRevision: revision))
+      #expect(cleared.label == nil)
+      #expect(cleared.favourite == false)
+      #expect(cleared.revision == revision + 1)
+      await account.signOut()
+    }
+
+    /// Alice shares Ops; Carol, in the other fleet, joins it by the invite alone and leaves
+    /// again. Alice's own Companion is untouched.
+    @Test func `a channel invite is redeemed once by another user and the channel is left again`() async throws {
+      let (alice, aliceClient, _) = try await signedIn(Self.alice)
+      let ops = try #require(try await aliceClient.channels().items.first { $0.name.hasPrefix("Ops") && $0.canShare == true })
+      let invite = try await aliceClient.createChannelInvite(channelID: ops.id, ChannelInviteRequest(expiresInSeconds: 600, maxUses: 1))
+      #expect(invite.channelID == ops.id)
+      #expect(invite.maxUses == 1)
+      #expect(invite.invite.hasPrefix("mecon-channel:v1?invite="))
+      // Public is on every Companion and shared by no one.
+      if let pub = try await aliceClient.channels().items.first(where: { $0.visibility == .public }) {
+        do {
+          _ = try await aliceClient.createChannelInvite(channelID: pub.id)
+          Issue.record("a channel the caller may not share must be refused")
+        } catch let error as ReaderAPIError {
+          #expect(Self.code(error) == "channel_not_shareable", "got \(error)")
+        }
+      }
+      await alice.signOut()
+
+      let (carol, carolClient, _) = try await signedIn(Self.carol)
+      let identity = try await sendingIdentity(carolClient)
+      let join = try await carolClient.addChannel(identityID: identity.id, source: .invite(invite.invite), idempotencyKey: Self.key("invite"))
+      #expect(join.deviceWrite.kind == .channelAdd)
+      let joined = try await Self.followed(join.deviceWrite, on: carolClient)
+      #expect(joined.status == .applied, "detail: \(joined.detail ?? "none")")
+      let channelID = join.deviceWrite.target.id
+      let carried = try #require(try await carolClient.channels().items.first { $0.id == channelID })
+      #expect(carried.canShare != true, "a redeemer is not a sharer")
+
+      // The invite allowed one redemption and is used up.
+      do {
+        _ = try await carolClient.addChannel(identityID: identity.id, source: .invite(invite.invite), idempotencyKey: Self.key("invite2"))
+        Issue.record("a used-up invite must be refused")
+      } catch let error as ReaderAPIError {
+        guard case .notFound = error else { Issue.record("expected 404, got \(error)"); return }
+      }
+
+      let leave = try await carolClient.leaveChannel(channelID: channelID, identityID: identity.id, idempotencyKey: Self.key("leave"))
+      let left = try await Self.followed(leave.deviceWrite, on: carolClient)
+      #expect(left.status == .applied, "detail: \(left.detail ?? "none")")
+      #expect(try await !carolClient.channels().items.contains { $0.id == channelID })
+      await carol.signOut()
+    }
+
+    /// Dora's Companion carries north's channels but none of her identities: she reads, and
+    /// every write names an identity no Companion carries.
+    @Test func `a write for an identity no Companion carries is refused`() async throws {
+      let (account, client, _) = try await signedIn(Self.dora)
+      #expect(try await client.capabilities(refresh: true).isAvailable(.contactChannelWrites))
+      let identity = try #require(try await client.identities().items.first)
+      #expect(!identity.canSend)
+      #expect(try await !client.channels().items.isEmpty, "Dora reads what her Companion carries")
+
+      let social = try #require(try await client.listChannelCatalogue().items.first { $0.name.hasPrefix("Social") })
+      do {
+        _ = try await client.addChannel(identityID: identity.id, source: .catalogue(channelID: social.id), idempotencyKey: Self.key("dora"))
+        Issue.record("a channel write for an identity no Companion carries must be refused")
+      } catch let error as ReaderAPIError {
+        guard case .forbidden = error else { Issue.record("expected 403, got \(error)"); return }
+        #expect(Self.code(error) == "identity_device_absent", "got \(error)")
+      }
+      let fay = try #require(try await client.contacts().items.first { $0.displayName.hasPrefix("Fay") })
+      do {
+        _ = try await client.addContact(identityID: identity.id, source: .contact(id: fay.id), idempotencyKey: Self.key("dora"))
+        Issue.record("a contact write for an identity no Companion carries must be refused")
+      } catch let error as ReaderAPIError {
+        guard case .forbidden = error else { Issue.record("expected 403, got \(error)"); return }
+        #expect(Self.code(error) == "identity_device_absent", "got \(error)")
+      }
+      #expect(try await client.listChannelCatalogue().items.first { $0.id == social.id }?.joined == false)
+      await account.signOut()
     }
   }
 #endif
