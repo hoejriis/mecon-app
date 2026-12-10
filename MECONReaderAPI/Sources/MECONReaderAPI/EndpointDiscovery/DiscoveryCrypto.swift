@@ -18,8 +18,10 @@ enum DiscoveryEncoding {
     return out
   }
 
-  /// Strict base64url without padding; nil for anything else.
+  /// Strict base64url without padding; nil for anything else: no `=`, no standard-alphabet characters, no length that no byte string has,
+  /// and no non-zero bits after the last whole byte (so one byte string has one text).
   static func base64URLDecode(_ s: String) -> [UInt8]? {
+    if s.utf8.count % 4 == 1 { return nil }
     var out: [UInt8] = []
     var acc: UInt32 = 0
     var bits = 0
@@ -40,14 +42,39 @@ enum DiscoveryEncoding {
         out.append(UInt8((acc >> UInt32(bits)) & 0xFF))
       }
     }
+    if bits > 0, acc & ((1 << UInt32(bits)) - 1) != 0 { return nil }
     return out
+  }
+
+  static func base64URLEncode(_ bytes: [UInt8]) -> String {
+    let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".utf8)
+    var out: [UInt8] = []
+    var i = 0
+    while i < bytes.count {
+      let b0 = UInt32(bytes[i])
+      let b1 = i + 1 < bytes.count ? UInt32(bytes[i + 1]) : 0
+      let b2 = i + 2 < bytes.count ? UInt32(bytes[i + 2]) : 0
+      let v = b0 << 16 | b1 << 8 | b2
+      out.append(alphabet[Int((v >> 18) & 63)])
+      out.append(alphabet[Int((v >> 12) & 63)])
+      if i + 1 < bytes.count { out.append(alphabet[Int((v >> 6) & 63)]) }
+      if i + 2 < bytes.count { out.append(alphabet[Int(v & 63)]) }
+      i += 3
+    }
+    return String(decoding: out, as: UTF8.self)
+  }
+
+  /// A public key: exactly 43 base64url characters naming 32 raw bytes.
+  static func decodeKey(_ s: String) -> [UInt8]? {
+    guard s.utf8.count == 43, let raw = base64URLDecode(s), raw.count == 32 else { return nil }
+    return raw
   }
 }
 
 public extension DiscoveryVerifier {
-  /// `dep_` and the first 32 hex digits (128 bits) of the SHA-256 of the genesis key's 32 raw bytes. Nil when the key is not base64url.
+  /// `dep_` and the first 32 hex digits (128 bits) of the SHA-256 of the genesis key's 32 raw bytes. Nil when the key is not a 43-character base64url public key.
   func deploymentID(genesisKey: String) -> String? {
-    guard let raw = DiscoveryEncoding.base64URLDecode(genesisKey) else { return nil }
+    guard let raw = DiscoveryEncoding.decodeKey(genesisKey) else { return nil }
     return "dep_" + String(DiscoveryEncoding.hex(sha256(raw)).prefix(32))
   }
 
