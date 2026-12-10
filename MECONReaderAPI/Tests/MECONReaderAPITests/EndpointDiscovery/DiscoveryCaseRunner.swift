@@ -43,6 +43,8 @@ enum DiscoveryCaseRunner {
   }
 
   final class Harness {
+    /// Synthetic.
+    static let syntheticToken = "SyntheticInviteToken_0123456789"
     let world: FakeDiscoveryWorld
     let client: EndpointDiscoveryClient
     let user: String
@@ -58,7 +60,8 @@ enum DiscoveryCaseRunner {
     }
 
     func enrol(via: String, deployment: String) async -> JSONValue {
-      let r = await client.enrol(Invitation(deploymentId: world.deploymentID(deployment), bootstrap: ref(via)))
+      // "The invitation" of the cases entitles the fetch to the full form, which takes its invite token (cat-forms, inv-token).
+      let r = await client.enrol(Invitation(deploymentId: world.deploymentID(deployment), bootstrap: ref(via), inviteToken: Self.syntheticToken))
       var o: [String: JSONValue] = ["accepted": .bool(r.accepted)]
       if let v = r.version { o["version"] = .int(v) }
       if let why = r.reason { o["reason"] = .string(why) }
@@ -201,7 +204,7 @@ enum DiscoveryCaseRunner {
         client.restart()
         return view()
       case "check": return view()
-      default: return nil
+      default: return InvitationSteps.run(verb, st)
       }
     }
 
@@ -283,6 +286,47 @@ enum DiscoveryCaseRunner {
         "requests": .object(world.endpoints.mapValues { .int($0.identityRequests) }), "handoff": s.handoff?.json ?? .null,
         "exchange_errors": strings(s.exchangeErrors), "pending_revoke": strings(s.pendingRevocations), "shell": opt(s.shell)
       ])
+    }
+  }
+}
+
+/// The invitation steps of the contract (parse_invitation, scan_qr, qr_payload, typed_url) against the production parser.
+enum InvitationSteps {
+  /// The text of a step: its url, extended with an unknown field to exactly `pad_to` characters when that is given (as the reference
+  /// pads it).
+  static func text(_ st: JSONValue) -> String {
+    let url = st["url"]?.stringValue ?? ""
+    guard let padTo = st["pad_to"]?.intValue else { return url }
+    return url + "&x=" + String(repeating: "a", count: max(0, padTo - url.utf16.count - 3))
+  }
+
+  static func run(_ verb: String, _ st: JSONValue) -> JSONValue? {
+    switch verb {
+    case "parse_invitation", "scan_qr": result(InvitationParser.parse(text(st)))
+    case "qr_payload": .object(["payload": .string(InvitationParser.qrPayload(for: st["url"]?.stringValue ?? ""))])
+    case "typed_url": typed(InvitationParser.parseTyped(text(st)))
+    default: nil
+    }
+  }
+
+  static func result(_ r: Result<ParsedInvitation, InvitationRefusal>, mode: String? = nil) -> JSONValue {
+    switch r {
+    case let .success(p):
+      var o: [String: JSONValue] = [
+        "accepted": .bool(true), "deployment_id": .string(p.deploymentId), "bootstrap_origin": .string(p.bootstrapOrigin),
+        "invite_token": p.inviteToken.map { .string($0) } ?? .null,
+      ]
+      if let mode { o["mode"] = .string(mode) }
+      return .object(o)
+    case let .failure(why): return .object(["accepted": .bool(false), "reason": .string(why.rawValue)])
+    }
+  }
+
+  static func typed(_ r: Result<TypedBackendURL, InvitationRefusal>) -> JSONValue {
+    switch r {
+    case let .success(.singleEndpoint(origin)): .object(["accepted": .bool(true), "mode": .string("single_endpoint"), "origin": .string(origin)])
+    case let .success(.invitation(p)): result(.success(p), mode: "invitation")
+    case let .failure(why): result(.failure(why))
     }
   }
 }

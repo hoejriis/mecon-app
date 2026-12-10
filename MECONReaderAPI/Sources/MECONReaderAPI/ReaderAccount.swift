@@ -101,6 +101,12 @@ public actor ReaderAccount {
     current?.client
   }
 
+  /// The session cookie held for the configured endpoint, if any. For a caller that must hand the session on, such as the
+  /// endpoint-discovery client recording a sign-in made at the endpoint it chose; never log it.
+  public func sessionCookie() -> SessionCookie? {
+    try? current?.cookies.load()
+  }
+
   /// Loads the stored endpoint and checks any stored session against the Backend.
   public func restore() async {
     guard let stored = try? endpointStore.load(),

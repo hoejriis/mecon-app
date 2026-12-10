@@ -2521,6 +2521,90 @@
 /* MECON Backend: footer when older messages are not loaded */
 "mecon_backend.history.more" = "Older messages are not loaded.";
 
+/* MECON Backend: Section header for choosing how the app connects to a MECON Backend */
+"mecon_backend.mode.header" = "Connection";
+
+/* MECON Backend: Choice: join a MECON Deployment from an invitation */
+"mecon_backend.mode.join" = "Join a Deployment";
+
+/* MECON Backend: Choice: one Backend address the user enters, for a self-hosted Backend */
+"mecon_backend.mode.single" = "Single endpoint (self-hosted)";
+
+/* MECON Backend: Footer explaining the two ways to connect to a MECON Backend */
+"mecon_backend.mode.footer" = "Join a Deployment from the invitation its administrator sent you, as a link or a QR code. A single endpoint is one Backend address you enter yourself.";
+
+/* MECON Backend: Section header for joining a Deployment from an invitation */
+"mecon_backend.join.header" = "Invitation";
+
+/* MECON Backend: Button that opens the camera to scan an invitation QR code */
+"mecon_backend.join.scan" = "Scan Invitation QR";
+
+/* MECON Backend: Button that joins with the invitation link on the clipboard */
+"mecon_backend.join.paste" = "Paste Invitation";
+
+/* MECON Backend: Footer under the invitation buttons */
+"mecon_backend.join.footer" = "An invitation names the Deployment and where to reach it. The app checks the Deployment's signature before using any of its addresses.";
+
+/* MECON Backend: Shown while the app enrols in a Deployment */
+"mecon_backend.join.joining" = "Joining…";
+
+/* MECON Backend: Shown once enrolled; %@ is the Deployment id */
+"mecon_backend.join.joined" = "Joined Deployment %@";
+
+/* MECON Backend: Shown while no endpoint of the joined Deployment is chosen yet */
+"mecon_backend.join.searching" = "Looking for an endpoint of the Deployment…";
+
+/* MECON Backend: Shown with the endpoint in use; %@ is its address */
+"mecon_backend.join.endpoint" = "Connected through %@";
+
+/* MECON Backend: Button that leaves the joined Deployment */
+"mecon_backend.join.leave" = "Leave Deployment";
+
+/* MECON Backend: Navigation title of the invitation QR scanner */
+"mecon_backend.join.scanner.title" = "Scan Invitation";
+
+/* MECON Backend: Button that closes the invitation QR scanner */
+"mecon_backend.join.scanner.cancel" = "Cancel";
+
+/* MECON Backend: Shown when the camera scanner is not available */
+"mecon_backend.join.scanner.unavailable" = "The camera scanner is not available on this device. Paste the invitation instead.";
+
+/* MECON Backend: Shown when camera access is denied */
+"mecon_backend.join.scanner.denied" = "Camera access is off. Allow it in the Settings app, or paste the invitation instead.";
+
+/* MECON Backend: Invitation refused: not an https link */
+"mecon_backend.join.refusal.not_https" = "This is not an invitation: an invitation is an https link.";
+
+/* MECON Backend: Invitation refused: a required field is missing */
+"mecon_backend.join.refusal.missing_field" = "The invitation is incomplete: it does not name the Deployment or where to reach it.";
+
+/* MECON Backend: Invitation refused: a field is malformed */
+"mecon_backend.join.refusal.bad_field" = "The invitation is damaged: one of its fields is not in the expected form.";
+
+/* MECON Backend: Invitation refused: a field appears twice */
+"mecon_backend.join.refusal.repeated_field" = "The invitation is damaged: one of its fields appears twice.";
+
+/* MECON Backend: Invitation refused: another format version */
+"mecon_backend.join.refusal.unsupported_version" = "This invitation is in a format this version of the app does not read. Update the app and try again.";
+
+/* MECON Backend: Invitation refused: longer than allowed */
+"mecon_backend.join.refusal.too_long" = "The invitation is too long to be genuine.";
+
+/* MECON Backend: Invitation refused: the Deployment address is not a plain https origin */
+"mecon_backend.join.refusal.bad_origin" = "The invitation's Deployment address is not a valid https address.";
+
+/* MECON Backend: Enrolment failed: the Deployment could not be reached */
+"mecon_backend.join.failed.unreachable" = "The Deployment could not be reached. Check the connection and try again.";
+
+/* MECON Backend: Enrolment failed: the catalogue was refused; %@ is the reason code */
+"mecon_backend.join.failed.unverified" = "The Deployment's signed catalogue was refused (%@). Nothing from it is used.";
+
+/* MECON Backend: Enrolment failed: the secure store could not be opened */
+"mecon_backend.join.failed.storage" = "The app could not open its storage for the Deployment.";
+
+/* MECON Backend: Shown when an invitation arrives while a Deployment is already joined */
+"mecon_backend.join.already_joined" = "This app has already joined a Deployment. Leave it before joining from another invitation.";
+
 // MARK: - Reception Capture
 
 /* Settings row and navigation title for the local reception capture page */

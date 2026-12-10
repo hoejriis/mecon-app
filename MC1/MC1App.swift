@@ -140,6 +140,11 @@ struct MC1App: App {
         .onOpenURL { url in
           pendingExternalURL.submit(url, appState: appState)
         }
+        // A universal link (a Deployment invitation on https://mecon.cloud/join) can also
+        // arrive as a browsing activity; it takes the same path.
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+          if let url = activity.webpageURL { pendingExternalURL.submit(url, appState: appState) }
+        }
         .onChange(of: scenePhase) { oldPhase, newPhase in
           handleScenePhaseChange(from: oldPhase, to: newPhase)
         }

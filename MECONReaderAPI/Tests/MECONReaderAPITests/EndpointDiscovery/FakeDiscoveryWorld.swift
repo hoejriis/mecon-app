@@ -7,7 +7,7 @@ private typealias Crypto = FakeCrypto
 /// network between them and the client. It is a port of the contract's reference world and talks to the client as an `EndpointTransport`.
 /// Single task only; the lock-free state is why it is `@unchecked Sendable`.
 final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
-  static let contractVersion = "1.0.0-draft.1"
+  static let contractVersion = "1.0.0-draft.2"
   static let staleLimit = 3600
 
   final class Session {
@@ -73,6 +73,8 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
   var endpoints: [String: Endpoint] = [:]
   var catalogues: [String: EndpointCatalogue] = [:]
   var partitioned = false
+  /// Every invite token a catalogue fetch presented, as "<endpoint id> <token>", in order.
+  var inviteTokensSeen: [String] = []
   var reach: Set<String>
   var outcomes: [String: [String]] = [:]
   private let deployments: [String: String]
@@ -313,7 +315,10 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
     switch entitlement {
     case .none: break
     case let .session(s): sid = s
-    case .invitation: invitation = true
+    case let .invitation(token):
+      // Only an invitation that carries its token is entitled to the full form (cat-forms, inv-token).
+      invitation = token != nil
+      if let token { inviteTokensSeen.append(endpoint.id + " " + token) }
     }
     guard let doc = serveCatalogue(endpoint.id, sid: sid, invitation: invitation) else { return pathFailure(endpoint.id) }
     return .ok(doc)

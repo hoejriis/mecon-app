@@ -1,10 +1,28 @@
-/// The endpoint a client was invited through: the Deployment it names and one origin to fetch the first catalogue from.
-public struct Invitation: Sendable, Equatable {
+/// The endpoint a client was invited through: the Deployment it names, one origin to fetch the first catalogue from and the invite
+/// token, if the invitation carried one.
+///
+/// The token is presented on the bootstrap catalogue fetch only and is not kept: the client does not store the invitation, so the
+/// token never reaches the discovery store or its archive. The descriptions redact it.
+public struct Invitation: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   public var deploymentId: String
   public var bootstrap: EndpointRef
-  public init(deploymentId: String, bootstrap: EndpointRef) {
+  public var inviteToken: String?
+  public init(deploymentId: String, bootstrap: EndpointRef, inviteToken: String? = nil) {
     self.deploymentId = deploymentId
     self.bootstrap = bootstrap
+    self.inviteToken = inviteToken
+  }
+
+  public var description: String {
+    "Invitation(\(deploymentId), \(bootstrap.origin), token: \(inviteToken == nil ? "none" : "<redacted>"))"
+  }
+
+  public var debugDescription: String {
+    description
+  }
+
+  public var customMirror: Mirror {
+    Mirror(self, children: ["deploymentId": deploymentId, "bootstrap": bootstrap, "inviteToken": inviteToken == nil ? "none" : "<redacted>"])
   }
 }
 
@@ -12,6 +30,11 @@ public struct EnrolmentResult: Sendable, Equatable {
   public var accepted: Bool
   public var version: Int?
   public var reason: String?
+  public init(accepted: Bool, version: Int?, reason: String?) {
+    self.accepted = accepted
+    self.version = version
+    self.reason = reason
+  }
 }
 
 public struct CatalogueRefresh: Sendable, Equatable {
@@ -142,7 +165,7 @@ public final class EndpointDiscoveryClient {
 
   /// Enrols from an invitation: the first catalogue is accepted only if the Deployment id proves its genesis key.
   public func enrol(_ invitation: Invitation) async -> EnrolmentResult {
-    let r = await transport.catalogue(from: invitation.bootstrap, entitlement: .invitation)
+    let r = await transport.catalogue(from: invitation.bootstrap, entitlement: .invitation(token: invitation.inviteToken))
     guard let doc = r.body else { return EnrolmentResult(accepted: false, version: nil, reason: r.failure == .malformed ? "malformed" : "unreachable") }
     if let why = checker.refusal(doc, trust: .invitation(deploymentId: invitation.deploymentId), now: now) {
       return EnrolmentResult(accepted: false, version: nil, reason: why.rawValue)

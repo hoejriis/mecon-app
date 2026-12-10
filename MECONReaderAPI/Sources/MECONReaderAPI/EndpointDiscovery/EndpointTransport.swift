@@ -56,11 +56,28 @@ public struct EndpointReply<Body: Sendable>: Sendable {
   }
 }
 
-/// What a catalogue request carries: nothing, a session of the instance, or the invitation that enrolled the client.
-public enum CatalogueEntitlement: Sendable, Equatable {
+/// What a catalogue request carries: nothing, a session of the instance, or the invitation that enrolled the client (with its invite
+/// token, if it has one: only a token entitles the fetch to the full form). The descriptions redact the session and the token.
+public enum CatalogueEntitlement: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   case none
   case session(String)
-  case invitation
+  case invitation(token: String?)
+
+  public var description: String {
+    switch self {
+    case .none: "none"
+    case .session: "session(<redacted>)"
+    case let .invitation(token): token == nil ? "invitation(no token)" : "invitation(<redacted>)"
+    }
+  }
+
+  public var debugDescription: String {
+    description
+  }
+
+  public var customMirror: Mirror {
+    Mirror(self, children: ["entitlement": description])
+  }
 }
 
 /// An identity answer with the key the endpoint's TLS layer presented (for a native client that pins).

@@ -91,7 +91,7 @@ import Testing
 
   @Test func `a handoff carries drafts and attempt states but no credential`() {
     let h = Handoff(
-      contract: "mecon-endpoint-discovery/1.0.0-draft.1",
+      contract: "mecon-endpoint-discovery/1.0.0-draft.2",
       deploymentId: "dep_" + String(repeating: "0", count: 32),
       from: "ep-a",
       to: "ep-b",

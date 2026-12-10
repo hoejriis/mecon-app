@@ -6,7 +6,7 @@ enum DiscoveryContract {
   static let v1 = Contract.directory.appendingPathComponent("endpoint-discovery-v1")
   static let cases = v1.appendingPathComponent("cases")
   static let fixtures = v1.appendingPathComponent("fixtures")
-  static let caseFiles = ["catalogue", "trust", "sessions", "selection", "switching", "reconcile", "commands", "negative"]
+  static let caseFiles = ["catalogue", "trust", "sessions", "selection", "switching", "reconcile", "commands", "negative", "invitation"]
 }
 
 @Suite(.timeLimit(.minutes(1))) struct EndpointDiscoveryPinTests {
@@ -25,7 +25,7 @@ enum DiscoveryContract {
 
   @Test func `every vendored file matches its pinned checksum`() throws {
     let pinned = try checksums()
-    expectEqual(pinned.count, 18)
+    expectEqual(pinned.count, 20)
     for (path, expected) in pinned {
       let data = try Data(contentsOf: Contract.directory.appendingPathComponent(path))
       expectEqual(SHA256.hex(data), expected, "\(path) differs from PIN-endpoint-discovery.md")
@@ -45,7 +45,7 @@ enum DiscoveryContract {
 
   @Test func `pin names the commit, the source and the contract version`() throws {
     let pin = try pinText()
-    expectTrue(pin.contains("22c2c3f3ad17dfe84ed7f6a3004b28ec75e0717f"))
+    expectTrue(pin.contains("7534cb7e32785ccdc0c4579ea9a721ccd683e25d"))
     expectTrue(pin.contains("https://github.com/hoejriis/mecon-backend"))
     let profile = try String(contentsOf: DiscoveryContract.v1.appendingPathComponent("profile.json"), encoding: .utf8)
     let line = try unwrap(profile.split(separator: "\n").first { $0.contains("\"version\"") })
@@ -53,7 +53,7 @@ enum DiscoveryContract {
     expectTrue(pin.contains("`\(version)`"), "the pin must state the profile version \(version)")
   }
 
-  @Test func `the eight case files hold 87 cases`() throws {
+  @Test func `the nine case files hold 104 cases`() throws {
     var total = 0
     var ids = Set<String>()
     for name in DiscoveryContract.caseFiles {
@@ -65,7 +65,7 @@ enum DiscoveryContract {
       }
       total += cases.count
     }
-    expectEqual(total, 87)
-    expectEqual(ids.count, 87)
+    expectEqual(total, 104)
+    expectEqual(ids.count, 104)
   }
 }
