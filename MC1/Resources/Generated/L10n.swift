@@ -5710,6 +5710,58 @@ public enum L10n {
         /// Section header for the Backend account
         public static let header = L10n.tr("Settings", "mecon_backend.account.header", fallback: "Account")
       }
+      public enum Channels {
+        /// MECON Backend channels: shown when the list is empty
+        public static let empty = L10n.tr("Settings", "mecon_backend.channels.empty", fallback: "No channels.")
+        /// MECON Backend channels: button that leaves a channel
+        public static let leave = L10n.tr("Settings", "mecon_backend.channels.leave", fallback: "Leave")
+        /// MECON Backend channels: a private channel
+        public static let `private` = L10n.tr("Settings", "mecon_backend.channels.private", fallback: "Private")
+        /// MECON Backend channels: a public channel
+        public static let `public` = L10n.tr("Settings", "mecon_backend.channels.public", fallback: "Public")
+        public enum Invite {
+          /// MECON Backend channels: button that creates an invite to a channel
+          public static let create = L10n.tr("Settings", "mecon_backend.channels.invite.create", fallback: "Create Invite")
+          /// MECON Backend channels: a created invite; the arguments are its end and its uses
+          public static func created(_ p1: Any, _ p2: Int) -> String {
+            return L10n.tr("Settings", "mecon_backend.channels.invite.created", String(describing: p1), p2, fallback: "Invite valid until %@, for %d uses.")
+          }
+          /// MECON Backend channels: an invite being created
+          public static let creating = L10n.tr("Settings", "mecon_backend.channels.invite.creating", fallback: "Creating invite…")
+          /// MECON Backend channels: an invite request with no answer
+          public static let notConfirmed = L10n.tr("Settings", "mecon_backend.channels.invite.not_confirmed", fallback: "No answer. An invite may have been created; creating again makes another.")
+          /// MECON Backend channels: note that each creation makes another invite
+          public static let note = L10n.tr("Settings", "mecon_backend.channels.invite.note", fallback: "Each tap creates another invite. Share it only with people who may join.")
+          /// MECON Backend channels: button that shares a created invite
+          public static let share = L10n.tr("Settings", "mecon_backend.channels.invite.share", fallback: "Share Invite")
+        }
+        public enum Join {
+          /// MECON Backend channels: button that joins a channel by invite
+          public static let byInvite = L10n.tr("Settings", "mecon_backend.channels.join.by_invite", fallback: "Join by Invite")
+          /// MECON Backend channels: button that joins a private channel by name and key
+          public static let byKey = L10n.tr("Settings", "mecon_backend.channels.join.by_key", fallback: "Join by Key")
+          /// MECON Backend channels: shown when every channel of the catalogue is joined
+          public static let empty = L10n.tr("Settings", "mecon_backend.channels.join.empty", fallback: "No other channels to join.")
+          /// MECON Backend channels: shown when the catalogue could not be read
+          public static let failed = L10n.tr("Settings", "mecon_backend.channels.join.failed", fallback: "Could not read the channels you may join.")
+          /// MECON Backend channels: section header for joining a channel
+          public static let header = L10n.tr("Settings", "mecon_backend.channels.join.header", fallback: "Join a Channel")
+          /// MECON Backend channels: placeholder for an invite link
+          public static let invitePlaceholder = L10n.tr("Settings", "mecon_backend.channels.join.invite_placeholder", fallback: "Invite link")
+          /// MECON Backend channels: name of a change that joins a channel by invite
+          public static let inviteTitle = L10n.tr("Settings", "mecon_backend.channels.join.invite_title", fallback: "channel from invite")
+          /// MECON Backend channels: button that joins a channel of the catalogue
+          public static let join = L10n.tr("Settings", "mecon_backend.channels.join.join", fallback: "Join")
+          /// MECON Backend channels: footer about the channel key
+          public static let keyFooter = L10n.tr("Settings", "mecon_backend.channels.join.key_footer", fallback: "The key is sent once and is never shown again.")
+          /// MECON Backend channels: placeholder for a private channel's key
+          public static let keyPlaceholder = L10n.tr("Settings", "mecon_backend.channels.join.key_placeholder", fallback: "Channel key (32 hex digits)")
+          /// MECON Backend channels: shown while the catalogue is read
+          public static let loading = L10n.tr("Settings", "mecon_backend.channels.join.loading", fallback: "Loading…")
+          /// MECON Backend channels: placeholder for a private channel's name
+          public static let namePlaceholder = L10n.tr("Settings", "mecon_backend.channels.join.name_placeholder", fallback: "Channel name")
+        }
+      }
       public enum Code {
         /// Attempts left after a wrong code; %d is the number
         public static func attemptsLeft(_ p1: Int) -> String {
@@ -5735,6 +5787,60 @@ public enum L10n {
         }
         /// Too many tries, no wait given
         public static let throttledPlain = L10n.tr("Settings", "mecon_backend.code.throttled_plain", fallback: "Too many tries. Try again shortly.")
+      }
+      public enum Contacts {
+        /// MECON Backend contacts: shown when the list is empty
+        public static let empty = L10n.tr("Settings", "mecon_backend.contacts.empty", fallback: "No contacts.")
+        /// MECON Backend contacts: marker for a favourite contact
+        public static let favourite = L10n.tr("Settings", "mecon_backend.contacts.favourite", fallback: "Favourite")
+        /// MECON Backend contacts: label for the start of a contact's public key
+        public static let keyPrefix = L10n.tr("Settings", "mecon_backend.contacts.key_prefix", fallback: "Key starts with")
+        public enum Add {
+          /// MECON Backend contacts: button that adds a contact by public key and name
+          public static let byKey = L10n.tr("Settings", "mecon_backend.contacts.add.by_key", fallback: "Add by Key")
+          /// MECON Backend contacts: button that adds a contact by link
+          public static let byLink = L10n.tr("Settings", "mecon_backend.contacts.add.by_link", fallback: "Add by Link")
+          /// MECON Backend contacts: section header for adding a contact
+          public static let header = L10n.tr("Settings", "mecon_backend.contacts.add.header", fallback: "Add Contact")
+          /// MECON Backend contacts: placeholder for a contact's full public key
+          public static let keyPlaceholder = L10n.tr("Settings", "mecon_backend.contacts.add.key_placeholder", fallback: "Public key (64 hex digits)")
+          /// MECON Backend contacts: placeholder for a contact link
+          public static let linkPlaceholder = L10n.tr("Settings", "mecon_backend.contacts.add.link_placeholder", fallback: "Contact link")
+          /// MECON Backend contacts: name of a change that adds a contact from a link
+          public static let linkTitle = L10n.tr("Settings", "mecon_backend.contacts.add.link_title", fallback: "contact from link")
+          /// MECON Backend contacts: placeholder for a new contact's name
+          public static let namePlaceholder = L10n.tr("Settings", "mecon_backend.contacts.add.name_placeholder", fallback: "Name")
+        }
+        public enum Companion {
+          /// MECON Backend contacts: button that adds the contact to the identity's Companion
+          public static let add = L10n.tr("Settings", "mecon_backend.contacts.companion.add", fallback: "Add to Companion")
+          /// MECON Backend contacts: section header for the identity's Companion
+          public static let header = L10n.tr("Settings", "mecon_backend.contacts.companion.header", fallback: "Companion")
+          /// MECON Backend contacts: button that removes the contact from the identity's Companion
+          public static let remove = L10n.tr("Settings", "mecon_backend.contacts.companion.remove", fallback: "Remove from Companion")
+        }
+        public enum Label {
+          /// MECON Backend contacts: button that clears the label
+          public static let clear = L10n.tr("Settings", "mecon_backend.contacts.label.clear", fallback: "Clear Label")
+          /// MECON Backend contacts: section header for the user's own label and favourite
+          public static let header = L10n.tr("Settings", "mecon_backend.contacts.label.header", fallback: "Your Label")
+          /// MECON Backend contacts: button that marks the contact a favourite
+          public static let markFavourite = L10n.tr("Settings", "mecon_backend.contacts.label.mark_favourite", fallback: "Mark as Favourite")
+          /// MECON Backend contacts: a label change with no answer
+          public static let notConfirmed = L10n.tr("Settings", "mecon_backend.contacts.label.not_confirmed", fallback: "No answer. Reload to see whether it was saved.")
+          /// MECON Backend contacts: placeholder for the user's own label of a contact
+          public static let placeholder = L10n.tr("Settings", "mecon_backend.contacts.label.placeholder", fallback: "Label")
+          /// MECON Backend contacts: button that reads the contacts again
+          public static let reload = L10n.tr("Settings", "mecon_backend.contacts.label.reload", fallback: "Reload")
+          /// MECON Backend contacts: button that saves the label
+          public static let save = L10n.tr("Settings", "mecon_backend.contacts.label.save", fallback: "Save Label")
+          /// MECON Backend contacts: a label change the Backend saved
+          public static let saved = L10n.tr("Settings", "mecon_backend.contacts.label.saved", fallback: "Saved")
+          /// MECON Backend contacts: a label change on its way
+          public static let saving = L10n.tr("Settings", "mecon_backend.contacts.label.saving", fallback: "Saving…")
+          /// MECON Backend contacts: button that removes the contact from the favourites
+          public static let unmarkFavourite = L10n.tr("Settings", "mecon_backend.contacts.label.unmark_favourite", fallback: "Remove from Favourites")
+        }
       }
       public enum Conversations {
         /// MECON Backend: no conversations on the Backend
@@ -5885,6 +5991,116 @@ public enum L10n {
         public static let retry = L10n.tr("Settings", "mecon_backend.sync.retry", fallback: "Retry")
         /// MECON Backend: sync status, stopped after an error
         public static let stopped = L10n.tr("Settings", "mecon_backend.sync.stopped", fallback: "Updates stopped. The list may be out of date.")
+      }
+      public enum Writes {
+        /// MECON Backend: link to an identity's Backend channels; also the page title
+        public static let channels = L10n.tr("Settings", "mecon_backend.writes.channels", fallback: "Channels")
+        /// MECON Backend: button that reads a change's state again
+        public static let checkAgain = L10n.tr("Settings", "mecon_backend.writes.check_again", fallback: "Check Again")
+        /// MECON Backend: link to an identity's Backend contacts; also the page title
+        public static let contacts = L10n.tr("Settings", "mecon_backend.writes.contacts", fallback: "Contacts")
+        /// MECON Backend: footer saying Backend contacts and channels are separate from the radio's
+        public static let footer = L10n.tr("Settings", "mecon_backend.writes.footer", fallback: "Changes here go through the Backend to the identity's Companion, never over Bluetooth. The radio's own Contacts and Channels are separate.")
+        /// MECON Backend: section header for the links to an identity's Backend contacts and channels
+        public static let header = L10n.tr("Settings", "mecon_backend.writes.header", fallback: "Contacts and Channels")
+        /// MECON Backend: note when the identity may not change its Companion's contacts and channels
+        public static let identityReadOnly = L10n.tr("Settings", "mecon_backend.writes.identity_read_only", fallback: "This identity cannot change its Companion's contacts and channels. The lists are read-only.")
+        /// MECON Backend: note when the Backend does not offer contact and channel changes
+        public static let notOffered = L10n.tr("Settings", "mecon_backend.writes.not_offered", fallback: "This Backend does not offer edits. The lists are read-only.")
+        /// MECON Backend: button that sends a change with no answer once more, with the same key
+        public static let tryAgain = L10n.tr("Settings", "mecon_backend.writes.try_again", fallback: "Try Again")
+        public enum Changes {
+          /// MECON Backend: footer explaining the states of a change
+          public static let footer = L10n.tr("Settings", "mecon_backend.writes.changes.footer", fallback: "A change is done only when it reads Done. Try Again sends the same request once more; nothing is sent again by itself.")
+          /// MECON Backend: section header for the contact and channel changes made from this app
+          public static let header = L10n.tr("Settings", "mecon_backend.writes.changes.header", fallback: "Changes")
+        }
+        public enum Kind {
+          /// MECON Backend: a change that adds a contact; the argument is its name
+          public static func addContact(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.writes.kind.add_contact", String(describing: p1), fallback: "Add %@")
+          }
+          /// MECON Backend: a change that joins a channel; the argument is its name
+          public static func joinChannel(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.writes.kind.join_channel", String(describing: p1), fallback: "Join %@")
+          }
+          /// MECON Backend: a change that leaves a channel; the argument is its name
+          public static func leaveChannel(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.writes.kind.leave_channel", String(describing: p1), fallback: "Leave %@")
+          }
+          /// MECON Backend: a change that removes a contact; the argument is its name
+          public static func removeContact(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.writes.kind.remove_contact", String(describing: p1), fallback: "Remove %@")
+          }
+        }
+        public enum Reason {
+          /// MECON Backend: failure reason, the Companion has no room for more contacts
+          public static let deviceFull = L10n.tr("Settings", "mecon_backend.writes.reason.device_full", fallback: "the Companion is full")
+          /// MECON Backend: failure reason, the Companion has no free channel slot
+          public static let noFreeSlot = L10n.tr("Settings", "mecon_backend.writes.reason.no_free_slot", fallback: "no free channel slot")
+          /// MECON Backend: failure reason, the Companion stayed offline too long
+          public static let queueExpired = L10n.tr("Settings", "mecon_backend.writes.reason.queue_expired", fallback: "the Companion stayed offline too long")
+        }
+        public enum Refused {
+          /// MECON Backend refusal: the Companion already holds the contact
+          public static let alreadyHeld = L10n.tr("Settings", "mecon_backend.writes.refused.already_held", fallback: "The Companion already holds this contact.")
+          /// MECON Backend refusal: the Companion already carries the channel
+          public static let alreadyMember = L10n.tr("Settings", "mecon_backend.writes.refused.already_member", fallback: "The Companion already carries this channel.")
+          /// MECON Backend refusal: no Companion carries the identity
+          public static let identityDeviceAbsent = L10n.tr("Settings", "mecon_backend.writes.refused.identity_device_absent", fallback: "No Companion carries this identity, so nothing was changed.")
+          /// MECON Backend refusal: the identity may only receive
+          public static let identityReceiveOnly = L10n.tr("Settings", "mecon_backend.writes.refused.identity_receive_only", fallback: "This identity may only receive.")
+          /// MECON Backend refusal: the input was not accepted
+          public static let invalidInput = L10n.tr("Settings", "mecon_backend.writes.refused.invalid_input", fallback: "The Backend did not accept this input.")
+          /// MECON Backend refusal: the contact or invite link is not valid
+          public static let invalidLink = L10n.tr("Settings", "mecon_backend.writes.refused.invalid_link", fallback: "The link is not valid.")
+          /// MECON Backend refusal: the change's key belongs to another request
+          public static let keyReused = L10n.tr("Settings", "mecon_backend.writes.refused.key_reused", fallback: "The Backend holds another request under this change's key. Nothing was changed.")
+          /// MECON Backend refusal: not allowed
+          public static let notAllowed = L10n.tr("Settings", "mecon_backend.writes.refused.not_allowed", fallback: "Not allowed.")
+          /// MECON Backend refusal: not found, or an invite expired or used up
+          public static let notFound = L10n.tr("Settings", "mecon_backend.writes.refused.not_found", fallback: "Not found or no longer available. An invite may have expired or been used up.")
+          /// MECON Backend refusal: the Companion does not hold the contact
+          public static let notHeld = L10n.tr("Settings", "mecon_backend.writes.refused.not_held", fallback: "The Companion does not hold this contact.")
+          /// MECON Backend refusal: the Companion does not carry the channel
+          public static let notMember = L10n.tr("Settings", "mecon_backend.writes.refused.not_member", fallback: "The Companion does not carry this channel.")
+          /// MECON Backend refusal: the Backend does not offer edits
+          public static let notOffered = L10n.tr("Settings", "mecon_backend.writes.refused.not_offered", fallback: "This Backend does not offer edits.")
+          /// MECON Backend refusal: the user may not share the channel
+          public static let notShareable = L10n.tr("Settings", "mecon_backend.writes.refused.not_shareable", fallback: "You may not share this channel.")
+          /// MECON Backend refusal: another refusal, with the Backend's code
+          public static func other(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.writes.refused.other", String(describing: p1), fallback: "Refused (%@). Nothing was changed.")
+          }
+          /// MECON Backend refusal: another refusal, without a code
+          public static let otherPlain = L10n.tr("Settings", "mecon_backend.writes.refused.other_plain", fallback: "Refused. Nothing was changed.")
+          /// MECON Backend refusal: the public channel cannot be left
+          public static let publicChannelFixed = L10n.tr("Settings", "mecon_backend.writes.refused.public_channel_fixed", fallback: "The public channel cannot be left.")
+          /// MECON Backend refusal: too many changes
+          public static let rateLimited = L10n.tr("Settings", "mecon_backend.writes.refused.rate_limited", fallback: "Too many changes. Try again shortly.")
+          /// MECON Backend refusal: the contact changed elsewhere
+          public static let revisionConflict = L10n.tr("Settings", "mecon_backend.writes.refused.revision_conflict", fallback: "Changed elsewhere. Reload, then change it again.")
+          /// MECON Backend refusal: signed out, nothing was sent
+          public static let signedOut = L10n.tr("Settings", "mecon_backend.writes.refused.signed_out", fallback: "Signed out. Nothing was sent.")
+        }
+        public enum Status {
+          /// MECON Backend: a change the Companion has taken
+          public static let applied = L10n.tr("Settings", "mecon_backend.writes.status.applied", fallback: "Done")
+          /// MECON Backend: a change the Companion did not take
+          public static let failed = L10n.tr("Settings", "mecon_backend.writes.status.failed", fallback: "Failed. Nothing changed.")
+          /// MECON Backend: a change the Companion did not take, with the reason
+          public static func failedReason(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.writes.status.failed_reason", String(describing: p1), fallback: "Failed: %@. Nothing changed.")
+          }
+          /// MECON Backend: a change with no answer that proves either way
+          public static let notConfirmed = L10n.tr("Settings", "mecon_backend.writes.status.not_confirmed", fallback: "No answer. The Backend may have it.")
+          /// MECON Backend: a change the Backend holds until the Companion is online
+          public static let queued = L10n.tr("Settings", "mecon_backend.writes.status.queued", fallback: "Waiting for the Companion")
+          /// MECON Backend: a change on its way to the Backend
+          public static let sending = L10n.tr("Settings", "mecon_backend.writes.status.sending", fallback: "Sending…")
+          /// MECON Backend: a change whose state this app does not know
+          public static let unknown = L10n.tr("Settings", "mecon_backend.writes.status.unknown", fallback: "State unknown. Check again.")
+        }
       }
     }
     public enum Messages {

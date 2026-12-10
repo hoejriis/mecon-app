@@ -298,6 +298,79 @@ struct MeconBackendJourneyTests {
     #expect(carol.outgoing.isEmpty)
   }
 
+  // MARK: Contact and channel writes
+
+  /// Joins Social from Alice's channels screen, follows the write to Done and leaves again,
+  /// so a rerun on the same endpoint starts from the same world.
+  @Test func `the channels screen joins a catalogue channel through the Backend and shows it done`() async throws {
+    let alice = try await signedIn("alice@\(Self.domain)")
+    alice.writePollInterval = .milliseconds(200)
+    #expect(alice.offersWrites, "the world serves contact_channel_writes")
+    let identity = try #require(alice.snapshot?.identities.first { alice.canWrite(as: $0.id) }, "Alice has an identity that may write")
+    await alice.loadCatalogue()
+    guard case let .loaded(entries)? = alice.catalogue else {
+      Issue.record("catalogue not read: \(String(describing: alice.catalogue))")
+      return
+    }
+    let social = try #require(entries.first { $0.name.hasPrefix("Social") }, "catalogue: \(entries.map(\.name))")
+    if social.joined {
+      // A run that stopped half way left Social joined: leave it first.
+      let id = try #require(alice.leaveChannel(social.id, title: social.name, as: identity.id))
+      _ = try await Self.wait("the leftover join is left") { alice.writes.first { $0.id == id }?.isDone == true }
+      await alice.loadCatalogue()
+    }
+
+    // The screen offers Social to join.
+    let screen = MeconBackendChannelsView(model: alice, identityID: identity.id)
+    let offered = try await rendered(screen) { Self.shows($0, social.name) && Self.shows($0, Strings.Channels.Join.join) }
+    #expect(Self.shows(offered, social.name), "labels: \(offered)")
+
+    // The join is followed to applied and shown as done; only then is Social listed.
+    let joinID = try #require(alice.joinChannel(.catalogue(channelID: social.id), title: social.name, as: identity.id))
+    let title = try #require(alice.writes.first { $0.id == joinID }?.titleText)
+    let done = try await rendered(screen) { labels in
+      alice.writes.first { $0.id == joinID }?.isDone == true && Self.shows(labels, title) && Self.shows(labels, Strings.Writes.Status.applied)
+    }
+    #expect(alice.writes.first { $0.id == joinID }?.isDone == true)
+    #expect(Self.shows(done, title), "labels: \(done)")
+    #expect(Self.shows(done, Strings.Writes.Status.applied), "labels: \(done)")
+    _ = try await Self.wait("Social is listed after the join") { alice.snapshot?.channels.contains { $0.id == social.id } == true }
+
+    // Leaving puts the world back.
+    let leaveID = try #require(alice.leaveChannel(social.id, title: social.name, as: identity.id))
+    _ = try await Self.wait("the leave is applied") { alice.writes.first { $0.id == leaveID }?.isDone == true }
+    _ = try await Self.wait("Social is no longer listed") { alice.snapshot?.channels.contains { $0.id == social.id } == false }
+
+    await alice.signOut()
+    #expect(alice.writes.isEmpty)
+  }
+
+  /// Sets Alice's own label and favourite of Bob from the contact screen and clears them again.
+  @Test func `the contact screen sets and clears the user's own label`() async throws {
+    let alice = try await signedIn("alice@\(Self.domain)")
+    let identity = try #require(alice.snapshot?.identities.first { alice.canWrite(as: $0.id) })
+    let bob = try #require(alice.snapshot?.contacts.first { $0.displayName.hasPrefix("Bob") }, "Alice's contacts list Bob")
+    let label = "app journey label (synthetic)"
+
+    await alice.editContact(bob.id, label: .set(label), favourite: true)
+    #expect(alice.contactEdits[bob.id] == .saved, "edit: \(String(describing: alice.contactEdits[bob.id]))")
+    let screen = MeconBackendContactView(model: alice, identityID: identity.id, contactID: bob.id)
+    let shown = try await rendered(screen) { Self.shows($0, label) && Self.shows($0, Strings.Contacts.Label.saved) }
+    #expect(Self.shows(shown, label), "labels: \(shown)")
+    #expect(alice.snapshot?.contacts.first { $0.id == bob.id }?.favourite == true)
+
+    await alice.editContact(bob.id, label: .clear, favourite: false)
+    #expect(alice.contactEdits[bob.id] == .saved, "edit: \(String(describing: alice.contactEdits[bob.id]))")
+    let cleared = try #require(alice.snapshot?.contacts.first { $0.id == bob.id })
+    #expect(cleared.label == nil)
+    #expect(cleared.favourite == false)
+
+    await alice.signOut()
+    #expect(alice.contactEdits.isEmpty)
+  }
+
+  private typealias Strings = L10n.Settings.MeconBackend
+
   private static func wait(_ what: String, _ condition: () -> Bool) async throws -> Bool {
     for _ in 0..<600 {
       if condition() { return true }

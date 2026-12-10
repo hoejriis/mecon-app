@@ -2604,6 +2604,271 @@
 
 /* MECON Backend: Shown when an invitation arrives while a Deployment is already joined */
 "mecon_backend.join.already_joined" = "This app has already joined a Deployment. Leave it before joining from another invitation.";
+// MARK: - MECON Backend contact and channel writes
+
+/* MECON Backend: section header for the links to an identity's Backend contacts and channels */
+"mecon_backend.writes.header" = "Contacts and Channels";
+
+/* MECON Backend: footer saying Backend contacts and channels are separate from the radio's */
+"mecon_backend.writes.footer" = "Changes here go through the Backend to the identity's Companion, never over Bluetooth. The radio's own Contacts and Channels are separate.";
+
+/* MECON Backend: link to an identity's Backend contacts; also the page title */
+"mecon_backend.writes.contacts" = "Contacts";
+
+/* MECON Backend: link to an identity's Backend channels; also the page title */
+"mecon_backend.writes.channels" = "Channels";
+
+/* MECON Backend: note when the Backend does not offer contact and channel changes */
+"mecon_backend.writes.not_offered" = "This Backend does not offer edits. The lists are read-only.";
+
+/* MECON Backend: note when the identity may not change its Companion's contacts and channels */
+"mecon_backend.writes.identity_read_only" = "This identity cannot change its Companion's contacts and channels. The lists are read-only.";
+
+/* MECON Backend: section header for the contact and channel changes made from this app */
+"mecon_backend.writes.changes.header" = "Changes";
+
+/* MECON Backend: footer explaining the states of a change */
+"mecon_backend.writes.changes.footer" = "A change is done only when it reads Done. Try Again sends the same request once more; nothing is sent again by itself.";
+
+/* MECON Backend: a change that adds a contact; the argument is its name */
+"mecon_backend.writes.kind.add_contact" = "Add %@";
+
+/* MECON Backend: a change that removes a contact; the argument is its name */
+"mecon_backend.writes.kind.remove_contact" = "Remove %@";
+
+/* MECON Backend: a change that joins a channel; the argument is its name */
+"mecon_backend.writes.kind.join_channel" = "Join %@";
+
+/* MECON Backend: a change that leaves a channel; the argument is its name */
+"mecon_backend.writes.kind.leave_channel" = "Leave %@";
+
+/* MECON Backend: a change on its way to the Backend */
+"mecon_backend.writes.status.sending" = "Sending…";
+
+/* MECON Backend: a change with no answer that proves either way */
+"mecon_backend.writes.status.not_confirmed" = "No answer. The Backend may have it.";
+
+/* MECON Backend: a change the Backend holds until the Companion is online */
+"mecon_backend.writes.status.queued" = "Waiting for the Companion";
+
+/* MECON Backend: a change the Companion has taken */
+"mecon_backend.writes.status.applied" = "Done";
+
+/* MECON Backend: a change the Companion did not take */
+"mecon_backend.writes.status.failed" = "Failed. Nothing changed.";
+
+/* MECON Backend: a change the Companion did not take, with the reason */
+"mecon_backend.writes.status.failed_reason" = "Failed: %@. Nothing changed.";
+
+/* MECON Backend: a change whose state this app does not know */
+"mecon_backend.writes.status.unknown" = "State unknown. Check again.";
+
+/* MECON Backend: button that reads a change's state again */
+"mecon_backend.writes.check_again" = "Check Again";
+
+/* MECON Backend: button that sends a change with no answer once more, with the same key */
+"mecon_backend.writes.try_again" = "Try Again";
+
+/* MECON Backend: failure reason, the Companion has no room for more contacts */
+"mecon_backend.writes.reason.device_full" = "the Companion is full";
+
+/* MECON Backend: failure reason, the Companion has no free channel slot */
+"mecon_backend.writes.reason.no_free_slot" = "no free channel slot";
+
+/* MECON Backend: failure reason, the Companion stayed offline too long */
+"mecon_backend.writes.reason.queue_expired" = "the Companion stayed offline too long";
+
+/* MECON Backend refusal: the Backend does not offer edits */
+"mecon_backend.writes.refused.not_offered" = "This Backend does not offer edits.";
+
+/* MECON Backend refusal: the identity may only receive */
+"mecon_backend.writes.refused.identity_receive_only" = "This identity may only receive.";
+
+/* MECON Backend refusal: no Companion carries the identity */
+"mecon_backend.writes.refused.identity_device_absent" = "No Companion carries this identity, so nothing was changed.";
+
+/* MECON Backend refusal: the Companion already holds the contact */
+"mecon_backend.writes.refused.already_held" = "The Companion already holds this contact.";
+
+/* MECON Backend refusal: the Companion does not hold the contact */
+"mecon_backend.writes.refused.not_held" = "The Companion does not hold this contact.";
+
+/* MECON Backend refusal: the Companion already carries the channel */
+"mecon_backend.writes.refused.already_member" = "The Companion already carries this channel.";
+
+/* MECON Backend refusal: the Companion does not carry the channel */
+"mecon_backend.writes.refused.not_member" = "The Companion does not carry this channel.";
+
+/* MECON Backend refusal: the public channel cannot be left */
+"mecon_backend.writes.refused.public_channel_fixed" = "The public channel cannot be left.";
+
+/* MECON Backend refusal: the user may not share the channel */
+"mecon_backend.writes.refused.not_shareable" = "You may not share this channel.";
+
+/* MECON Backend refusal: the contact changed elsewhere */
+"mecon_backend.writes.refused.revision_conflict" = "Changed elsewhere. Reload, then change it again.";
+
+/* MECON Backend refusal: the contact or invite link is not valid */
+"mecon_backend.writes.refused.invalid_link" = "The link is not valid.";
+
+/* MECON Backend refusal: the change's key belongs to another request */
+"mecon_backend.writes.refused.key_reused" = "The Backend holds another request under this change's key. Nothing was changed.";
+
+/* MECON Backend refusal: not found, or an invite expired or used up */
+"mecon_backend.writes.refused.not_found" = "Not found or no longer available. An invite may have expired or been used up.";
+
+/* MECON Backend refusal: not allowed */
+"mecon_backend.writes.refused.not_allowed" = "Not allowed.";
+
+/* MECON Backend refusal: the input was not accepted */
+"mecon_backend.writes.refused.invalid_input" = "The Backend did not accept this input.";
+
+/* MECON Backend refusal: too many changes */
+"mecon_backend.writes.refused.rate_limited" = "Too many changes. Try again shortly.";
+
+/* MECON Backend refusal: signed out, nothing was sent */
+"mecon_backend.writes.refused.signed_out" = "Signed out. Nothing was sent.";
+
+/* MECON Backend refusal: another refusal, with the Backend's code */
+"mecon_backend.writes.refused.other" = "Refused (%@). Nothing was changed.";
+
+/* MECON Backend refusal: another refusal, without a code */
+"mecon_backend.writes.refused.other_plain" = "Refused. Nothing was changed.";
+
+/* MECON Backend contacts: shown when the list is empty */
+"mecon_backend.contacts.empty" = "No contacts.";
+
+/* MECON Backend contacts: label for the start of a contact's public key */
+"mecon_backend.contacts.key_prefix" = "Key starts with";
+
+/* MECON Backend contacts: section header for adding a contact */
+"mecon_backend.contacts.add.header" = "Add Contact";
+
+/* MECON Backend contacts: placeholder for a contact's full public key */
+"mecon_backend.contacts.add.key_placeholder" = "Public key (64 hex digits)";
+
+/* MECON Backend contacts: placeholder for a new contact's name */
+"mecon_backend.contacts.add.name_placeholder" = "Name";
+
+/* MECON Backend contacts: button that adds a contact by public key and name */
+"mecon_backend.contacts.add.by_key" = "Add by Key";
+
+/* MECON Backend contacts: placeholder for a contact link */
+"mecon_backend.contacts.add.link_placeholder" = "Contact link";
+
+/* MECON Backend contacts: button that adds a contact by link */
+"mecon_backend.contacts.add.by_link" = "Add by Link";
+
+/* MECON Backend contacts: name of a change that adds a contact from a link */
+"mecon_backend.contacts.add.link_title" = "contact from link";
+
+/* MECON Backend contacts: marker for a favourite contact */
+"mecon_backend.contacts.favourite" = "Favourite";
+
+/* MECON Backend contacts: section header for the user's own label and favourite */
+"mecon_backend.contacts.label.header" = "Your Label";
+
+/* MECON Backend contacts: placeholder for the user's own label of a contact */
+"mecon_backend.contacts.label.placeholder" = "Label";
+
+/* MECON Backend contacts: button that saves the label */
+"mecon_backend.contacts.label.save" = "Save Label";
+
+/* MECON Backend contacts: button that clears the label */
+"mecon_backend.contacts.label.clear" = "Clear Label";
+
+/* MECON Backend contacts: button that marks the contact a favourite */
+"mecon_backend.contacts.label.mark_favourite" = "Mark as Favourite";
+
+/* MECON Backend contacts: button that removes the contact from the favourites */
+"mecon_backend.contacts.label.unmark_favourite" = "Remove from Favourites";
+
+/* MECON Backend contacts: a label change on its way */
+"mecon_backend.contacts.label.saving" = "Saving…";
+
+/* MECON Backend contacts: a label change the Backend saved */
+"mecon_backend.contacts.label.saved" = "Saved";
+
+/* MECON Backend contacts: a label change with no answer */
+"mecon_backend.contacts.label.not_confirmed" = "No answer. Reload to see whether it was saved.";
+
+/* MECON Backend contacts: button that reads the contacts again */
+"mecon_backend.contacts.label.reload" = "Reload";
+
+/* MECON Backend contacts: section header for the identity's Companion */
+"mecon_backend.contacts.companion.header" = "Companion";
+
+/* MECON Backend contacts: button that adds the contact to the identity's Companion */
+"mecon_backend.contacts.companion.add" = "Add to Companion";
+
+/* MECON Backend contacts: button that removes the contact from the identity's Companion */
+"mecon_backend.contacts.companion.remove" = "Remove from Companion";
+
+/* MECON Backend channels: shown when the list is empty */
+"mecon_backend.channels.empty" = "No channels.";
+
+/* MECON Backend channels: a public channel */
+"mecon_backend.channels.public" = "Public";
+
+/* MECON Backend channels: a private channel */
+"mecon_backend.channels.private" = "Private";
+
+/* MECON Backend channels: button that leaves a channel */
+"mecon_backend.channels.leave" = "Leave";
+
+/* MECON Backend channels: section header for joining a channel */
+"mecon_backend.channels.join.header" = "Join a Channel";
+
+/* MECON Backend channels: button that joins a channel of the catalogue */
+"mecon_backend.channels.join.join" = "Join";
+
+/* MECON Backend channels: shown while the catalogue is read */
+"mecon_backend.channels.join.loading" = "Loading…";
+
+/* MECON Backend channels: shown when every channel of the catalogue is joined */
+"mecon_backend.channels.join.empty" = "No other channels to join.";
+
+/* MECON Backend channels: shown when the catalogue could not be read */
+"mecon_backend.channels.join.failed" = "Could not read the channels you may join.";
+
+/* MECON Backend channels: placeholder for an invite link */
+"mecon_backend.channels.join.invite_placeholder" = "Invite link";
+
+/* MECON Backend channels: button that joins a channel by invite */
+"mecon_backend.channels.join.by_invite" = "Join by Invite";
+
+/* MECON Backend channels: name of a change that joins a channel by invite */
+"mecon_backend.channels.join.invite_title" = "channel from invite";
+
+/* MECON Backend channels: placeholder for a private channel's name */
+"mecon_backend.channels.join.name_placeholder" = "Channel name";
+
+/* MECON Backend channels: placeholder for a private channel's key */
+"mecon_backend.channels.join.key_placeholder" = "Channel key (32 hex digits)";
+
+/* MECON Backend channels: button that joins a private channel by name and key */
+"mecon_backend.channels.join.by_key" = "Join by Key";
+
+/* MECON Backend channels: footer about the channel key */
+"mecon_backend.channels.join.key_footer" = "The key is sent once and is never shown again.";
+
+/* MECON Backend channels: button that creates an invite to a channel */
+"mecon_backend.channels.invite.create" = "Create Invite";
+
+/* MECON Backend channels: note that each creation makes another invite */
+"mecon_backend.channels.invite.note" = "Each tap creates another invite. Share it only with people who may join.";
+
+/* MECON Backend channels: an invite being created */
+"mecon_backend.channels.invite.creating" = "Creating invite…";
+
+/* MECON Backend channels: a created invite; the arguments are its end and its uses */
+"mecon_backend.channels.invite.created" = "Invite valid until %@, for %d uses.";
+
+/* MECON Backend channels: button that shares a created invite */
+"mecon_backend.channels.invite.share" = "Share Invite";
+
+/* MECON Backend channels: an invite request with no answer */
+"mecon_backend.channels.invite.not_confirmed" = "No answer. An invite may have been created; creating again makes another.";
 
 // MARK: - Reception Capture
 
