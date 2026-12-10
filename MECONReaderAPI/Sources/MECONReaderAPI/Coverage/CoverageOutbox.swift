@@ -9,7 +9,7 @@ public protocol CoverageOutboxStorage: Sendable {
   func delete() throws
 }
 
-/// Encrypts what the storage holds. The key is the app's to keep (Keychain wiring is not in this package).
+/// Encrypts what the storage holds. The key is the app's to keep (`CoverageKeyStore`).
 public protocol CoverageSealer: Sendable {
   func seal(_ plaintext: Data) throws -> Data
   func open(_ sealed: Data) throws -> Data
@@ -89,6 +89,7 @@ public actor CoverageOutbox {
   private let storage: any CoverageOutboxStorage
   private let sealer: any CoverageSealer
   private let limits: CoverageOutboxLimits
+  private let keyStore: (any CoverageKeyStore)?
   private var state = State()
   private var totalBytes = 0
   private var ids = Set<String>()
@@ -96,10 +97,15 @@ public actor CoverageOutbox {
   public private(set) var discardedUnreadableFile = false
 
   /// Opens the outbox from storage. A file that cannot be opened is discarded, never guessed at.
-  public init(storage: any CoverageOutboxStorage, sealer: any CoverageSealer, limits: CoverageOutboxLimits = CoverageOutboxLimits()) async throws {
+  /// With a `keyStore`, `purge()` also deletes the sealing key, so sealed bytes that outlive the purge cannot be read.
+  public init(
+    storage: any CoverageOutboxStorage, sealer: any CoverageSealer, limits: CoverageOutboxLimits = CoverageOutboxLimits(),
+    keyStore: (any CoverageKeyStore)? = nil
+  ) async throws {
     self.storage = storage
     self.sealer = sealer
     self.limits = limits
+    self.keyStore = keyStore
     if let sealed = try storage.load() {
       if let plain = try? sealer.open(sealed), let loaded = try? JSONDecoder().decode(State.self, from: plain), loaded.version == 1 {
         state = loaded
@@ -178,16 +184,20 @@ public actor CoverageOutbox {
     try persist()
   }
 
-  /// Consent withdrawal: forgets every record, counter and rejection and deletes the file.
+  /// Consent withdrawal: forgets every record, counter and rejection, deletes the file and the sealing key.
+  /// Both deletions are attempted whatever happens to the first; the first failure is rethrown.
   public func purge() throws {
     state = State()
     ids = []
     totalBytes = 0
+    var failure: (any Error)?
     do { try storage.delete() } catch {
       // The file could not be removed: overwrite it with an empty state so no record outlives the withdrawal.
       try? storage.save(sealer.seal(JSONEncoder().encode(State())))
-      throw error
+      failure = error
     }
+    do { try keyStore?.deleteKey() } catch { failure = failure ?? error }
+    if let failure { throw failure }
   }
 
   private func trim() {
