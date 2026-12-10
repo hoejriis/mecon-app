@@ -34,26 +34,25 @@ struct MeconBackendView: View {
 
   var body: some View {
     List {
+      // One section, so the account and its conversations stay near the top of the page.
       Section {
         Picker(L10n.Settings.MeconBackend.Mode.header, selection: $mode) {
           Text(L10n.Settings.MeconBackend.Mode.join).tag(Mode.join)
           Text(L10n.Settings.MeconBackend.Mode.single).tag(Mode.single)
         }
-        .pickerStyle(.inline)
-        .labelsHidden()
+        .pickerStyle(.menu)
         // Leave the Deployment first; a typed endpoint never mixes with a joined one.
         .disabled(join.phase != .idle)
+        switch mode {
+        case .join: joinRows
+        case .single: endpointRows
+        }
       } header: {
         Text(L10n.Settings.MeconBackend.Mode.header)
       } footer: {
-        Text(L10n.Settings.MeconBackend.Mode.footer)
+        Text(connectionFooter)
       }
       .themedRowBackground(theme)
-
-      switch mode {
-      case .join: joinSection
-      case .single: endpointSection
-      }
 
       if showsAccount {
         Section {
@@ -104,67 +103,61 @@ struct MeconBackendView: View {
     model.endpoint != nil && (mode == .join) == (model.discovery != nil)
   }
 
-  private var joinSection: some View {
-    Section {
-      switch join.phase {
-      case .idle:
-        Button(L10n.Settings.MeconBackend.Join.scan, systemImage: "qrcode.viewfinder") {
-          scanning = true
-        }
-        Button(L10n.Settings.MeconBackend.Join.paste, systemImage: "doc.on.clipboard") {
-          let text = UIPasteboard.general.string ?? ""
-          Task { await join.join(text: text) }
-        }
-      case .joining:
-        Text(L10n.Settings.MeconBackend.Join.joining).foregroundStyle(.secondary)
-      case let .joined(deployment):
-        Text(L10n.Settings.MeconBackend.Join.joined(deployment))
-          .font(.footnote.monospaced())
-        if let endpoint = model.discovery?.endpoint {
-          Text(L10n.Settings.MeconBackend.Join.endpoint(endpoint.origin)).foregroundStyle(.secondary)
-        } else {
-          Text(L10n.Settings.MeconBackend.Join.searching).foregroundStyle(.secondary)
-        }
-        Button(L10n.Settings.MeconBackend.Join.leave, role: .destructive) {
-          Task { await join.leave() }
-        }
-      }
-      if let errorText = join.errorText {
-        Text(errorText).foregroundStyle(.red)
-      }
-    } header: {
-      Text(L10n.Settings.MeconBackend.Join.header)
-    } footer: {
-      Text(L10n.Settings.MeconBackend.Join.footer)
-    }
-    .themedRowBackground(theme)
+  /// What the two choices mean until there is an account; then what the chosen one does.
+  private var connectionFooter: String {
+    guard model.endpoint != nil || join.phase != .idle else { return L10n.Settings.MeconBackend.Mode.footer }
+    return mode == .join ? L10n.Settings.MeconBackend.Join.footer : L10n.Settings.MeconBackend.Endpoint.footer
   }
 
-  private var endpointSection: some View {
-    Section {
-      TextField(L10n.Settings.MeconBackend.Endpoint.placeholder, text: $endpointText)
-        .keyboardType(.URL)
-        .textContentType(.URL)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-      Button(L10n.Settings.MeconBackend.Endpoint.save) {
-        Task { await model.useEndpoint(endpointText) }
+  @ViewBuilder
+  private var joinRows: some View {
+    switch join.phase {
+    case .idle:
+      Button(L10n.Settings.MeconBackend.Join.scan, systemImage: "qrcode.viewfinder") {
+        scanning = true
       }
-      .disabled(endpointText.isEmpty || model.isBusy || endpointText == model.endpoint?.absoluteString)
-      if model.endpoint != nil {
-        Button(L10n.Settings.MeconBackend.Endpoint.remove, role: .destructive) {
-          Task {
-            await model.removeEndpoint()
-            endpointText = ""
-          }
+      Button(L10n.Settings.MeconBackend.Join.paste, systemImage: "doc.on.clipboard") {
+        let text = UIPasteboard.general.string ?? ""
+        Task { await join.join(text: text) }
+      }
+    case .joining:
+      Text(L10n.Settings.MeconBackend.Join.joining).foregroundStyle(.secondary)
+    case let .joined(deployment):
+      Text(L10n.Settings.MeconBackend.Join.joined(deployment))
+        .font(.footnote.monospaced())
+      if let endpoint = model.discovery?.endpoint {
+        Text(L10n.Settings.MeconBackend.Join.endpoint(endpoint.origin)).foregroundStyle(.secondary)
+      } else {
+        Text(L10n.Settings.MeconBackend.Join.searching).foregroundStyle(.secondary)
+      }
+      Button(L10n.Settings.MeconBackend.Join.leave, role: .destructive) {
+        Task { await join.leave() }
+      }
+    }
+    if let errorText = join.errorText {
+      Text(errorText).foregroundStyle(.red)
+    }
+  }
+
+  @ViewBuilder
+  private var endpointRows: some View {
+    TextField(L10n.Settings.MeconBackend.Endpoint.placeholder, text: $endpointText)
+      .keyboardType(.URL)
+      .textContentType(.URL)
+      .textInputAutocapitalization(.never)
+      .autocorrectionDisabled()
+    Button(L10n.Settings.MeconBackend.Endpoint.save) {
+      Task { await model.useEndpoint(endpointText) }
+    }
+    .disabled(endpointText.isEmpty || model.isBusy || endpointText == model.endpoint?.absoluteString)
+    if model.endpoint != nil {
+      Button(L10n.Settings.MeconBackend.Endpoint.remove, role: .destructive) {
+        Task {
+          await model.removeEndpoint()
+          endpointText = ""
         }
       }
-    } header: {
-      Text(L10n.Settings.MeconBackend.Endpoint.header)
-    } footer: {
-      Text(L10n.Settings.MeconBackend.Endpoint.footer)
     }
-    .themedRowBackground(theme)
   }
 
   @ViewBuilder
