@@ -2544,6 +2544,18 @@
 /* Reception capture: count of packets stored on this device */
 "reception_capture.status.stored" = "Stored on Device";
 
+/* Reception capture: label of the row naming where captured packets come from */
+"reception_capture.status.source" = "Source";
+
+/* Reception capture: source value when only the radio's raw packet log is used */
+"reception_capture.status.source.rx_log" = "Radio Packet Log";
+
+/* Reception capture: source value when the radio's observations stream is used as well */
+"reception_capture.status.source.observations" = "Packet Log and Observations";
+
+/* Reception capture: count of observations the radio itself did not send (over its rate or lost on the link) */
+"reception_capture.status.radio_dropped" = "Not Sent by Radio";
+
 /* Reception capture: button that deletes the stored packets */
 "reception_capture.clear.button" = "Clear Captured Data";
 

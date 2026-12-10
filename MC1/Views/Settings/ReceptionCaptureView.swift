@@ -23,6 +23,10 @@ struct ReceptionCaptureView: View {
         LabeledContent(L10n.Settings.ReceptionCapture.Status.captured, value: count(\.capturedCount))
         LabeledContent(L10n.Settings.ReceptionCapture.Status.dropped, value: count(\.droppedCount))
         LabeledContent(L10n.Settings.ReceptionCapture.Status.stored, value: count(\.storedCount))
+        LabeledContent(L10n.Settings.ReceptionCapture.Status.source, value: sourceText)
+        if summary?.observationsActive == true {
+          LabeledContent(L10n.Settings.ReceptionCapture.Status.radioDropped, value: count(\.radioDroppedCount))
+        }
       } header: {
         Text(L10n.Settings.ReceptionCapture.Status.header)
       }
@@ -77,6 +81,13 @@ struct ReceptionCaptureView: View {
 
   private func count(_ keyPath: KeyPath<ReceptionCaptureSummary, Int>) -> String {
     summary.map { $0[keyPath: keyPath].formatted() } ?? "–"
+  }
+
+  private var sourceText: String {
+    guard let summary else { return "–" }
+    return summary.observationsActive
+      ? L10n.Settings.ReceptionCapture.Status.Source.observations
+      : L10n.Settings.ReceptionCapture.Status.Source.rxLog
   }
 
   private func refresh() async {

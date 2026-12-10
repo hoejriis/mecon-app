@@ -190,7 +190,9 @@ public final class ServiceContainer {
       dataStore: dataStore,
       heardRepeatsService: heardRepeatsService
     )
-    receptionCaptureService = ReceptionCaptureService(session: session, sink: receptionSink ?? InMemoryReceptionSink())
+    receptionCaptureService = ReceptionCaptureService(
+      session: session, sink: receptionSink ?? InMemoryReceptionSink(), observations: .standard
+    )
     self.receptionCaptureEnabled = receptionCaptureEnabled
     let contactRadioOwner = ContactRadioOwner()
     remoteNodeService = RemoteNodeService(

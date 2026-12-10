@@ -10,12 +10,21 @@ public struct ReceptionCaptureSummary: Sendable, Equatable {
   public var droppedCount: Int
   /// Records held on the device.
   public var storedCount: Int
+  /// Whether the radio's observations stream is in use on the current connection.
+  public var observationsActive: Bool
+  /// Observations the radio itself did not send: its own drop counts plus gaps in its sequence.
+  public var radioDroppedCount: Int
 
-  public init(enabled: Bool, capturedCount: Int, droppedCount: Int, storedCount: Int) {
+  public init(
+    enabled: Bool, capturedCount: Int, droppedCount: Int, storedCount: Int,
+    observationsActive: Bool = false, radioDroppedCount: Int = 0
+  ) {
     self.enabled = enabled
     self.capturedCount = capturedCount
     self.droppedCount = droppedCount
     self.storedCount = storedCount
+    self.observationsActive = observationsActive
+    self.radioDroppedCount = radioDroppedCount
   }
 }
 
@@ -44,7 +53,9 @@ public extension ConnectionManager {
       enabled: isReceptionCaptureEnabled,
       capturedCount: capture.capturedCount,
       droppedCount: capture.droppedCount + store.droppedCount + store.discardedCorruptCount,
-      storedCount: store.storedCount
+      storedCount: store.storedCount,
+      observationsActive: capture.observationsActive,
+      radioDroppedCount: capture.deviceDroppedCount + capture.deviceSequenceGapCount
     )
   }
 }
