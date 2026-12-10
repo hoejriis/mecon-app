@@ -54,38 +54,14 @@ PYTHONPATH="$backend/reader-backend/src" "$python" -m mecon_reader_backend.app_t
   --control-socket "$work/control.sock" --tls-cert "$work/cert.pem" --tls-key "$work/key.pem" >"$work/server.log" 2>&1 &
 server=$!
 
-# Writes the newest confirmation code of each test address to $work/codes/<address> (through a
-# temporary file and a rename, so a reader never sees half a code), and removes the file when
-# the address has no unconfirmed code any more, so a stale code is never read.
+# Writes the newest confirmation code of each test address to $work/codes/<address>, and
+# removes the file when the address has no unconfirmed code any more (relay_codes.py). One
+# long-lived process: a relay that started Python for every call fell tens of seconds behind
+# on a runner busy with the app suite.
 codes_dir="$work/codes"
 mkdir -p "$codes_dir"
-relay_codes() {
-  while :; do
-    for address in alice@example.org carol@example.org dora@example.org; do
-      answer="$(PYTHONPATH="$backend/reader-backend/src" "$python" -m mecon_reader_backend.app_test ctl \
-        --control-socket "$work/control.sock" code "$address" 2>/dev/null)" || answer=""
-      code="$(printf '%s' "$answer" | "$python" -c '
-import json, sys
-try:
-    answer = json.load(sys.stdin)
-    codes = answer["codes"] if answer.get("ok") else []
-except Exception:
-    codes = None
-if codes is None:
-    sys.exit(3)
-sys.stdout.write(codes[-1] if codes else "")
-' 2>/dev/null)" && rc=0 || rc=$?
-      [ "$rc" -eq 3 ] && continue
-      if [ -n "$code" ]; then
-        printf '%s' "$code" >"$codes_dir/.$address.tmp" && mv "$codes_dir/.$address.tmp" "$codes_dir/$address"
-      else
-        rm -f "$codes_dir/$address"
-      fi
-    done
-    sleep 0.3
-  done
-}
-relay_codes &
+PYTHONPATH="$backend/reader-backend/src" "$python" "$here/relay_codes.py" "$work/control.sock" "$codes_dir" \
+  alice@example.org carol@example.org dora@example.org >/dev/null 2>&1 &
 relay=$!
 
 # The app test world (mecon_reader_backend/app_test/world.json).

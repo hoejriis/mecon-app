@@ -55,8 +55,6 @@ public enum L10n {
         }
         /// Location: BackendChatView.swift - Shown above the loaded messages when the Backend holds older ones
         public static let olderHistory = L10n.tr("Chats", "chats.backend.older_history", fallback: "Older messages are on the Backend.")
-        /// Location: BackendChatView.swift - Footer of a Backend conversation, which cannot be answered from the app yet
-        public static let readOnly = L10n.tr("Chats", "chats.backend.read_only", fallback: "Read only. Sending through the Backend is not available yet.")
         /// Location: ConversationListContent.swift - Header of the Chats section listing the MECON Backend account's conversations
         public static let section = L10n.tr("Chats", "chats.backend.section", fallback: "MECON Backend")
         /// Location: BackendChatRow.swift - Accessibility label of the mark showing a conversation comes from the MECON Backend
@@ -72,6 +70,102 @@ public enum L10n {
           public static let bluetooth = L10n.tr("Chats", "chats.backend.path.bluetooth", fallback: "Over Bluetooth")
           /// Location: BackendChatView.swift - Accessibility label: how the message arrived is not known
           public static let unknown = L10n.tr("Chats", "chats.backend.path.unknown", fallback: "Path not known")
+        }
+        public enum Send {
+          /// Location: BackendComposer.swift - Send button
+          public static let button = L10n.tr("Chats", "chats.backend.send.button", fallback: "Send")
+          /// Location: BackendComposer.swift - Bytes left of the send budget
+          public static func bytesLeft(_ p1: Int) -> String {
+            return L10n.tr("Chats", "chats.backend.send.bytes_left", p1, fallback: "%d bytes left")
+          }
+          /// Location: BackendComposer.swift - Bytes used when the Backend gives no budget
+          public static func bytesUsed(_ p1: Int) -> String {
+            return L10n.tr("Chats", "chats.backend.send.bytes_used", p1, fallback: "%d bytes")
+          }
+          /// Location: BackendChatView.swift - Read an unconfirmed or open send's status again
+          public static let checkAgain = L10n.tr("Chats", "chats.backend.send.check_again", fallback: "Check again")
+          /// Location: BackendComposer.swift - The send options could not be read
+          public static let optionsError = L10n.tr("Chats", "chats.backend.send.options_error", fallback: "Could not read how this conversation can send.")
+          /// Location: BackendComposer.swift - Placeholder of the message field
+          public static let placeholder = L10n.tr("Chats", "chats.backend.send.placeholder", fallback: "Message")
+          /// Location: BackendComposer.swift - The region scope a send uses
+          public static func scope(_ p1: Any) -> String {
+            return L10n.tr("Chats", "chats.backend.send.scope", String(describing: p1), fallback: "Region: %@")
+          }
+          public enum Refused {
+            /// Location: BackendChatView.swift - Send refused: the attempt id conflicts
+            public static let conflict = L10n.tr("Chats", "chats.backend.send.refused.conflict", fallback: "Not sent: conflict")
+            /// Location: BackendChatView.swift - Send refused: not allowed
+            public static let notAllowed = L10n.tr("Chats", "chats.backend.send.refused.not_allowed", fallback: "Not sent: not allowed")
+            /// Location: BackendChatView.swift - Send refused for another reason
+            public static let other = L10n.tr("Chats", "chats.backend.send.refused.other", fallback: "Not sent")
+            /// Location: BackendChatView.swift - Send refused: too many sends
+            public static let rateLimited = L10n.tr("Chats", "chats.backend.send.refused.rate_limited", fallback: "Not sent: too many sends, try again later")
+            /// Location: BackendChatView.swift - Send refused: signed out
+            public static let signedOut = L10n.tr("Chats", "chats.backend.send.refused.signed_out", fallback: "Not sent: signed out")
+            /// Location: BackendChatView.swift - Send refused: too long
+            public static let tooLong = L10n.tr("Chats", "chats.backend.send.refused.too_long", fallback: "Not sent: too long")
+            /// Location: BackendChatView.swift - Send refused: too long, with bytes used and allowed
+            public static func tooLongBytes(_ p1: Int, _ p2: Int) -> String {
+              return L10n.tr("Chats", "chats.backend.send.refused.too_long_bytes", p1, p2, fallback: "Not sent: too long (%d of %d bytes)")
+            }
+          }
+          public enum Route {
+            /// Location: BackendComposer.swift - The path a send takes, shown before Send
+            public static let backend = L10n.tr("Chats", "chats.backend.send.route.backend", fallback: "Sends through the MECON Backend")
+            /// Location: BackendComposer.swift - The connected Companion holds this identity, so the radio conversation is the path
+            public static let direct = L10n.tr("Chats", "chats.backend.send.route.direct", fallback: "Your connected Companion holds this identity. Send from its radio conversation.")
+            /// Location: BackendComposer.swift - Sending: the send options are loading
+            public static let pending = L10n.tr("Chats", "chats.backend.send.route.pending", fallback: "Checking how this conversation can send…")
+          }
+          public enum Status {
+            /// Location: BackendChatView.swift - Send status: the recipient acknowledged it
+            public static let acked = L10n.tr("Chats", "chats.backend.send.status.acked", fallback: "Delivered")
+            /// Location: BackendChatView.swift - Send status: failed
+            public static let failed = L10n.tr("Chats", "chats.backend.send.status.failed", fallback: "Failed")
+            /// Location: BackendChatView.swift - Send status: held until a repeater may transmit
+            public static let held = L10n.tr("Chats", "chats.backend.send.status.held", fallback: "Waiting for the repeater")
+            /// Location: BackendChatView.swift - Send status: no answer proves whether the Backend has it
+            public static let notConfirmed = L10n.tr("Chats", "chats.backend.send.status.not_confirmed", fallback: "Not confirmed")
+            /// Location: BackendChatView.swift - Send status: queued on the Backend
+            public static let queued = L10n.tr("Chats", "chats.backend.send.status.queued", fallback: "Queued")
+            /// Location: BackendChatView.swift - Send status: on its way to the Backend
+            public static let submitting = L10n.tr("Chats", "chats.backend.send.status.submitting", fallback: "Sending…")
+            /// Location: BackendChatView.swift - Send status: no acknowledgement came in time; it may still have arrived
+            public static let timedOut = L10n.tr("Chats", "chats.backend.send.status.timed_out", fallback: "No confirmation")
+            /// Location: BackendChatView.swift - Send status: transmitted
+            public static let transmitted = L10n.tr("Chats", "chats.backend.send.status.transmitted", fallback: "Sent")
+            /// Location: BackendChatView.swift - Send status: the Backend does not know
+            public static let unknown = L10n.tr("Chats", "chats.backend.send.status.unknown", fallback: "Status unknown")
+          }
+          public enum Unavailable {
+            /// Location: BackendComposer.swift - Sending unavailable on the Backend path, with no reason given
+            public static let backend = L10n.tr("Chats", "chats.backend.send.unavailable.backend", fallback: "Sending through the Backend is unavailable. Read-only for now.")
+            /// Location: BackendComposer.swift - Sending unavailable on the Backend path, with the Backend's reason code
+            public static func backendReason(_ p1: Any) -> String {
+              return L10n.tr("Chats", "chats.backend.send.unavailable.backend_reason", String(describing: p1), fallback: "Sending through the Backend is unavailable (%@). Read-only for now.")
+            }
+            /// Location: BackendComposer.swift - Sending unavailable: the Companion holding the identity is not reachable
+            public static let deviceAbsent = L10n.tr("Chats", "chats.backend.send.unavailable.device_absent", fallback: "The Companion that holds this identity is not reachable. Read-only for now.")
+            /// Location: BackendComposer.swift - Sending unavailable: the identity is gone from the account
+            public static let noIdentity = L10n.tr("Chats", "chats.backend.send.unavailable.no_identity", fallback: "This identity is no longer on your account. Read-only.")
+            /// Location: BackendComposer.swift - Sending unavailable: the Backend does not offer sending
+            public static let notOffered = L10n.tr("Chats", "chats.backend.send.unavailable.not_offered", fallback: "This Backend does not offer sending. Read-only.")
+            /// Location: BackendComposer.swift - Sending unavailable: the identity may only receive
+            public static let receiveOnly = L10n.tr("Chats", "chats.backend.send.unavailable.receive_only", fallback: "This identity may only receive. Read-only.")
+          }
+          public enum Wider {
+            /// Location: BackendComposer.swift - Confirm a wider scope
+            public static func confirm(_ p1: Any) -> String {
+              return L10n.tr("Chats", "chats.backend.send.wider.confirm", String(describing: p1), fallback: "Use %@")
+            }
+            /// Location: BackendComposer.swift - Confirmation message before a scope wider than the default
+            public static func message(_ p1: Any) -> String {
+              return L10n.tr("Chats", "chats.backend.send.wider.message", String(describing: p1), fallback: "%@ is wider than this conversation's default region, so more repeaters carry the message.")
+            }
+            /// Location: BackendComposer.swift - Confirmation title before a scope wider than the default
+            public static let title = L10n.tr("Chats", "chats.backend.send.wider.title", fallback: "Use a wider region?")
+          }
         }
         public enum Status {
           /// Location: BackendChatView.swift - Banner while the connection to the Backend is restored

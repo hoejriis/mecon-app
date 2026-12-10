@@ -1442,8 +1442,6 @@
 /* Location: BackendChatRow.swift, BackendChatView.swift - The identity a Backend conversation belongs to; %@ is the identity's name */
 "chats.backend.identity" = "As %@";
 
-/* Location: BackendChatView.swift - Footer of a Backend conversation, which cannot be answered from the app yet */
-"chats.backend.read_only" = "Read only. Sending through the Backend is not available yet.";
 
 /* Location: BackendChatView.swift - Shown above the loaded messages when the Backend holds older ones */
 "chats.backend.older_history" = "Older messages are on the Backend.";
@@ -1468,3 +1466,108 @@
 
 /* Location: BackendChatView.swift - Accessibility label: how the message arrived is not known */
 "chats.backend.path.unknown" = "Path not known";
+
+/* Location: BackendComposer.swift - Placeholder of the message field */
+"chats.backend.send.placeholder" = "Message";
+
+/* Location: BackendComposer.swift - Send button */
+"chats.backend.send.button" = "Send";
+
+/* Location: BackendComposer.swift - The path a send takes, shown before Send */
+"chats.backend.send.route.backend" = "Sends through the MECON Backend";
+
+/* Location: BackendComposer.swift - The connected Companion holds this identity, so the radio conversation is the path */
+"chats.backend.send.route.direct" = "Your connected Companion holds this identity. Send from its radio conversation.";
+
+/* Location: BackendComposer.swift - Sending: the send options are loading */
+"chats.backend.send.route.pending" = "Checking how this conversation can send…";
+
+/* Location: BackendComposer.swift - Sending unavailable: the identity is gone from the account */
+"chats.backend.send.unavailable.no_identity" = "This identity is no longer on your account. Read-only.";
+
+/* Location: BackendComposer.swift - Sending unavailable: the Backend does not offer sending */
+"chats.backend.send.unavailable.not_offered" = "This Backend does not offer sending. Read-only.";
+
+/* Location: BackendComposer.swift - Sending unavailable: the identity may only receive */
+"chats.backend.send.unavailable.receive_only" = "This identity may only receive. Read-only.";
+
+/* Location: BackendComposer.swift - Sending unavailable: the Companion holding the identity is not reachable */
+"chats.backend.send.unavailable.device_absent" = "The Companion that holds this identity is not reachable. Read-only for now.";
+
+/* Location: BackendComposer.swift - Sending unavailable on the Backend path, with no reason given */
+"chats.backend.send.unavailable.backend" = "Sending through the Backend is unavailable. Read-only for now.";
+
+/* Location: BackendComposer.swift - Sending unavailable on the Backend path, with the Backend's reason code */
+"chats.backend.send.unavailable.backend_reason" = "Sending through the Backend is unavailable (%@). Read-only for now.";
+
+/* Location: BackendComposer.swift - The send options could not be read */
+"chats.backend.send.options_error" = "Could not read how this conversation can send.";
+
+/* Location: BackendComposer.swift - Bytes left of the send budget */
+"chats.backend.send.bytes_left" = "%d bytes left";
+
+/* Location: BackendComposer.swift - Bytes used when the Backend gives no budget */
+"chats.backend.send.bytes_used" = "%d bytes";
+
+/* Location: BackendComposer.swift - The region scope a send uses */
+"chats.backend.send.scope" = "Region: %@";
+
+/* Location: BackendComposer.swift - Confirmation title before a scope wider than the default */
+"chats.backend.send.wider.title" = "Use a wider region?";
+
+/* Location: BackendComposer.swift - Confirmation message before a scope wider than the default */
+"chats.backend.send.wider.message" = "%@ is wider than this conversation's default region, so more repeaters carry the message.";
+
+/* Location: BackendComposer.swift - Confirm a wider scope */
+"chats.backend.send.wider.confirm" = "Use %@";
+
+/* Location: BackendChatView.swift - Send status: on its way to the Backend */
+"chats.backend.send.status.submitting" = "Sending…";
+
+/* Location: BackendChatView.swift - Send status: no answer proves whether the Backend has it */
+"chats.backend.send.status.not_confirmed" = "Not confirmed";
+
+/* Location: BackendChatView.swift - Send status: queued on the Backend */
+"chats.backend.send.status.queued" = "Queued";
+
+/* Location: BackendChatView.swift - Send status: held until a repeater may transmit */
+"chats.backend.send.status.held" = "Waiting for the repeater";
+
+/* Location: BackendChatView.swift - Send status: transmitted */
+"chats.backend.send.status.transmitted" = "Sent";
+
+/* Location: BackendChatView.swift - Send status: the recipient acknowledged it */
+"chats.backend.send.status.acked" = "Delivered";
+
+/* Location: BackendChatView.swift - Send status: no acknowledgement came in time; it may still have arrived */
+"chats.backend.send.status.timed_out" = "No confirmation";
+
+/* Location: BackendChatView.swift - Send status: failed */
+"chats.backend.send.status.failed" = "Failed";
+
+/* Location: BackendChatView.swift - Send status: the Backend does not know */
+"chats.backend.send.status.unknown" = "Status unknown";
+
+/* Location: BackendChatView.swift - Send refused: too long, with bytes used and allowed */
+"chats.backend.send.refused.too_long_bytes" = "Not sent: too long (%d of %d bytes)";
+
+/* Location: BackendChatView.swift - Send refused: too long */
+"chats.backend.send.refused.too_long" = "Not sent: too long";
+
+/* Location: BackendChatView.swift - Send refused: not allowed */
+"chats.backend.send.refused.not_allowed" = "Not sent: not allowed";
+
+/* Location: BackendChatView.swift - Send refused: too many sends */
+"chats.backend.send.refused.rate_limited" = "Not sent: too many sends, try again later";
+
+/* Location: BackendChatView.swift - Send refused: the attempt id conflicts */
+"chats.backend.send.refused.conflict" = "Not sent: conflict";
+
+/* Location: BackendChatView.swift - Send refused: signed out */
+"chats.backend.send.refused.signed_out" = "Not sent: signed out";
+
+/* Location: BackendChatView.swift - Send refused for another reason */
+"chats.backend.send.refused.other" = "Not sent";
+
+/* Location: BackendChatView.swift - Read an unconfirmed or open send's status again */
+"chats.backend.send.check_again" = "Check again";
