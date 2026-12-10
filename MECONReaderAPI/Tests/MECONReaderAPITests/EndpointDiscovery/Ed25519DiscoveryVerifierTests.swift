@@ -35,6 +35,10 @@
       expectFalse(verifier.verify(signature: signature, publicKey: key.pub + "A", message: message))
       expectNil(verifier.deploymentID(genesisKey: String(key.pub.dropLast())))
       expectNil(verifier.deploymentID(genesisKey: key.pub + "="))
+      // 44 characters name 33 bytes and 41 + "A" names 31 bytes with clean trailing bits: both decode, neither is a key.
+      expectNil(verifier.deploymentID(genesisKey: key.pub + "A"))
+      expectNil(verifier.deploymentID(genesisKey: String(key.pub.prefix(41)) + "A"))
+      expectFalse(verifier.verify(signature: signature, publicKey: String(key.pub.prefix(41)) + "A", message: message))
       expectNotNil(verifier.deploymentID(genesisKey: key.pub))
     }
 

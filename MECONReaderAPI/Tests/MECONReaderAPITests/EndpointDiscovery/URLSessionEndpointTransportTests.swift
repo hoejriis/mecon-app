@@ -184,6 +184,19 @@
       expectEqual(f3, .malformed)
     }
 
+    @Test func `a redirect is refused, so a cookie cannot follow it to another origin`() throws {
+      let delegate = EndpointSessionDelegate(pinsFor: { _ in [] })
+      let session = URLSession(configuration: URLSessionEndpointTransport.makeConfiguration())
+      let from = try #require(URL(string: "https://a.example.test/api/reader/v1/session"))
+      let to = try #require(URL(string: "https://b.example.test/"))
+      let response = try #require(HTTPURLResponse(url: from, statusCode: 307, httpVersion: "HTTP/1.1", headerFields: ["Location": to.absoluteString]))
+      let followed = Lock<URLRequest?>(URLRequest(url: to))
+      delegate.urlSession(session, task: session.dataTask(with: from), willPerformHTTPRedirection: response, newRequest: URLRequest(url: to)) { next in
+        followed.with { $0 = next }
+      }
+      expectNil(followed.with { $0 })
+    }
+
     @Test func `a non-https origin is never requested`() async {
       let t = transport()
       let plain = EndpointRef(id: "x", origin: "http://a.example.test")
