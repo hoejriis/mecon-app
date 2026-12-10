@@ -27,7 +27,12 @@ final class ScreenshotTests: XCTestCase {
   private func captureAll(appearance: XCUIDevice.Appearance, suffix: String) throws {
     XCUIDevice.shared.appearance = appearance
     let app = XCUIApplication()
-    app.launchArguments = ["-screenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    // The launch argument sets the app's appearance directly; XCUIDevice.appearance alone left
+    // the app in light mode on the hosted simulator.
+    let style = appearance == .dark ? "Dark" : "Light"
+    app.launchArguments = [
+      "-screenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", style
+    ]
     // Permission prompts (notifications, location, Bluetooth) would cover the screen.
     addUIInterruptionMonitor(withDescription: "System alert") { alert in
       for label in ["Allow While Using App", "Allow", "OK", "Don’t Allow", "Don't Allow"] where alert.buttons[label].exists {

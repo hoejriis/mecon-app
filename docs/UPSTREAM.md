@@ -58,12 +58,13 @@ The application is licensed under the GNU General Public License v3 (`LICENSE`).
 | MECP language packs | `MC1Services/…/MECP/` | CC BY 4.0 |
 | urlhaus-filter host list | `MC1/Resources/` | CC0 1.0 |
 | Catppuccin, Nord, Solarized colour themes | `MC1/Theme/` | MIT |
+| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://github.com/hoejriis/MeshContinuum/tree/main/brand), [`docs/BRAND.md`](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
 
 The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
 
 **Not yet established:**
 - the origin and license of the Live Map sounds (`MC1/Resources/Sounds/LiveMap`);
-- the icon set (`AppIcon.icon`).
+- the remaining upstream artwork, if any (the app icon is now the Continuum mark above).
 
 These must be reviewed, and replaced or attributed, before any distribution.
 
