@@ -6,7 +6,7 @@ Everything here is tested against mock HTTP and server-sent-event transports wit
 
 ## Pinned contract
 
-The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document and its synthetic fixtures) and pinned to a mecon-backend commit in `Contract/PIN.md`, together with sha256 checksums. A test fails when a vendored file no longer matches its checksum, so an accidental edit is caught. To move the pin run `scripts/sync-contract.sh <commit>`. The endpoint discovery contract has its own pin file and script (`Contract/PIN-endpoint-discovery.md`, `scripts/sync-endpoint-discovery-contract.sh`).
+The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document and its synthetic fixtures) and pinned to a mecon-backend commit in `Contract/PIN.md`, together with sha256 checksums. A test fails when a vendored file no longer matches its checksum, so an accidental edit is caught. To move the pin run `scripts/sync-contract.sh <commit>`. The coverage-ingestion contract has its own pin (`Contract/PIN-coverage-ingestion.md`, `scripts/sync-coverage-ingestion-contract.sh`). The endpoint discovery contract has its own pin file and script (`Contract/PIN-endpoint-discovery.md`, `scripts/sync-endpoint-discovery-contract.sh`).
 
 ## What is implemented
 
@@ -44,6 +44,20 @@ Implemented, and checked only against fake endpoints:
 The network is behind `EndpointTransport` and the cryptography behind `DiscoveryVerifier` (SHA-256 and signature verification); this package ships neither. The tests replay all 87 conformance cases of the contract against a fake world with the contract's label-based stand-in signatures (`Tests/MECONReaderAPITests/EndpointDiscovery/`), and the contract's golden and refused example documents against the validators.
 
 Not implemented: real Ed25519 and RFC 8785 verification, a URLSession transport (TLS key pinning included), wiring into the app (login flow, persistence of the store, the interface), the handoff between web origins in a browser, and any test on a real device or Backend. Where the contract's README and its reference differ (for instance "only a 4xx ends an attempt as rejected" against the reference's list of five statuses) the client follows the reference and the cases.
+
+## Coverage upload (simulated)
+
+`Sources/MECONReaderAPI/Coverage/` is the native client side of mecon-backend's coverage-ingestion v1 contract (draft 2, pinned at commit `c17227f7a757723b0d42021a2e758f05f8fbb3df`, vendored whole under `Contract/coverage-ingestion-v1/`). Only the native upload route is used; the compatibility route and the federation catch-up are vendored but not implemented. The contract is a draft and no Backend serves it yet.
+
+Implemented, and checked only against the contract's fixtures and scripted fakes:
+
+- `CoverageObservation` and the request and answer types, matching the OpenAPI document. The type has no member for message content, packet bytes, a route or a source, so such a record cannot be built or encoded; `decodeStrict` refuses JSON that names one. `CoverageValidator` applies the contract's native item rules before anything is queued.
+- A stable identifier (`CoverageObservationID.make`, 128 random bits from an injectable source), kept with the record through retries, restarts and failover.
+- `CoverageUploader`: batches of at most 200 observations and 262144 bytes through an injectable `CoverageTransport`; partial acknowledgement by item index (accepted and duplicate removed, rejected dropped with its reason kept, the rest stay); 429 and 503 with `Retry-After`, 502 and 504 and a lost answer retried with the identical batch, exponential backoff with jitter on an injected clock and random source; 413 splits the batch; a refused credential, a consent refusal and a malformed-request answer stop the upload until something changes; failover to the next endpoint with the same identifiers and that endpoint's own credential, never two at once. No request is made without consent or without a credential; consent withdrawal purges the outbox and drops the answer of a request in flight. The credential comes from an injected `CoverageCredentialProvider`; the contact key is removed unless the source opted in.
+- `CoverageOutbox`: bounded by count and bytes (the oldest are dropped and counted), durable through a `CoverageOutboxStorage` (a Foundation file implementation is included), sealed through a `CoverageSealer` (`AESGCMCoverageSealer` where CryptoKit exists; the package still builds on Linux).
+- Tests replay the contract's native fixtures and exercise every contract rule that concerns a native client; the rules a Backend alone keeps are listed in `CoverageRuleTests.swift`.
+
+Not implemented: a URLSession transport (and TLS pinning), minting of the scoped credential, Keychain storage of the outbox key and the credential, wiring into the app (consent interface, scheduling of `flush`, background tasks), acceptance by a real Backend, and any test on a device. Nothing here has been run against a Backend.
 
 ## Not implemented
 
