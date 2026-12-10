@@ -59,6 +59,9 @@ public final class ServiceContainer {
   /// Service for RX log packet capture
   public let rxLogService: RxLogService
 
+  /// Local-only capture of heard packets for later observation. Off until `setEnabled(true)`; no UI in this slice.
+  public let receptionCaptureService: ReceptionCaptureService
+
   /// Service for tracking heard repeats of sent messages
   public let heardRepeatsService: HeardRepeatsService
 
@@ -182,6 +185,7 @@ public final class ServiceContainer {
       dataStore: dataStore,
       heardRepeatsService: heardRepeatsService
     )
+    receptionCaptureService = ReceptionCaptureService(session: session, sink: InMemoryReceptionSink())
     let contactRadioOwner = ContactRadioOwner()
     remoteNodeService = RemoteNodeService(
       session: session,
@@ -373,6 +377,7 @@ public final class ServiceContainer {
       guard eventMonitoringState == .starting, !isTornDown else { return }
     }
     await rxLogService.startEventMonitoring(radioID: radioID)
+    await receptionCaptureService.start()
     guard eventMonitoringState == .starting, !isTornDown else { return }
     await messageService.startEventMonitoring()
     guard eventMonitoringState == .starting, !isTornDown else { return }
@@ -430,6 +435,7 @@ public final class ServiceContainer {
   private func performEventMonitoringStop() async {
     await advertisementService.stopEventMonitoring()
     await rxLogService.stopEventMonitoring()
+    await receptionCaptureService.stop()
     try? await dataStore.flushPendingRxLogEntries()
     await messageService.stopEventMonitoring()
     // Do not fail in-flight DMs on disconnect. The firmware retains the
