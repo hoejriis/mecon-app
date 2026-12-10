@@ -92,6 +92,10 @@ struct MeconBackendJourneyTests {
     let model = AppJourney.model(anchor: anchor)
     let saved = await model.useEndpoint(url.absoluteString)
     try #require(saved, "endpoint refused: \(model.errorText ?? "")")
+    // A code left from an earlier sign-in of this account would be the wrong one.
+    if let directory = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CODES"] {
+      try? FileManager.default.removeItem(at: URL(fileURLWithPath: directory).appendingPathComponent(email))
+    }
     model.signIn(email: email)
     let deadline = ContinuousClock.now + .seconds(30)
     var confirmed = false
