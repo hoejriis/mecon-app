@@ -28,13 +28,18 @@ struct BackendChat: Hashable, Sendable {
   }
 
   /// Every conversation of the snapshot, newest activity first.
-  static func chats(from snapshot: ReadSnapshot) -> [BackendChat] {
+  ///
+  /// - Parameter scope: the scope the ids are named under; the snapshot's own (endpoint
+  ///   host and user) by default. Discovery names them by Deployment, so an open chat stays
+  ///   open when the account moves to another endpoint of the Deployment.
+  static func chats(from snapshot: ReadSnapshot, scope: AccountScope? = nil) -> [BackendChat] {
+    let scope = scope ?? snapshot.scope
     let names = Dictionary(snapshot.identities.map { ($0.id, $0.displayName) }) { first, _ in first }
     return snapshot.conversations.map { conversation in
       BackendChat(
-        id: stableID(scope: snapshot.scope, conversationID: conversation.id),
+        id: stableID(scope: scope, conversationID: conversation.id),
         conversationID: conversation.id,
-        scope: snapshot.scope,
+        scope: scope,
         title: conversation.title,
         targetKind: conversation.target.kind,
         identityName: names[conversation.identityID],

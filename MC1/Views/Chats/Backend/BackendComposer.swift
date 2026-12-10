@@ -15,7 +15,15 @@ struct BackendComposer: View {
   let model: MeconBackendModel
   let conversation: MECONReaderAPI.Conversation
 
-  @State private var text = ""
+  /// The draft, kept by the model so it outlives this view and an endpoint switch.
+  private var text: String {
+    model.draft(for: conversation.id)
+  }
+
+  private var draft: Binding<String> {
+    Binding(get: { model.draft(for: conversation.id) }, set: { model.setDraft($0, for: conversation.id) })
+  }
+
   @State private var scopeID: String?
   @State private var options: SendOptions?
   @State private var optionsFailed = false
@@ -110,7 +118,7 @@ struct BackendComposer: View {
       .foregroundStyle(.secondary)
 
       HStack(alignment: .bottom, spacing: 8) {
-        TextField(Strings.placeholder, text: $text, axis: .vertical)
+        TextField(Strings.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
         Button(Strings.button, systemImage: "arrow.up.circle.fill") { send(options) }
@@ -153,7 +161,7 @@ struct BackendComposer: View {
         .foregroundStyle(.secondary)
 
       HStack(alignment: .bottom, spacing: 8) {
-        TextField(Strings.placeholder, text: $text, axis: .vertical)
+        TextField(Strings.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
         Button(Strings.button, systemImage: "arrow.up.circle.fill") { sendLocally(destination) }
@@ -191,9 +199,11 @@ struct BackendComposer: View {
     guard canSend(options) else { return }
     // The scope the options were read for, never another one; the model refuses a
     // scope the options do not list.
-    model.send(text: text, conversationID: conversation.id, scopeID: options?.scopeID,
-               offeredScopes: options?.scopes)
-    text = ""
+    // Nothing sent (for example no signed-in endpoint just now): the draft stays.
+    guard model.send(text: text, conversationID: conversation.id, scopeID: options?.scopeID,
+                     offeredScopes: options?.scopes) != nil
+    else { return }
+    model.setDraft("", for: conversation.id)
   }
 
   /// Sends through the connected Companion after matching the target again against the
@@ -220,7 +230,7 @@ struct BackendComposer: View {
         await BackendLocalSend.transmit(text, to: destination, messageService: messageService,
                                         store: store, radioID: radioID)
       }
-      if sent != nil { self.text = "" }
+      if sent != nil { model.setDraft("", for: conversation.id) }
     }
   }
 

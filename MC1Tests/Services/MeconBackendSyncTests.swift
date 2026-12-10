@@ -6,8 +6,8 @@ import MeshCore
 import Testing
 
 /// A synthetic Backend for one signed-in user. Its event stream sends the given frames
-/// and then stays open until the reader goes away.
-private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendable {
+/// and then stays open until the reader goes away. Shared with the discovery tests.
+final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendable {
   private let lock = NSLock()
   private var sessionValid = true
   private var requests: [HTTPRequest] = []
@@ -38,10 +38,14 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
   /// While set, `POST /send-attempts` waits before it answers.
   private var holdingSends = false
   private var stream: AsyncThrowingStream<Data, Error>.Continuation?
+  /// The signed-in user's id.
+  let userID: String
 
   init(streamFrames: [String] = [], revokeAfterStream: Bool = false, sendCapability: String = "unavailable",
        sendAnswers: [SendAnswer] = [], polledStatus: String = "transmitted", extensions: Bool = false,
-       reportAnswers: [SendAnswer] = []) {
+       reportAnswers: [SendAnswer] = [], userID: String = "usr_synthetic_alice", signedIn: Bool = true) {
+    self.userID = userID
+    sessionValid = signedIn
     self.streamFrames = streamFrames
     self.revokeAfterStream = revokeAfterStream
     self.sendCapability = sendCapability
@@ -77,6 +81,11 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
   /// The `POST /send-attempts` requests, in order.
   var sendRequests: [HTTPRequest] {
     lock.withLock { requests.filter { $0.method == .post && $0.url.path.hasSuffix("/send-attempts") } }
+  }
+
+  /// The `GET /events` requests (each opening of the stream), in order.
+  var eventOpens: [HTTPRequest] {
+    lock.withLock { requests.filter { $0.url.path.hasSuffix("/events") } }
   }
 
   var attemptReads: Int {
@@ -157,7 +166,7 @@ private final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked
     }
     if path.hasSuffix("/session") {
       return Self.json([
-        "user": ["id": "usr_synthetic_alice", "display_name": "Alice (synthetic)"],
+        "user": ["id": userID, "display_name": "Alice (synthetic)"],
         "capabilities": [
           "devices": "available", "messaging": "available", "send": sendCapability, "events": "available", "observations": "unavailable",
           "send_extensions": extensions ? "available" : "unavailable",

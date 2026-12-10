@@ -141,6 +141,9 @@ struct BackendOutgoing: Identifiable, Equatable {
   let createdAt: Date
   var phase: Phase
   var path: Path = .backend
+  /// In discovery mode, the instance the send was first posted to: it is never posted to
+  /// another. Nil in manual mode, where there is one endpoint.
+  var instance: String?
 
   var id: String {
     request.clientAttemptID
