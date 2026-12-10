@@ -1,10 +1,24 @@
+import Foundation
+@testable import MECONReaderAPI
+import Testing
+
+/// The delegate's decision as a pure function. A mismatch must refuse, not fall back to the system store: with a self-signed certificate
+/// both refuse, so the handshake tests below cannot tell them apart.
+@Suite(.timeLimit(.minutes(1))) struct PinDecisionTests {
+  @Test func `no pin leaves it to the system store; a listed pin accepts; anything else is refused`() {
+    expectEqual(EndpointSessionDelegate.decide(listed: [], presented: nil), .systemTrust)
+    expectEqual(EndpointSessionDelegate.decide(listed: [], presented: "p1"), .systemTrust)
+    expectEqual(EndpointSessionDelegate.decide(listed: ["p1"], presented: "p1"), .accept)
+    expectEqual(EndpointSessionDelegate.decide(listed: ["p0", "p1"], presented: "p1"), .accept)
+    expectEqual(EndpointSessionDelegate.decide(listed: ["p1"], presented: "p2"), .refuse, "a mismatch never falls back to the system store")
+    expectEqual(EndpointSessionDelegate.decide(listed: ["p1"], presented: nil), .refuse, "an unreadable leaf key is refused")
+  }
+}
+
 #if os(macOS) && canImport(Network) && canImport(CryptoKit)
   import CryptoKit
-  import Foundation
-  @testable import MECONReaderAPI
   import Network
   import Security
-  import Testing
 
   // The pinning delegate of `URLSessionEndpointTransport` through a real TLS handshake on loopback. The server's key and self-signed
   // certificate are made at test time with the system `openssl` in a temporary folder and deleted afterwards; no key is committed.

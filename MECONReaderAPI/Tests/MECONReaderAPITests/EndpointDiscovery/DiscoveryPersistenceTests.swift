@@ -178,7 +178,7 @@ final class FailingDiscoverySecretItem: DiscoverySecretItem, @unchecked Sendable
     let loaded = try archive.load()
     expectTrue(store.sessions.count > 1)
     expectEqual(loaded.status, .restoredWithoutSessions(endpoints: store.sessions.keys.filter { $0 != "ep-local" }.sorted()))
-    expectEqual(loaded.store.sessions, ["ep-local": try unwrap(store.sessions["ep-local"])])
+    try expectEqual(loaded.store.sessions, ["ep-local": unwrap(store.sessions["ep-local"])])
   }
 
   @Test func `a secure store that refuses to read is reported, and nothing is discarded`() async throws {
@@ -215,7 +215,6 @@ final class FailingDiscoverySecretItem: DiscoverySecretItem, @unchecked Sendable
     expectTrue(url.path.contains("Application Support") || url.path.contains(".local/share") || url.path.contains("/share/"))
   }
 }
-
 
 struct NeverCalledTransport: EndpointTransport {
   func catalogue(from endpoint: EndpointRef, entitlement: CatalogueEntitlement) async -> EndpointReply<EndpointCatalogue> {
@@ -272,7 +271,7 @@ struct NeverCalledTransport: EndpointTransport {
       try item.remove()
     }
 
-    @Test func `a store round-trips with its session ids in the Keychain`() async throws {
+    @Test func `a store round-trips with its session ids in the Keychain`() throws {
       var store = DiscoveryStore()
       store.sessions["ep-local"] = EndpointSession(sid: "kc-sid-1", expires: 100, via: .login)
       let item = KeychainDiscoverySecretItem(service: "mecon.endpoint-discovery.test-\(UUID().uuidString)", account: "sessions-test")
