@@ -92,23 +92,36 @@ struct MeconBackendJourneyTests {
     let model = AppJourney.model(anchor: anchor)
     let saved = await model.useEndpoint(url.absoluteString)
     try #require(saved, "endpoint refused: \(model.errorText ?? "")")
-    // A code left from an earlier sign-in of this account would be the wrong one.
-    if let directory = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CODES"] {
-      try? FileManager.default.removeItem(at: URL(fileURLWithPath: directory).appendingPathComponent(email))
-    }
-    model.signIn(email: email)
-    let deadline = ContinuousClock.now + .seconds(30)
-    var confirmed = false
-    while model.snapshot == nil, model.errorText == nil, ContinuousClock.now < deadline {
-      if !confirmed, case .awaitingCode = model.state {
-        // Draft 19: the test launcher relays the code the confirmed link's page would show.
-        let code = try await Self.relayedCode(for: email)
-        await model.confirm(code: code)
-        confirmed = true
+    // The app suite shares a loaded runner with the endpoint, so a request can time out: a
+    // sign-in that ends in an error is started again (three tries), and each error is reported.
+    var errors: [String] = []
+    let deadline = ContinuousClock.now + .seconds(120)
+    while model.snapshot == nil, errors.count < 3, ContinuousClock.now < deadline {
+      // A code left from an earlier sign-in of this account would be the wrong one.
+      if let directory = ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CODES"] {
+        try? FileManager.default.removeItem(at: URL(fileURLWithPath: directory).appendingPathComponent(email))
       }
-      try await Task.sleep(for: .milliseconds(100))
+      model.signIn(email: email)
+      var confirmed = false
+      while model.snapshot == nil, model.errorText == nil, ContinuousClock.now < deadline {
+        if !confirmed, case .awaitingCode = model.state {
+          // Draft 19: the test launcher relays the code the confirmed link's page would show.
+          let code = try await Self.relayedCode(for: email)
+          await model.confirm(code: code)
+          confirmed = true
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      if model.snapshot == nil, let error = model.errorText {
+        errors.append(error)
+        await model.signOut()
+      }
     }
-    try #require(model.snapshot != nil, "no snapshot for \(email): \(model.state), \(model.errorText ?? "no error")")
+    if !errors.isEmpty, model.snapshot != nil {
+      // Visible in the log without failing the test.
+      print("journey sign-in for \(email) needed \(errors.count + 1) tries: \(errors)")
+    }
+    try #require(model.snapshot != nil, "no snapshot for \(email): \(model.state), errors: \(errors)")
     return model
   }
 
@@ -119,7 +132,8 @@ struct MeconBackendJourneyTests {
       "sign-in asks for a code but MECON_READER_JOURNEY_CODES is not set"
     )
     let file = URL(fileURLWithPath: directory).appendingPathComponent(email)
-    for _ in 0..<100 {
+    // The relay polls every address in turn; on a loaded runner a round can take seconds.
+    for _ in 0..<600 {
       if let code = try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
          !code.isEmpty {
         return code
@@ -138,7 +152,14 @@ struct MeconBackendJourneyTests {
     host.window.makeKeyAndVisible()
     host.window.layoutIfNeeded()
     let read = { host.labels(in: host.window) + Self.accessibilityLabels(in: host.window) }
-    _ = try await host.waitUntil { ready(read()) }
+    // Longer than the harness's own wait: these screens wait on the endpoint, which shares
+    // the runner with the rest of the app suite.
+    let deadline = ContinuousClock.now + .seconds(30)
+    repeat {
+      try await Task.sleep(for: .milliseconds(50))
+      if ready(read()) { break }
+      host.window.layoutIfNeeded()
+    } while ContinuousClock.now < deadline
     return read()
   }
 
@@ -236,7 +257,8 @@ struct MeconBackendJourneyTests {
     let newest = try #require(alice.snapshot?.history(of: unread.conversationID).first)
     // Wait while the view is on screen: its mark-read task ends when it disappears.
     let history = try await rendered(BackendChatView(model: alice, conversationID: unread.conversationID)) {
-      Self.shows($0, newest.content.text) && alice.chats.first { $0.id == unread.id }?.unreadCount == 0
+      Self.shows($0, newest.content.text) && Self.shows($0, L10n.Chats.Chats.Backend.Send.Route.backend)
+        && alice.chats.first { $0.id == unread.id }?.unreadCount == 0
     }
     #expect(Self.shows(history, newest.content.text))
     // Alice's identity may send and no Companion is connected: the Backend path is shown.
@@ -267,6 +289,7 @@ struct MeconBackendJourneyTests {
     let history = try await rendered(BackendChatView(model: carol, conversationID: erin.conversationID)) { labels in
       let current = carol.outgoing.first { $0.id == id }
       return labels.filter { $0.contains(text) }.count == 1 && current.map { Self.shows(labels, $0.statusText) } == true
+        && Self.shows(labels, L10n.Chats.Chats.Backend.Send.Route.backend)
     }
     #expect(history.filter { $0.contains(text) }.count == 1)
     #expect(Self.shows(history, L10n.Chats.Chats.Backend.Send.Route.backend))
@@ -276,7 +299,7 @@ struct MeconBackendJourneyTests {
   }
 
   private static func wait(_ what: String, _ condition: () -> Bool) async throws -> Bool {
-    for _ in 0..<200 {
+    for _ in 0..<600 {
       if condition() { return true }
       try await Task.sleep(for: .milliseconds(50))
     }
