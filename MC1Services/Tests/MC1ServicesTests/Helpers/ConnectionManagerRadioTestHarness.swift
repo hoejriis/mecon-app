@@ -22,7 +22,8 @@ final class ConnectionManagerRadioTestHarness {
     publicKey: Data = Data(repeating: 1, count: 32),
     clock: TestClock? = nil,
     sessionClock: TestClock? = nil,
-    firmwareVersion: UInt8 = 14
+    firmwareVersion: UInt8 = 14,
+    receptionStore: FileReceptionStore? = nil
   ) throws {
     self.clock = clock
     self.sessionClock = sessionClock
@@ -37,7 +38,7 @@ final class ConnectionManagerRadioTestHarness {
     manager = ConnectionManager(
       modelContainer: store, defaults: defaults, stateMachine: stateMachine, transport: ble,
       pairing: AccessorySetupPairingService(accessorySetupKit: pairing),
-      reconnectionClock: clock, makeWiFiTransport: { wifi }
+      reconnectionClock: clock, makeWiFiTransport: { wifi }, receptionStore: receptionStore
     )
     manager.sessionClockForTesting = sessionClock
   }

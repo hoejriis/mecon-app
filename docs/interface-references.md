@@ -31,7 +31,7 @@ Notes:
 
 ## 2. Observer state
 
-**Proposed, not approved or implemented.**
+**Proposed, not approved or implemented.** A local-only part is built: the Reception Capture settings page has the on/off setting and the captured, dropped and stored counts, and a clear action. It has no upload and no Backend state. It is simulated only and not verified on hardware; see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
 +--------------------------------------------+

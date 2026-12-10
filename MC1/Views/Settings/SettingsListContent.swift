@@ -141,6 +141,10 @@ struct SettingsListContent: View {
       SettingsDetailRow(detail: .meconBackend) {
         TintedLabel(L10n.Settings.MeconBackend.title, systemImage: "server.rack")
       }
+
+      SettingsDetailRow(detail: .receptionCapture) {
+        TintedLabel(L10n.Settings.ReceptionCapture.title, systemImage: "antenna.radiowaves.left.and.right")
+      }
     } header: {
       Text(L10n.Settings.AppSettings.header)
     }

@@ -108,6 +108,11 @@ public actor ReceptionCaptureService {
     }
   }
 
+  /// Discards records not yet delivered, without counting them as dropped. Used when the user clears captured data.
+  public func discardBuffered() {
+    buffer.removeAll()
+  }
+
   // MARK: - Monitoring
 
   private func beginMonitoringIfPossible() async {

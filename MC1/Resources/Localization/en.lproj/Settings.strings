@@ -2520,3 +2520,41 @@
 
 /* MECON Backend: footer when older messages are not loaded */
 "mecon_backend.history.more" = "Older messages are not loaded.";
+
+// MARK: - Reception Capture
+
+/* Settings row and navigation title for the local reception capture page */
+"reception_capture.title" = "Reception Capture";
+
+/* Reception capture: toggle that turns capture on and off */
+"reception_capture.toggle" = "Capture Received Packets";
+
+/* Reception capture: footer under the toggle */
+"reception_capture.footer" = "Stores the raw packets your radio receives and their signal measurements on this device only; nothing is sent.";
+
+/* Reception capture: header of the counts section */
+"reception_capture.status.header" = "Status";
+
+/* Reception capture: count of packets captured since the radio connected */
+"reception_capture.status.captured" = "Captured This Connection";
+
+/* Reception capture: count of packets lost because the buffer or the store was full or unreadable */
+"reception_capture.status.dropped" = "Dropped";
+
+/* Reception capture: count of packets stored on this device */
+"reception_capture.status.stored" = "Stored on Device";
+
+/* Reception capture: button that deletes the stored packets */
+"reception_capture.clear.button" = "Clear Captured Data";
+
+/* Reception capture: title of the clear confirmation */
+"reception_capture.clear.confirm_title" = "Clear captured data?";
+
+/* Reception capture: message of the clear confirmation */
+"reception_capture.clear.confirm_message" = "This deletes every captured packet stored on this device. Capture stays on or off as it is.";
+
+/* Reception capture: destructive button in the clear confirmation */
+"reception_capture.clear.confirm" = "Clear";
+
+/* Reception capture: shown when clearing fails */
+"reception_capture.clear.failed" = "The captured data could not be cleared.";
