@@ -2556,6 +2556,18 @@
 /* Reception capture: count of observations the radio itself did not send (over its rate or lost on the link) */
 "reception_capture.status.radio_dropped" = "Not Sent by Radio";
 
+/* Reception capture: label of the row saying whether the radio proved its key */
+"reception_capture.status.device_key" = "Device Key";
+
+/* Reception capture: device key value when the radio signed this app's challenge with the key it reports */
+"reception_capture.status.device_key.proven" = "Proven";
+
+/* Reception capture: device key value when the radio offered no proof or its proof failed; capture continues */
+"reception_capture.status.device_key.not_proven" = "Device key not proven";
+
+/* Reception capture: count of radio signatures that failed or were replayed on this connection */
+"reception_capture.status.signature_failures" = "Signature Failures";
+
 /* Reception capture: button that deletes the stored packets */
 "reception_capture.clear.button" = "Clear Captured Data";
 

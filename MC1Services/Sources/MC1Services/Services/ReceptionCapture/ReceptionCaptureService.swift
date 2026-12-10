@@ -16,6 +16,12 @@ private let logger = PersistentLogger(subsystem: "com.mc1", category: "Reception
 /// beside the raw-log records, marked with its source. A device that does not list it (a stock Companion,
 /// which answers the interface code with an error, or a link the device does not allow) gets nothing more
 /// than that one `hello`, and capture runs exactly as it does without the configuration.
+///
+/// That `hello` carries a fresh nonce, so a MECON device proves its key: each record is marked `proven` when the
+/// device signed the nonce with the key the Companion reports in its self-info, `refused` when what it offered fails,
+/// and `claimed` otherwise (a stock Companion, a build that cannot sign, or a record captured before the answer).
+/// A signed observation event is checked too: a valid, fresh signature proves its record, a failed or replayed one
+/// marks it `refused` and is counted. A failed proof never stops capture.
 public actor ReceptionCaptureService {
   private let session: MeshCoreSession
   private let sink: any ReceptionSink
@@ -43,6 +49,11 @@ public actor ReceptionCaptureService {
   private var observationsWanted = false
   private var reassembler = MECONFrameReassembler()
   private var lastObservation: (epoch: Int64, seq: Int64)?
+  /// The `hello` proof of this capture session, and the key it was made for.
+  private var keyProof: DeviceKeyProof = .claimed
+  private var keyProofKeyHex: String?
+  /// The newest verified event signature counter, for the contract's freshness rule.
+  private var lastSigned: (boot: Int64, seq: Int64)?
   private var nextXid: UInt8 = 0
   private var nextRequestNumber = 1
   private let requestPrefix = "rc-" + String(UInt32.random(in: 0...UInt32.max), radix: 16)
@@ -162,6 +173,10 @@ public actor ReceptionCaptureService {
     if let observations {
       reassembler = MECONFrameReassembler()
       lastObservation = nil
+      keyProof = .claimed
+      keyProofKeyHex = nil
+      lastSigned = nil
+      status.deviceKeyProof = .claimed
       observationsTask = Task(priority: .utility) { [weak self] in
         await self?.runObservations(observations)
       }
@@ -216,19 +231,41 @@ public actor ReceptionCaptureService {
   }
 
   /// Reads `hello`, following its capability pages, and reports whether `stream.observations` is listed.
+  /// The first page carries a fresh nonce, and its answer settles the device-key proof.
   private func deviceAdvertisesObservations(_ configuration: ObservationsSourceConfiguration) async -> Bool {
     var cursor: Int?
     for _ in 0..<configuration.maxHelloPages {
       var args: [String: any Sendable] = [:]
-      if let cursor { args["cursor"] = cursor }
+      var nonce: String?
+      if let cursor {
+        args["cursor"] = cursor
+      } else {
+        nonce = configuration.makeNonce()
+        args["nonce"] = nonce
+      }
       guard case let .result(result) = await requestRetryingIncomplete("hello", args: args, configuration),
             result.status == "ok", let body = result.body
       else { return false }
+      if let nonce {
+        await settleKeyProof(hello: body, nonce: nonce)
+      }
       if body.capabilities?.contains(ObservationsSourceConfiguration.capability) == true { return true }
       guard let next = body.next else { return false }
       cursor = next
     }
     return false
+  }
+
+  private func settleKeyProof(hello body: ResultBody, nonce: String) async {
+    let keyHex = await currentKeyHex()
+    let proof = MECONSignatures.deviceKeyProof(hello: body, sentNonce: nonce, selfKeyHex: keyHex)
+    keyProof = proof
+    keyProofKeyHex = keyHex
+    status.deviceKeyProof = proof
+    if proof == .refused {
+      status.signatureFailureCount += 1
+      logger.warning("Device key not proven: the device's hello proof failed")
+    }
   }
 
   private func requestRetryingIncomplete(
@@ -266,6 +303,8 @@ public actor ReceptionCaptureService {
           case let .event(event) = MECONEnvelope.decode(message),
           event.stream == "observations", let data = event.data
     else { return }
+    let keyHex = await currentKeyHex()
+    let signature = checkSignature(of: message, event: event, keyHex: keyHex)
     if let last = lastObservation, last.epoch == event.epoch, event.seq > last.seq + 1 {
       status.deviceSequenceGapCount += Int(clamping: event.seq - last.seq - 1)
     }
@@ -286,8 +325,44 @@ public actor ReceptionCaptureService {
     )
     await record(
       raw: data.raw, snr: data.snrDb, rssi: data.rssiDbm, parsed: data.fp != nil,
-      payloadType: data.type, routeType: data.routeTypeRawValue, source: .observations, observation: fields
+      payloadType: data.type, routeType: data.routeTypeRawValue, source: .observations, observation: fields,
+      keyHex: keyHex, signature: signature
     )
+  }
+
+  /// Checks an event's signature with the reported key and the contract's freshness rule; counts a failure.
+  private func checkSignature(of message: Data, event: MECONEvent, keyHex: String?) -> MECONSignatures.UplinkCheck? {
+    guard let keyHex, let key = Data(meconHex: keyHex) else { return nil }
+    var check = MECONSignatures.checkUplink(
+      message, stream: event.stream, claimsSignature: event.signature.claimed, nodeKey: key
+    )
+    if check == .valid {
+      if let boot = event.signature.boot, let seq = event.signature.seq,
+         lastSigned.map({ boot > $0.boot || (boot == $0.boot && seq > $0.seq) }) ?? true {
+        lastSigned = (boot, seq)
+      } else {
+        check = .invalid
+      }
+    }
+    if check == .invalid {
+      status.signatureFailureCount += 1
+      logger.warning("An observation event's signature failed or was replayed; its record is marked refused")
+    }
+    return check
+  }
+
+  /// The record's proof: a failed signature or a refused `hello` refuses it, a valid one or a proven `hello` proves
+  /// it, and the `hello` proof counts only for the key it was made for.
+  private func deviceKeyProof(keyHex: String?, signature: MECONSignatures.UplinkCheck?) -> DeviceKeyProof {
+    guard let keyHex else { return .claimed }
+    let session = keyHex == keyProofKeyHex ? keyProof : .claimed
+    if session == .refused || signature == .invalid { return .refused }
+    if session == .proven || signature == .valid { return .proven }
+    return .claimed
+  }
+
+  private func currentKeyHex() async -> String? {
+    await session.currentSelfInfo?.publicKey.map { String(format: "%02x", $0) }.joined()
   }
 
   // MARK: - Recording
@@ -296,12 +371,16 @@ public actor ReceptionCaptureService {
     guard enabled else { return }
     switch event {
     case let .rxLogData(parsed):
+      let keyHex = await currentKeyHex()
       await record(
         raw: parsed.rawPayload, snr: parsed.snr, rssi: parsed.rssi,
-        parsed: true, payloadType: parsed.payloadTypeBits, routeType: parsed.routeType.rawValue
+        parsed: true, payloadType: parsed.payloadTypeBits, routeType: parsed.routeType.rawValue, keyHex: keyHex
       )
     case let .logData(info):
-      await record(raw: info.payload, snr: info.snr, rssi: info.rssi, parsed: false, payloadType: nil, routeType: nil)
+      let keyHex = await currentKeyHex()
+      await record(
+        raw: info.payload, snr: info.snr, rssi: info.rssi, parsed: false, payloadType: nil, routeType: nil, keyHex: keyHex
+      )
     case let .parseFailure(data, _) where MECONInterfaceFrames.isInterfaceFrame(data):
       await handleInterfaceFrame(data)
     default:
@@ -311,14 +390,15 @@ public actor ReceptionCaptureService {
 
   private func record(
     raw: Data, snr: Double?, rssi: Int?, parsed: Bool, payloadType: UInt8?, routeType: UInt8?,
-    source: ReceptionSource = .rxLog, observation: ObservationFields? = nil
+    source: ReceptionSource = .rxLog, observation: ObservationFields? = nil,
+    keyHex: String?, signature: MECONSignatures.UplinkCheck? = nil
   ) async {
-    let keyHex = await session.currentSelfInfo?.publicKey.map { String(format: "%02x", $0) }.joined()
     let receivedAt = now()
     let record = CapturedReception(
       sequence: nextSequence,
       sessionEpoch: epoch,
       deviceKeyHex: keyHex,
+      deviceKey: deviceKeyProof(keyHex: keyHex, signature: signature),
       receivedAtMs: receivedAt,
       rawBytes: raw,
       snrDb: snr,
@@ -364,6 +444,8 @@ public struct ObservationsSourceConfiguration: Sendable {
   public var maxHelloPages: Int
   /// Resends of a request the device answered `invalid` / `incomplete`.
   public var incompleteRetries: Int
+  /// Makes the nonce the first `hello` carries for the device-key proof. Replaced only by tests.
+  var makeNonce: @Sendable () -> String = MECONSignatures.makeNonce
 
   public init(
     requestTimeout: TimeInterval = 8,

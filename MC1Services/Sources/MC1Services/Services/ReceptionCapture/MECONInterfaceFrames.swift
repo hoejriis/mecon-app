@@ -83,7 +83,8 @@ enum MECONEnvelope: Equatable, Sendable {
     guard let raw = try? JSONDecoder().decode(RawEnvelope.self, from: message), raw.v == 1 else { return nil }
     if let stream = raw.ev {
       guard let seq = raw.seq, let epoch = raw.epoch else { return nil }
-      return .event(MECONEvent(stream: stream, seq: seq, epoch: epoch, ts: raw.ts, data: raw.data))
+      let signature = MECONEventSignature(claimed: raw.usig != nil, boot: raw.usigBoot, seq: raw.usigSeq)
+      return .event(MECONEvent(stream: stream, seq: seq, epoch: epoch, ts: raw.ts, data: raw.data, signature: signature))
     }
     if let id = raw.id, let status = raw.status {
       return .result(MECONResult(id: id, status: status, error: raw.error, body: raw.result))
@@ -102,6 +103,9 @@ enum MECONEnvelope: Equatable, Sendable {
     let ts: Int64?
     let data: ObservationData?
     let result: ResultBody?
+    let usig: String?
+    let usigBoot: Int64?
+    let usigSeq: Int64?
 
     init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -116,10 +120,16 @@ enum MECONEnvelope: Equatable, Sendable {
       // Only an observations event's data is read; any other stream's data may not decode, which is fine.
       data = try? container.decodeIfPresent(ObservationData.self, forKey: .data)
       result = try? container.decodeIfPresent(ResultBody.self, forKey: .result)
+      // Present in any form means the message claims a signature; its checker reads the bytes, not this value.
+      usig = container.contains(.usig) ? (try? container.decodeIfPresent(String.self, forKey: .usig)) ?? "" : nil
+      usigBoot = try? container.decodeIfPresent(Int64.self, forKey: .usigBoot)
+      usigSeq = try? container.decodeIfPresent(Int64.self, forKey: .usigSeq)
     }
 
     enum CodingKeys: String, CodingKey {
-      case v, id, status, error, ev, seq, epoch, ts, data, result
+      case v, id, status, error, ev, seq, epoch, ts, data, result, usig
+      case usigBoot = "usig_boot"
+      case usigSeq = "usig_seq"
     }
   }
 }
@@ -130,12 +140,31 @@ struct ResultBody: Decodable, Equatable, Sendable {
   let next: Int?
   let stream: String?
   let lifetimeS: Int?
+  /// `hello`: the device id, 32 hex digits, as the device reports it.
+  let deviceId: String?
+  /// `hello`: the node key, 64 hex digits: the Companion's native public key.
+  let nodeKey: String?
+  /// `hello`: base64 signature binding `deviceId` to `nodeKey`, with no nonce.
+  let deviceIdSig: String?
+  /// `hello`: the nonce the request carried, echoed.
+  let nonce: String?
+  /// `hello`: base64 signature binding `deviceId` to `nodeKey` over `nonce`.
+  let deviceIdSigNonce: String?
 
-  init(capabilities: [String]? = nil, next: Int? = nil, stream: String? = nil, lifetimeS: Int? = nil) {
+  init(
+    capabilities: [String]? = nil, next: Int? = nil, stream: String? = nil, lifetimeS: Int? = nil,
+    deviceId: String? = nil, nodeKey: String? = nil, deviceIdSig: String? = nil, nonce: String? = nil,
+    deviceIdSigNonce: String? = nil
+  ) {
     self.capabilities = capabilities
     self.next = next
     self.stream = stream
     self.lifetimeS = lifetimeS
+    self.deviceId = deviceId
+    self.nodeKey = nodeKey
+    self.deviceIdSig = deviceIdSig
+    self.nonce = nonce
+    self.deviceIdSigNonce = deviceIdSigNonce
   }
 
   init(from decoder: any Decoder) throws {
@@ -144,11 +173,20 @@ struct ResultBody: Decodable, Equatable, Sendable {
     next = try? container.decodeIfPresent(Int.self, forKey: .next)
     stream = try? container.decodeIfPresent(String.self, forKey: .stream)
     lifetimeS = try? container.decodeIfPresent(Int.self, forKey: .lifetimeS)
+    deviceId = try? container.decodeIfPresent(String.self, forKey: .deviceId)
+    nodeKey = try? container.decodeIfPresent(String.self, forKey: .nodeKey)
+    deviceIdSig = try? container.decodeIfPresent(String.self, forKey: .deviceIdSig)
+    nonce = try? container.decodeIfPresent(String.self, forKey: .nonce)
+    deviceIdSigNonce = try? container.decodeIfPresent(String.self, forKey: .deviceIdSigNonce)
   }
 
   enum CodingKeys: String, CodingKey {
-    case capabilities, next, stream
+    case capabilities, next, stream, nonce
     case lifetimeS = "lifetime_s"
+    case deviceId = "device_id"
+    case nodeKey = "node_key"
+    case deviceIdSig = "device_id_sig"
+    case deviceIdSigNonce = "device_id_sig_nonce"
   }
 }
 
@@ -165,6 +203,17 @@ struct MECONEvent: Equatable, Sendable {
   let epoch: Int64
   let ts: Int64?
   let data: ObservationData?
+  var signature = MECONEventSignature()
+}
+
+/// What an event says about its signature; the signature itself is checked against the message bytes.
+struct MECONEventSignature: Equatable, Sendable {
+  /// The event has a top-level `usig` member.
+  var claimed = false
+  /// The boot epoch the signature counts in.
+  var boot: Int64?
+  /// The device's counter of signed messages within `boot`.
+  var seq: Int64?
 }
 
 /// The data of one `observations` event (the firmware's `event.observations.json`).
