@@ -6,7 +6,7 @@ Everything here is tested against mock HTTP and server-sent-event transports wit
 
 ## Pinned contract
 
-The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document and its synthetic fixtures) and pinned to a mecon-backend commit in `Contract/PIN.md`, together with sha256 checksums. A test fails when a vendored file no longer matches its checksum, so an accidental edit is caught. To move the pin run `scripts/sync-contract.sh <commit>`.
+The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document and its synthetic fixtures) and pinned to a mecon-backend commit in `Contract/PIN.md`, together with sha256 checksums. A test fails when a vendored file no longer matches its checksum, so an accidental edit is caught. To move the pin run `scripts/sync-contract.sh <commit>`. The endpoint discovery contract has its own pin file and script (`Contract/PIN-endpoint-discovery.md`, `scripts/sync-endpoint-discovery-contract.sh`).
 
 ## What is implemented
 
@@ -26,6 +26,24 @@ The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document a
 Also: typed `ReaderAPIError` for every status the contract declares, bounded per-request timeouts, cooperative cancellation, an injectable `Sleeper` for timeouts and backoff, and `ReaderCapabilities` taken from the session. An operation whose capability the Backend reports as `unavailable` or `forbidden` throws `.unsupportedOperation` without a request.
 
 Models decode strictly: a missing required member, a wrong type, a value outside a closed enum or outside a stated pattern or bound fails with `.decoding`. Unknown extra members are ignored, and an unknown event `kind` becomes `.unknown(type:)`.
+
+## Endpoint discovery and failover (simulated)
+
+`Sources/MECONReaderAPI/EndpointDiscovery/` ports the client of mecon-backend's endpoint-discovery v1 contract (draft 1, pinned at commit `22c2c3f3ad17dfe84ed7f6a3004b28ec75e0717f` in `Contract/PIN-endpoint-discovery.md`, vendored under `Contract/endpoint-discovery-v1/`). The contract is a draft and no Backend serves it yet.
+
+Implemented, and checked only against fake endpoints:
+
+- `EndpointDiscoveryClient`, a state machine driven by explicit inputs: `tick(now:)`, `clockJumped(to:)`, `networkChanged()`, `enrol`, `refreshCatalogue`, `recordSession`, `presentGrant`, `signOut`, `saveDraft`, `send`, `recheck`, `newAttempt`. All time is whole seconds supplied by the caller; `snapshot()` reads the state; `store` holds what must survive a restart (`DiscoveryStore` is `Codable`).
+- Catalogue checks (`CatalogueChecker`): Deployment id from the genesis key, root chain and rotation, rollback and same-version conflict by digest, limits, public and full forms, stale and dead by expiry.
+- Identity proof by challenge with its refusal reasons and pinned keys, per-endpoint sessions and exchange by one-use grants, sign-out with a retry queue.
+- Probing (up, down, degraded, refused, unsupported), the order local, cloud, proxy, failover at once and return with hold-down and growth, per-instance event cursors with snapshot and resync.
+- Sends bound to one instance (an ambiguous attempt is never posted to another, the user's recheck, a new attempt that names the old), definite refusals, 429 and 401 waits.
+- The web client's restrictions (no Local Backend, no pinned key, a handoff between origins) and the route guard (`RouteGuard`) that refuses any path outside the four published prefixes.
+- Document types with schema-level validation (`DiscoveryDocumentValidator`) for the catalogue, identity answer, grant and handoff.
+
+The network is behind `EndpointTransport` and the cryptography behind `DiscoveryVerifier` (SHA-256 and signature verification); this package ships neither. The tests replay all 87 conformance cases of the contract against a fake world with the contract's label-based stand-in signatures (`Tests/MECONReaderAPITests/EndpointDiscovery/`), and the contract's golden and refused example documents against the validators.
+
+Not implemented: real Ed25519 and RFC 8785 verification, a URLSession transport (TLS key pinning included), wiring into the app (login flow, persistence of the store, the interface), the handoff between web origins in a browser, and any test on a real device or Backend. Where the contract's README and its reference differ (for instance "only a 4xx ends an attempt as rejected" against the reference's list of five statuses) the client follows the reference and the cases.
 
 ## Not implemented
 
