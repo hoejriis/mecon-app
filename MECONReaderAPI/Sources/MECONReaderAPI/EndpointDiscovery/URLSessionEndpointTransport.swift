@@ -45,26 +45,36 @@ final class EndpointSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecke
       }
       let origin = "https://\(space.host)" + (space.port == 443 || space.port == 0 ? "" : ":\(space.port)")
       let listed = pinsFor(origin)
-      if listed.isEmpty {
+      let pin = listed.isEmpty ? nil : (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first
+        .flatMap { SPKIPin.spki(of: $0) }.map { SPKIPin.pin(forSPKI: $0, using: Ed25519DiscoveryVerifier()) }
+      switch Self.decide(listed: listed, presented: pin) {
+      case .systemTrust:
         completionHandler(.performDefaultHandling, nil)
-        return
-      }
-      // A pinned endpoint is judged by its key alone: the system store is not consulted and is never the fallback.
-      guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first, let spki = SPKIPin.spki(of: leaf) else {
+      case .refuse:
         completionHandler(.cancelAuthenticationChallenge, nil)
-        return
+      case .accept:
+        lock.lock()
+        presented[origin] = pin
+        lock.unlock()
+        completionHandler(.useCredential, URLCredential(trust: trust))
       }
-      let pin = SPKIPin.pin(forSPKI: spki, using: Ed25519DiscoveryVerifier())
-      guard SPKIPin.accepts(presented: pin, listed: listed) else {
-        completionHandler(.cancelAuthenticationChallenge, nil)
-        return
-      }
-      lock.lock()
-      presented[origin] = pin
-      lock.unlock()
-      completionHandler(.useCredential, URLCredential(trust: trust))
     }
   #endif
+
+  enum PinDecision: Equatable {
+    /// No pin listed (`public_ca`): the system trust store decides.
+    case systemTrust
+    case accept
+    case refuse
+  }
+
+  /// A pinned endpoint is judged by its key alone: the system store is not consulted and is never the fallback. A leaf whose key could
+  /// not be read (`presented` nil) is refused.
+  static func decide(listed: [String], presented: String?) -> PinDecision {
+    if listed.isEmpty { return .systemTrust }
+    guard let presented, SPKIPin.accepts(presented: presented, listed: listed) else { return .refuse }
+    return .accept
+  }
 }
 
 /// `EndpointTransport` over `URLSession`.
