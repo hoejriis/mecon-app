@@ -68,7 +68,7 @@ extension JSONValue {
   /// The expected value is a subset of the actual one; arrays and scalars compare exactly; an empty expected object means an empty one.
   static func subset(_ expected: JSONValue, of actual: JSONValue?) -> Bool {
     switch expected {
-    case .null, .bool, .int, .string: return expected == actual
+    case .null, .bool, .int, .double, .string: return expected == actual
     case let .array(items):
       guard case let .array(other)? = actual else { return false }
       return items == other
