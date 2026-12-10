@@ -194,6 +194,26 @@ struct MeconBackendView: View {
           Text(L10n.Settings.MeconBackend.Identities.header)
         }
         .themedRowBackground(theme)
+
+        Section {
+          ForEach(snapshot.identities) { identity in
+            NavigationLink {
+              MeconBackendContactsView(model: model, identityID: identity.id)
+            } label: {
+              writesLink(L10n.Settings.MeconBackend.Writes.contacts, identity: identity)
+            }
+            NavigationLink {
+              MeconBackendChannelsView(model: model, identityID: identity.id)
+            } label: {
+              writesLink(L10n.Settings.MeconBackend.Writes.channels, identity: identity)
+            }
+          }
+        } header: {
+          Text(L10n.Settings.MeconBackend.Writes.header)
+        } footer: {
+          Text(model.offersWrites ? L10n.Settings.MeconBackend.Writes.footer : L10n.Settings.MeconBackend.Writes.notOffered)
+        }
+        .themedRowBackground(theme)
       }
     }
   }
@@ -276,6 +296,15 @@ struct MeconBackendView: View {
       Button(L10n.Settings.MeconBackend.Sync.retry) {
         Task { await model.retrySync() }
       }
+    }
+  }
+
+  private func writesLink(_ title: String, identity: Identity) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title)
+      Text(identity.displayName)
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
   }
 

@@ -87,6 +87,19 @@ final class MeconBackendModel {
   /// How many times a local-send report is posted after an answer that proves nothing.
   /// Repeating a report is safe: it records, it never transmits.
   var reportAttemptLimit = 3
+  /// Contact and channel writes, oldest first. Kept here, not in a view, so a write keeps
+  /// its `Idempotency-Key` while the user moves around the app. Dropped with the account.
+  private(set) var writes: [BackendWrite] = []
+  private var writeTasks: [String: Task<Void, Never>] = [:]
+  /// How often an accepted write's status is read again, and how many times.
+  var writePollInterval: Duration = .seconds(3)
+  var writePollLimit = 40
+  /// The channels the account may join, as last read; nil until read.
+  private(set) var catalogue: BackendCatalogue?
+  /// The latest label or favourite change per contact id.
+  private(set) var contactEdits: [String: BackendContactEdit] = [:]
+  /// The latest invite created per channel id.
+  private(set) var invites: [String: BackendChannelInvite] = [:]
 
   /// - Parameters:
   ///   - discoveredAccount: builds the account for a discovered endpoint, with the session
@@ -486,6 +499,283 @@ final class MeconBackendModel {
     outgoing[index].phase = phase
   }
 
+  // MARK: Contact and channel writes
+
+  /// Whether the session serves contact and channel writes. Without it nothing is posted
+  /// and the lists are read-only.
+  var offersWrites: Bool {
+    capabilities?.isAvailable(.contactChannelWrites) == true
+  }
+
+  /// Whether `identityID` may change its Companion's contacts and channels from here: the
+  /// Backend offers writes, and the identity is the account's and may use its Companion.
+  func canWrite(as identityID: String) -> Bool {
+    guard offersWrites, let snapshot, let identity = snapshot.identities.first(where: { $0.id == identityID }) else {
+      return false
+    }
+    switch snapshot.role(of: identity) {
+    case .primary, .alternate: return true
+    case .receiveOnly, .deviceAbsent: return false
+    }
+  }
+
+  /// The writes made as one identity, oldest first.
+  func writes(as identityID: String) -> [BackendWrite] {
+    writes.filter { $0.identityID == identityID }
+  }
+
+  /// Adds a contact to the identity's Companion through the Backend. Returns the write's
+  /// key, or nil when nothing was posted (no writes offered, the identity may not write,
+  /// or no signed-in endpoint).
+  @discardableResult
+  func addContact(_ source: ContactSource, title: String, as identityID: String) -> String? {
+    startWrite(.addContact(source), title: title, as: identityID)
+  }
+
+  @discardableResult
+  func removeContact(_ contactID: String, title: String, as identityID: String) -> String? {
+    startWrite(.removeContact(contactID: contactID), title: title, as: identityID)
+  }
+
+  @discardableResult
+  func joinChannel(_ source: ChannelSource, title: String, as identityID: String) -> String? {
+    startWrite(.joinChannel(source), title: title, as: identityID)
+  }
+
+  @discardableResult
+  func leaveChannel(_ channelID: String, title: String, as identityID: String) -> String? {
+    startWrite(.leaveChannel(channelID: channelID), title: title, as: identityID)
+  }
+
+  private func startWrite(_ request: BackendWrite.Request, title: String, as identityID: String) -> String? {
+    guard canWrite(as: identityID), syncScope != nil else { return nil }
+    let write = BackendWrite(id: BackendWrite.newKey(), identityID: identityID, request: request, title: title,
+                             instance: discovery?.endpoint?.instanceId)
+    writes.append(write)
+    postWrite(write.id)
+    return write.id
+  }
+
+  /// The user's follow-up on a write. One with no answer is posted again, the same request
+  /// with the same key, which the Backend answers with the write it may already have; an
+  /// accepted write still open is read again. Nothing calls this by itself.
+  ///
+  /// In discovery mode a write is followed only on its own instance, never posted to another.
+  func checkWriteAgain(_ id: String) {
+    guard let item = writes.first(where: { $0.id == id }), item.instance == discovery?.endpoint?.instanceId,
+          canWrite(as: item.identityID)
+    else { return }
+    if item.canTryAgain {
+      postWrite(id)
+    } else if item.canCheckAgain {
+      followWrite(id)
+    }
+  }
+
+  private func postWrite(_ id: String) {
+    guard let index = writes.firstIndex(where: { $0.id == id }), let request = writes[index].request,
+          let scope = syncScope
+    else { return }
+    writes[index].move(to: .submitting)
+    let identityID = writes[index].identityID
+    // The account of the endpoint in use now: the write goes there or nowhere.
+    let account = account
+    writeTasks[id]?.cancel()
+    writeTasks[id] = Task { [weak self] in
+      guard let client = await account.client else {
+        self?.moveWrite(id, scope, .refused(.signedOut))
+        return
+      }
+      guard !Task.isCancelled, self?.syncScope == scope,
+            self?.writes.first(where: { $0.id == id })?.phase == .submitting
+      else { return }
+      do {
+        let write = try await Self.post(request, as: identityID, key: id, client: client)
+        self?.moveWrite(id, scope, .accepted(write))
+        await self?.pollWrite(id, scope: scope, client: client)
+      } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        self?.moveWrite(id, scope, .refused(BackendWriteRefusal(error)))
+      } catch {
+        // A lost answer, a timeout, a 5xx or an unreadable answer: the write may exist.
+        self?.moveWrite(id, scope, .notConfirmed)
+      }
+    }
+  }
+
+  private static func post(_ request: BackendWrite.Request, as identityID: String, key: String,
+                           client: ReaderAPIClient) async throws -> DeviceWrite {
+    switch request {
+    case let .addContact(source):
+      try await client.addContact(identityID: identityID, source: source, idempotencyKey: key).deviceWrite
+    case let .removeContact(contactID):
+      try await client.removeContact(contactID: contactID, identityID: identityID, idempotencyKey: key).deviceWrite
+    case let .joinChannel(source):
+      try await client.addChannel(identityID: identityID, source: source, idempotencyKey: key).deviceWrite
+    case let .leaveChannel(channelID):
+      try await client.leaveChannel(channelID: channelID, identityID: identityID, idempotencyKey: key).deviceWrite
+    }
+  }
+
+  private func followWrite(_ id: String) {
+    guard let scope = syncScope else { return }
+    let account = account
+    writeTasks[id]?.cancel()
+    writeTasks[id] = Task { [weak self] in
+      guard let client = await account.client else { return }
+      await self?.pollWrite(id, scope: scope, client: client, waitFirst: false)
+    }
+  }
+
+  /// Reads an accepted write until it is final or the limit is reached, and reads the
+  /// lists again once it is applied. Reading never posts the write again.
+  private func pollWrite(_ id: String, scope: AccountScope, client: ReaderAPIClient, waitFirst: Bool = true) async {
+    var wait = waitFirst
+    for _ in 0..<writePollLimit {
+      guard syncScope == scope, let item = writes.first(where: { $0.id == id }), let write = item.deviceWrite else { return }
+      if write.status == .applied {
+        await reloadLists(scope: scope)
+        return
+      }
+      guard !write.status.isFinal else { return }
+      if wait { try? await Task.sleep(for: writePollInterval) }
+      wait = true
+      guard !Task.isCancelled else { return }
+      if let read = try? await client.getDeviceWrite(id: write.id), read.id == write.id {
+        moveWrite(id, scope, .accepted(read))
+      }
+    }
+  }
+
+  private func moveWrite(_ id: String, _ scope: AccountScope, _ phase: BackendWrite.Phase) {
+    guard syncScope == scope, let index = writes.firstIndex(where: { $0.id == id }) else { return }
+    writes[index].move(to: phase)
+  }
+
+  /// Reads the contacts and channels again (and the catalogue, when it was read), so the
+  /// lists show what an applied write changed.
+  func reloadLists() async {
+    guard let scope = syncScope else { return }
+    await reloadLists(scope: scope)
+  }
+
+  private func reloadLists(scope: AccountScope) async {
+    guard let client = await account.client else { return }
+    let contacts = try? await Self.allContacts(client)
+    let channels = try? await client.channels().items
+    guard syncScope == scope, var held = snapshot, contacts != nil || channels != nil else { return }
+    if let contacts { held.contacts = contacts }
+    if let channels { held.channels = channels }
+    await publishLists(held, scope: scope)
+    if catalogue != nil { await loadCatalogue() }
+  }
+
+  private static func allContacts(_ client: ReaderAPIClient) async throws -> [Contact] {
+    var items: [Contact] = []
+    var cursor: String?
+    var seen = Set<String>()
+    for _ in 0..<ReadModelLoader.maximumPages {
+      let page = try await client.contacts(cursor: cursor, limit: 200)
+      items += page.items
+      guard let next = page.nextCursor, seen.insert(next).inserted else { break }
+      cursor = next
+    }
+    var ids = Set<String>()
+    return items.filter { ids.insert($0.id).inserted }
+  }
+
+  /// Shows a changed snapshot and keeps it as the account's cached one, so the event stream
+  /// applies its next change on top of it.
+  private func publishLists(_ changed: ReadSnapshot, scope: AccountScope) async {
+    snapshot = changed
+    try? await cache.store(changed, for: scope)
+  }
+
+  /// Reads the channels the account may join.
+  func loadCatalogue() async {
+    guard offersWrites, let scope = syncScope, let client = await account.client else { return }
+    if catalogue == nil { catalogue = .loading }
+    do {
+      let entries = try await client.listChannelCatalogue().items
+      guard syncScope == scope else { return }
+      catalogue = .loaded(entries)
+    } catch {
+      guard syncScope == scope else { return }
+      catalogue = .failed
+    }
+  }
+
+  /// Changes the account's own label or favourite of a contact. Sent with the revision
+  /// held, so a change made elsewhere meanwhile is refused (`revisionConflict`) rather than
+  /// overwritten. Nothing is sent to any Companion, and nothing is sent again by itself.
+  func editContact(_ contactID: String, label: ContactUpdate.Label?, favourite: Bool?) async {
+    guard offersWrites, let scope = syncScope, label != nil || favourite != nil,
+          let contact = snapshot?.contacts.first(where: { $0.id == contactID })
+    else { return }
+    contactEdits[contactID] = .saving
+    guard let client = await account.client else {
+      contactEdits[contactID] = .refused(.signedOut)
+      return
+    }
+    let update = ContactUpdate(label: label, favourite: favourite, expectedRevision: contact.revision)
+    let result: BackendContactEdit
+    var saved: Contact?
+    do {
+      saved = try await client.updateContact(contactID: contactID, update)
+      result = .saved
+    } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+      result = .refused(BackendWriteRefusal(error))
+    } catch {
+      result = .notConfirmed
+    }
+    guard syncScope == scope else { return }
+    contactEdits[contactID] = result
+    if let saved, var held = snapshot, let index = held.contacts.firstIndex(where: { $0.id == contactID }) {
+      held.contacts[index] = saved
+      await publishLists(held, scope: scope)
+    }
+  }
+
+  /// After a conflict or an unconfirmed change: reads the contacts again and forgets the
+  /// change's state, so the screen shows what the Backend holds.
+  func reloadContact(_ contactID: String) async {
+    contactEdits[contactID] = nil
+    await reloadLists()
+  }
+
+  /// Creates an invite to a channel. Each call mints another invite: the contract gives
+  /// this no idempotency key, so it is never repeated by itself.
+  func createInvite(channelID: String) async {
+    guard offersWrites, let scope = syncScope, invites[channelID] != .creating else { return }
+    invites[channelID] = .creating
+    guard let client = await account.client else {
+      invites[channelID] = .refused(.signedOut)
+      return
+    }
+    let result: BackendChannelInvite
+    do {
+      result = try await .created(client.createChannelInvite(channelID: channelID))
+    } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+      result = .refused(BackendWriteRefusal(error))
+    } catch {
+      result = .notConfirmed
+    }
+    guard syncScope == scope else { return }
+    invites[channelID] = result
+  }
+
+  /// Another account's writes, edits and invites are never shown; an open write simply
+  /// stops being followed, and any channel key or invite it held goes with it.
+  private func dropWrites() {
+    for task in writeTasks.values {
+      task.cancel()
+    }
+    writeTasks = [:]
+    writes = []
+    catalogue = nil
+    contactEdits = [:]
+    invites = [:]
+  }
+
   /// Starts the read-only sync again after it stopped on an error.
   func retrySync() async {
     await stopSync()
@@ -565,6 +855,9 @@ final class MeconBackendModel {
     if let previous, let next, !previous.sharesIDs(with: next) {
       // Ids read from the instance left mean nothing on this one.
       snapshot = nil
+      catalogue = nil
+      contactEdits = [:]
+      invites = [:]
     }
     guard let next, let url else {
       if within { await pauseSync() }
@@ -620,12 +913,22 @@ final class MeconBackendModel {
     for index in outgoing.indices where !outgoing[index].isLocal && outgoing[index].phase == .submitting {
       outgoing[index].phase = .notConfirmed
     }
+    for task in writeTasks.values {
+      task.cancel()
+    }
+    writeTasks = [:]
+    for index in writes.indices {
+      writes[index].interrupt()
+    }
   }
 
   /// After a switch: reads again the status of accepted sends of the instance now in use.
   private func resumeFollowing() {
     for item in outgoing where !item.isLocal && item.attemptID != nil && item.isOpen && isOnInstance(of: item) {
       follow(item.id)
+    }
+    for item in writes where item.isOpen && item.instance == discovery?.endpoint?.instanceId {
+      followWrite(item.id)
     }
   }
 
@@ -674,6 +977,7 @@ final class MeconBackendModel {
     sendTasks = [:]
     outgoing = []
     drafts = [:]
+    dropWrites()
   }
 
   /// Stops following the endpoint left, at a switch within the Deployment, keeping what the
