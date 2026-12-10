@@ -384,7 +384,7 @@ struct MeconBackendWritesTests {
     try await Task.sleep(for: .milliseconds(150))
     #expect(backend.deviceWriteRequests.count == 1)
 
-    model.checkAgain(write: id)
+    model.checkWriteAgain(id)
     try await waitUntil("applied") { write(model, id)?.isDone == true }
     let posts = backend.deviceWriteRequests
     #expect(posts.count == 2)
@@ -404,7 +404,7 @@ struct MeconBackendWritesTests {
     #expect(write(model, id)?.statusText == L10n.Settings.MeconBackend.Writes.Refused.identityDeviceAbsent)
     #expect(write(model, id)?.canTryAgain == false)
     #expect(write(model, id)?.canCheckAgain == false)
-    model.checkAgain(write: id)
+    model.checkWriteAgain(id)
     try await Task.sleep(for: .milliseconds(100))
     #expect(backend.deviceWriteRequests.count == 1)
     await model.signOut()
@@ -454,7 +454,7 @@ struct MeconBackendWritesTests {
     #expect(!backend.deviceWriteRequests.contains { $0.url.absoluteString.contains(key) })
 
     // Once the Backend has answered, the request with its key is no longer held.
-    model.checkAgain(write: id)
+    model.checkWriteAgain(id)
     try await waitUntil("refused") { write(model, id)?.outcome == .refused(.alreadyMember) }
     #expect(write(model, id)?.request == nil)
     #expect(write(model, id)?.statusText.contains(key) == false)
@@ -531,7 +531,7 @@ struct MeconBackendWritesTests {
     #expect(model.contactEdits.isEmpty)
     // Nothing of the old account can be posted again.
     let before = backend.deviceWriteRequests.count
-    model.checkAgain(write: id)
+    model.checkWriteAgain(id)
     try await Task.sleep(for: .milliseconds(50))
     #expect(backend.deviceWriteRequests.count == before)
   }

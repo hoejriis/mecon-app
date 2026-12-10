@@ -27,7 +27,7 @@ struct MeconBackendContactsView: View {
       MeconBackendReadOnlyNote(model: model, identityID: identityID)
       MeconBackendWritesSection(
         writes: model.writes(as: identityID).filter { $0.kind == .contactAdd || $0.kind == .contactRemove },
-        checkAgain: { model.checkAgain(write: $0) }
+        checkAgain: { model.checkWriteAgain($0) }
       )
 
       Section {
@@ -146,7 +146,7 @@ struct MeconBackendContactView: View {
       MeconBackendReadOnlyNote(model: model, identityID: identityID)
       MeconBackendWritesSection(
         writes: model.writes(as: identityID).filter { $0.targetID == contactID && ($0.kind == .contactAdd || $0.kind == .contactRemove) },
-        checkAgain: { model.checkAgain(write: $0) }
+        checkAgain: { model.checkWriteAgain($0) }
       )
       if let contact {
         Section {

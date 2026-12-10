@@ -561,7 +561,7 @@ final class MeconBackendModel {
   /// accepted write still open is read again. Nothing calls this by itself.
   ///
   /// In discovery mode a write is followed only on its own instance, never posted to another.
-  func checkAgain(write id: String) {
+  func checkWriteAgain(_ id: String) {
     guard let item = writes.first(where: { $0.id == id }), item.instance == discovery?.endpoint?.instanceId,
           canWrite(as: item.identityID)
     else { return }

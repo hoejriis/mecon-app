@@ -28,7 +28,7 @@ struct MeconBackendChannelsView: View {
       MeconBackendReadOnlyNote(model: model, identityID: identityID)
       MeconBackendWritesSection(
         writes: model.writes(as: identityID).filter { $0.kind == .channelAdd || $0.kind == .channelLeave },
-        checkAgain: { model.checkAgain(write: $0) }
+        checkAgain: { model.checkWriteAgain($0) }
       )
       if writable {
         catalogueSection
