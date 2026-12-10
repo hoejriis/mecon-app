@@ -94,11 +94,36 @@ struct MeconBackendJourneyTests {
     try #require(saved, "endpoint refused: \(model.errorText ?? "")")
     model.signIn(email: email)
     let deadline = ContinuousClock.now + .seconds(30)
+    var confirmed = false
     while model.snapshot == nil, model.errorText == nil, ContinuousClock.now < deadline {
+      if !confirmed, case .awaitingCode = model.state {
+        // Draft 19: the test launcher relays the code the confirmed link's page would show.
+        let code = try await Self.relayedCode(for: email)
+        await model.confirm(code: code)
+        confirmed = true
+      }
       try await Task.sleep(for: .milliseconds(100))
     }
     try #require(model.snapshot != nil, "no snapshot for \(email): \(model.state), \(model.errorText ?? "no error")")
     return model
+  }
+
+  /// The confirmation code the test launcher wrote for `email` (never logged).
+  private static func relayedCode(for email: String) async throws -> String {
+    let directory = try #require(
+      ProcessInfo.processInfo.environment["MECON_READER_JOURNEY_CODES"],
+      "sign-in asks for a code but MECON_READER_JOURNEY_CODES is not set"
+    )
+    let file = URL(fileURLWithPath: directory).appendingPathComponent(email)
+    for _ in 0..<100 {
+      if let code = try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+         !code.isEmpty {
+        return code
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    Issue.record("no relayed code for \(email)")
+    throw CancellationError()
   }
 
   /// Hosts `view` in a window and returns the text it renders once `ready` holds.
