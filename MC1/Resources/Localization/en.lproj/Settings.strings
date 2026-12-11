@@ -2948,11 +2948,11 @@
 /* Coverage: mode that reports each received packet with the phone's position */
 "coverage.mode.passive" = "Passive";
 
-/* Coverage: mode that is not available yet */
+/* Coverage: mode where the user starts a short coverage test */
 "coverage.mode.active" = "Active";
 
-/* Coverage: note under the Active mode, which cannot be chosen yet */
-"coverage.mode.active.unavailable" = "Not yet available.";
+/* Coverage: explanation under the Active mode */
+"coverage.mode.active.detail" = "A short test you start: your radio asks nearby repeaters to answer, and what it hears is recorded with your phone's position.";
 
 /* Coverage: explanation under the Passive mode */
 "coverage.mode.passive.detail" = "Reports where your phone was when your radio heard a repeater.";
@@ -2985,7 +2985,7 @@
 "coverage.status.no_credential" = "There is no upload credential yet, so nothing is uploaded. Observations wait on this device until one can be issued.";
 
 /* Coverage: shown when turning Passive on failed because the secure storage could not be opened */
-"coverage.status.setup_failed" = "Passive could not be turned on: the encrypted queue on this device could not be opened.";
+"coverage.status.setup_failed" = "Coverage could not be turned on: the encrypted queue on this device could not be opened.";
 
 /* Coverage: shown when the queue could not be deleted after switching off */
 "coverage.status.purge_failed" = "Coverage is off, but the queue on this device could not be deleted. Try Withdraw again.";
@@ -3035,8 +3035,59 @@
 /* Coverage: how to stop, on the consent sheet */
 "coverage.consent.withdraw" = "You can withdraw at any time. Withdrawing deletes everything still waiting to be sent.";
 
-/* Coverage: button that accepts Passive mode */
+/* Coverage: button that accepts the mode the consent sheet describes */
 "coverage.consent.accept" = "Agree and Turn On";
 
 /* Coverage: button that cancels the consent sheet */
 "coverage.consent.cancel" = "Not Now";
+
+/* Coverage: title of the Active mode consent sheet */
+"coverage.consent.active.title" = "Active Coverage";
+
+/* Coverage: what Active mode sends */
+"coverage.consent.active.sends" = "Each time you run a coverage test, the app sends: your phone's position, the time, and for every repeater or room that answered its short identifier, its public key, and the signal-to-noise ratio and signal strength measured. If nothing answers, it sends that nothing was heard.";
+
+/* Coverage: what Active mode never does */
+"coverage.consent.active.never" = "It never sends message content or packet bytes, and it sends no message to any channel. A test is one short discovery request that only repeaters and rooms nearby answer. It runs only when you tap the button, at most once a minute.";
+
+/* Coverage: section title of the Active test */
+"coverage.active.header" = "Coverage Test";
+
+/* Coverage: button that runs one Active test */
+"coverage.active.run" = "Run Coverage Test";
+
+/* Coverage: button label while a test is running */
+"coverage.active.running" = "Testing…";
+
+/* Coverage: button label while the one-per-minute limit applies; the argument is the seconds left */
+"coverage.active.wait" = "Run Again in %ds";
+
+/* Coverage: explanation under the test button */
+"coverage.active.footer" = "One test sends one short request and listens for about fifteen seconds. Nothing runs by itself.";
+
+/* Coverage: Active needs its consent */
+"coverage.active.missing.consent" = "Agree to Active coverage first.";
+
+/* Coverage: Active needs a connected radio */
+"coverage.active.missing.companion" = "Connect your radio to run a test.";
+
+/* Coverage: Active needs location */
+"coverage.active.missing.location" = "Location is not allowed while the app is in use. Allow it in the system Settings to run a test.";
+
+/* Coverage: result of a test; the arguments are how many repeaters or rooms answered and how many were queued */
+"coverage.active.result.heard" = "%d heard, %d queued to send.";
+
+/* Coverage: result of a test that nothing answered */
+"coverage.active.result.none_heard" = "Nothing answered. That was recorded.";
+
+/* Coverage: a test that was not recorded because the phone had no accurate position */
+"coverage.active.result.no_fix" = "Not recorded: no accurate position of your phone was available. Wait for a better position and try again.";
+
+/* Coverage: a test whose items failed the checks */
+"coverage.active.result.invalid" = "Not recorded: the result failed its checks.";
+
+/* Coverage: a test whose result could not be stored */
+"coverage.active.result.not_stored" = "The result could not be stored on this device.";
+
+/* Coverage: a test whose request could not be sent */
+"coverage.active.result.failed" = "The test could not be sent. Check your radio connection.";

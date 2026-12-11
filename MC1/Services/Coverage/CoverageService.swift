@@ -2,10 +2,11 @@ import CoreLocation
 import Foundation
 import MC1Services
 import MECONReaderAPI
+import MeshCore
 import Observation
 
 /// The app's coverage contribution: the mode and its consent, the phone's recent location fixes, the outbox
-/// and what the coverage page shows. Only Passive mode exists; nothing is uploaded until a credential can be issued.
+/// and what the coverage page shows. Passive and Active modes exist, each with its own consent; nothing is uploaded until a credential can be issued.
 @Observable
 @MainActor
 final class CoverageService {
@@ -19,6 +20,8 @@ final class CoverageService {
   private(set) var failedCount = 0
   /// The last upload attempt made no request because no credential is available.
   private(set) var noCredential = false
+  /// The Active test: its dependencies are wired by `configureActiveTest`.
+  let activeTest = CoverageActiveTest()
   /// The outbox could not be opened or its key stored, so consent was not recorded.
   private(set) var setupFailed = false
   /// Consent is off but the outbox could not be purged.
@@ -27,6 +30,7 @@ final class CoverageService {
 
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let consentStore: any CoverageConsentStore
+  @ObservationIgnored private let modeConsent: CoverageModeConsent
   @ObservationIgnored private let locationService: LocationService
   @ObservationIgnored private let gate: CoverageGate
   @ObservationIgnored private let fixes = CoverageFixStore()
@@ -36,6 +40,10 @@ final class CoverageService {
 
   /// How long after the first queued observation a flush is attempted.
   static let flushDelay: Duration = .seconds(5)
+  /// A history fix is used for a test when it is at most this old.
+  static let freshFixMs: Int64 = 5000
+  /// How many half-second waits for a fix before the one-shot request.
+  static let fixPolls = 16
 
   init(
     locationService: LocationService, defaults: UserDefaults = .standard,
@@ -47,13 +55,17 @@ final class CoverageService {
     self.locationService = locationService
     self.hub = hub ?? CoverageUploadHub.live(defaults: defaults, consentStore: consentStore)
     let storedConsent = consentStore.load()
-    // Passive without its consent is Off; Active is not available, so it never persists as a working mode.
+    let modeConsent = CoverageModeConsent(defaults: defaults)
+    self.modeConsent = modeConsent
     var startMode = CoverageMode.load(from: defaults)
-    if startMode != .passive || !storedConsent { startMode = .off }
+    modeConsent.migrateLegacyPassive(storedMode: startMode, uploadConsent: storedConsent)
+    // A mode without its own consent, or any mode without the upload consent, is Off.
+    if !storedConsent || !modeConsent.isGranted(startMode) { startMode = .off }
     startMode.save(to: defaults)
     mode = startMode
-    consent = storedConsent
-    gate = CoverageGate(mode: startMode, consent: storedConsent)
+    let startConsent = startMode != .off
+    consent = startConsent
+    gate = CoverageGate(mode: startMode, consent: startConsent)
 
     locationService.onLocationUpdates = { [weak self] locations in
       self?.ingest(locations)
@@ -86,8 +98,30 @@ final class CoverageService {
 
   // MARK: Actions
 
+  /// Whether the user already agreed to `mode`'s own consent (and the outbox is set up), so choosing it needs no sheet.
+  func hasConsent(for mode: CoverageMode) -> Bool {
+    mode != .off && modeConsent.isGranted(mode) && consentStore.load()
+  }
+
   /// Records the user's consent to Passive mode and starts using the phone's location. Call only after the user accepted.
   func grantPassive() async {
+    await grant(.passive)
+  }
+
+  /// Records the user's consent to Active mode. Call only after the user accepted. Active follows the phone's position
+  /// only while a test runs, so continuous updates stop.
+  func grantActive() async {
+    await grant(.active)
+  }
+
+  /// Switches to a mode whose own consent is already stored; without it nothing changes.
+  func switchMode(to newMode: CoverageMode) async {
+    guard newMode != .off, hasConsent(for: newMode) else { return }
+    apply(newMode)
+    await refresh()
+  }
+
+  private func grant(_ newMode: CoverageMode) async {
     do {
       try await hub.grantConsent()
     } catch {
@@ -95,12 +129,38 @@ final class CoverageService {
       return
     }
     setupFailed = false
-    mode = .passive
+    modeConsent.set(newMode, granted: true)
+    apply(newMode)
+    await refresh()
+  }
+
+  private func apply(_ newMode: CoverageMode) {
+    mode = newMode
     mode.save(to: defaults)
     consent = true
-    gate.update(mode: .passive, consent: true, locationAuthorized: locationService.isAuthorized)
-    locationService.startContinuousUpdates()
-    await refresh()
+    gate.update(mode: newMode, consent: true, locationAuthorized: locationService.isAuthorized)
+    if newMode == .passive {
+      locationService.startContinuousUpdates()
+    } else {
+      locationService.stopContinuousUpdates()
+      // Asks for permission now, so the first test is not held up by the prompt.
+      locationService.requestPermissionIfNeeded()
+    }
+  }
+
+  /// Wires the Active test to the connected radio. `session` is read at each test.
+  func configureActiveTest(session: @escaping @MainActor () -> MeshCoreSession?) {
+    activeTest.dependencies = CoverageActiveTest.Dependencies(
+      hasConsent: { [weak self] in self.map { $0.mode == .active && $0.consent } ?? false },
+      hasCompanion: { session() != nil },
+      locationAuthorized: { [weak self] in self?.locationAuthorized ?? false },
+      fix: { [weak self] in await self?.freshFix() },
+      discover: {
+        guard let session = session() else { throw CancellationError() }
+        return try await CoverageSessionDiscovery.run(session: session, window: NodeDiscoveryViewModel.scanSeconds)
+      },
+      enqueue: { [weak self] items in await self?.enqueueTestItems(items) ?? 0 }
+    )
   }
 
   /// Switches coverage off: consent is withdrawn first, then the outbox and its key are purged.
@@ -110,6 +170,7 @@ final class CoverageService {
     mode.save(to: defaults)
     consent = false
     gate.update(mode: .off, consent: false)
+    modeConsent.clearAll()
     consentStore.save(false)
     flushTask?.cancel()
     flushTask = nil
@@ -127,7 +188,7 @@ final class CoverageService {
 
   /// Reads what the page shows.
   func refresh() async {
-    consent = consentStore.load()
+    consent = mode != .off && modeConsent.isGranted(mode) && consentStore.load()
     syncLocationAuthorization()
     let counts = await ledger.counts
     skipCounts = counts.skips
@@ -146,13 +207,50 @@ final class CoverageService {
 
   // MARK: Private
 
+  /// A usable phone fix from the last few seconds. While Active is on, location runs only for the test, so when the
+  /// history has none the phone's updates are started and awaited briefly, then a one-shot request is tried.
+  private func freshFix() async -> CoverageFix? {
+    if let recent = recentFix() { return recent }
+    locationService.startContinuousUpdates()
+    defer { if mode == .active { locationService.stopContinuousUpdates() } }
+    for _ in 0..<Self.fixPolls {
+      try? await Task.sleep(for: .milliseconds(500))
+      if let recent = recentFix() { return recent }
+    }
+    guard let location = try? await locationService.requestCurrentLocation(), location.horizontalAccuracy >= 0 else { return nil }
+    let fix = Self.fix(from: location)
+    fixes.add(fix)
+    return fix
+  }
+
+  private func recentFix() -> CoverageFix? {
+    let nowMs = Int64((Date().timeIntervalSince1970 * 1000).rounded())
+    guard let fix = fixes.closestFix(to: nowMs), abs(fix.takenAtMs - nowMs) <= Self.freshFixMs,
+          fix.horizontalAccuracyM <= CoverageRxBuilder.maxFixAccuracyM else { return nil }
+    return fix
+  }
+
+  private func enqueueTestItems(_ items: [CoverageObservation]) async -> Int {
+    var queued = 0
+    for item in items {
+      if case .queued = await (try? hub.record(item)) { queued += 1 }
+    }
+    if queued > 0 { scheduleFlush() }
+    await refresh()
+    return queued
+  }
+
+  private static func fix(from location: CLLocation) -> CoverageFix {
+    CoverageFix(
+      lat: location.coordinate.latitude, lon: location.coordinate.longitude,
+      horizontalAccuracyM: location.horizontalAccuracy,
+      takenAtMs: Int64((location.timestamp.timeIntervalSince1970 * 1000).rounded())
+    )
+  }
+
   private func ingest(_ locations: [CLLocation]) {
     for location in locations where location.horizontalAccuracy >= 0 {
-      fixes.add(CoverageFix(
-        lat: location.coordinate.latitude, lon: location.coordinate.longitude,
-        horizontalAccuracyM: location.horizontalAccuracy,
-        takenAtMs: Int64((location.timestamp.timeIntervalSince1970 * 1000).rounded())
-      ))
+      fixes.add(Self.fix(from: location))
     }
     syncLocationAuthorization()
   }

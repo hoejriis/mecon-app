@@ -5212,8 +5212,46 @@ public enum L10n {
     public enum Coverage {
       /// Settings row and navigation title for the coverage page
       public static let title = L10n.tr("Settings", "coverage.title", fallback: "Coverage")
+      public enum Active {
+        /// Coverage: explanation under the test button
+        public static let footer = L10n.tr("Settings", "coverage.active.footer", fallback: "One test sends one short request and listens for about fifteen seconds. Nothing runs by itself.")
+        /// Coverage: section title of the Active test
+        public static let header = L10n.tr("Settings", "coverage.active.header", fallback: "Coverage Test")
+        /// Coverage: button that runs one Active test
+        public static let run = L10n.tr("Settings", "coverage.active.run", fallback: "Run Coverage Test")
+        /// Coverage: button label while a test is running
+        public static let running = L10n.tr("Settings", "coverage.active.running", fallback: "Testing…")
+        /// Coverage: button label while the one-per-minute limit applies; the argument is the seconds left
+        public static func wait(_ p1: Int) -> String {
+          return L10n.tr("Settings", "coverage.active.wait", p1, fallback: "Run Again in %ds")
+        }
+        public enum Missing {
+          /// Coverage: Active needs a connected radio
+          public static let companion = L10n.tr("Settings", "coverage.active.missing.companion", fallback: "Connect your radio to run a test.")
+          /// Coverage: Active needs its consent
+          public static let consent = L10n.tr("Settings", "coverage.active.missing.consent", fallback: "Agree to Active coverage first.")
+          /// Coverage: Active needs location
+          public static let location = L10n.tr("Settings", "coverage.active.missing.location", fallback: "Location is not allowed while the app is in use. Allow it in the system Settings to run a test.")
+        }
+        public enum Result {
+          /// Coverage: a test whose request could not be sent
+          public static let failed = L10n.tr("Settings", "coverage.active.result.failed", fallback: "The test could not be sent. Check your radio connection.")
+          /// Coverage: result of a test; the arguments are how many repeaters or rooms answered and how many were queued
+          public static func heard(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Settings", "coverage.active.result.heard", p1, p2, fallback: "%d heard, %d queued to send.")
+          }
+          /// Coverage: a test whose items failed the checks
+          public static let invalid = L10n.tr("Settings", "coverage.active.result.invalid", fallback: "Not recorded: the result failed its checks.")
+          /// Coverage: a test that was not recorded because the phone had no accurate position
+          public static let noFix = L10n.tr("Settings", "coverage.active.result.no_fix", fallback: "Not recorded: no accurate position of your phone was available. Wait for a better position and try again.")
+          /// Coverage: result of a test that nothing answered
+          public static let noneHeard = L10n.tr("Settings", "coverage.active.result.none_heard", fallback: "Nothing answered. That was recorded.")
+          /// Coverage: a test whose result could not be stored
+          public static let notStored = L10n.tr("Settings", "coverage.active.result.not_stored", fallback: "The result could not be stored on this device.")
+        }
+      }
       public enum Consent {
-        /// Coverage: button that accepts Passive mode
+        /// Coverage: button that accepts the mode the consent sheet describes
         public static let accept = L10n.tr("Settings", "coverage.consent.accept", fallback: "Agree and Turn On")
         /// Coverage: button that cancels the consent sheet
         public static let cancel = L10n.tr("Settings", "coverage.consent.cancel", fallback: "Not Now")
@@ -5227,9 +5265,17 @@ public enum L10n {
         public static let `where` = L10n.tr("Settings", "coverage.consent.where", fallback: "Observations are stored on the Backend you sign in to. Until an upload credential can be issued, nothing is sent and they wait on this device in an encrypted queue.")
         /// Coverage: how to stop, on the consent sheet
         public static let withdraw = L10n.tr("Settings", "coverage.consent.withdraw", fallback: "You can withdraw at any time. Withdrawing deletes everything still waiting to be sent.")
+        public enum Active {
+          /// Coverage: what Active mode never does
+          public static let never = L10n.tr("Settings", "coverage.consent.active.never", fallback: "It never sends message content or packet bytes, and it sends no message to any channel. A test is one short discovery request that only repeaters and rooms nearby answer. It runs only when you tap the button, at most once a minute.")
+          /// Coverage: what Active mode sends
+          public static let sends = L10n.tr("Settings", "coverage.consent.active.sends", fallback: "Each time you run a coverage test, the app sends: your phone's position, the time, and for every repeater or room that answered its short identifier, its public key, and the signal-to-noise ratio and signal strength measured. If nothing answers, it sends that nothing was heard.")
+          /// Coverage: title of the Active mode consent sheet
+          public static let title = L10n.tr("Settings", "coverage.consent.active.title", fallback: "Active Coverage")
+        }
       }
       public enum Mode {
-        /// Coverage: mode that is not available yet
+        /// Coverage: mode where the user starts a short coverage test
         public static let active = L10n.tr("Settings", "coverage.mode.active", fallback: "Active")
         /// Coverage: footer under the mode list
         public static let footer = L10n.tr("Settings", "coverage.mode.footer", fallback: "Each mode that sends anything asks for its own consent. You can switch it off or withdraw at any time; that also deletes everything waiting to be sent.")
@@ -5240,8 +5286,8 @@ public enum L10n {
         /// Coverage: mode that reports each received packet with the phone's position
         public static let passive = L10n.tr("Settings", "coverage.mode.passive", fallback: "Passive")
         public enum Active {
-          /// Coverage: note under the Active mode, which cannot be chosen yet
-          public static let unavailable = L10n.tr("Settings", "coverage.mode.active.unavailable", fallback: "Not yet available.")
+          /// Coverage: explanation under the Active mode
+          public static let detail = L10n.tr("Settings", "coverage.mode.active.detail", fallback: "A short test you start: your radio asks nearby repeaters to answer, and what it hears is recorded with your phone's position.")
         }
         public enum Passive {
           /// Coverage: explanation under the Passive mode
@@ -5288,7 +5334,7 @@ public enum L10n {
         /// Coverage: count of observations waiting to be sent
         public static let queued = L10n.tr("Settings", "coverage.status.queued", fallback: "Waiting to Send")
         /// Coverage: shown when turning Passive on failed because the secure storage could not be opened
-        public static let setupFailed = L10n.tr("Settings", "coverage.status.setup_failed", fallback: "Passive could not be turned on: the encrypted queue on this device could not be opened.")
+        public static let setupFailed = L10n.tr("Settings", "coverage.status.setup_failed", fallback: "Coverage could not be turned on: the encrypted queue on this device could not be opened.")
         public enum Consent {
           /// Coverage: consent value when the user has agreed
           public static let given = L10n.tr("Settings", "coverage.status.consent.given", fallback: "Given")

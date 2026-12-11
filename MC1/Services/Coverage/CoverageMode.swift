@@ -5,7 +5,7 @@ enum CoverageMode: String, Sendable, CaseIterable {
   case off
   /// Each captured reception becomes one observation, matched to the phone's own position.
   case passive
-  /// Not available yet.
+  /// A short coverage test the user starts: one discovery request, its answers matched to the phone's position.
   case active
 
   static let defaultsKey = "mecon.coverage.mode"
@@ -18,9 +18,11 @@ enum CoverageMode: String, Sendable, CaseIterable {
   func save(to defaults: UserDefaults) {
     defaults.set(rawValue, forKey: Self.defaultsKey)
   }
+}
 
-  var isAvailable: Bool {
-    self != .active
+extension CoverageMode: Identifiable {
+  var id: String {
+    rawValue
   }
 }
 
