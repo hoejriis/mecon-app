@@ -127,14 +127,18 @@ private final class Radio: Sendable {
     await account.restore()
     let unreachable = await account.sessionUnreachable
     expectTrue(unreachable)
-    status.with { $0 = 200 }
-    await account.refreshSession()
-    let answered = await account.sessionUnreachable
-    expectFalse(answered)
     status.with { $0 = 401 }
     await account.refreshSession()
     let refused = await account.sessionUnreachable
     expectFalse(refused, "a 401 is an answer")
+    status.with { $0 = 503 }
+    await account.refreshSession()
+    let again = await account.sessionUnreachable
+    expectTrue(again)
+    status.with { $0 = 200 }
+    await account.refreshSession()
+    let answered = await account.sessionUnreachable
+    expectFalse(answered)
   }
 }
 
@@ -435,6 +439,29 @@ private final class Radio: Sendable {
     expectNil(afterBob)
   }
 
+  @Test func `leaving the namespace or another user signing in ends an earlier unlock`() async throws {
+    let world = C()
+    try await O.unlocked(world)
+    try await world.cache.purgeNamespace(C.alice.namespace)
+    try await world.cache.setDraft("Synthetic draft", conversationID: "conv_1", for: C.alice)
+    let afterLeaving = try await world.cache.unlockedContents(C.alice)
+    expectNil(afterLeaving)
+
+    let changed = C()
+    try await O.unlocked(changed)
+    try await changed.cache.activate(C.bob)
+    try await changed.cache.setDraft("Synthetic draft", conversationID: "conv_1", for: C.alice)
+    let afterChange = try await changed.cache.unlockedContents(C.alice)
+    expectNil(afterChange)
+  }
+
+  @Test func `a remembered account naming another namespace is not used`() async throws {
+    let world = C()
+    try world.keys.write(JSONEncoder().encode(C.aliceElsewhere), name: world.cache.accountMarkerName(C.alice.namespace))
+    let remembered = try await world.cache.rememberedAccount(namespace: C.alice.namespace)
+    expectNil(remembered)
+  }
+
   @Test func `signing out forgets the account and every store of the namespace`() async throws {
     let world = C()
     try await world.cache.activate(C.alice)
@@ -465,6 +492,10 @@ private final class Radio: Sendable {
     expectNil(read)
     let remembered = try await world.cache.rememberedAccount(namespace: C.alice.namespace)
     expectNil(remembered)
+    // A store written again afterwards (a draft) is not unlocked by the earlier unlock.
+    try await world.cache.setDraft("Synthetic draft", conversationID: O.contactChat.id, for: C.alice)
+    let rewritten = try await world.cache.unlockedContents(C.alice)
+    expectNil(rewritten)
     let radio = Radio()
     let send = try await world.cache.sendOffline(text: "x", conversationID: O.contactChat.id, attemptID: "att_x",
                                                  companionPublicKey: Keys.companion, for: C.alice,
