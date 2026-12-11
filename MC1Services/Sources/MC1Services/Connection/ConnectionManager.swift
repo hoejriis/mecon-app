@@ -198,6 +198,9 @@ public final class ConnectionManager {
     var testIdentityBeforeAdmission: (@MainActor @Sendable () async -> Void)?
     var testIdentityBeforeSourceValidation: (@MainActor @Sendable () async -> Void)?
     var testIdentityBeforeCommit: (@MainActor @Sendable () async -> Void)?
+    /// When set, a factory reset waits on this instead of its real reboot grace period, so a test can hold the
+    /// reset in flight for exactly as long as it needs.
+    var testFactoryResetRebootGrace: (@MainActor @Sendable () async throws -> Void)?
     var testIdentityAfterCommit: (@MainActor @Sendable () async -> Void)?
   #endif
   var desiredRequest: ConnectionRequest?
