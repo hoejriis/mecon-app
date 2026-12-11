@@ -1,16 +1,22 @@
 name: TestFlight
 
-# Builds the Release app from main and uploads it to TestFlight for testing on real
-# devices. Run by hand only: gh workflow run testflight.yml --ref main
+# Builds the Release app and uploads it to TestFlight for internal testing on the owner's and
+# named testers' devices. Runs only when a release tag vX.Y.Z is pushed; there is no hand-run
+# or pull-request path that signs anything.
 #
-# Needs the repository variable APPLE_TEAM_ID and the secrets APP_STORE_CONNECT_KEY_ID,
-# APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_PRIVATE_KEY (an App Store Connect
-# API key with Admin access; Xcode's cloud-managed signing creates the certificate and
-# profiles with it). The secrets are read by this one job, only on main, never on pull
-# requests. The key file lives in the runner's temp directory and is deleted at the end.
+# Before any secret is read, ci/testflight_gate.py refuses unless the tag's commit is on main
+# and every MARKETING_VERSION in project.yml equals X.Y.Z.
+#
+# Signing uses Xcode's cloud-managed signing with an App Store Connect API key (Admin access),
+# so there is no certificate repository. The key lives in the GitHub environment "testflight",
+# whose deployment rule admits only v* tags: the secrets APP_STORE_CONNECT_KEY_ID,
+# APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_PRIVATE_KEY, and the variable APPLE_TEAM_ID.
+# The key file lives in the runner's temp directory and is deleted at the end.
 
 on:
-  workflow_dispatch:
+  push:
+    tags:
+      - "v*.*.*"
 
 permissions:
   contents: read
@@ -22,8 +28,9 @@ concurrency:
 jobs:
   upload:
     name: Archive and upload
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: xcode-27
+    environment: testflight
     timeout-minutes: 60
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -33,6 +40,12 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Gate (tag on main, version matches)
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          python3 ci/testflight_gate.py "$GITHUB_REF" "$GITHUB_SHA"
 
       - name: Check configuration
         env:
@@ -109,7 +122,7 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc-key.p8" \
             -authenticationKeyID "$KEY_ID" \
             -authenticationKeyIssuerID "$ISSUER_ID"
-          echo "Uploaded build ${{ github.run_number }} of $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded ${GITHUB_REF_NAME} as build ${{ github.run_number }} ($(git rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the key file
         if: always()

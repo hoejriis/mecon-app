@@ -27,7 +27,7 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | Change | Reason |
 |---|---|
 | `README.md` is this project's own. Upstream's README is kept as [docs/UPSTREAM_README.md](UPSTREAM_README.md). | The repository describes mecon-app. |
-| `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project has no signing secrets in CI. |
+| Upstream's `.github/workflows/testflight.yml` and `build-ipa.yml` removed | They publish upstream's builds and need upstream's signing secrets. This project's own TestFlight workflow is listed below. |
 | `.github/workflows/pr-checklist.yml` removed | It runs on `pull_request_target` and checks upstream's contribution checklist. |
 | `.github/workflows/test.yml`: the Xcode Build job's `timeout-minutes` raised from 15 to 30 | On GitHub-hosted `xcode-27` runners the build takes 12 to 15 minutes and was cancelled at the limit. |
 | `.github/workflows/app-tests.yml` and `reader-api-adapter.yml` added | Added for this project: the full app suite on pull requests, on demand and weekly, and the `MECONReaderAPI` package tests on Linux and macOS. |
@@ -43,6 +43,8 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | Chats lists the MECON Backend account's conversations: `ChatRoute` gains `.backend` (and `Kind.backend`; `toConversation()` returns nil for it, and `refreshedPayload` keeps it); `NavigationCoordinator.refreshBackendSelection`; `ChatsContentColumn`, `ChatsSplitSidebarContent` and `ConversationListContent` take the Backend conversations as a separate section (the list leaves its loading state when there are any, so they show with no Companion); `ChatsSplitDetailContent` opens `BackendChatView`; new `BackendChat`, `BackendChatRow`, strings `chats.backend.*` in `Chats.strings`; the route-switch helpers in `AdaptiveNavigationTests` and `ChatNativeSplitLayoutTests` cover the new case | Backend conversations in the ordinary Chats navigation, kept apart from radio conversations; radio conversations and standalone operation are unchanged. |
 | Feedback and privacy links: Settings › Feedback links to this repository's Issues, with no email (the upstream address and its `Feedback.Email.Link` string removed, and `Feedback.Header.Body` reworded in every language); Settings › About › Privacy Policy opens [docs/PRIVACY.md](PRIVACY.md). Upstream's About links and credits are kept. | Feedback and privacy questions go to this project, not upstream (owner decision, 2026-12-11). |
 | `MARKETING_VERSION` 0.1.0 (was upstream's 1.8.0) in every target | This project's own version line (owner decision, 2026-12-11). |
+| `fastlane/` removed (`Fastfile`, `Appfile`, `Matchfile`) | It carried upstream's release setup: `match` with a git certificate repository, and its own API-key variable names. Nothing in this project used it, and this project keeps no certificate repository. |
+| `.github/workflows/testflight.yml` (this project's own) runs only on a pushed `vX.Y.Z` tag, in the GitHub environment `testflight`, after `ci/testflight_gate.py` checks that the tagged commit is on `main` and that every `MARKETING_VERSION` in `project.yml` equals the tag. Signing is Xcode's cloud-managed signing with an App Store Connect API key held in that environment. | Signed builds go to TestFlight for internal testing only, from merged code, with no pull-request or hand-run path to the signing key. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
 
