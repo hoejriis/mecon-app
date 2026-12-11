@@ -4,7 +4,7 @@ Vendored copy of the public Reader API v1 contract. Do not edit these files by h
 the test suite fails when a vendored file no longer matches its checksum below.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
-- Source path: `contracts/reader-api/v1/` (`openapi.yaml` and `fixtures/`)
+- Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/` and `cases/leases.json`)
 - Commit: `317ea79aece3ff06bfdd9dc064500ee8833dd231`
 - Contract version (`info.version`): `1.0.0-draft.19`
 
@@ -18,6 +18,7 @@ new compatibility gaps in the README.
 ## Checksums (sha256)
 
 ```
+68568abcc869b7d51888c0204c3db59055fb01f2a45fdd6ddb271503cd7d8e94  reader-api-v1/cases/leases.json
 045a59591a7bcd4aa1de9369724c88e7f6c60219447fb86be68bebcfaadd1ac6  reader-api-v1/fixtures/README.md
 4a103a9d2e28d703a13c7ea027830379a5b567ddcd649beed982e351f861b1ae  reader-api-v1/fixtures/assignment-offers.json
 8df76b6ecd76fab33ee0e1fdad5017c0004c69f077db9f94131268602407bcef  reader-api-v1/fixtures/channel-catalogue.json
