@@ -2326,9 +2326,8 @@
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "反馈";
-"Feedback.Header.Body" = "更推荐通过 GitHub Issues，也可以发邮件。";
+"Feedback.Header.Body" = "请通过 GitHub Issue 报告问题和建议。";
 "Feedback.GitHub.Link" = "打开 GitHub Issue";
-"Feedback.Email.Link" = "给开发者发邮件";
 
 /* MARK: Theme display names */
 "Support.Theme.Default" = "默认";

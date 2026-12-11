@@ -2331,9 +2331,8 @@
 
 /* MARK: Feedback screen */
 "Feedback.Title" = "Feedback";
-"Feedback.Header.Body" = "GitHub Issues is the preferred method, but email works too.";
+"Feedback.Header.Body" = "Please report bugs and ideas as a GitHub Issue.";
 "Feedback.GitHub.Link" = "Open a GitHub Issue";
-"Feedback.Email.Link" = "Email the developer";
 
 /* MARK: Theme display names */
 "Support.Theme.Default" = "Default";

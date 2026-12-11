@@ -2326,9 +2326,8 @@
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Feedback";
-"Feedback.Header.Body" = "GitHub Issues heeft de voorkeur, maar e-mail werkt ook.";
+"Feedback.Header.Body" = "Meld fouten en ideeën als GitHub Issue.";
 "Feedback.GitHub.Link" = "Open een GitHub Issue";
-"Feedback.Email.Link" = "Stuur de ontwikkelaar een e-mail";
 
 /* MARK: Theme display names */
 "Support.Theme.Default" = "Standaard";

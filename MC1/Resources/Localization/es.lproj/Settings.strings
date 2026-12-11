@@ -2326,9 +2326,8 @@
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Comentarios";
-"Feedback.Header.Body" = "Preferimos GitHub Issues, pero el correo también va bien.";
+"Feedback.Header.Body" = "Informa de errores e ideas en una GitHub Issue.";
 "Feedback.GitHub.Link" = "Abrir un GitHub Issue";
-"Feedback.Email.Link" = "Escribir al desarrollador";
 
 /* MARK: Theme display names */
 "Support.Theme.Default" = "Predeterminado";
