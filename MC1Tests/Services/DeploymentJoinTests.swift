@@ -90,14 +90,14 @@ struct DeploymentJoinTests {
   /// A model whose manual account talks to `manual`, and whose discovered accounts talk to
   /// the backend of the endpoint's host with `cookie` as the session the account holds.
   private func makeModel(manual: FakeBackend = FakeBackend(), endpoints: [String: FakeBackend],
-                         cookie: String? = nil) throws -> MeconBackendModel {
+                         cookie: String? = nil, offlineCache: OfflineCache? = nil) throws -> MeconBackendModel {
     let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "synthetic"))
     let account = try ReaderAccount(
       endpointStore: InMemoryEndpointStore(initial: #require(manualURL)),
       cookieStores: { _ in cookies },
       makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: manual, eventTransport: manual) }
     )
-    return MeconBackendModel(account: account) { endpoint, url in
+    return MeconBackendModel(account: account, discoveredAccount: { endpoint, url in
       let backend = endpoints[url.host ?? ""] ?? FakeBackend(signedIn: false)
       let held = endpoint.sessionId ?? cookie
       let store = InMemorySessionCookieStore(initial: held.map { SessionCookie(value: $0) })
@@ -105,7 +105,7 @@ struct DeploymentJoinTests {
         endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in store },
         makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: backend, eventTransport: backend) }
       )
-    }
+    }, offlineCache: offlineCache)
   }
 
   private func makeJoin(_ model: MeconBackendModel, _ driver: FakeDiscoveryDriver, made: JoinCounter? = nil) -> DeploymentJoin {
@@ -125,6 +125,23 @@ struct DeploymentJoinTests {
     }
     Issue.record("Timed out: \(what)")
     throw CancellationError()
+  }
+
+  @Test
+  func `the Deployment's offline cache is kept per Deployment and purged on leaving it`() async throws {
+    let cache = OfflineCacheTestWorld()
+    let model = try makeModel(endpoints: ["cloud.example.invalid": FakeBackend()], offlineCache: cache.cache)
+    let join = makeJoin(model, FakeDiscoveryDriver(choosing: endpoint(host: "cloud.example.invalid")))
+    #expect(await join.join(text: Self.link))
+    try await waitUntil("signed in at the endpoint") { model.snapshot?.scope.host == "cloud.example.invalid" }
+    let scope = OfflineCacheScope.deployment(Self.deployment, userID: "usr_synthetic_alice")
+    #expect(model.offlineScope == scope, "one store for the Deployment, whichever endpoint serves it")
+    try await cache.waitUntilHeld(scope, model: model)
+
+    await join.leave()
+    await model.settleOfflineCache()
+    #expect(try cache.holds(scope) == false)
+    #expect(model.offlineScope != scope)
   }
 
   @Test
