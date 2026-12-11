@@ -24,6 +24,9 @@ final class AppState {
   /// App-wide location service for permission management
   let locationService: LocationService
 
+  /// Coverage contribution: its mode, consent and outbox. Wraps the reception sink of `connectionManager`.
+  let coverage: CoverageService
+
   // MARK: - Offline Maps
 
   /// Offline map pack management and network monitoring
@@ -548,8 +551,12 @@ final class AppState {
 
     themeService = ThemeService(defaults: defaults)
 
+    let coverageService = CoverageService(locationService: locationService, defaults: defaults)
+    coverage = coverageService
     connectionManager = injectedConnectionManager
-      ?? ConnectionManager(modelContainer: modelContainer, defaults: defaults)
+      ?? ConnectionManager(
+        modelContainer: modelContainer, defaults: defaults, receptionSinkWrapper: coverageService.sinkWrapper()
+      )
     connectionUI = injectedConnectionUI ?? ConnectionUIState()
     connectionUI.hasSystemPairingRegistry = connectionManager.hasSystemPairingRegistry
     batteryMonitor.configure(connectionManager: connectionManager)

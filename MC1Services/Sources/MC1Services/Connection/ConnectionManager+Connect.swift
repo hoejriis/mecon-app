@@ -114,7 +114,7 @@ public extension ConnectionManager {
         initialConnectionState: .connected, radioWiFiState: radioWiFiState(for: MockDataProvider.simulatorDeviceID),
         notificationService: notificationServiceForTesting(),
         textRulesPreference: { [weak self] in await self?.textRulesPreference },
-        receptionSink: receptionStore,
+        receptionSink: receptionSink,
         receptionCaptureEnabled: { [weak self] in await self?.isReceptionCaptureEnabled ?? false }
       )
       attempt.preparedServices = container

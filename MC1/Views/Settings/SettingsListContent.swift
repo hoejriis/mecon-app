@@ -145,6 +145,10 @@ struct SettingsListContent: View {
       SettingsDetailRow(detail: .receptionCapture) {
         TintedLabel(L10n.Settings.ReceptionCapture.title, systemImage: "antenna.radiowaves.left.and.right")
       }
+
+      SettingsDetailRow(detail: .coverage) {
+        TintedLabel(L10n.Settings.Coverage.title, systemImage: "location.viewfinder")
+      }
     } header: {
       Text(L10n.Settings.AppSettings.header)
     }

@@ -19,6 +19,17 @@ struct LocationServiceTests {
     func requestLocation() {
       requestLocationCount += 1
     }
+
+    private(set) var startUpdatesCount = 0
+    private(set) var stopUpdatesCount = 0
+
+    func startUpdatingLocation() {
+      startUpdatesCount += 1
+    }
+
+    func stopUpdatingLocation() {
+      stopUpdatesCount += 1
+    }
   }
 
   struct DeferredRequestCase: Sendable {
@@ -47,6 +58,43 @@ struct LocationServiceTests {
     #expect(!service.isAuthorized)
     #expect(!service.hasRequestedPermission)
     #expect(!service.isLocationDenied)
+  }
+
+  @Test
+  func `continuous updates start once authorized and stop on request`() {
+    let mock = MockLocationManager()
+    let service = LocationService { mock }
+
+    service.startContinuousUpdates()
+    #expect(mock.startUpdatesCount == 0)
+
+    service.handleAuthorizationChange(.authorizedWhenInUse)
+    #expect(mock.startUpdatesCount == 1)
+    #expect(service.isUpdatingContinuously)
+    #expect(mock.desiredAccuracy == kCLLocationAccuracyNearestTenMeters)
+
+    service.startContinuousUpdates()
+    #expect(mock.startUpdatesCount == 1)
+
+    service.stopContinuousUpdates()
+    #expect(mock.stopUpdatesCount == 1)
+    #expect(!service.isUpdatingContinuously)
+    #expect(mock.desiredAccuracy == kCLLocationAccuracyHundredMeters)
+  }
+
+  @Test
+  func `continuous updates ask for permission and stay stopped when denied`() {
+    let mock = MockLocationManager()
+    let service = LocationService { mock }
+
+    service.startContinuousUpdates()
+    service.handleAuthorizationChange(.notDetermined)
+    #expect(mock.requestPermissionCount >= 1)
+    #expect(mock.startUpdatesCount == 0)
+
+    service.handleAuthorizationChange(.denied)
+    #expect(mock.startUpdatesCount == 0)
+    #expect(!service.isUpdatingContinuously)
   }
 
   @Test

@@ -8,6 +8,8 @@ protocol LocationManagerControlling: AnyObject {
   var desiredAccuracy: CLLocationAccuracy { get set }
   func requestWhenInUseAuthorization()
   func requestLocation()
+  func startUpdatingLocation()
+  func stopUpdatingLocation()
 }
 
 extension CLLocationManager: LocationManagerControlling {}

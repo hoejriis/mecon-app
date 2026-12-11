@@ -2930,3 +2930,113 @@
 
 /* Reception capture: shown when clearing fails */
 "reception_capture.clear.failed" = "The captured data could not be cleared.";
+
+// MARK: - Coverage
+
+/* Settings row and navigation title for the coverage page */
+"coverage.title" = "Coverage";
+
+/* Coverage: header of the mode section */
+"coverage.mode.header" = "Mode";
+
+/* Coverage: footer under the mode list */
+"coverage.mode.footer" = "Each mode that sends anything asks for its own consent. You can switch it off or withdraw at any time; that also deletes everything waiting to be sent.";
+
+/* Coverage: mode that sends nothing */
+"coverage.mode.off" = "Off";
+
+/* Coverage: mode that reports each received packet with the phone's position */
+"coverage.mode.passive" = "Passive";
+
+/* Coverage: mode that is not available yet */
+"coverage.mode.active" = "Active";
+
+/* Coverage: note under the Active mode, which cannot be chosen yet */
+"coverage.mode.active.unavailable" = "Not yet available.";
+
+/* Coverage: explanation under the Passive mode */
+"coverage.mode.passive.detail" = "Reports where your phone was when your radio heard a repeater.";
+
+/* Coverage: shown when Passive is on but reception capture is off, so nothing is built */
+"coverage.requirement.capture" = "Reception capture is off. Turn on Capture Received Packets in Reception Capture; until then nothing is collected.";
+
+/* Coverage: shown when Passive is on but location is not allowed, so nothing is built */
+"coverage.requirement.location" = "Location is not allowed while the app is in use. Allow it in the system Settings; until then nothing is collected.";
+
+/* Coverage: header of the status section */
+"coverage.status.header" = "Status";
+
+/* Coverage: label of the consent row */
+"coverage.status.consent" = "Consent";
+
+/* Coverage: consent value when the user has agreed */
+"coverage.status.consent.given" = "Given";
+
+/* Coverage: consent value when the user has not agreed */
+"coverage.status.consent.none" = "Not given";
+
+/* Coverage: count of observations waiting to be sent */
+"coverage.status.queued" = "Waiting to Send";
+
+/* Coverage: count of observations the outbox refused or could not store */
+"coverage.status.failed" = "Could Not Be Stored";
+
+/* Coverage: note shown when no upload credential is available */
+"coverage.status.no_credential" = "There is no upload credential yet, so nothing is uploaded. Observations wait on this device until one can be issued.";
+
+/* Coverage: shown when turning Passive on failed because the secure storage could not be opened */
+"coverage.status.setup_failed" = "Passive could not be turned on: the encrypted queue on this device could not be opened.";
+
+/* Coverage: shown when the queue could not be deleted after switching off */
+"coverage.status.purge_failed" = "Coverage is off, but the queue on this device could not be deleted. Try Withdraw again.";
+
+/* Coverage: header of the section counting packets that were not used */
+"coverage.skipped.header" = "Packets Not Used";
+
+/* Coverage: footer under the skipped counts */
+"coverage.skipped.footer" = "A packet is used only when it was relayed by a repeater and the phone had an accurate position within ten seconds of hearing it.";
+
+/* Coverage: skipped because the packet could not be read */
+"coverage.skipped.not_parsed" = "Unreadable";
+
+/* Coverage: skipped because the packet was sent directly, not flooded */
+"coverage.skipped.not_flood" = "Not Flooded";
+
+/* Coverage: skipped because the packet had no repeater in its path */
+"coverage.skipped.no_hops" = "No Repeater";
+
+/* Coverage: skipped because the path was not in a usable format */
+"coverage.skipped.bad_hop_size" = "Unusable Path";
+
+/* Coverage: skipped because the radio's key was refused */
+"coverage.skipped.device_key_refused" = "Radio Key Refused";
+
+/* Coverage: skipped because there was no accurate recent position */
+"coverage.skipped.no_fix" = "No Accurate Position";
+
+/* Coverage: skipped because the observation failed its checks */
+"coverage.skipped.invalid" = "Failed Checks";
+
+/* Coverage: destructive button that withdraws consent and deletes what is waiting */
+"coverage.withdraw.button" = "Withdraw and Delete Queue";
+
+/* Coverage: title of the consent sheet for Passive mode */
+"coverage.consent.title" = "Passive Coverage";
+
+/* Coverage: what Passive mode sends, on the consent sheet */
+"coverage.consent.sends" = "For each packet your radio hears from a repeater, the app sends: your phone's position, the time, the repeater's short identifier, the signal-to-noise ratio and the radio settings.";
+
+/* Coverage: what Passive mode never sends, on the consent sheet */
+"coverage.consent.never" = "It never sends message content or packet bytes.";
+
+/* Coverage: where the data goes, on the consent sheet */
+"coverage.consent.where" = "Observations are stored on the Backend you sign in to. Until an upload credential can be issued, nothing is sent and they wait on this device in an encrypted queue.";
+
+/* Coverage: how to stop, on the consent sheet */
+"coverage.consent.withdraw" = "You can withdraw at any time. Withdrawing deletes everything still waiting to be sent.";
+
+/* Coverage: button that accepts Passive mode */
+"coverage.consent.accept" = "Agree and Turn On";
+
+/* Coverage: button that cancels the consent sheet */
+"coverage.consent.cancel" = "Not Now";

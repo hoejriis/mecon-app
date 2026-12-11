@@ -182,6 +182,8 @@ public final class ConnectionManager {
 
   /// On-device store of captured receptions; outlives every connection.
   public let receptionStore: FileReceptionStore
+  /// Where captured receptions are delivered: the store itself, or whatever the app wrapped around it.
+  let receptionSink: any ReceptionSink
   /// The user's reception-capture setting, persisted in `defaults`. Off by default.
   public internal(set) var isReceptionCaptureEnabled = false
   let transport: any iOSMeshTransport
@@ -648,7 +650,8 @@ public final class ConnectionManager {
     reconnectionClock: (any Clock<Duration>)? = nil,
     makeWiFiTransport: @escaping @Sendable () -> any WiFiMeshTransport = { WiFiTransport() },
     textRulesURL: URL? = nil,
-    receptionStore: FileReceptionStore? = nil
+    receptionStore: FileReceptionStore? = nil,
+    receptionSinkWrapper: (@Sendable (FileReceptionStore) -> any ReceptionSink)? = nil
   ) {
     self.modelContainer = modelContainer
     self.makeWiFiTransport = makeWiFiTransport
@@ -659,7 +662,13 @@ public final class ConnectionManager {
     self.defaults = defaults
     lastConnectionStore = LastConnectionStore(defaults: defaults)
     self.textRulesURL = textRulesURL ?? Self.defaultTextRulesURL
-    self.receptionStore = receptionStore ?? FileReceptionStore()
+    let store = receptionStore ?? FileReceptionStore()
+    self.receptionStore = store
+    if let receptionSinkWrapper {
+      receptionSink = receptionSinkWrapper(store)
+    } else {
+      receptionSink = store
+    }
     isReceptionCaptureEnabled = defaults.bool(forKey: Self.receptionCaptureEnabledKey)
     connectionIntent = .restored(from: defaults)
 
