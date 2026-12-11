@@ -45,6 +45,7 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | `MARKETING_VERSION` 0.1.0 (was upstream's 1.8.0) in every target | This project's own version line (owner decision, 2026-12-11). |
 | `fastlane/` removed (`Fastfile`, `Appfile`, `Matchfile`) | It carried upstream's release setup: `match` with a git certificate repository, and its own API-key variable names. Nothing in this project used it, and this project keeps no certificate repository. |
 | `.github/workflows/testflight.yml` (this project's own) runs only on a pushed `vX.Y.Z` tag, in the GitHub environment `testflight`, after `ci/testflight_gate.py` checks that the tagged commit is on `main` and that every `MARKETING_VERSION` in `project.yml` equals the tag. Signing is Xcode's cloud-managed signing with an App Store Connect API key held in that environment. | Signed builds go to TestFlight for internal testing only, from merged code, with no pull-request or hand-run path to the signing key. |
+| `ChatShareMenu` takes an `actions` set (default: every entry, so native chats are unchanged) and a static `inserting(_:into:)` | The MECON Backend conversation composer reuses the menu for the phone's location only. The connected radio may hold another identity than the conversation, so its own info, contacts, coordinate and pixel painting are not offered there. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
 

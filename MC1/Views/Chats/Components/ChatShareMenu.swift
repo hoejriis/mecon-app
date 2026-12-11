@@ -5,8 +5,24 @@ import SwiftUI
 /// Text actions hand a bare string to `onInsert` and never read the compose field.
 /// Pixel painting opens the conversation-owned editor; contacts load in `ShareContactPickerSheet`.
 struct ChatShareMenu: View {
+  /// Which entries the menu offers. A native conversation offers all of them. A MECON Backend conversation offers
+  /// only the phone's location: the connected radio may hold a different identity than the conversation's, so
+  /// its own info, its contacts, its coordinate and pixel painting (which sends over the radio) are left out.
+  struct Actions: OptionSet {
+    let rawValue: Int
+    static let location = Actions(rawValue: 1 << 0)
+    /// The connected node's coordinate as a fallback when the phone has no fix.
+    static let nodeLocation = Actions(rawValue: 1 << 1)
+    static let paint = Actions(rawValue: 1 << 2)
+    static let contact = Actions(rawValue: 1 << 3)
+    static let myInfo = Actions(rawValue: 1 << 4)
+    static let all: Actions = [.location, .nodeLocation, .paint, .contact, .myInfo]
+    static let backendConversation: Actions = [.location]
+  }
+
   let onInsert: (String) -> Void
   let onPaint: () -> Void
+  var actions: Actions = .all
 
   @Environment(\.appState) private var appState
 
@@ -32,7 +48,7 @@ struct ChatShareMenu: View {
 
   /// Connected node's last-known coordinate, when it carries a valid fix.
   private var nodeCoordinate: CLLocationCoordinate2D? {
-    guard let device = appState.connectedDevice, device.hasLocation else {
+    guard actions.contains(.nodeLocation), let device = appState.connectedDevice, device.hasLocation else {
       return nil
     }
     return CLLocationCoordinate2D(latitude: device.latitude, longitude: device.longitude)
@@ -74,30 +90,39 @@ struct ChatShareMenu: View {
 
   var body: some View {
     Menu {
-      Button {
-        shareLocation()
-      } label: {
-        Label(L10n.Chats.Chats.Share.location, systemImage: "location.fill")
-      }
-      .disabled(!canShareLocation)
-
-      Button(action: onPaint) {
-        Label(L10n.Chats.Chats.Mcoimg.title, systemImage: "paintpalette")
-      }
-      .accessibilityIdentifier("pixelPaintAction")
-
-      Button {
-        isShowingContactPicker = true
-      } label: {
-        Label(L10n.Chats.Chats.Share.contact, systemImage: "person.crop.circle")
+      if actions.contains(.location) {
+        Button {
+          shareLocation()
+        } label: {
+          Label(L10n.Chats.Chats.Share.location, systemImage: "location.fill")
+        }
+        .disabled(!canShareLocation)
+        .accessibilityIdentifier("shareLocationAction")
       }
 
-      Button {
-        shareMyInfo()
-      } label: {
-        Label(L10n.Chats.Chats.Share.myInfo, systemImage: "person.text.rectangle")
+      if actions.contains(.paint) {
+        Button(action: onPaint) {
+          Label(L10n.Chats.Chats.Mcoimg.title, systemImage: "paintpalette")
+        }
+        .accessibilityIdentifier("pixelPaintAction")
       }
-      .disabled(!canShareMyInfo)
+
+      if actions.contains(.contact) {
+        Button {
+          isShowingContactPicker = true
+        } label: {
+          Label(L10n.Chats.Chats.Share.contact, systemImage: "person.crop.circle")
+        }
+      }
+
+      if actions.contains(.myInfo) {
+        Button {
+          shareMyInfo()
+        } label: {
+          Label(L10n.Chats.Chats.Share.myInfo, systemImage: "person.text.rectangle")
+        }
+        .disabled(!canShareMyInfo)
+      }
     } label: {
       Image(systemName: "plus")
         .font(.system(size: 18, weight: .semibold))
@@ -131,8 +156,14 @@ struct ChatShareMenu: View {
     }
   }
 
+  /// Appends a shared string to a draft, separated by one space when the draft does not already end in whitespace.
+  nonisolated static func inserting(_ shared: String, into draft: String) -> String {
+    guard let last = draft.last, !last.isWhitespace else { return draft + shared }
+    return draft + " " + shared
+  }
+
   private func shareMyInfo() {
-    guard let device = appState.connectedDevice,
+    guard actions.contains(.myInfo), let device = appState.connectedDevice,
           Self.canShareMyInfo(publicKey: device.publicKey, nodeName: device.nodeName) else { return }
     let token = ContactShareUtilities.formatShare(
       publicKey: device.publicKey,
