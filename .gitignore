@@ -36,6 +36,7 @@ scripts/
 !/scripts/tests/
 /scripts/tests/*
 !/scripts/tests/test_app_ci.py
+!/scripts/tests/test_testflight_gate.py
 
 ## User settings
 xcuserdata/
