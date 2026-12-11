@@ -330,7 +330,7 @@ enum BackendLocalSend {
       return []
     }
     return messages
-      .filter { $0.direction == .incoming && since.map { since in $0.createdAt > since } ?? true }
+      .filter { message in message.direction == .incoming && (since.map { message.createdAt > $0 } ?? true) }
       .sorted { $0.createdAt < $1.createdAt }
   }
 
