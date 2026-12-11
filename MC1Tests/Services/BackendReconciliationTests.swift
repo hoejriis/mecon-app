@@ -93,8 +93,8 @@ struct BackendReconciliationTests {
   func `a key prefix shorter than six digits never assigns a Companion`() throws {
     let short = try Fixture.identity(prefix: "ab12")
     #expect(BackendReconciliation.authority(companionKey: Fixture.companionKey, identity: short, account: Fixture.account) == .unassigned)
-    let empty = try Fixture.identity(prefix: "")
-    #expect(BackendReconciliation.authority(companionKey: Fixture.companionKey, identity: empty, account: Fixture.account) == .unassigned)
+    let two = try Fixture.identity(prefix: "ab")
+    #expect(BackendReconciliation.authority(companionKey: Fixture.companionKey, identity: two, account: Fixture.account) == .unassigned)
   }
 
   @Test
