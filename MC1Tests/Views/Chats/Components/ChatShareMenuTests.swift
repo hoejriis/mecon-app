@@ -57,4 +57,39 @@ struct ChatShareMenuTests {
   func `My info is not shareable with a blank name`() {
     #expect(!ChatShareMenu.canShareMyInfo(publicKey: Self.validKey, nodeName: "   "))
   }
+
+  // MARK: - Actions
+
+  @Test
+  func `A native conversation offers every entry`() {
+    let all = ChatShareMenu.Actions.all
+    #expect(all.contains(.location))
+    #expect(all.contains(.nodeLocation))
+    #expect(all.contains(.paint))
+    #expect(all.contains(.contact))
+    #expect(all.contains(.myInfo))
+  }
+
+  @Test
+  func `A Backend conversation offers only the phone's location`() {
+    #expect(ChatShareMenu.Actions.backendConversation == [.location])
+  }
+
+  // MARK: - inserting
+
+  @Test
+  func `Inserting into an empty draft adds no separator`() {
+    #expect(ChatShareMenu.inserting("1.000000, 2.000000", into: "") == "1.000000, 2.000000")
+  }
+
+  @Test
+  func `Inserting after text adds one space`() {
+    #expect(ChatShareMenu.inserting("1.000000, 2.000000", into: "Here") == "Here 1.000000, 2.000000")
+  }
+
+  @Test
+  func `Inserting after whitespace adds no second space`() {
+    #expect(ChatShareMenu.inserting("x", into: "Here ") == "Here x")
+    #expect(ChatShareMenu.inserting("x", into: "Here\n") == "Here\nx")
+  }
 }

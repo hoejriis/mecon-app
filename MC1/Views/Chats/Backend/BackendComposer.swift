@@ -118,6 +118,7 @@ struct BackendComposer: View {
       .foregroundStyle(.secondary)
 
       HStack(alignment: .bottom, spacing: 8) {
+        shareMenu
         TextField(Strings.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
@@ -161,6 +162,7 @@ struct BackendComposer: View {
         .foregroundStyle(.secondary)
 
       HStack(alignment: .bottom, spacing: 8) {
+        shareMenu
         TextField(Strings.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
@@ -175,6 +177,16 @@ struct BackendComposer: View {
         .monospacedDigit()
         .foregroundStyle(.secondary)
     }
+  }
+
+  /// The stock share menu, offering only the phone's location: it is inserted into the draft as plain text and
+  /// sent like any other text, on whichever route the composer uses.
+  private var shareMenu: some View {
+    ChatShareMenu(
+      onInsert: { shared in model.setDraft(ChatShareMenu.inserting(shared, into: text), for: conversation.id) },
+      onPaint: {},
+      actions: .backendConversation
+    )
   }
 
   private func scopeMenu(_ options: SendOptions) -> some View {
