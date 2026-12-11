@@ -16,6 +16,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
   case backup
   case meconBackend
   case receptionCapture
+  case coverage
   case feedback
 
   var detail: SettingsDetail {
@@ -34,6 +35,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .backup: .backup
     case .meconBackend: .meconBackend
     case .receptionCapture: .receptionCapture
+    case .coverage: .coverage
     case .feedback: .feedback
     }
   }
@@ -58,6 +60,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .backup: L10n.Settings.Settings.Backup.title
     case .meconBackend: L10n.Settings.MeconBackend.title
     case .receptionCapture: L10n.Settings.ReceptionCapture.title
+    case .coverage: L10n.Settings.Coverage.title
     case .feedback: L10n.Settings.Feedback.title
     }
   }
@@ -92,6 +95,8 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
       [L10n.Settings.MeconBackend.Mode.header]
     case .receptionCapture:
       [L10n.Settings.ReceptionCapture.toggle]
+    case .coverage:
+      [L10n.Settings.Coverage.Mode.Active.unavailable]
     case .feedback:
       [L10n.Settings.Feedback.GitHub.link]
     }
@@ -113,6 +118,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .backup: "backup"
     case .meconBackend: "meconBackend"
     case .receptionCapture: "receptionCapture"
+    case .coverage: "coverage"
     case .feedback: "feedback"
     }
   }

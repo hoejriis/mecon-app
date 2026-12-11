@@ -57,6 +57,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
   private var permissionTimeoutTask: Task<Void, Never>?
 
   private var pendingPermissionRequest = false
+  private var wantsContinuousUpdates = false
   private var pendingLocationRequest = false
   private var initialAuthorizationWaiters: [UUID: (
     continuation: CheckedContinuation<CLAuthorizationStatus, Never>,
@@ -77,6 +78,15 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
   /// Current device location (nil if unavailable or not yet determined)
   private(set) var currentLocation: CLLocation?
+
+  /// Called on the main actor with every location the manager delivers.
+  var onLocationUpdates: (@MainActor ([CLLocation]) -> Void)?
+
+  /// Called on the main actor each time CoreLocation reports an authorization status.
+  var onAuthorizationChange: (@MainActor (CLAuthorizationStatus) -> Void)?
+
+  /// Whether continuous updates are running (they need "when in use" or "always" authorization).
+  private(set) var isUpdatingContinuously = false
 
   /// Whether a location request is in progress
   private(set) var isRequestingLocation = false
@@ -179,6 +189,36 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     activateIfNeeded()
     logger.info("Requesting location permission")
     locationManager?.requestWhenInUseAuthorization()
+  }
+
+  /// Starts continuous updates at about ten metres and keeps them running until `stopContinuousUpdates()`.
+  /// Asks for "when in use" permission if it has not been asked yet; updates begin once it is granted.
+  func startContinuousUpdates() {
+    guard !isInert else { return }
+    wantsContinuousUpdates = true
+    applyContinuousUpdates()
+  }
+
+  func stopContinuousUpdates() {
+    wantsContinuousUpdates = false
+    guard isUpdatingContinuously else { return }
+    locationManager?.stopUpdatingLocation()
+    locationManager?.desiredAccuracy = kCLLocationAccuracyHundredMeters
+    isUpdatingContinuously = false
+  }
+
+  private func applyContinuousUpdates() {
+    guard wantsContinuousUpdates, !isUpdatingContinuously else { return }
+    activateIfNeeded()
+    // The first authorization callback comes back here.
+    guard resolvedAuthorizationStatus != nil else { return }
+    guard isAuthorized else {
+      requestPermissionIfNeeded()
+      return
+    }
+    locationManager?.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+    locationManager?.startUpdatingLocation()
+    isUpdatingContinuously = true
   }
 
   /// Request a one-shot location update.
@@ -289,6 +329,13 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
       continuation.resume(throwing: LocationServiceError.notAuthorized(status))
     }
 
+    if isUpdatingContinuously, !isAuthorized {
+      locationManager?.stopUpdatingLocation()
+      isUpdatingContinuously = false
+    }
+    applyContinuousUpdates()
+    onAuthorizationChange?(status)
+
     let shouldRequestLocation = pendingLocationRequest
     let shouldRequestPermission = pendingPermissionRequest
     pendingLocationRequest = false
@@ -341,6 +388,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
   nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
     guard let location = locations.last else { return }
     Task { @MainActor in
+      self.onLocationUpdates?(locations)
       self.currentLocation = location
       self.isRequestingLocation = false
       self.logger.info("Location updated: \(location.coordinate.latitude), \(location.coordinate.longitude)")

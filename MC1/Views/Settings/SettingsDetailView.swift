@@ -44,6 +44,8 @@ struct SettingsDetailView: View {
       MeconBackendView()
     case .receptionCapture:
       ReceptionCaptureView()
+    case .coverage:
+      CoverageView()
     case .feedback:
       FeedbackView()
     }

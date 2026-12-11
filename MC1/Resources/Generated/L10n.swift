@@ -5209,6 +5209,98 @@ public enum L10n {
         public static let wifiInfo = L10n.tr("Settings", "connection.link.wifiInfo", fallback: "Wi-Fi info")
       }
     }
+    public enum Coverage {
+      /// Settings row and navigation title for the coverage page
+      public static let title = L10n.tr("Settings", "coverage.title", fallback: "Coverage")
+      public enum Consent {
+        /// Coverage: button that accepts Passive mode
+        public static let accept = L10n.tr("Settings", "coverage.consent.accept", fallback: "Agree and Turn On")
+        /// Coverage: button that cancels the consent sheet
+        public static let cancel = L10n.tr("Settings", "coverage.consent.cancel", fallback: "Not Now")
+        /// Coverage: what Passive mode never sends, on the consent sheet
+        public static let never = L10n.tr("Settings", "coverage.consent.never", fallback: "It never sends message content or packet bytes.")
+        /// Coverage: what Passive mode sends, on the consent sheet
+        public static let sends = L10n.tr("Settings", "coverage.consent.sends", fallback: "For each packet your radio hears from a repeater, the app sends: your phone's position, the time, the repeater's short identifier, the signal-to-noise ratio and the radio settings.")
+        /// Coverage: title of the consent sheet for Passive mode
+        public static let title = L10n.tr("Settings", "coverage.consent.title", fallback: "Passive Coverage")
+        /// Coverage: where the data goes, on the consent sheet
+        public static let `where` = L10n.tr("Settings", "coverage.consent.where", fallback: "Observations are stored on the Backend you sign in to. Until an upload credential can be issued, nothing is sent and they wait on this device in an encrypted queue.")
+        /// Coverage: how to stop, on the consent sheet
+        public static let withdraw = L10n.tr("Settings", "coverage.consent.withdraw", fallback: "You can withdraw at any time. Withdrawing deletes everything still waiting to be sent.")
+      }
+      public enum Mode {
+        /// Coverage: mode that is not available yet
+        public static let active = L10n.tr("Settings", "coverage.mode.active", fallback: "Active")
+        /// Coverage: footer under the mode list
+        public static let footer = L10n.tr("Settings", "coverage.mode.footer", fallback: "Each mode that sends anything asks for its own consent. You can switch it off or withdraw at any time; that also deletes everything waiting to be sent.")
+        /// Coverage: header of the mode section
+        public static let header = L10n.tr("Settings", "coverage.mode.header", fallback: "Mode")
+        /// Coverage: mode that sends nothing
+        public static let off = L10n.tr("Settings", "coverage.mode.off", fallback: "Off")
+        /// Coverage: mode that reports each received packet with the phone's position
+        public static let passive = L10n.tr("Settings", "coverage.mode.passive", fallback: "Passive")
+        public enum Active {
+          /// Coverage: note under the Active mode, which cannot be chosen yet
+          public static let unavailable = L10n.tr("Settings", "coverage.mode.active.unavailable", fallback: "Not yet available.")
+        }
+        public enum Passive {
+          /// Coverage: explanation under the Passive mode
+          public static let detail = L10n.tr("Settings", "coverage.mode.passive.detail", fallback: "Reports where your phone was when your radio heard a repeater.")
+        }
+      }
+      public enum Requirement {
+        /// Coverage: shown when Passive is on but reception capture is off, so nothing is built
+        public static let capture = L10n.tr("Settings", "coverage.requirement.capture", fallback: "Reception capture is off. Turn on Capture Received Packets in Reception Capture; until then nothing is collected.")
+        /// Coverage: shown when Passive is on but location is not allowed, so nothing is built
+        public static let location = L10n.tr("Settings", "coverage.requirement.location", fallback: "Location is not allowed while the app is in use. Allow it in the system Settings; until then nothing is collected.")
+      }
+      public enum Skipped {
+        /// Coverage: skipped because the path was not in a usable format
+        public static let badHopSize = L10n.tr("Settings", "coverage.skipped.bad_hop_size", fallback: "Unusable Path")
+        /// Coverage: skipped because the radio's key was refused
+        public static let deviceKeyRefused = L10n.tr("Settings", "coverage.skipped.device_key_refused", fallback: "Radio Key Refused")
+        /// Coverage: footer under the skipped counts
+        public static let footer = L10n.tr("Settings", "coverage.skipped.footer", fallback: "A packet is used only when it was relayed by a repeater and the phone had an accurate position within ten seconds of hearing it.")
+        /// Coverage: header of the section counting packets that were not used
+        public static let header = L10n.tr("Settings", "coverage.skipped.header", fallback: "Packets Not Used")
+        /// Coverage: skipped because the observation failed its checks
+        public static let invalid = L10n.tr("Settings", "coverage.skipped.invalid", fallback: "Failed Checks")
+        /// Coverage: skipped because there was no accurate recent position
+        public static let noFix = L10n.tr("Settings", "coverage.skipped.no_fix", fallback: "No Accurate Position")
+        /// Coverage: skipped because the packet had no repeater in its path
+        public static let noHops = L10n.tr("Settings", "coverage.skipped.no_hops", fallback: "No Repeater")
+        /// Coverage: skipped because the packet was sent directly, not flooded
+        public static let notFlood = L10n.tr("Settings", "coverage.skipped.not_flood", fallback: "Not Flooded")
+        /// Coverage: skipped because the packet could not be read
+        public static let notParsed = L10n.tr("Settings", "coverage.skipped.not_parsed", fallback: "Unreadable")
+      }
+      public enum Status {
+        /// Coverage: label of the consent row
+        public static let consent = L10n.tr("Settings", "coverage.status.consent", fallback: "Consent")
+        /// Coverage: count of observations the outbox refused or could not store
+        public static let failed = L10n.tr("Settings", "coverage.status.failed", fallback: "Could Not Be Stored")
+        /// Coverage: header of the status section
+        public static let header = L10n.tr("Settings", "coverage.status.header", fallback: "Status")
+        /// Coverage: note shown when no upload credential is available
+        public static let noCredential = L10n.tr("Settings", "coverage.status.no_credential", fallback: "There is no upload credential yet, so nothing is uploaded. Observations wait on this device until one can be issued.")
+        /// Coverage: shown when the queue could not be deleted after switching off
+        public static let purgeFailed = L10n.tr("Settings", "coverage.status.purge_failed", fallback: "Coverage is off, but the queue on this device could not be deleted. Try Withdraw again.")
+        /// Coverage: count of observations waiting to be sent
+        public static let queued = L10n.tr("Settings", "coverage.status.queued", fallback: "Waiting to Send")
+        /// Coverage: shown when turning Passive on failed because the secure storage could not be opened
+        public static let setupFailed = L10n.tr("Settings", "coverage.status.setup_failed", fallback: "Passive could not be turned on: the encrypted queue on this device could not be opened.")
+        public enum Consent {
+          /// Coverage: consent value when the user has agreed
+          public static let given = L10n.tr("Settings", "coverage.status.consent.given", fallback: "Given")
+          /// Coverage: consent value when the user has not agreed
+          public static let `none` = L10n.tr("Settings", "coverage.status.consent.none", fallback: "Not given")
+        }
+      }
+      public enum Withdraw {
+        /// Coverage: destructive button that withdraws consent and deletes what is waiting
+        public static let button = L10n.tr("Settings", "coverage.withdraw.button", fallback: "Withdraw and Delete Queue")
+      }
+    }
     public enum DangerZone {
       /// Button to factory reset the device
       public static let factoryReset = L10n.tr("Settings", "dangerZone.factoryReset", fallback: "Factory Reset Device")

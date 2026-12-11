@@ -99,7 +99,7 @@ extension ConnectionManager {
       initialConnectionState: .connected, radioWiFiState: wifiState,
       notificationService: notificationServiceForTesting(), ackEvents: attempt.ackEvents,
       textRulesPreference: { [weak self] in await self?.textRulesPreference },
-      receptionSink: receptionStore,
+      receptionSink: receptionSink,
       receptionCaptureEnabled: { [weak self] in await self?.isReceptionCaptureEnabled ?? false },
       onDeferredRouteRestore: { [weak self] restore in
         await self?.recordPendingRouteRestore(restore)
