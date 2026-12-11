@@ -34,6 +34,7 @@ final class TestClock: Clock, @unchecked Sendable {
   private let lock = NSLock()
   private var _now = Instant(offset: .zero)
   private var sleepers: [Sleeper] = []
+  private var _parkCount = 0
 
   private struct Sleeper {
     let id: UUID
@@ -52,6 +53,15 @@ final class TestClock: Clock, @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     return sleepers.count
+  }
+
+  /// How many sleeps have parked so far. A helper that decides from other state
+  /// reads this first, then advances with `advanceToNextSleep(ifParkCountIs:)`,
+  /// so a sleeper that parked after the decision's inputs were read is never fired.
+  var parkCount: Int {
+    lock.lock()
+    defer { lock.unlock() }
+    return _parkCount
   }
 
   /// Time until the earliest parked deadline. `nil` when nobody is parked.
@@ -78,6 +88,7 @@ final class TestClock: Clock, @unchecked Sendable {
           return
         }
         sleepers.append(Sleeper(id: id, deadline: deadline, continuation: continuation))
+        _parkCount += 1
         lock.unlock()
       }
     } onCancel: {
@@ -94,10 +105,21 @@ final class TestClock: Clock, @unchecked Sendable {
 
   /// Moves virtual time to the earliest parked deadline and resumes those sleepers.
   func advanceToNextSleep() {
+    advanceToNextSleep(ifParkCountIs: nil)
+  }
+
+  /// Like `advanceToNextSleep()`, but only when no sleep has parked since `parkCount`
+  /// read `expected`. Returns whether it advanced.
+  @discardableResult
+  func advanceToNextSleep(ifParkCountIs expected: Int?) -> Bool {
     lock.lock()
+    if let expected, expected != _parkCount {
+      lock.unlock()
+      return false
+    }
     guard let next = sleepers.map(\.deadline).min() else {
       lock.unlock()
-      return
+      return false
     }
     _now = next
     let due = sleepers.filter { $0.deadline <= _now }
@@ -106,6 +128,7 @@ final class TestClock: Clock, @unchecked Sendable {
     for sleeper in due {
       sleeper.continuation.resume()
     }
+    return true
   }
 
   /// Advances virtual time, resuming every sleeper whose deadline has passed.
