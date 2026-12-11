@@ -87,4 +87,4 @@ jobs:
           persist-credentials: false
 
       - name: TestFlight gate
-        run: python3 -m unittest scripts/tests/test_testflight_gate.py -v
+        run: python3 scripts/tests/test_testflight_gate.py -v
