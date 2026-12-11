@@ -61,7 +61,7 @@ import Testing
     let root = try unwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     expectEqual(root["contract"] as? String, "mecon-reader-api/1.0.0-draft.19")
     expectEqual(root["synthetic"] as? Bool, true)
-    expectEqual(try Set(Self.cases().keys), Set(Self.replayed.keys))
+    try expectEqual(Set(Self.cases().keys), Set(Self.replayed.keys))
   }
 
   // MARK: Cases

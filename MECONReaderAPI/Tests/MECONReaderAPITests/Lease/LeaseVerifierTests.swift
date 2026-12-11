@@ -198,9 +198,9 @@ import Testing
     var object: [String: Any] = [
       "key_id": "k", "algorithm": "Ed25519", "public_key": W.pubA, "status": "active", "not_before": "2030-01-01T00:00:00Z", "not_after": NSNull()
     ]
-    expectNil(try JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
+    try expectNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
     object["not_after"] = "2030-02-01T00:00:00Z"
-    expectNotNil(try JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
+    try expectNotNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
     object.removeValue(forKey: "not_after")
     try expectThrows(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)))
   }
