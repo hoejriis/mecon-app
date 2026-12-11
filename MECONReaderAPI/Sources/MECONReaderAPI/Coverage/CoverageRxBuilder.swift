@@ -107,7 +107,7 @@ public enum CoverageRxBuilder {
     return .item(item)
   }
 
-  private static func fixUsable(_ fix: CoverageFix, receivedAtMs: Int64) -> Bool {
+  static func fixUsable(_ fix: CoverageFix, receivedAtMs: Int64) -> Bool {
     guard fix.lat.isFinite, fix.lon.isFinite, fix.lat >= -90, fix.lat <= 90, fix.lon >= -180, fix.lon <= 180 else { return false }
     if fix.lat == 0, fix.lon == 0 { return false }
     guard fix.horizontalAccuracyM.isFinite, fix.horizontalAccuracyM >= 0, fix.horizontalAccuracyM <= maxFixAccuracyM else { return false }

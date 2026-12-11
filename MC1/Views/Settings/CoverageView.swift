@@ -6,7 +6,7 @@ import SwiftUI
 struct CoverageView: View {
   @Environment(\.appState) private var appState
   @Environment(\.appTheme) private var theme
-  @State private var showingConsent = false
+  @State private var consentMode: CoverageMode?
 
   private var coverage: CoverageService {
     appState.coverage
@@ -18,23 +18,34 @@ struct CoverageView: View {
       if coverage.mode == .passive {
         requirementsSection
       }
+      if coverage.mode == .active {
+        activeTestSection
+      }
       statusSection
       if coverage.consent {
-        skippedSection
+        if coverage.mode == .passive {
+          skippedSection
+        }
         withdrawSection
       }
     }
     .themedCanvas(theme)
     .navigationTitle(L10n.Settings.Coverage.title)
     .navigationBarTitleDisplayMode(.inline)
-    .sheet(isPresented: $showingConsent) {
+    .sheet(item: $consentMode) { mode in
       CoverageConsentSheet(
+        mode: mode,
         onAccept: {
-          showingConsent = false
-          Task { await coverage.grantPassive() }
+          consentMode = nil
+          Task {
+            if mode == .active { await coverage.grantActive() } else { await coverage.grantPassive() }
+          }
         },
-        onCancel: { showingConsent = false }
+        onCancel: { consentMode = nil }
       )
+    }
+    .task {
+      coverage.configureActiveTest(session: { [appState] in appState.services?.session })
     }
     .task {
       while !Task.isCancelled {
@@ -48,7 +59,7 @@ struct CoverageView: View {
     Section {
       modeRow(.off, title: L10n.Settings.Coverage.Mode.off, detail: nil)
       modeRow(.passive, title: L10n.Settings.Coverage.Mode.passive, detail: L10n.Settings.Coverage.Mode.Passive.detail)
-      modeRow(.active, title: L10n.Settings.Coverage.Mode.active, detail: L10n.Settings.Coverage.Mode.Active.unavailable)
+      modeRow(.active, title: L10n.Settings.Coverage.Mode.active, detail: L10n.Settings.Coverage.Mode.Active.detail)
     } header: {
       Text(L10n.Settings.Coverage.Mode.header)
     } footer: {
@@ -78,7 +89,6 @@ struct CoverageView: View {
         }
       }
     }
-    .disabled(!mode.isAvailable)
     .accessibilityAddTraits(coverage.mode == mode ? .isSelected : [])
   }
 
@@ -86,10 +96,13 @@ struct CoverageView: View {
     switch mode {
     case .off:
       Task { await coverage.turnOff() }
-    case .passive:
-      if coverage.mode != .passive { showingConsent = true }
-    case .active:
-      break
+    case .passive, .active:
+      guard coverage.mode != mode else { return }
+      if coverage.hasConsent(for: mode) {
+        Task { await coverage.switchMode(to: mode) }
+      } else {
+        consentMode = mode
+      }
     }
   }
 
@@ -107,6 +120,61 @@ struct CoverageView: View {
         }
       }
       .themedRowBackground(theme)
+    }
+  }
+
+  private var activeTestSection: some View {
+    Section {
+      TimelineView(.periodic(from: .now, by: 1)) { context in
+        activeTestControls(at: context.date)
+      }
+    } header: {
+      Text(L10n.Settings.Coverage.Active.header)
+    } footer: {
+      Text(L10n.Settings.Coverage.Active.footer)
+    }
+    .themedRowBackground(theme)
+  }
+
+  @ViewBuilder
+  private func activeTestControls(at date: Date) -> some View {
+    let test = coverage.activeTest
+    let missing = test.missingRequirements()
+    let wait = test.secondsUntilNextTest(at: date)
+    Button {
+      Task { await test.start() }
+    } label: {
+      Text(test.isRunning
+        ? L10n.Settings.Coverage.Active.running
+        : (wait > 0 ? L10n.Settings.Coverage.Active.wait(wait) : L10n.Settings.Coverage.Active.run))
+    }
+    .disabled(!test.canStart(at: date))
+    ForEach(missing, id: \.self) { requirement in
+      Label(Self.title(for: requirement), systemImage: "exclamationmark.triangle")
+    }
+    if case let .finished(outcome) = test.state {
+      Text(Self.title(for: outcome))
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+  }
+
+  static func title(for requirement: CoverageActiveTest.Requirement) -> String {
+    switch requirement {
+    case .consent: L10n.Settings.Coverage.Active.Missing.consent
+    case .companion: L10n.Settings.Coverage.Active.Missing.companion
+    case .location: L10n.Settings.Coverage.Active.Missing.location
+    }
+  }
+
+  static func title(for outcome: CoverageActiveTest.Outcome) -> String {
+    switch outcome {
+    case let .heard(nodes, queued): L10n.Settings.Coverage.Active.Result.heard(nodes, queued)
+    case .noneHeard: L10n.Settings.Coverage.Active.Result.noneHeard
+    case .skipped(.noFix): L10n.Settings.Coverage.Active.Result.noFix
+    case .skipped(.invalid): L10n.Settings.Coverage.Active.Result.invalid
+    case .notStored: L10n.Settings.Coverage.Active.Result.notStored
+    case .failed: L10n.Settings.Coverage.Active.Result.failed
     }
   }
 
@@ -174,8 +242,9 @@ struct CoverageView: View {
   }
 }
 
-/// What Passive mode sends, what it never sends and where it goes, with a button that agrees and one that does not.
+/// What a mode sends, what it never sends and where it goes, with a button that agrees and one that does not.
 struct CoverageConsentSheet: View {
+  let mode: CoverageMode
   let onAccept: () -> Void
   let onCancel: () -> Void
 
@@ -183,13 +252,13 @@ struct CoverageConsentSheet: View {
     NavigationStack {
       List {
         Section {
-          Text(L10n.Settings.Coverage.Consent.sends)
-          Text(L10n.Settings.Coverage.Consent.never)
+          Text(mode == .active ? L10n.Settings.Coverage.Consent.Active.sends : L10n.Settings.Coverage.Consent.sends)
+          Text(mode == .active ? L10n.Settings.Coverage.Consent.Active.never : L10n.Settings.Coverage.Consent.never)
           Text(L10n.Settings.Coverage.Consent.where)
           Text(L10n.Settings.Coverage.Consent.withdraw)
         }
       }
-      .navigationTitle(L10n.Settings.Coverage.Consent.title)
+      .navigationTitle(mode == .active ? L10n.Settings.Coverage.Consent.Active.title : L10n.Settings.Coverage.Consent.title)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
