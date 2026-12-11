@@ -249,9 +249,9 @@ struct CoverageModeTests {
   }
 
   @Test
-  func `active is not available`() {
-    #expect(CoverageMode.off.isAvailable)
-    #expect(CoverageMode.passive.isAvailable)
-    #expect(!CoverageMode.active.isAvailable)
+  func `active is saved and read back`() {
+    let store = defaults()
+    CoverageMode.active.save(to: store)
+    #expect(CoverageMode.load(from: store) == .active)
   }
 }
