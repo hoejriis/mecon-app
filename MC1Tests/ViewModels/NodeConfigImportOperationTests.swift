@@ -30,6 +30,11 @@ struct NodeConfigImportOperationTests {
       }
       await env.bluetooth.releaseReplies(for: .deviceQuery)
       try await env.advancingClock { await preview?.value }
+      if settlement == .failure {
+        // A rejected read left as the radio's latest exchange lets the clock helper end the next preview's own
+        // timeout early (Issue #64). One answered request replaces it.
+        _ = try await env.advancingClock { try await env.manager.session?.getTime() }
+      }
 
       #expect(!model.isPreparingConfirmation)
       #expect(!model.showConfirmation)
