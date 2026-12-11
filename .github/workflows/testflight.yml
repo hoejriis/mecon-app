@@ -5,7 +5,9 @@ name: TestFlight
 # or pull-request path that signs anything.
 #
 # Before any secret is read, ci/testflight_gate.py refuses unless the tag's commit is on main
-# and every MARKETING_VERSION in project.yml equals X.Y.Z.
+# and every MARKETING_VERSION in project.yml equals X.Y.Z. The gate runs from the tagged commit's
+# own copy, so it guards against mistakes, not against someone who can push tags: the real
+# boundary is the environment's v* tag rule and write access to this repository.
 #
 # Signing uses Xcode's cloud-managed signing with an App Store Connect API key (Admin access),
 # so there is no certificate repository. The key lives in the GitHub environment "testflight",
