@@ -81,7 +81,9 @@ struct CoverageServiceTests {
   @Test
   func `passive without its own consent starts off even when active was agreed`() {
     let store = defaults()
-    CoverageModeConsent(defaults: store).set(.active, granted: true)
+    let modes = CoverageModeConsent(defaults: store)
+    modes.set(.active, granted: true)
+    modes.set(.passive, granted: false)
     CoverageMode.passive.save(to: store)
     let service = service(defaults: store, consent: InMemoryCoverageConsentStore(granted: true))
     #expect(service.mode == .off)

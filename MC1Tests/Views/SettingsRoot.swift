@@ -96,7 +96,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .receptionCapture:
       [L10n.Settings.ReceptionCapture.toggle]
     case .coverage:
-      [L10n.Settings.Coverage.Mode.Active.detail]
+      [L10n.Settings.Coverage.Mode.header]
     case .feedback:
       [L10n.Settings.Feedback.GitHub.link]
     }
