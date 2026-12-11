@@ -115,6 +115,10 @@ final class MeconBackendModel {
   /// The encrypted offline cache (one store per user and Deployment or host). Nil keeps
   /// nothing on disk, as in tests that do not ask for it.
   private let offlineCache: OfflineCache?
+  /// When each account was linked on this device; local messages before it are not imported.
+  private let integrations: BackendIntegrationStore
+  /// The account the integration time is kept under; nil when not signed in.
+  private var integrationScope: OfflineCacheScope?
   /// The store the signed-in account records into; nil when not signed in.
   private(set) var offlineScope: OfflineCacheScope?
   /// What the last lease refresh came to; nil until one ran for the signed-in account.
@@ -146,9 +150,11 @@ final class MeconBackendModel {
   ///     the discovery client holds there. The default keeps that session in memory only:
   ///     the discovery store, not this model, persists it.
   ///   - offlineCache: where the signed-in account's history and lease are kept encrypted.
+  ///   - integrations: where the time each account was linked is kept.
   init(account: ReaderAccount? = nil, discoveredAccount: ((DiscoveredEndpoint, URL) -> ReaderAccount)? = nil,
-       offlineCache: OfflineCache? = nil) {
+       offlineCache: OfflineCache? = nil, integrations: BackendIntegrationStore = BackendIntegrationStore()) {
     self.offlineCache = offlineCache
+    self.integrations = integrations
     let manual = account ?? ReaderAccount(
       endpointStore: UserDefaultsEndpointStore(),
       cookieStores: { host in
@@ -273,6 +279,8 @@ final class MeconBackendModel {
 
   func signOut() async {
     cancelSignIn()
+    // Signing out ends the link: a later sign-in is a new link, with a new cut-off.
+    if let integrationScope { integrations.forget(integrationScope) }
     forgetOfflineCache(namespace: offlineAccount?.namespace ?? offlineNamespace)
     await run { await self.account.signOut() }
   }
@@ -325,6 +333,36 @@ final class MeconBackendModel {
           let client = await account.client
     else { return }
     try? await client.markConversationRead(conversationID: conversationID, upTo: newest.messageID)
+  }
+
+  // MARK: Reconciled conversations
+
+  /// When the signed-in account was linked on this device; nil when not signed in.
+  var integratedAt: Date? {
+    integrationScope.flatMap(integrations.integratedAt)
+  }
+
+  /// The conversation as one timeline of the Backend's history and what the connected
+  /// Companion received, when it is assigned to the conversation's identity, maps the
+  /// target, and received it after the account was linked. Nil when the conversation is
+  /// not in the snapshot. `local` is what the Companion holds for the mapped destination.
+  func timeline(conversationID: String, companionKey: Data?, mapping: LocalMapping?,
+                local: [MessageDTO]) -> ReconciledTimeline? {
+    guard let snapshot, let conversation = snapshot.conversations.first(where: { $0.id == conversationID }) else { return nil }
+    let identity = snapshot.identities.first { $0.id == conversation.identityID }
+    let authority = BackendReconciliation.authority(companionKey: companionKey, identity: identity, account: snapshot.scope)
+    return BackendReconciliation.timeline(
+      conversation: conversation, account: snapshot.scope, integratedAt: integratedAt,
+      history: snapshot.history(of: conversationID), authority: authority, mapping: mapping, local: local
+    )
+  }
+
+  /// Whether the Companion's messages may be read for this conversation at all: it is
+  /// assigned to the conversation's identity. An unassigned Companion's store is not read.
+  func companionIsAssigned(conversationID: String, companionKey: Data?) -> Bool {
+    guard let snapshot, let conversation = snapshot.conversations.first(where: { $0.id == conversationID }) else { return false }
+    let identity = snapshot.identities.first { $0.id == conversation.identityID }
+    return BackendReconciliation.authority(companionKey: companionKey, identity: identity, account: snapshot.scope) != .unassigned
   }
 
   // MARK: Sending
@@ -899,7 +937,10 @@ final class MeconBackendModel {
         await stopSync()
       }
       if discovery != nil { discoveryUserID = session.user.id }
-      startOfflineCache(offlineScope(userID: session.user.id, host: client.host), client: client)
+      let linked = offlineScope(userID: session.user.id, host: client.host)
+      integrations.recordIfFirst(linked, now: .now)
+      integrationScope = linked
+      startOfflineCache(linked, client: client)
       // A return to an endpoint shows what was read there, and its stream resumes from its
       // own cursor, bringing what changed meanwhile.
       if resumeCursors[scope] != nil, let cached = await cache.snapshot(for: scope) { snapshot = cached }
@@ -1365,6 +1406,7 @@ final class MeconBackendModel {
       if case .failed = reason { return }
       // A confirmed revocation ends offline use too: the account's cache and its key go.
       if case .revoked = reason, let offline = self.offlineScope { self.purgeOffline(offline) }
+      if case .revoked = reason, let linked = self.integrationScope { self.integrations.forget(linked) }
       // The session ended or changed hands: forget what was shown and let the account
       // read its session again, which moves to signed out or to the new user.
       self.snapshot = nil
@@ -1383,6 +1425,7 @@ final class MeconBackendModel {
     await cache.discardAll()
     resumeCursors = [:]
     syncScope = nil
+    integrationScope = nil
     snapshot = nil
     syncStatus = nil
     // Another account's sends are never shown; an open one simply stops being followed.

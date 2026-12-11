@@ -1,3 +1,4 @@
+import MC1Services
 import MECONReaderAPI
 import SwiftUI
 
@@ -11,6 +12,7 @@ import SwiftUI
 struct BackendChatView: View {
   private typealias Strings = L10n.Chats.Chats.Backend
   @Environment(\.appTheme) private var theme
+  @Environment(\.appState) private var appState
   let model: MeconBackendModel
   let conversationID: String
 
@@ -22,6 +24,12 @@ struct BackendChatView: View {
   /// so reading older messages is never interrupted.
   @State private var isAtBottom = true
 
+  /// What the connected Companion holds for this conversation's contact or channel, and the
+  /// mapping that found it. Read only when the Companion is assigned to the conversation's
+  /// identity; the reconciler still decides what enters the timeline.
+  @State private var local: [MessageDTO] = []
+  @State private var mapping: LocalMapping?
+
   private var conversation: MECONReaderAPI.Conversation? {
     model.snapshot?.conversations.first { $0.id == conversationID }
   }
@@ -29,6 +37,51 @@ struct BackendChatView: View {
   /// Oldest first, so the newest is at the bottom.
   private var messages: [MECONReaderAPI.Message] {
     (model.snapshot?.history(of: conversationID) ?? []).reversed()
+  }
+
+  /// The Backend's history and the Companion's own copies as one timeline, oldest first.
+  private var timeline: ReconciledTimeline? {
+    model.timeline(conversationID: conversationID, companionKey: appState.connectedDevice?.publicKey,
+                   mapping: mapping, local: local)
+  }
+
+  private var entries: [TimelineEntry] {
+    timeline?.entries ?? []
+  }
+
+  private var messagesByID: [String: MECONReaderAPI.Message] {
+    Dictionary(messages.map { ($0.messageID, $0) }, uniquingKeysWith: { _, last in last })
+  }
+
+  /// Read again when the Companion, its tables, its conversations or the account change.
+  private var localKey: String {
+    [
+      appState.connectedDevice?.publicKey.hexString ?? "", appState.connectedDevice?.radioID.uuidString ?? "",
+      String(appState.servicesVersion), String(appState.conversationsVersion), conversationID,
+      String(model.snapshot?.history(of: conversationID).count ?? 0)
+    ].joined(separator: "\u{0}")
+  }
+
+  /// Reads the Companion's messages for the conversation's destination. Nothing is read
+  /// unless the Companion is assigned to the identity, so an unassigned Companion's
+  /// messages never reach a MECON conversation.
+  private func loadLocal() async {
+    guard let snapshot = model.snapshot, let conversation,
+          let device = appState.connectedDevice, let store = appState.services?.dataStore,
+          model.companionIsAssigned(conversationID: conversationID, companionKey: device.publicKey)
+    else {
+      local = []
+      mapping = nil
+      return
+    }
+    let mapped = await BackendLocalSend.mapping(conversation.target, snapshot: snapshot, store: store, radioID: device.radioID)
+    var messages: [MessageDTO] = []
+    if let destination = mapped?.destination {
+      messages = await BackendLocalSend.stored(at: destination, store: store, radioID: device.radioID)
+    }
+    guard !Task.isCancelled else { return }
+    mapping = mapped
+    local = messages
   }
 
   /// Sends from this conversation, by the Backend's attempt or record id once it has one.
@@ -73,6 +126,7 @@ struct BackendChatView: View {
     .task(id: messages.last?.messageID) {
       await model.markRead(conversationID: conversationID)
     }
+    .task(id: localKey) { await loadLocal() }
   }
 
   private func history(_ conversation: MECONReaderAPI.Conversation) -> some View {
@@ -86,8 +140,13 @@ struct BackendChatView: View {
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity)
           }
-          ForEach(messages, id: \.messageID) { message in
-            BackendMessageRow(message: message, send: send(for: message), checkAgain: model.checkAgain)
+          ForEach(entries) { entry in
+            if let message = entry.backendMessageID.flatMap({ messagesByID[$0] }) {
+              BackendMessageRow(message: message, send: send(for: message), checkAgain: model.checkAgain,
+                                alsoOnCompanion: entry.hasCompanionCopy)
+            } else {
+              BackendLocalRow(entry: entry)
+            }
           }
           ForEach(pending) { item in
             BackendPendingRow(item: item, checkAgain: model.checkAgain)
@@ -105,7 +164,7 @@ struct BackendChatView: View {
         isAtBottom = atBottom
       }
       .onAppear { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
-      .onChange(of: messages.last?.messageID) { _, _ in
+      .onChange(of: entries.last?.id) { _, _ in
         guard isAtBottom else { return }
         withAnimation { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
       }
@@ -161,6 +220,8 @@ private struct BackendMessageRow: View {
   /// The user's own send this message records, if it was sent from this app.
   var send: BackendOutgoing?
   var checkAgain: @MainActor (String) -> Void = { _ in }
+  /// The connected Companion holds a copy of this message too: the reconciler joined it.
+  var alsoOnCompanion = false
 
   private var isOutbound: Bool {
     message.direction == .outbound
@@ -197,6 +258,10 @@ private struct BackendMessageRow: View {
         Text(message.observedAt.date.formatted(date: .abbreviated, time: .shortened))
         Image(systemName: path.systemImage)
           .accessibilityLabel(path.text)
+        if alsoOnCompanion {
+          Image(systemName: "antenna.radiowaves.left.and.right")
+            .accessibilityLabel(Strings.Path.companion)
+        }
       }
       .font(.caption2)
       .foregroundStyle(.secondary)
@@ -207,6 +272,37 @@ private struct BackendMessageRow: View {
     .frame(maxWidth: .infinity, alignment: isOutbound ? .trailing : .leading)
     // One element to read, unless it holds a "check again" button.
     .accessibilityElement(children: send == nil ? .combine : .contain)
+  }
+}
+
+/// A message only the connected Companion has, from the time the account was linked: it
+/// is shown with the Companion's own evidence of how it arrived.
+private struct BackendLocalRow: View {
+  private typealias Strings = L10n.Chats.Chats.Backend
+  let entry: TimelineEntry
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if let sender = entry.senderLabel, !sender.isEmpty {
+        Text(sender)
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.secondary)
+      }
+      Text(entry.text)
+        .textSelection(.enabled)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 16))
+      HStack(spacing: 4) {
+        Text(entry.at.formatted(date: .abbreviated, time: .shortened))
+        Image(systemName: "antenna.radiowaves.left.and.right")
+          .accessibilityLabel(Strings.Path.companion)
+      }
+      .font(.caption2)
+      .foregroundStyle(.secondary)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -248,5 +344,12 @@ private struct BackendSendStatus: View {
     }
     .font(.caption2)
     .foregroundStyle(.secondary)
+  }
+}
+
+extension TimelineEntry {
+  /// Whether the connected Companion holds a copy, so the message shows that path as well.
+  var hasCompanionCopy: Bool {
+    evidence.contains { if case .companion = $0.source { true } else { false } }
   }
 }

@@ -1464,6 +1464,9 @@
 /* Location: BackendChatView.swift - Accessibility label: the message came over Bluetooth */
 "chats.backend.path.bluetooth" = "Over Bluetooth";
 
+/* Location: BackendChatView.swift - Accessibility label: the connected Companion received the message */
+"chats.backend.path.companion" = "Received by your Companion";
+
 /* Location: BackendChatView.swift - Accessibility label: how the message arrived is not known */
 "chats.backend.path.unknown" = "Path not known";
 
