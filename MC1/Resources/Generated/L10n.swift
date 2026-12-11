@@ -4578,17 +4578,13 @@ public enum L10n {
     public enum Feedback {
       /// MARK: Feedback screen
       public static let title = L10n.tr("Settings", "Feedback.Title", fallback: "Feedback")
-      public enum Email {
-        /// Email the developer
-        public static let link = L10n.tr("Settings", "Feedback.Email.Link", fallback: "Email the developer")
-      }
       public enum GitHub {
         /// Open a GitHub Issue
         public static let link = L10n.tr("Settings", "Feedback.GitHub.Link", fallback: "Open a GitHub Issue")
       }
       public enum Header {
-        /// GitHub Issues is the preferred method, but email works too.
-        public static let body = L10n.tr("Settings", "Feedback.Header.Body", fallback: "GitHub Issues is the preferred method, but email works too.")
+        /// Please report bugs and ideas as a GitHub Issue.
+        public static let body = L10n.tr("Settings", "Feedback.Header.Body", fallback: "Please report bugs and ideas as a GitHub Issue.")
       }
     }
     public enum Support {

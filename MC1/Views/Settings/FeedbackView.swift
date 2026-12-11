@@ -6,9 +6,7 @@ struct FeedbackView: View {
   @State private var exportedLogFile: ExportedLogFile?
 
   private enum FeedbackContact {
-    static let issuesURL = URL(string: "https://github.com/Avi0n/MeshCoreOne/issues")!
-    static let email = "info@meshcoreone.com"
-    static let mailtoURL = URL(string: "mailto:\(email)")!
+    static let issuesURL = URL(string: "https://github.com/hoejriis/mecon-app/issues")!
   }
 
   var body: some View {
@@ -24,17 +22,6 @@ struct FeedbackView: View {
         Link(destination: FeedbackContact.issuesURL) {
           HStack {
             TintedLabel(L10n.Settings.Feedback.GitHub.link, systemImage: "chevron.left.forwardslash.chevron.right")
-            Spacer()
-            Image(systemName: "arrow.up.right")
-              .font(.caption)
-              .foregroundStyle(.tertiary)
-          }
-        }
-        .foregroundStyle(.primary)
-
-        Link(destination: FeedbackContact.mailtoURL) {
-          HStack {
-            TintedLabel(L10n.Settings.Feedback.Email.link, systemImage: "envelope")
             Spacer()
             Image(systemName: "arrow.up.right")
               .font(.caption)

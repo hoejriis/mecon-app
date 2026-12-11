@@ -2330,9 +2330,8 @@
 
 /* MARK: Feedback screen */
 "Feedback.Title" = "피드백";
-"Feedback.Header.Body" = "GitHub Issues를 권장하지만 이메일도 괜찮습니다.";
+"Feedback.Header.Body" = "버그와 아이디어는 GitHub Issue로 알려 주세요.";
 "Feedback.GitHub.Link" = "GitHub 이슈 열기";
-"Feedback.Email.Link" = "개발자에게 이메일 보내기";
 
 /* MARK: Theme display names */
 "Support.Theme.Default" = "기본";

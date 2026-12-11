@@ -2326,9 +2326,8 @@
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Обратная связь";
-"Feedback.Header.Body" = "Предпочтительный способ — GitHub Issues, но можно и по электронной почте.";
+"Feedback.Header.Body" = "Сообщайте об ошибках и идеях через GitHub Issues.";
 "Feedback.GitHub.Link" = "Открыть issue на GitHub";
-"Feedback.Email.Link" = "Написать разработчику";
 
 /* MARK: Theme display names */
 "Support.Theme.Default" = "Стандартная";
