@@ -91,9 +91,24 @@ Implemented and simulated: checked only against the contract's fixtures and scri
 
 Not implemented in the package: TLS pinning, minting of the scoped credential and its Keychain storage, background tasks, upload acceptance against a Backend, and any test on a device. The transport has only been run against a stubbed `URLProtocol`, and the redirect refusal is tested on Apple platforms only (as for the Reader transport). Nothing here has been run against a Backend.
 
+## Offline leases (implemented and simulated; no cache yet)
+
+`LeaseVerifier` checks a Reader API lease before any offline action relies on it:
+- the Ed25519 signature, over `MECON-LEASE-1`, one 0x00 byte, then the payload bytes as received, checked before parsing under an active or retired key from `GET /leases/keys`. A revoked key is absent and so fails;
+- the payload's `key_id` and the key's validity at issue;
+- the signed-in user;
+- a lifetime of at most 7 days;
+- trusted time, through a `LeaseClock` that refuses a device clock earlier than a high-water mark the caller stores.
+
+`authorize(_:token:keys:userID:clock:)` verifies again on every call, then checks the identity, operation, device and channel. It fails closed, with a typed reason. `createLease()` (`POST /leases`, no body) and `leaseKeys()` implement the two calls. A 503 `lease_signing_unavailable` and a 404 are distinct outcomes.
+
+Ed25519 comes from CryptoKit, so a Linux build verifies no lease. Linux CI runs the logic with a stand-in signature scheme. The contract's 9 lease cases are vendored at the pin and replayed.
+
+Implemented and tested with synthetic fixtures only. The app stores no lease and has no offline cache yet, and nothing has been tried against a deployed Backend.
+
 ## Not implemented
 
-Web Push (M6), assignment offers (M8), leases (`createLease`, `listLeaseKeys`) and the write operations other than those above. Their fixtures are listed as not modelled in the tests; a test fails if a new fixture is neither modelled nor listed.
+Web Push (M6), assignment offers (M8) and the write operations other than those above. Their fixtures are listed as not modelled in the tests; a test fails if a new fixture is neither modelled nor listed.
 
 `URLSessionTransport` streams with `URLSession.bytes(for:)`, which Apple platforms provide; on Linux its `openStream` throws a transport error. The stream logic itself is tested through the protocol on every platform.
 
