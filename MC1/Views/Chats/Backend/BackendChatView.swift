@@ -51,6 +51,15 @@ struct BackendChatView: View {
   }
 
   var body: some View {
+    // Offline, the conversation is read from the unlocked offline cache instead.
+    if model.isOffline {
+      OfflineBackendChatView(model: model, conversationID: conversationID)
+    } else {
+      online
+    }
+  }
+
+  private var online: some View {
     Group {
       if let conversation {
         history(conversation)

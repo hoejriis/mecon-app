@@ -81,14 +81,75 @@ public struct CachedAttempt: Codable, Sendable, Equatable {
   public var clientAttemptID: String
   public var conversationID: String
   public var createdAt: Date
-  /// The app's own word for where the attempt stands (for example `not_confirmed`).
+  /// Where the attempt stands: an `OfflineAttemptState` raw value (for example `not_confirmed`).
   public var state: String
+  /// The text sent, cut to the draft bound; nil in stores written before it was kept.
+  public var text: String?
 
-  public init(clientAttemptID: String, conversationID: String, createdAt: Date, state: String) {
+  public init(clientAttemptID: String, conversationID: String, createdAt: Date, state: String, text: String? = nil) {
     self.clientAttemptID = clientAttemptID
     self.conversationID = conversationID
     self.createdAt = createdAt
     self.state = state
+    self.text = text
+  }
+}
+
+/// What an offline send needs to know of an identity: whose key the connected Companion must
+/// hold, and the Backend device a lease names for it.
+public struct CachedIdentity: Codable, Sendable, Equatable {
+  public var id: String
+  public var displayName: String
+  public var publicKeyPrefix: String
+  /// The Backend's id of the Companion that holds the identity; nil when none does.
+  public var deviceID: String?
+  /// False when the Backend marks the direct path `not_permitted`.
+  public var directPermitted: Bool
+
+  public init(id: String, displayName: String, publicKeyPrefix: String, deviceID: String?, directPermitted: Bool) {
+    self.id = id
+    self.displayName = displayName
+    self.publicKeyPrefix = publicKeyPrefix
+    self.deviceID = deviceID
+    self.directPermitted = directPermitted
+  }
+
+  public init(_ identity: Identity) {
+    self.init(id: identity.id, displayName: identity.displayName, publicKeyPrefix: identity.publicKeyPrefix,
+              deviceID: identity.deviceID, directPermitted: identity.paths?.direct != .notPermitted)
+  }
+}
+
+/// A Backend contact, as far as mapping it onto the Companion's contacts needs.
+public struct CachedContact: Codable, Sendable, Equatable {
+  public var id: String
+  public var publicKeyPrefix: String
+
+  public init(id: String, publicKeyPrefix: String) {
+    self.id = id
+    self.publicKeyPrefix = publicKeyPrefix
+  }
+
+  public init(_ contact: Contact) {
+    self.init(id: contact.id, publicKeyPrefix: contact.publicKeyPrefix)
+  }
+}
+
+/// A Backend channel, as far as mapping it onto the Companion's channel slots needs.
+public struct CachedChannel: Codable, Sendable, Equatable {
+  public var id: String
+  public var name: String
+  /// Two hex digits, when the Backend gives it.
+  public var hash: String?
+
+  public init(id: String, name: String, hash: String?) {
+    self.id = id
+    self.name = name
+    self.hash = hash
+  }
+
+  public init(_ channel: Channel) {
+    self.init(id: channel.id, name: channel.name, hash: channel.hash)
   }
 }
 
@@ -150,6 +211,12 @@ public struct OfflineCacheContents: Codable, Sendable, Equatable {
   public var history: [CachedMessage]
   public var drafts: [CachedDraft]
   public var attempts: [CachedAttempt]
+  /// The account's identities, contacts and channels as last read online, for deciding and
+  /// mapping a send through a directly connected Companion. Nil in stores written before they
+  /// were kept: then no offline send is possible until the next online read.
+  public var identities: [CachedIdentity]?
+  public var contacts: [CachedContact]?
+  public var channels: [CachedChannel]?
 
   public init(scope: OfflineCacheScope) {
     format = Self.currentFormat
@@ -163,6 +230,9 @@ public struct OfflineCacheContents: Codable, Sendable, Equatable {
     history = []
     drafts = []
     attempts = []
+    identities = []
+    contacts = []
+    channels = []
   }
 
   public var scope: OfflineCacheScope {
@@ -231,9 +301,13 @@ enum OfflineCacheRetention {
     }
   }
 
-  /// The newest attempts.
+  /// The newest attempts, each text cut to `draftBytes`.
   static func bound(_ attempts: [CachedAttempt], limits: OfflineCacheLimits) -> [CachedAttempt] {
-    Array(attempts.sorted { $0.createdAt > $1.createdAt }.prefix(max(0, limits.attempts)))
+    attempts.sorted { $0.createdAt > $1.createdAt }.prefix(max(0, limits.attempts)).map { attempt in
+      var attempt = attempt
+      attempt.text = attempt.text.map { truncate($0, toBytes: limits.draftBytes) }
+      return attempt
+    }
   }
 
   static func truncate(_ text: String, toBytes limit: Int) -> String {

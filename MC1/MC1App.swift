@@ -214,6 +214,10 @@ struct MC1App: App {
       Task {
         await appState.handleReturnToForeground()
       }
+      // A MECON Backend offline mode tries its endpoint again on return; nothing otherwise.
+      Task {
+        await MeconBackendModel.shared.reconnectIfOffline()
+      }
     case .background:
       appState.handleEnterBackground()
       // Flush the shared buffer, not services?.debugLogBuffer: while disconnected

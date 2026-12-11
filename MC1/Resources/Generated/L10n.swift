@@ -63,6 +63,70 @@ public enum L10n {
         public static let unavailable = L10n.tr("Chats", "chats.backend.unavailable", fallback: "This conversation is no longer available")
         /// Location: BackendChatView.swift - Sender label of a message the user sent
         public static let you = L10n.tr("Chats", "chats.backend.you", fallback: "You")
+        public enum Offline {
+          /// Location: BackendOfflineViews.swift - Banner of a Backend conversation read from the offline cache
+          public static let banner = L10n.tr("Chats", "chats.backend.offline.banner", fallback: "Offline: showing what this device kept")
+          /// Location: BackendOfflineViews.swift - Offline composer while the send path is checked
+          public static let checking = L10n.tr("Chats", "chats.backend.offline.checking", fallback: "Checking whether your Companion can send offline…")
+          /// Location: BackendOfflineViews.swift - Offline composer when nothing can be sent; %@ is the reason
+          public static func draftOnly(_ p1: Any) -> String {
+            return L10n.tr("Chats", "chats.backend.offline.draft_only", String(describing: p1), fallback: "Not sent offline: %@ Your text is kept as a draft; send it yourself when the Backend answers again.")
+          }
+          /// Location: BackendOfflineViews.swift - Unlocked, but nothing is kept for offline reading
+          public static let empty = L10n.tr("Chats", "chats.backend.offline.empty", fallback: "No conversations are kept on this device.")
+          /// Location: ConversationListContent.swift - Added to the MECON Backend section header while no Backend endpoint answers
+          public static let header = L10n.tr("Chats", "chats.backend.offline.header", fallback: "Offline")
+          /// Location: BackendOfflineViews.swift - The offline shell in Chats, before trusted unlock: nothing of the account is shown
+          public static let locked = L10n.tr("Chats", "chats.backend.offline.locked", fallback: "No MECON Backend answers. Unlock to read the conversations kept on this device.")
+          /// Location: BackendOfflineViews.swift - A message the Companion received while offline
+          public static let received = L10n.tr("Chats", "chats.backend.offline.received", fallback: "Received by your Companion while offline")
+          /// Location: BackendOfflineViews.swift - Trusted unlock failed or was cancelled
+          public static let refused = L10n.tr("Chats", "chats.backend.offline.refused", fallback: "Not unlocked. Nothing kept on this device is shown.")
+          /// Location: BackendOfflineViews.swift - Button that tries the MECON Backend again while offline
+          public static let retry = L10n.tr("Chats", "chats.backend.offline.retry", fallback: "Try again")
+          /// Location: BackendOfflineViews.swift - Offline composer: the send goes from the connected Companion
+          public static let route = L10n.tr("Chats", "chats.backend.offline.route", fallback: "Offline: sends from your connected Companion")
+          /// Location: BackendOfflineViews.swift - Button that asks for Face ID, Touch ID or the passcode to read the offline cache
+          public static let unlock = L10n.tr("Chats", "chats.backend.offline.unlock", fallback: "Unlock")
+          /// Location: MeconBackendModel.swift - Reason shown in the system's Face ID, Touch ID or passcode prompt
+          public static let unlockReason = L10n.tr("Chats", "chats.backend.offline.unlock_reason", fallback: "Read your MECON conversations kept on this device")
+          public enum Attempt {
+            /// Location: BackendOfflineViews.swift - Offline send the Companion refused; nothing was transmitted
+            public static let failed = L10n.tr("Chats", "chats.backend.offline.attempt.failed", fallback: "Not sent: your Companion refused it")
+            /// Location: BackendOfflineViews.swift - Offline send with no answer; it may have gone out and is never sent again by itself
+            public static let notConfirmed = L10n.tr("Chats", "chats.backend.offline.attempt.not_confirmed", fallback: "Not confirmed: it may have been sent. It is not sent again.")
+            /// Location: BackendOfflineViews.swift - Offline send in progress
+            public static let sending = L10n.tr("Chats", "chats.backend.offline.attempt.sending", fallback: "Sending from your Companion…")
+            /// Location: BackendOfflineViews.swift - Offline send the Companion took for transmission
+            public static let sent = L10n.tr("Chats", "chats.backend.offline.attempt.sent", fallback: "Sent from your Companion while offline")
+          }
+          public enum Reason {
+            /// Location: BackendOfflineViews.swift - Reason: the device clock was set back behind a time already trusted
+            public static let clock = L10n.tr("Chats", "chats.backend.offline.reason.clock", fallback: "the device clock was set back. Sending stays off until the clock is right.")
+            /// Location: BackendOfflineViews.swift - Reason: the Backend does not permit the direct path for the identity
+            public static let directNotPermitted = L10n.tr("Chats", "chats.backend.offline.reason.direct_not_permitted", fallback: "the Backend does not permit sending from a Companion for this identity.")
+            /// Location: BackendOfflineViews.swift - Reason: the offline lease has expired; the kept conversations are read-only
+            public static let expired = L10n.tr("Chats", "chats.backend.offline.reason.expired", fallback: "the offline permission has expired, so the kept conversations are read-only.")
+            /// Location: BackendOfflineViews.swift - Reason: the offline lease does not verify (signature, key, user or time)
+            public static let invalid = L10n.tr("Chats", "chats.backend.offline.reason.invalid", fallback: "the offline permission is not valid.")
+            /// Location: BackendOfflineViews.swift - Reason: the identity's key prefix is too short to match a Companion
+            public static let keyTooShort = L10n.tr("Chats", "chats.backend.offline.reason.key_too_short", fallback: "this identity's key is too short to match a Companion.")
+            /// Location: BackendOfflineViews.swift - Reason: the offline cache is not unlocked
+            public static let locked = L10n.tr("Chats", "chats.backend.offline.reason.locked", fallback: "the conversations are not unlocked.")
+            /// Location: BackendOfflineViews.swift - Reason: no Companion is connected
+            public static let noCompanion = L10n.tr("Chats", "chats.backend.offline.reason.no_companion", fallback: "no Companion is connected.")
+            /// Location: BackendOfflineViews.swift - Reason: no Companion holds the conversation's identity
+            public static let noDevice = L10n.tr("Chats", "chats.backend.offline.reason.no_device", fallback: "no Companion holds this identity.")
+            /// Location: BackendOfflineViews.swift - Reason: no offline lease is held
+            public static let noLease = L10n.tr("Chats", "chats.backend.offline.reason.no_lease", fallback: "this device holds no offline permission from the Backend.")
+            /// Location: BackendOfflineViews.swift - Reason: the offline lease does not cover this identity, operation, Companion or channel
+            public static let notCovered = L10n.tr("Chats", "chats.backend.offline.reason.not_covered", fallback: "the offline permission does not cover this identity, Companion or channel.")
+            /// Location: BackendOfflineViews.swift - Reason: the conversation or its identity is not kept on this device
+            public static let notKept = L10n.tr("Chats", "chats.backend.offline.reason.not_kept", fallback: "this conversation's identity is not kept on this device.")
+            /// Location: BackendOfflineViews.swift - Reason: the connected Companion does not hold the identity
+            public static let otherCompanion = L10n.tr("Chats", "chats.backend.offline.reason.other_companion", fallback: "the connected Companion does not hold this identity.")
+          }
+        }
         public enum Path {
           /// Location: BackendChatView.swift - Accessibility label: the message was seen by the Backend's own devices
           public static let backend = L10n.tr("Chats", "chats.backend.path.backend", fallback: "Seen by the Backend")
@@ -6117,6 +6181,8 @@ public enum L10n {
         public static let connecting = L10n.tr("Settings", "mecon_backend.sync.connecting", fallback: "Connecting…")
         /// MECON Backend: sync status, live
         public static let live = L10n.tr("Settings", "mecon_backend.sync.live", fallback: "Up to date")
+        /// Location: MeconBackendView.swift - Sync status while no MECON Backend endpoint answers
+        public static let offline = L10n.tr("Settings", "mecon_backend.sync.offline", fallback: "Offline: no MECON Backend endpoint answers. Chats can show what this device kept.")
         /// MECON Backend: sync status, reconnecting
         public static let reconnecting = L10n.tr("Settings", "mecon_backend.sync.reconnecting", fallback: "Reconnecting…")
         /// MECON Backend: sync status, reloading

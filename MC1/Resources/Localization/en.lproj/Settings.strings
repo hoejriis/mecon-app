@@ -2505,6 +2505,9 @@
 /* MECON Backend: sync status, reconnecting */
 "mecon_backend.sync.reconnecting" = "Reconnecting…";
 
+/* Location: MeconBackendView.swift - Sync status while no MECON Backend endpoint answers */
+"mecon_backend.sync.offline" = "Offline: no MECON Backend endpoint answers. Chats can show what this device kept.";
+
 /* MECON Backend: sync status, reloading */
 "mecon_backend.sync.reloading" = "Reloading…";
 

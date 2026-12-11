@@ -56,13 +56,16 @@ public actor OfflineCache {
   /// 401 error codes that confirm a revocation (a plain `unauthenticated` does not).
   public static let revocationCodes: Set<String> = ["session_revoked", "credential_revoked"]
 
-  private let keys: any OfflineCacheKeyStore
+  let keys: any OfflineCacheKeyStore
   private let files: any OfflineCacheFileStorage
-  private let cipher: any OfflineCacheCipher
+  let cipher: any OfflineCacheCipher
   private let unlocker: any OfflineCacheUnlocker
-  private let verifier: LeaseVerifier
-  private let limits: OfflineCacheLimits
-  private let now: @Sendable () -> Date
+  let verifier: LeaseVerifier
+  let limits: OfflineCacheLimits
+  let now: @Sendable () -> Date
+  /// Scopes unlocked for offline use (`readForOffline`) since the last `lockOffline`. Offline
+  /// sends are decided only for these; a purge removes its scopes at once.
+  var unlockedScopes: Set<OfflineCacheScope> = []
 
   public init(keys: any OfflineCacheKeyStore, files: any OfflineCacheFileStorage, cipher: any OfflineCacheCipher,
               unlocker: any OfflineCacheUnlocker = RefusingUnlocker(), verifier: LeaseVerifier,
@@ -96,25 +99,35 @@ public actor OfflineCache {
   // MARK: Account lifecycle
 
   /// Starts using `scope` for a signed-in account. Any other user's store in the same
-  /// namespace is purged first: that is an account change. Returns the purged names.
+  /// namespace is purged first: that is an account change. Then the scope is remembered as the
+  /// namespace's account (`rememberedAccount`), so it can be read offline with no session.
+  /// Returns the purged names.
   @discardableResult
   public func activate(_ scope: OfflineCacheScope) throws -> [String] {
     let current = storageName(for: scope)
+    let marker = accountMarkerName(scope.namespace)
     let prefix = OfflineCacheNaming.namespacePrefix(scope.namespace, digest: cipher.digest) + "-"
-    let others = try Set(files.names() + keys.names()).filter { $0.hasPrefix(prefix) && $0 != current }
+    let others = try Set(files.names() + keys.names()).filter { $0.hasPrefix(prefix) && $0 != current && $0 != marker }
+    unlockedScopes = unlockedScopes.filter { $0.namespace != scope.namespace || $0 == scope }
     for name in others.sorted() {
       try remove(name)
     }
+    try keys.write(JSONEncoder().encode(scope), name: marker)
     return others.sorted()
   }
 
-  /// Deletes the scope's file and key.
+  /// Deletes the scope's file and key, and forgets it as its namespace's account.
   public func purge(_ scope: OfflineCacheScope) throws {
+    unlockedScopes.remove(scope)
+    if try rememberedAccount(namespace: scope.namespace) == scope {
+      try keys.remove(name: accountMarkerName(scope.namespace))
+    }
     try remove(storageName(for: scope))
   }
 
   /// Deletes every store of the namespace (sign-out, endpoint removed, Deployment left).
   public func purgeNamespace(_ namespace: String) throws {
+    unlockedScopes = unlockedScopes.filter { $0.namespace != namespace }
     let prefix = OfflineCacheNaming.namespacePrefix(namespace, digest: cipher.digest) + "-"
     for name in try Set(files.names() + keys.names()).filter({ $0.hasPrefix(prefix) }).sorted() {
       try remove(name)
@@ -144,6 +157,9 @@ public actor OfflineCache {
     guard snapshot.scope.userID == scope.userID else { throw OfflineCacheError.scopeMismatch }
     try mutate(scope) { contents in
       contents.conversations = snapshot.conversations.map(CachedConversation.init)
+      contents.identities = snapshot.identities.map(CachedIdentity.init)
+      contents.contacts = snapshot.contacts.map(CachedContact.init)
+      contents.channels = snapshot.channels.map(CachedChannel.init)
       var byID = Dictionary(contents.history.map { (Self.key($0), $0) }) { _, latest in latest }
       for messages in snapshot.messages.values {
         for message in messages {
@@ -282,6 +298,7 @@ public actor OfflineCache {
   public func readForOffline(_ scope: OfflineCacheScope, reason: String) async throws -> OfflineCacheContents? {
     guard await unlocker.unlock(reason: reason) else { throw OfflineCacheError.unlockRefused }
     guard var contents = try load(scope) else { return nil }
+    unlockedScopes.insert(scope)
     let trusted = trustedNow(contents)
     contents.history = OfflineCacheRetention.prune(contents.history, now: trusted, limits: limits)
     contents.conversations = OfflineCacheRetention.prune(contents.conversations, now: trusted, limits: limits)
@@ -310,7 +327,7 @@ public actor OfflineCache {
   /// Loads, changes and seals the scope's contents within the bounds. A store that does not open
   /// is discarded and started again. With `create` false nothing is written for a scope that has
   /// no key (it was purged).
-  private func mutate(_ scope: OfflineCacheScope, create: Bool = true, _ body: (inout OfflineCacheContents) -> Void) throws {
+  func mutate(_ scope: OfflineCacheScope, create: Bool = true, _ body: (inout OfflineCacheContents) -> Void) throws {
     let name = storageName(for: scope)
     var key = try keys.read(name: name)
     if key == nil, !create { return }
@@ -342,7 +359,7 @@ public actor OfflineCache {
   }
 
   /// The later of the device clock and the stored high-water mark.
-  private func trustedNow(_ contents: OfflineCacheContents) -> Date {
+  func trustedNow(_ contents: OfflineCacheContents) -> Date {
     max(now(), contents.highWaterMark ?? .distantPast)
   }
 

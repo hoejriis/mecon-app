@@ -25,6 +25,16 @@ final class UserDefaultsEndpointStore: ReaderEndpointStore, @unchecked Sendable 
   }
 }
 
+/// One offline send attempt as shown: never offered to send again.
+struct OfflineAttemptRow: Identifiable, Equatable {
+  let attempt: CachedAttempt
+  let state: OfflineAttemptState
+
+  var id: String {
+    attempt.clientAttemptID
+  }
+}
+
 /// The MECON Backend account shown in Settings: one endpoint and the session on it.
 /// The app works without it; nothing here grants device or MECON privileges.
 ///
@@ -112,6 +122,24 @@ final class MeconBackendModel {
   /// Offline-cache work runs one after another, in the order it was asked for, so a purge is
   /// never overtaken by a write asked for before it.
   private var offlineWork: Task<Void, Never>?
+  /// Offline mode: no trusted Backend endpoint answers (`OfflineDetector`, from the session
+  /// read, the event stream and endpoint discovery). Standalone use is never offline.
+  private(set) var isOffline = false
+  /// The account read while offline: the signed-in one, or the one last signed in on this
+  /// Deployment or endpoint. Nil when there is none: then nothing is shown offline.
+  private(set) var offlineAccount: OfflineCacheScope?
+  /// The offline cache as the user unlocked it; locked again when back online.
+  private(set) var offlineRead: OfflineRead = .locked
+  /// Offline sends in progress, shown until their outcome is recorded.
+  private(set) var offlineSending: [CachedAttempt] = []
+  /// Whether the last session read reached no endpoint.
+  private var sessionUnreachable = false
+  /// Draft edits not yet written to the offline cache, and the account they belong to.
+  private var unsavedDrafts: [String: String] = [:]
+  private var unsavedDraftScope: OfflineCacheScope?
+  private var draftSaveTask: Task<Void, Never>?
+  /// How long typing pauses before a draft is written to the offline cache.
+  var draftSaveDelay: Duration = .seconds(1)
 
   /// - Parameters:
   ///   - discoveredAccount: builds the account for a discovered endpoint, with the session
@@ -245,7 +273,7 @@ final class MeconBackendModel {
 
   func signOut() async {
     cancelSignIn()
-    forgetOfflineCache(namespace: offlineNamespace)
+    forgetOfflineCache(namespace: offlineAccount?.namespace ?? offlineNamespace)
     await run { await self.account.signOut() }
   }
 
@@ -271,6 +299,8 @@ final class MeconBackendModel {
   /// The signed-in account's conversations for Chats; empty when not signed in, so a
   /// signed-out, revoked or switched account leaves nothing listed.
   var chats: [BackendChat] {
+    // Offline, only what the user unlocked is listed; locked, nothing account-specific.
+    if isOffline { return offlineChats }
     guard let snapshot else { return [] }
     return BackendChat.chats(from: snapshot, scope: chatScope(of: snapshot))
   }
@@ -450,8 +480,58 @@ final class MeconBackendModel {
     drafts[conversationID] ?? ""
   }
 
+  /// Keeps the draft, and writes it to the account's offline cache once typing pauses, so it
+  /// survives offline use and a restart. A draft is never sent by itself.
   func setDraft(_ text: String, for conversationID: String) {
     drafts[conversationID] = text.isEmpty ? nil : text
+    guard let scope = draftScope else { return }
+    if unsavedDraftScope != scope { flushDrafts() }
+    unsavedDraftScope = scope
+    unsavedDrafts[conversationID] = text
+    draftSaveTask?.cancel()
+    let delay = draftSaveDelay
+    draftSaveTask = Task { [weak self] in
+      try? await Task.sleep(for: delay)
+      guard !Task.isCancelled else { return }
+      self?.flushDrafts()
+    }
+  }
+
+  /// The offline store drafts go to: the signed-in account's, or offline, the unlocked one's.
+  private var draftScope: OfflineCacheScope? {
+    if let offlineScope { return offlineScope }
+    if isOffline, case .unlocked = offlineRead { return offlineAccount }
+    return nil
+  }
+
+  /// Writes the draft edits not yet written, to the account they were typed for.
+  func flushDrafts() {
+    draftSaveTask?.cancel()
+    draftSaveTask = nil
+    guard let scope = unsavedDraftScope, !unsavedDrafts.isEmpty else { return }
+    let pending = unsavedDrafts
+    unsavedDrafts = [:]
+    enqueueOffline { cache in
+      for (conversationID, text) in pending.sorted(by: { $0.key < $1.key }) {
+        try? await cache.setDraft(text, conversationID: conversationID, for: scope)
+      }
+    }
+  }
+
+  /// Edits not yet written are dropped: their account's store is being purged.
+  private func dropUnsavedDrafts() {
+    draftSaveTask?.cancel()
+    draftSaveTask = nil
+    unsavedDrafts = [:]
+    unsavedDraftScope = nil
+  }
+
+  /// Fills in drafts kept in the cache where none is being typed now.
+  private func restoreDrafts(_ kept: [CachedDraft], scope: OfflineCacheScope) {
+    guard draftScope == scope else { return }
+    for draft in kept where drafts[draft.conversationID] == nil {
+      drafts[draft.conversationID] = draft.text
+    }
   }
 
   private func submit(_ id: String) {
@@ -808,6 +888,8 @@ final class MeconBackendModel {
   private func sync(switching: Bool = false) async {
     state = await account.state
     endpoint = await account.baseURL
+    sessionUnreachable = await account.sessionUnreachable
+    defer { updateOfflineMode() }
     if case let .signedIn(session) = state, let client = await account.client {
       let scope = AccountScope(host: client.host, userID: session.user.id)
       guard scope != syncScope else { return }
@@ -885,6 +967,7 @@ final class MeconBackendModel {
       if within { await pauseSync() }
       state = .signedOut
       endpoint = nil
+      updateOfflineMode()
       return
     }
     // A new account for the endpoint, holding the session the discovery client has there.
@@ -982,6 +1065,9 @@ final class MeconBackendModel {
     offlineScope = scope
     enqueueOffline { [weak self] cache in
       _ = try? await cache.activate(scope)
+      // Drafts typed earlier, online or offline, come back to the composer; none is sent.
+      let kept = await (try? cache.drafts(for: scope)) ?? []
+      await self?.restoreDrafts(kept, scope: scope)
       let outcome = await cache.refreshLease(for: scope, client: client)
       await self?.recordLeaseRefresh(outcome, scope: scope)
     }
@@ -1014,6 +1100,8 @@ final class MeconBackendModel {
       offlineScope = nil
       leaseRefresh = nil
     }
+    if unsavedDraftScope == scope { dropUnsavedDrafts() }
+    if offlineAccount == scope { closeOfflineAccount() }
     enqueueOffline { cache in try? await cache.purge(scope) }
   }
 
@@ -1021,6 +1109,8 @@ final class MeconBackendModel {
   private func forgetOfflineCache(namespace: String?) {
     offlineScope = nil
     leaseRefresh = nil
+    dropUnsavedDrafts()
+    closeOfflineAccount()
     guard let namespace else { return }
     enqueueOffline { cache in try? await cache.purgeNamespace(namespace) }
   }
@@ -1039,6 +1129,216 @@ final class MeconBackendModel {
     await offlineWork?.value
   }
 
+  /// Runs cache work in the offline queue's order and returns its result.
+  private func offlineCall<T: Sendable>(_ work: @escaping @Sendable (OfflineCache) async -> T) async -> T? {
+    guard let offlineCache else { return nil }
+    let previous = offlineWork
+    let task = Task {
+      await previous?.value
+      return await work(offlineCache)
+    }
+    offlineWork = Task { _ = await task.value }
+    return await task.value
+  }
+
+  // MARK: Offline mode
+
+  /// What the offline cache shows.
+  enum OfflineRead: Equatable {
+    /// Not unlocked: only the account-independent shell shows.
+    case locked
+    case unlocking
+    /// Trusted unlock failed or was cancelled; nothing is shown.
+    case refused
+    /// Unlocked: the conversations, history, drafts and attempts kept for the account.
+    case unlocked(OfflineCacheContents)
+
+    var isUnlocked: Bool {
+      if case .unlocked = self { true } else { false }
+    }
+
+    var contents: OfflineCacheContents? {
+      if case let .unlocked(contents) = self { contents } else { nil }
+    }
+  }
+
+  /// Enters or leaves offline mode when the signals say so. Called wherever a signal changes;
+  /// it never polls.
+  private func updateOfflineMode() {
+    let reachability = BackendReachability(
+      hasBackend: endpoint != nil || discovery != nil,
+      sessionUnreachable: sessionUnreachable,
+      sync: syncStatus,
+      discoveryWithoutEndpoint: discovery != nil && discovery?.endpoint == nil
+    )
+    let offline = offlineCache != nil && OfflineDetector.isOffline(reachability)
+    guard offline != isOffline else { return }
+    isOffline = offline
+    if offline {
+      // The signed-in account, or the one remembered for this Deployment or endpoint.
+      let signedIn = offlineScope
+      let namespace = offlineNamespace
+      offlineAccount = signedIn
+      offlineRead = .locked
+      guard signedIn == nil, let namespace else { return }
+      enqueueOffline { [weak self] cache in
+        let remembered = try? await cache.rememberedAccount(namespace: namespace)
+        await self?.adoptOfflineAccount(remembered, namespace: namespace)
+      }
+    } else {
+      // Back online: the cache is locked again, and nothing kept is sent by itself.
+      flushDrafts()
+      closeOfflineAccount()
+    }
+  }
+
+  private func adoptOfflineAccount(_ scope: OfflineCacheScope?, namespace: String) {
+    guard isOffline, offlineAccount == nil, offlineNamespace == namespace else { return }
+    offlineAccount = scope
+  }
+
+  /// Locks the offline cache and forgets what was read from it.
+  private func closeOfflineAccount() {
+    offlineAccount = nil
+    offlineRead = .locked
+    enqueueOffline { cache in await cache.lockOffline() }
+  }
+
+  /// Whether Chats shows the offline shell: offline, with an account kept on this device.
+  var showsOfflineShell: Bool {
+    isOffline && offlineAccount != nil
+  }
+
+  /// Asks for trusted local unlock (Face ID, Touch ID or the passcode), then reads the kept
+  /// conversations. A refusal shows nothing kept.
+  func unlockOffline(reason: String) async {
+    guard isOffline, let scope = offlineAccount, offlineRead != .unlocking else { return }
+    offlineRead = .unlocking
+    let read: Result<OfflineCacheContents?, OfflineCacheError>? = await offlineCall { cache in
+      do {
+        let contents = try await cache.readForOffline(scope, reason: reason)
+        return .success(contents)
+      } catch {
+        return .failure(error as? OfflineCacheError ?? .unreadable)
+      }
+    }
+    // Back online, purged or another account meanwhile: nothing read is shown.
+    guard isOffline, offlineAccount == scope, offlineRead == .unlocking else { return }
+    switch read {
+    case let .success(contents)?:
+      let kept = contents ?? OfflineCacheContents(scope: scope)
+      offlineRead = .unlocked(kept)
+      restoreDrafts(kept.drafts, scope: scope)
+    case .failure?, nil:
+      offlineRead = .refused
+    }
+  }
+
+  /// Tries the Backend again while offline, from a trigger the app has anyway (return to the
+  /// foreground, the user's Try again). A joined Deployment's discovery loop does this by itself.
+  func reconnectIfOffline() async {
+    guard isOffline else { return }
+    if discovery != nil, discovery?.endpoint == nil { return }
+    // One session read: while it reaches nothing, offline mode and its unlock stay as they are.
+    await account.refreshSession()
+    guard await !(account.sessionUnreachable), isOffline else { return }
+    if syncScope != nil {
+      // The stream stopped or is still backing off: start it again now, keeping what is on
+      // screen, drafts and sends.
+      await pauseSync()
+      await sync(switching: true)
+    } else {
+      await sync()
+    }
+  }
+
+  /// The kept conversations, for Chats while offline and unlocked.
+  private var offlineChats: [BackendChat] {
+    guard let contents = offlineRead.contents, let scope = offlineAccount else { return [] }
+    let chatScope = if let discovery {
+      AccountScope(host: discovery.deploymentID, userID: scope.userID)
+    } else {
+      AccountScope(host: endpoint?.host ?? scope.namespace, userID: scope.userID)
+    }
+    return BackendChat.chats(fromCache: contents, scope: chatScope)
+  }
+
+  func offlineConversation(_ conversationID: String) -> CachedConversation? {
+    offlineRead.contents?.conversations.first { $0.id == conversationID }
+  }
+
+  /// The kept history of a conversation, oldest first.
+  func offlineHistory(_ conversationID: String) -> [CachedMessage] {
+    (offlineRead.contents?.history ?? []).filter { $0.conversationID == conversationID }
+  }
+
+  /// The conversation's offline send attempts, oldest first, with the state to show: one this
+  /// run is not sending now and that never got its answer shows as not confirmed.
+  func offlineAttempts(_ conversationID: String) -> [OfflineAttemptRow] {
+    let sending = Set(offlineSending.map(\.clientAttemptID))
+    let kept = (offlineRead.contents?.attempts ?? []).filter { !sending.contains($0.clientAttemptID) }
+    return (kept + offlineSending)
+      .filter { $0.conversationID == conversationID }
+      .sorted { $0.createdAt < $1.createdAt }
+      .map { OfflineAttemptRow(attempt: $0, state: .shown($0.state, inFlight: sending.contains($0.clientAttemptID))) }
+  }
+
+  func offlineIdentityName(_ conversationID: String) -> String? {
+    guard let contents = offlineRead.contents,
+          let conversation = contents.conversations.first(where: { $0.id == conversationID })
+    else { return nil }
+    return contents.identities?.first { $0.id == conversation.identityID }?.displayName
+  }
+
+  /// Whether a send or receive in the conversation may go through the connected Companion now.
+  func offlineDecision(_ operation: OfflineOperation, conversationID: String, companionPublicKey: Data?) async -> OfflineDecision {
+    guard isOffline, let scope = offlineAccount, offlineRead.isUnlocked else { return .blocked(.locked) }
+    let decision = await offlineCall { cache in
+      await (try? cache.decideOffline(operation, conversationID: conversationID, companionPublicKey: companionPublicKey,
+                                      for: scope)) ?? .blocked(.locked)
+    }
+    return decision ?? .blocked(.locked)
+  }
+
+  /// Sends once through the connected Companion while offline, when the lease permits it now
+  /// and the Companion holds the conversation's identity (checked again here, at send time).
+  /// Otherwise nothing is sent and the text stays a draft. The attempt is recorded; it is never
+  /// sent again by itself, offline or once back online.
+  @discardableResult
+  func sendOffline(text: String, conversationID: String, destination: LocalDestination, companionPublicKey: Data?,
+                   transmit: @escaping LocalTransmit) async -> OfflineSendResult? {
+    guard isOffline, !text.isEmpty, let scope = offlineAccount, offlineRead.isUnlocked else { return nil }
+    let attempt = CachedAttempt(clientAttemptID: "att_" + UUID().uuidString.lowercased(), conversationID: conversationID,
+                                createdAt: .now, state: OfflineAttemptState.sending.rawValue, text: text)
+    offlineSending.append(attempt)
+    setDraft("", for: conversationID)
+    let result = await offlineCall { cache -> OfflineSendResult? in
+      try? await cache.sendOffline(text: text, conversationID: conversationID, attemptID: attempt.clientAttemptID,
+                                   companionPublicKey: companionPublicKey, for: scope) { text in
+        switch await transmit(text, destination) {
+        case .sent: .sent
+        case .failed: .failed
+        case .notConfirmed: .notConfirmed
+        }
+      }
+    } ?? nil
+    offlineSending.removeAll { $0.clientAttemptID == attempt.clientAttemptID }
+    if case .attempted = result {
+      await reloadOfflineContents(scope)
+    } else if draft(for: conversationID).isEmpty {
+      // Nothing was sent: the text is a draft again.
+      setDraft(text, for: conversationID)
+    }
+    return result
+  }
+
+  /// Reads the unlocked account's contents again (after an offline send), with no new prompt.
+  private func reloadOfflineContents(_ scope: OfflineCacheScope) async {
+    let contents = await offlineCall { cache in try? await cache.unlockedContents(scope) } ?? nil
+    guard isOffline, offlineAccount == scope, offlineRead.isUnlocked, let contents else { return }
+    offlineRead = .unlocked(contents)
+  }
+
   // MARK: Read-only sync
 
   private func startSync(client: ReaderAPIClient, scope: AccountScope) {
@@ -1055,7 +1355,9 @@ final class MeconBackendModel {
         case let .snapshot(snapshot):
           self.snapshot = snapshot
           self.recordOffline(snapshot)
-        case let .status(status): self.syncStatus = status
+        case let .status(status):
+          self.syncStatus = status
+          self.updateOfflineMode()
         }
       }
       guard let self, self.syncScope == scope, case let .ended(reason)? = self.syncStatus else { return }
@@ -1072,6 +1374,8 @@ final class MeconBackendModel {
   }
 
   private func stopSync() async {
+    // Draft edits still to write go to the account they were typed for, before it is left.
+    flushDrafts()
     syncTask?.cancel()
     syncTask = nil
     currentSync = nil
@@ -1087,8 +1391,10 @@ final class MeconBackendModel {
     }
     sendTasks = [:]
     outgoing = []
-    drafts = [:]
+    // Offline, with no session, the unlocked account's drafts stay in the composer.
+    if case .signedIn = state { drafts = [:] } else if !(isOffline && offlineRead.isUnlocked) { drafts = [:] }
     dropWrites()
+    updateOfflineMode()
   }
 
   /// Stops following the endpoint left, at a switch within the Deployment, keeping what the
@@ -1103,5 +1409,6 @@ final class MeconBackendModel {
     currentSync = nil
     syncScope = nil
     syncStatus = snapshot == nil ? nil : .reloading
+    updateOfflineMode()
   }
 }

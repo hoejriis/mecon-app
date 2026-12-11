@@ -51,6 +51,26 @@ struct BackendChat: Hashable, Sendable {
     .sorted { $0.lastActivity == $1.lastActivity ? $0.conversationID < $1.conversationID : $0.lastActivity > $1.lastActivity }
   }
 
+  /// The conversations kept in the offline cache, newest activity first, named under `scope`
+  /// like the online ones so an open chat keeps its id. No unread counts are kept.
+  static func chats(fromCache contents: OfflineCacheContents, scope: AccountScope) -> [BackendChat] {
+    let names = Dictionary((contents.identities ?? []).map { ($0.id, $0.displayName) }) { first, _ in first }
+    return contents.conversations.map { conversation in
+      BackendChat(
+        id: stableID(scope: scope, conversationID: conversation.id),
+        conversationID: conversation.id,
+        scope: scope,
+        title: conversation.title,
+        targetKind: conversation.targetKind,
+        identityName: names[conversation.identityID],
+        unreadCount: 0,
+        lastActivity: conversation.lastActivityAt,
+        preview: contents.history.last { $0.conversationID == conversation.id }?.text
+      )
+    }
+    .sorted { $0.lastActivity == $1.lastActivity ? $0.conversationID < $1.conversationID : $0.lastActivity > $1.lastActivity }
+  }
+
   /// A name-based UUID (version 5 layout) over the account scope and conversation id.
   static func stableID(scope: AccountScope, conversationID: String) -> UUID {
     let key = "\(scope.host)\u{0}\(scope.userID)\u{0}\(conversationID)"

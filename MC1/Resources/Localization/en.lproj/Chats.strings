@@ -1622,3 +1622,87 @@
 
 /* Location: BackendChatView.swift - A local send with no answer from the Companion; never sent again by itself */
 "chats.backend.send.status.not_confirmed_locally" = "Not confirmed by your Companion; not sent again";
+
+/* Location: ConversationListContent.swift - Added to the MECON Backend section header while no Backend endpoint answers */
+"chats.backend.offline.header" = "Offline";
+
+/* Location: BackendOfflineViews.swift - The offline shell in Chats, before trusted unlock: nothing of the account is shown */
+"chats.backend.offline.locked" = "No MECON Backend answers. Unlock to read the conversations kept on this device.";
+
+/* Location: BackendOfflineViews.swift - Button that asks for Face ID, Touch ID or the passcode to read the offline cache */
+"chats.backend.offline.unlock" = "Unlock";
+
+/* Location: MeconBackendModel.swift - Reason shown in the system's Face ID, Touch ID or passcode prompt */
+"chats.backend.offline.unlock_reason" = "Read your MECON conversations kept on this device";
+
+/* Location: BackendOfflineViews.swift - Trusted unlock failed or was cancelled */
+"chats.backend.offline.refused" = "Not unlocked. Nothing kept on this device is shown.";
+
+/* Location: BackendOfflineViews.swift - Unlocked, but nothing is kept for offline reading */
+"chats.backend.offline.empty" = "No conversations are kept on this device.";
+
+/* Location: BackendOfflineViews.swift - Button that tries the MECON Backend again while offline */
+"chats.backend.offline.retry" = "Try again";
+
+/* Location: BackendOfflineViews.swift - Banner of a Backend conversation read from the offline cache */
+"chats.backend.offline.banner" = "Offline: showing what this device kept";
+
+/* Location: BackendOfflineViews.swift - Offline composer: the send goes from the connected Companion */
+"chats.backend.offline.route" = "Offline: sends from your connected Companion";
+
+/* Location: BackendOfflineViews.swift - Offline composer while the send path is checked */
+"chats.backend.offline.checking" = "Checking whether your Companion can send offline…";
+
+/* Location: BackendOfflineViews.swift - Offline composer when nothing can be sent; %@ is the reason */
+"chats.backend.offline.draft_only" = "Not sent offline: %@ Your text is kept as a draft; send it yourself when the Backend answers again.";
+
+/* Location: BackendOfflineViews.swift - Reason: the offline cache is not unlocked */
+"chats.backend.offline.reason.locked" = "the conversations are not unlocked.";
+
+/* Location: BackendOfflineViews.swift - Reason: the conversation or its identity is not kept on this device */
+"chats.backend.offline.reason.not_kept" = "this conversation's identity is not kept on this device.";
+
+/* Location: BackendOfflineViews.swift - Reason: no Companion holds the conversation's identity */
+"chats.backend.offline.reason.no_device" = "no Companion holds this identity.";
+
+/* Location: BackendOfflineViews.swift - Reason: the Backend does not permit the direct path for the identity */
+"chats.backend.offline.reason.direct_not_permitted" = "the Backend does not permit sending from a Companion for this identity.";
+
+/* Location: BackendOfflineViews.swift - Reason: no offline lease is held */
+"chats.backend.offline.reason.no_lease" = "this device holds no offline permission from the Backend.";
+
+/* Location: BackendOfflineViews.swift - Reason: the offline lease has expired; the kept conversations are read-only */
+"chats.backend.offline.reason.expired" = "the offline permission has expired, so the kept conversations are read-only.";
+
+/* Location: BackendOfflineViews.swift - Reason: the device clock was set back behind a time already trusted */
+"chats.backend.offline.reason.clock" = "the device clock was set back. Sending stays off until the clock is right.";
+
+/* Location: BackendOfflineViews.swift - Reason: the offline lease does not verify (signature, key, user or time) */
+"chats.backend.offline.reason.invalid" = "the offline permission is not valid.";
+
+/* Location: BackendOfflineViews.swift - Reason: the offline lease does not cover this identity, operation, Companion or channel */
+"chats.backend.offline.reason.not_covered" = "the offline permission does not cover this identity, Companion or channel.";
+
+/* Location: BackendOfflineViews.swift - Reason: no Companion is connected */
+"chats.backend.offline.reason.no_companion" = "no Companion is connected.";
+
+/* Location: BackendOfflineViews.swift - Reason: the identity's key prefix is too short to match a Companion */
+"chats.backend.offline.reason.key_too_short" = "this identity's key is too short to match a Companion.";
+
+/* Location: BackendOfflineViews.swift - Reason: the connected Companion does not hold the identity */
+"chats.backend.offline.reason.other_companion" = "the connected Companion does not hold this identity.";
+
+/* Location: BackendOfflineViews.swift - Offline send in progress */
+"chats.backend.offline.attempt.sending" = "Sending from your Companion…";
+
+/* Location: BackendOfflineViews.swift - Offline send the Companion took for transmission */
+"chats.backend.offline.attempt.sent" = "Sent from your Companion while offline";
+
+/* Location: BackendOfflineViews.swift - Offline send the Companion refused; nothing was transmitted */
+"chats.backend.offline.attempt.failed" = "Not sent: your Companion refused it";
+
+/* Location: BackendOfflineViews.swift - Offline send with no answer; it may have gone out and is never sent again by itself */
+"chats.backend.offline.attempt.not_confirmed" = "Not confirmed: it may have been sent. It is not sent again.";
+
+/* Location: BackendOfflineViews.swift - A message the Companion received while offline */
+"chats.backend.offline.received" = "Received by your Companion while offline";

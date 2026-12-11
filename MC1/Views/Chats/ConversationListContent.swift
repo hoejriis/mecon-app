@@ -19,6 +19,9 @@ struct ConversationListContent: View {
   /// Whether the Backend account has any conversation, filtered or not. With one, the
   /// list leaves its loading state even when no Companion ever loads the radio list.
   private let hasBackendChats: Bool
+  /// The Backend account while it is offline with conversations kept on this device: the
+  /// section then shows Offline and, until trusted unlock, only the account-independent shell.
+  private let backendOffline: MeconBackendModel?
   private let selectedRoute: ChatRoute?
   private let onSelect: (ChatRoute) -> Void
   private let hasLoadedOnce: Bool
@@ -39,6 +42,7 @@ struct ConversationListContent: View {
     otherConversations: [Conversation],
     backendChats: [BackendChat] = [],
     hasBackendChats: Bool = false,
+    backendOffline: MeconBackendModel? = nil,
     selectedFilter: Binding<ChatFilter>,
     searchText: String,
     hasLoadedOnce: Bool,
@@ -52,6 +56,7 @@ struct ConversationListContent: View {
     self.otherConversations = otherConversations
     self.backendChats = backendChats
     self.hasBackendChats = hasBackendChats
+    self.backendOffline = backendOffline
     self.selectedRoute = selectedRoute
     self.onSelect = onSelect
     _selectedFilter = selectedFilter
@@ -64,7 +69,7 @@ struct ConversationListContent: View {
   var body: some View {
     Group {
       // With no Companion the radio list never loads; the Backend's conversations still show.
-      if !hasLoadedOnce, !hasBackendChats {
+      if !hasLoadedOnce, !hasBackendChats, backendOffline == nil {
         loadingBody
       } else {
         TimelineView(ForegroundMinuteSchedule(isPaused: scenePhase == .background)) { context in
@@ -122,7 +127,7 @@ struct ConversationListContent: View {
   }
 
   private var hasNoConversations: Bool {
-    pinnedConversations.isEmpty && otherConversations.isEmpty && backendChats.isEmpty
+    pinnedConversations.isEmpty && otherConversations.isEmpty && backendChats.isEmpty && backendOffline == nil
   }
 
   private var emptyState: some View {
@@ -171,8 +176,13 @@ struct ConversationListContent: View {
   /// conversation is never merged into a radio one (see `BackendChat`).
   @ViewBuilder
   private func backendSection(referenceDate: Date) -> some View {
-    if !backendChats.isEmpty {
+    if !backendChats.isEmpty || backendOffline != nil {
       Section {
+        if let backendOffline, !backendOffline.offlineRead.isUnlocked || backendChats.isEmpty {
+          BackendOfflineShellRow(model: backendOffline)
+            .padding(.horizontal, ConversationRowLayout.horizontalPadding)
+            .padding(.vertical, ConversationRowLayout.verticalPadding)
+        }
         ForEach(Array(backendChats.enumerated()), id: \.element.id) { index, chat in
           let route = ChatRoute.backend(chat)
           Button { onSelect(route) } label: {
@@ -190,13 +200,19 @@ struct ConversationListContent: View {
           }
         }
       } header: {
-        Text(L10n.Chats.Chats.Backend.section)
-          .font(.headline)
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, Self.sectionHeaderHorizontalPadding)
-          .padding(.vertical, Self.sectionHeaderVerticalPadding)
-          .accessibilityAddTraits(.isHeader)
+        HStack(spacing: 8) {
+          Text(L10n.Chats.Chats.Backend.section)
+          if backendOffline != nil {
+            Label(L10n.Chats.Chats.Backend.Offline.header, systemImage: "icloud.slash")
+              .font(.subheadline)
+          }
+        }
+        .font(.headline)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Self.sectionHeaderHorizontalPadding)
+        .padding(.vertical, Self.sectionHeaderVerticalPadding)
+        .accessibilityAddTraits(.isHeader)
       }
     }
   }

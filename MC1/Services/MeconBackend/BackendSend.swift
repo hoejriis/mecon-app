@@ -299,6 +299,41 @@ enum BackendLocalSend {
     }
   }
 
+  /// Offline: maps a kept conversation's target on the device's current tables, from the
+  /// contacts and channels kept for the account; nil when the tables cannot be read.
+  static func offlineMapping(_ conversation: CachedConversation, contents: OfflineCacheContents,
+                             store: PersistenceStore, radioID: UUID) async -> LocalMapping? {
+    do {
+      let contacts = try await store.fetchContacts(radioID: radioID)
+      let channels = try await store.fetchChannels(radioID: radioID)
+      return LocalMapping.map(conversation, contacts: contents.contacts ?? [], channels: contents.channels ?? [],
+                              deviceContactKeys: contacts.map(\.publicKey), deviceChannels: deviceChannels(channels))
+    } catch {
+      return nil
+    }
+  }
+
+  /// Offline: what the Companion received in the mapped contact or channel after `since`,
+  /// oldest first. Read from the app's own radio store, as the radio conversation shows it.
+  static func receivedOffline(at destination: LocalDestination, since: Date?, store: PersistenceStore,
+                              radioID: UUID) async -> [MessageDTO] {
+    let messages: [MessageDTO]
+    do {
+      switch destination {
+      case let .contact(publicKey):
+        guard let contact = try await store.fetchContact(radioID: radioID, publicKey: publicKey) else { return [] }
+        messages = try await store.fetchMessages(contactID: contact.id, limit: 50, offset: 0)
+      case let .channel(slot):
+        messages = try await store.fetchMessages(radioID: radioID, channelIndex: slot, limit: 50, offset: 0)
+      }
+    } catch {
+      return []
+    }
+    return messages
+      .filter { message in message.direction == .incoming && (since.map { message.createdAt > $0 } ?? true) }
+      .sorted { $0.createdAt < $1.createdAt }
+  }
+
   /// The report's link for the connection in use. The contract names Bluetooth and USB
   /// only, so a send over Wi-Fi is not reported.
   static func link(_ transport: TransportType?) -> LocalSendReport.LocalPath? {

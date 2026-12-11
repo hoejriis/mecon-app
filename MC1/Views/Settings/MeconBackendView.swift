@@ -220,6 +220,10 @@ struct MeconBackendView: View {
 
   @ViewBuilder
   private var accountRows: some View {
+    if model.isOffline {
+      Text(L10n.Settings.MeconBackend.Sync.offline)
+        .foregroundStyle(.secondary)
+    }
     switch model.state {
     case let .signedIn(session):
       Text(L10n.Settings.MeconBackend.signedIn(session.user.displayName))

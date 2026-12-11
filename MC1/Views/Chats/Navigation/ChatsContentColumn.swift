@@ -74,6 +74,7 @@ struct ChatsContentColumn: View {
       filteredOthers: filteredOthers,
       backendChats: filteredBackend,
       hasBackendChats: !backendModel.chats.isEmpty,
+      backendOffline: backendModel.showsOfflineShell ? backendModel : nil,
       emptyStateMessage: emptyStateMessage,
       hasLoadedOnce: viewModel.hasLoadedOnce,
       selectedRoute: appState.navigation.chatsSelectedRoute,
