@@ -99,6 +99,9 @@ struct NodeConfigImportNormalInputTests {
       try await env.advancingClock { await model.importTask?.value }
       let failedImportSettled = !model.isApplying && !model.importComplete && model.errorMessage != nil
       try #require(failedImportSettled)
+      // The clock helper reads the radio's latest exchange: left as the rejected write, it looks like an unanswered
+      // command and lets the retry preview's own timeout elapse early (Issue #64). One answered request replaces it.
+      _ = try await env.advancingClock { try await env.manager.session?.getTime() }
 
       model.beginImport()
 
