@@ -195,6 +195,7 @@ final class DeploymentJoin {
   /// Leaves the Deployment: signs out of its endpoints, forgets the enrolment and returns to the single-endpoint account.
   func leave() async {
     stopLoop()
+    if case let .joined(deployment) = phase { model.forgetOfflineCache(deploymentID: deployment) }
     if let driver { await driver.leave() }
     driver = nil
     phase = .idle

@@ -19,7 +19,8 @@ public enum SyncStatus: Sendable, Equatable {
 public enum SyncEnd: Sendable, Equatable {
   /// The session is no longer valid (401). Sign in again.
   case signedOut
-  /// The Backend revoked the session (`session_revoked`). Sign in again.
+  /// The Backend revoked the session: the `session_revoked` event, or a 401 whose code is
+  /// `session_revoked` or `credential_revoked`. Sign in again.
   case revoked
   /// The session now belongs to another user; this account's data was discarded.
   case accountChanged
@@ -154,7 +155,7 @@ public actor AccountSync {
       return true
     } catch {
       if case ReaderAPIError.unauthenticated = error {
-        await end(.signedOut, discard: true)
+        await end(OfflineCache.isConfirmedRevocation(error) ? .revoked : .signedOut, discard: true)
         return false
       }
       // Keep the snapshot and read it again before the next change is applied.
@@ -274,6 +275,7 @@ public actor AccountSync {
   private func stop(on error: Error) async {
     switch error {
     case ReadModelError.accountChanged: await end(.accountChanged, discard: true)
+    case ReaderAPIError.unauthenticated where OfflineCache.isConfirmedRevocation(error): await end(.revoked, discard: true)
     case ReaderAPIError.unauthenticated: await end(.signedOut, discard: true)
     case let api as ReaderAPIError: await end(.failed(api), discard: false)
     default: await end(.failed(.transport(String(describing: error))), discard: false)

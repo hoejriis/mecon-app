@@ -37,10 +37,12 @@ final class UserDefaultsEndpointStore: ReaderEndpointStore, @unchecked Sendable 
 @Observable
 @MainActor
 final class MeconBackendModel {
-  static let shared = MeconBackendModel()
+  static let shared = MeconBackendModel(offlineCache: try? OfflineCache.live(keychainService: offlineKeychainService))
 
   /// Keychain service for session cookies; the account is the endpoint host.
   nonisolated static let keychainService = "io.github.hoejriis.mecon.reader-session"
+  /// Keychain service for the offline cache's per-account keys; the account is the store's name.
+  nonisolated static let offlineKeychainService = "io.github.hoejriis.mecon.offline-cache"
 
   private(set) var state: ReaderAccount.State = .noEndpoint
   private(set) var endpoint: URL?
@@ -100,12 +102,25 @@ final class MeconBackendModel {
   private(set) var contactEdits: [String: BackendContactEdit] = [:]
   /// The latest invite created per channel id.
   private(set) var invites: [String: BackendChannelInvite] = [:]
+  /// The encrypted offline cache (one store per user and Deployment or host). Nil keeps
+  /// nothing on disk, as in tests that do not ask for it.
+  private let offlineCache: OfflineCache?
+  /// The store the signed-in account records into; nil when not signed in.
+  private(set) var offlineScope: OfflineCacheScope?
+  /// What the last lease refresh came to; nil until one ran for the signed-in account.
+  private(set) var leaseRefresh: LeaseRefreshOutcome?
+  /// Offline-cache work runs one after another, in the order it was asked for, so a purge is
+  /// never overtaken by a write asked for before it.
+  private var offlineWork: Task<Void, Never>?
 
   /// - Parameters:
   ///   - discoveredAccount: builds the account for a discovered endpoint, with the session
   ///     the discovery client holds there. The default keeps that session in memory only:
   ///     the discovery store, not this model, persists it.
-  init(account: ReaderAccount? = nil, discoveredAccount: ((DiscoveredEndpoint, URL) -> ReaderAccount)? = nil) {
+  ///   - offlineCache: where the signed-in account's history and lease are kept encrypted.
+  init(account: ReaderAccount? = nil, discoveredAccount: ((DiscoveredEndpoint, URL) -> ReaderAccount)? = nil,
+       offlineCache: OfflineCache? = nil) {
+    self.offlineCache = offlineCache
     let manual = account ?? ReaderAccount(
       endpointStore: UserDefaultsEndpointStore(),
       cookieStores: { host in
@@ -144,6 +159,8 @@ final class MeconBackendModel {
   func removeEndpoint() async {
     await leaveDiscovery()
     cancelSignIn()
+    // The endpoint's offline cache goes with it.
+    forgetOfflineCache(namespace: endpoint?.host.map(OfflineCacheScope.hostNamespace))
     await run { try await self.account.removeEndpoint() }
   }
 
@@ -228,12 +245,15 @@ final class MeconBackendModel {
 
   func signOut() async {
     cancelSignIn()
+    forgetOfflineCache(namespace: offlineNamespace)
     await run { await self.account.signOut() }
   }
 
-  /// Re-reads the session, e.g. when the page appears again.
+  /// Re-reads the session, e.g. when the page appears again, and renews the offline lease
+  /// when it is due.
   func refresh() async {
     await run { await self.account.refreshSession() }
+    await renewLeaseIfSignedIn()
   }
 
   private func run(_ body: @escaping @Sendable () async throws -> Void) async {
@@ -687,6 +707,7 @@ final class MeconBackendModel {
   /// applies its next change on top of it.
   private func publishLists(_ changed: ReadSnapshot, scope: AccountScope) async {
     snapshot = changed
+    recordOffline(changed)
     try? await cache.store(changed, for: scope)
   }
 
@@ -796,6 +817,7 @@ final class MeconBackendModel {
         await stopSync()
       }
       if discovery != nil { discoveryUserID = session.user.id }
+      startOfflineCache(offlineScope(userID: session.user.id, host: client.host), client: client)
       // A return to an endpoint shows what was read there, and its stream resumes from its
       // own cursor, bringing what changed meanwhile.
       if resumeCursors[scope] != nil, let cached = await cache.snapshot(for: scope) { snapshot = cached }
@@ -891,6 +913,11 @@ final class MeconBackendModel {
     }
   }
 
+  /// Leaving the Deployment: every offline cache of it goes, whoever's it was.
+  func forgetOfflineCache(deploymentID: String) {
+    forgetOfflineCache(namespace: OfflineCacheScope.deploymentNamespace(deploymentID))
+  }
+
   /// Leaves discovery mode for the manual account, as it was before.
   func leaveDiscovery() async {
     guard discovery != nil else { return }
@@ -932,6 +959,86 @@ final class MeconBackendModel {
     }
   }
 
+  // MARK: Offline cache
+
+  /// Discovery: one store per Deployment and user, shared by its endpoints. Manual: per host.
+  private func offlineScope(userID: String, host: String) -> OfflineCacheScope {
+    if let discovery { .deployment(discovery.deploymentID, userID: userID) } else { .host(host, userID: userID) }
+  }
+
+  /// The namespace of the account in use: the signed-in one, else the Deployment or endpoint.
+  private var offlineNamespace: String? {
+    if let offlineScope { return offlineScope.namespace }
+    if let discovery { return OfflineCacheScope.deploymentNamespace(discovery.deploymentID) }
+    return endpoint?.host.map(OfflineCacheScope.hostNamespace)
+  }
+
+  /// A signed-in account starts recording. Another user's store in the same namespace is
+  /// purged first (an account change); then the lease is renewed when due. Renewal runs on
+  /// every sign-in and session start, never in a loop.
+  private func startOfflineCache(_ scope: OfflineCacheScope, client: ReaderAPIClient) {
+    guard offlineCache != nil else { return }
+    if offlineScope != scope { leaseRefresh = nil }
+    offlineScope = scope
+    enqueueOffline { [weak self] cache in
+      _ = try? await cache.activate(scope)
+      let outcome = await cache.refreshLease(for: scope, client: client)
+      await self?.recordLeaseRefresh(outcome, scope: scope)
+    }
+  }
+
+  /// Signed in and online: renews the lease when it is due (missing, or past half its
+  /// lifetime). The cache decides; a refusal is not asked again for hours.
+  private func renewLeaseIfSignedIn() async {
+    guard let scope = offlineScope, case .signedIn = state, let client = await account.client else { return }
+    enqueueOffline { [weak self] cache in
+      let outcome = await cache.refreshLease(for: scope, client: client)
+      await self?.recordLeaseRefresh(outcome, scope: scope)
+    }
+  }
+
+  private func recordLeaseRefresh(_ outcome: LeaseRefreshOutcome, scope: OfflineCacheScope) {
+    guard offlineScope == scope else { return }
+    leaseRefresh = outcome
+    // The cache already purged itself (a revoked lease key or session); record nothing more.
+    if case .purged = outcome { offlineScope = nil }
+  }
+
+  private func recordOffline(_ snapshot: ReadSnapshot) {
+    guard let scope = offlineScope, snapshot.scope.userID == scope.userID else { return }
+    enqueueOffline { cache in try? await cache.recordSnapshot(snapshot, as: scope) }
+  }
+
+  private func purgeOffline(_ scope: OfflineCacheScope) {
+    if offlineScope == scope {
+      offlineScope = nil
+      leaseRefresh = nil
+    }
+    enqueueOffline { cache in try? await cache.purge(scope) }
+  }
+
+  /// Sign-out, endpoint removed or Deployment left: every store of the namespace goes.
+  private func forgetOfflineCache(namespace: String?) {
+    offlineScope = nil
+    leaseRefresh = nil
+    guard let namespace else { return }
+    enqueueOffline { cache in try? await cache.purgeNamespace(namespace) }
+  }
+
+  private func enqueueOffline(_ work: @escaping @Sendable (OfflineCache) async -> Void) {
+    guard let offlineCache else { return }
+    let previous = offlineWork
+    offlineWork = Task {
+      await previous?.value
+      await work(offlineCache)
+    }
+  }
+
+  /// Waits for the offline-cache work asked for so far. For tests.
+  func settleOfflineCache() async {
+    await offlineWork?.value
+  }
+
   // MARK: Read-only sync
 
   private func startSync(client: ReaderAPIClient, scope: AccountScope) {
@@ -945,13 +1052,17 @@ final class MeconBackendModel {
       for await update in sync.updates {
         guard let self, self.syncScope == scope else { return }
         switch update {
-        case let .snapshot(snapshot): self.snapshot = snapshot
+        case let .snapshot(snapshot):
+          self.snapshot = snapshot
+          self.recordOffline(snapshot)
         case let .status(status): self.syncStatus = status
         }
       }
       guard let self, self.syncScope == scope, case let .ended(reason)? = self.syncStatus else { return }
       // A failed sync keeps its last snapshot on screen, marked stopped, with Retry.
       if case .failed = reason { return }
+      // A confirmed revocation ends offline use too: the account's cache and its key go.
+      if case .revoked = reason, let offline = self.offlineScope { self.purgeOffline(offline) }
       // The session ended or changed hands: forget what was shown and let the account
       // read its session again, which moves to signed out or to the new user.
       self.snapshot = nil

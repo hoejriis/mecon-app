@@ -277,6 +277,19 @@ import Testing
     expectNil(stored)
   }
 
+  /// A 401 whose code confirms a revocation ends the account as revoked (the offline cache is
+  /// purged on it); a plain 401 above stays a sign-out.
+  @Test(arguments: ["session_revoked", "credential_revoked"])
+  func `a 401 confirming revocation ends the account as revoked`(code: String) async {
+    let server = Server()
+    let cache = ReadModelCache()
+    let (sync, _) = Self.make(server, scripts: [.status(401, body: errorBody(code))], cache: cache)
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.revoked))
+    let stored = await cache.snapshot(for: Self.alice)
+    expectNil(stored)
+  }
+
   @Test func `another user after authorization changed discards and shows none of their data`() async {
     let server = Server()
     let cache = ReadModelCache()
