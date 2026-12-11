@@ -68,7 +68,8 @@ struct MeconBackendOfflineCacheTests {
     try await waitUntil("snapshot loaded") { model.snapshot != nil }
     #expect(model.offlineScope == Self.alice)
     try await world.waitUntilHeld(Self.alice, model: model)
-    let stored = try #require(world.files.read(name: world.cache.storageName(for: Self.alice)))
+    let sealed = try world.files.read(name: world.cache.storageName(for: Self.alice))
+    let stored = try #require(sealed)
     #expect(stored.range(of: Data("Synthetic hello".utf8)) == nil, "the file is sealed, not plain text")
     let unlocked = OfflineCache(keys: world.keys, files: world.files, cipher: AESGCMOfflineCacheCipher(),
                                 unlocker: AlwaysUnlocks(), verifier: LeaseVerifier())
