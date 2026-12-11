@@ -36,7 +36,10 @@ func advanceParkedMatchedSessionClock(
   until finished: @escaping @MainActor () async -> Bool
 ) async throws {
   try await waitUntil(timeout: timeout, message) {
-    await advanceElapsedSessionTimeout(clock, observation: observation())
+    // Read the park count before the observation: a command sends before its timeout parks,
+    // so a sleeper that parks after this point may belong to a command the observation missed.
+    let parkCount = clock.parkCount
+    await advanceElapsedSessionTimeout(clock, parkCount: parkCount, observation: observation())
     return await finished()
   }
 }
@@ -62,7 +65,11 @@ func resultAdvancingMatchedSessionClock<T: Sendable>(
   return try outcome.get()
 }
 
-private func advanceElapsedSessionTimeout(_ clock: TestClock, observation: SessionClockObservation) {
+private func advanceElapsedSessionTimeout(
+  _ clock: TestClock,
+  parkCount: Int,
+  observation: SessionClockObservation
+) {
   guard clock.sleeperCount > 0, let parked = clock.nextSleepDuration else { return }
   let configuration = SessionConfiguration.default
   let grace = Duration.seconds(configuration.channelPipelinePostDrainGrace)
@@ -73,7 +80,7 @@ private func advanceElapsedSessionTimeout(_ clock: TestClock, observation: Sessi
   if durationsAreClose(parked, .seconds(configuration.channelPipelineIdleTimeout))
     || durationsAreClose(parked, .seconds(configuration.channelPipelineHardTimeout)) {
     if observation.channelInfosDispatched >= observation.channelInfosYielded {
-      clock.advanceToNextSleep()
+      clock.advanceToNextSleep(ifParkCountIs: parkCount)
     }
     return
   }
@@ -86,7 +93,7 @@ private func advanceElapsedSessionTimeout(_ clock: TestClock, observation: Sessi
   let unmatched = observation.sentACommand
     && (observation.latestResponse == nil || observation.latestResponse?.first == ResponseCode.error.rawValue)
   if unmatched {
-    clock.advanceToNextSleep()
+    clock.advanceToNextSleep(ifParkCountIs: parkCount)
   }
 }
 
