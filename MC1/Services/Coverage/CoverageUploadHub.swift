@@ -14,7 +14,9 @@ actor CoverageUploadHub {
   /// The production controller: a sealed outbox in Application Support, the sealing key in the Keychain, the
   /// Backend the user signed in to as the only endpoint, and no credential, because none can be issued yet.
   static func live(defaults: UserDefaults, consentStore: any CoverageConsentStore) -> CoverageUploadHub {
-    CoverageUploadHub {
+    // Read now; `refresh` on the page keeps the controller's endpoints current afterwards.
+    let endpoints = backendEndpoints(defaults: defaults)
+    return CoverageUploadHub {
       let keyStore = CoverageItemKeyStore(item: KeychainCoverageSecretItem())
       guard let sealer = try AESGCMCoverageSealer(keyData: keyStore.loadOrCreateKey()) else {
         throw CoverageKeyStoreError.storeFailed(operation: "key", status: 0)
@@ -28,7 +30,7 @@ actor CoverageUploadHub {
       )
       return CoverageUploadController(
         outbox: outbox, transport: URLSessionCoverageTransport(), consentStore: consentStore,
-        configuration: CoverageUploaderConfiguration(endpoints: backendEndpoints(defaults: defaults))
+        configuration: CoverageUploaderConfiguration(endpoints: endpoints)
       )
     }
   }
