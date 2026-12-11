@@ -1,0 +1,328 @@
+import CryptoKit
+import Foundation
+@testable import MC1
+import MECONReaderAPI
+import Testing
+
+/// A Backend that can be switched off (every request answers 503, as an unreachable one would
+/// through a proxy), and that serves a lease signed with a real Ed25519 key. Everything else is
+/// `FakeBackend`'s, except the identity, whose key prefix is long enough to match a Companion.
+final class OfflineSwitchBackend: HTTPTransport, EventStreamTransport, @unchecked Sendable {
+  static let identityPrefix = "ab12cd34"
+  let inner = FakeBackend()
+  private let lock = NSLock()
+  private var offline = false
+  private let signingKey = Curve25519.Signing.PrivateKey()
+  let issuedAt: Date
+  let expiresAt: Date
+
+  init(now: Date = Date()) {
+    issuedAt = Date(timeIntervalSince1970: (now.timeIntervalSince1970 - 60).rounded(.down))
+    expiresAt = issuedAt.addingTimeInterval(86400)
+  }
+
+  func setOffline(_ value: Bool) {
+    lock.withLock { offline = value }
+  }
+
+  private var isOffline: Bool {
+    lock.withLock { offline }
+  }
+
+  private static func stamp(_ date: Date) -> String {
+    date.formatted(Date.ISO8601FormatStyle())
+  }
+
+  private static func base64URL(_ data: Data) -> String {
+    data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+  }
+
+  private static func json(_ object: Any) -> HTTPResponse {
+    HTTPResponse(status: 200, headers: ["Content-Type": "application/json"],
+                 body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
+  }
+
+  /// The lease: `ident_1` may receive and send direct messages through `dev_1`.
+  var lease: String {
+    let payload: [String: Any] = [
+      "lease_id": "lease_synthetic_1", "user_id": "usr_synthetic_alice", "key_id": "key_synthetic_1",
+      "issued_at": Self.stamp(issuedAt), "expires_at": Self.stamp(expiresAt), "contract_version": "1.0",
+      "identities": [["identity_id": "ident_1", "operations": ["receive", "send.direct"]]],
+      "devices": ["dev_1"], "channels": [String](),
+    ]
+    let bytes = (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])) ?? Data()
+    let message = Data("MECON-LEASE-1".utf8) + Data([0]) + bytes
+    let signature = (try? signingKey.signature(for: message)) ?? Data()
+    return Self.base64URL(bytes) + "." + Self.base64URL(signature)
+  }
+
+  func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+    if isOffline { return HTTPResponse(status: 503) }
+    let path = request.url.path
+    if path.hasSuffix("/leases/keys") {
+      return Self.json([
+        "keys": [[
+          "key_id": "key_synthetic_1", "algorithm": "Ed25519", "public_key": Self.base64URL(signingKey.publicKey.rawRepresentation),
+          "status": "active", "not_before": Self.stamp(issuedAt.addingTimeInterval(-86400)), "not_after": NSNull(),
+        ]],
+        "as_of": Self.stamp(issuedAt),
+      ])
+    }
+    if path.hasSuffix("/leases"), request.method == .post {
+      return Self.json(["lease": lease, "expires_at": Self.stamp(expiresAt)])
+    }
+    if path.hasSuffix("/identities") {
+      return Self.json(["items": [[
+        "id": "ident_1", "display_name": "Alice primary", "public_key_prefix": Self.identityPrefix, "device_id": "dev_1",
+        "can_send": true, "primary": true,
+      ]], "next_cursor": NSNull(), "as_of": "2030-01-15T10:00:00Z"])
+    }
+    return try await inner.send(request)
+  }
+
+  func openStream(_ request: HTTPRequest) async throws -> HTTPStreamResponse {
+    if isOffline {
+      return HTTPStreamResponse(status: 503, bytes: AsyncThrowingStream { $0.finish() })
+    }
+    return try await inner.openStream(request)
+  }
+}
+
+/// A settable clock for the offline cache.
+final class OfflineTestClock: @unchecked Sendable {
+  private let lock = NSLock()
+  private var current = Date()
+
+  var now: Date {
+    get { lock.withLock { current } }
+    set { lock.withLock { current = newValue } }
+  }
+}
+
+/// Unlocks or refuses, as told; no real Face ID.
+struct OfflineTestUnlocker: OfflineCacheUnlocker {
+  let allow: Bool
+
+  func unlock(reason _: String) async -> Bool {
+    allow
+  }
+}
+
+/// Counts radio transmissions and answers as told.
+final class TransmitCounter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var texts: [String] = []
+  let outcome: LocalSendOutcome
+
+  init(_ outcome: LocalSendOutcome) {
+    self.outcome = outcome
+  }
+
+  var sent: [String] {
+    lock.withLock { texts }
+  }
+
+  var transmit: LocalTransmit {
+    { [self] text, _ in
+      lock.withLock { texts.append(text) }
+      return outcome
+    }
+  }
+}
+
+@Suite("MECON Backend offline mode", .serialized)
+@MainActor
+struct MeconBackendOfflineModeTests {
+  private static let host = "reader.example.invalid"
+  private static let alice = OfflineCacheScope.host(host, userID: "usr_synthetic_alice")
+  /// A Companion key whose hex starts with the identity's prefix, and one that does not.
+  private static let companion = Data([0xAB, 0x12, 0xCD, 0x34] + [UInt8](repeating: 0x01, count: 28))
+  private static let otherCompanion = Data([0xAB, 0x12, 0xCD, 0x35] + [UInt8](repeating: 0x02, count: 28))
+  private static let destination = LocalDestination.contact(publicKey: Data(repeating: 0x0C, count: 32))
+
+  /// One device's offline stores, opened by each "run" of the app with its own cache.
+  private struct Device {
+    let keys = InMemoryOfflineCacheKeyStore()
+    let files = InMemoryOfflineCacheFileStorage()
+    let clock = OfflineTestClock()
+
+    func cache(unlocks: Bool = true) -> OfflineCache {
+      let clock = clock
+      return OfflineCache(keys: keys, files: files, cipher: AESGCMOfflineCacheCipher(),
+                          unlocker: OfflineTestUnlocker(allow: unlocks), verifier: LeaseVerifier(), now: { clock.now })
+    }
+  }
+
+  private func makeModel(_ backend: OfflineSwitchBackend, cache: OfflineCache) throws -> MeconBackendModel {
+    let url = try #require(URL(string: "https://\(Self.host)/api/reader/v1"))
+    let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "synthetic"))
+    let account = ReaderAccount(
+      endpointStore: InMemoryEndpointStore(initial: url),
+      cookieStores: { _ in cookies },
+      makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: backend, eventTransport: backend) }
+    )
+    let model = MeconBackendModel(account: account, offlineCache: cache)
+    model.draftSaveDelay = .zero
+    return model
+  }
+
+  private func waitUntil(_ what: String, _ condition: () async -> Bool) async throws {
+    for _ in 0..<200 {
+      if await condition() { return }
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    Issue.record("Timed out: \(what)")
+    throw CancellationError()
+  }
+
+  /// A first run online: the snapshot, the lease and a draft are kept. Returns the backend.
+  private func firstRunOnline(_ device: Device, draft: String? = nil) async throws -> OfflineSwitchBackend {
+    let backend = OfflineSwitchBackend()
+    let cache = device.cache()
+    let model = try makeModel(backend, cache: cache)
+    await model.loadIfNeeded()
+    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    try await waitUntil("lease renewed") { if case .renewed? = model.leaseRefresh { true } else { false } }
+    if let draft {
+      model.setDraft(draft, for: "conv_1")
+      try await waitUntil("draft kept") { await ((try? cache.drafts(for: Self.alice)) ?? []).map(\.text) == [draft] }
+    }
+    await model.settleOfflineCache()
+    #expect(model.isOffline == false)
+    return backend
+  }
+
+  /// The next run starts with no Backend answering.
+  private func offlineRun(_ device: Device, backend: OfflineSwitchBackend, unlocks: Bool = true) async throws -> MeconBackendModel {
+    backend.setOffline(true)
+    let model = try makeModel(backend, cache: device.cache(unlocks: unlocks))
+    await model.loadIfNeeded()
+    try await waitUntil("offline with the remembered account") { model.isOffline && model.offlineAccount == Self.alice }
+    return model
+  }
+
+  @Test
+  func `offline at launch: a shell until unlock, then the kept conversations and drafts`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device, draft: "Synthetic draft")
+    let model = try await offlineRun(device, backend: backend)
+    #expect(model.showsOfflineShell)
+    // Before unlock: nothing of the account is listed.
+    #expect(model.chats.isEmpty)
+    #expect(model.draft(for: "conv_1").isEmpty)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.offlineRead.isUnlocked)
+    #expect(model.chats.map(\.title) == ["Synthetic chat"])
+    #expect(model.offlineHistory("conv_1").map(\.text) == ["Synthetic hello"])
+    #expect(model.draft(for: "conv_1") == "Synthetic draft", "the draft survived the restart")
+  }
+
+  @Test
+  func `a refused unlock shows nothing kept`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    let model = try await offlineRun(device, backend: backend, unlocks: false)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.offlineRead == .refused)
+    #expect(model.chats.isEmpty)
+    let decision = await model.offlineDecision(.send, conversationID: "conv_1", companionPublicKey: Self.companion)
+    #expect(decision == .blocked(.locked))
+  }
+
+  @Test
+  func `offline sends go through the identity's own Companion once, and fail closed otherwise`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    let model = try await offlineRun(device, backend: backend)
+    await model.unlockOffline(reason: "Synthetic reason")
+
+    // Another Companion: nothing is transmitted, and the text stays a draft.
+    let radio = TransmitCounter(.notConfirmed)
+    model.setDraft("Synthetic text", for: "conv_1")
+    let other = await model.sendOffline(text: "Synthetic text", conversationID: "conv_1", destination: Self.destination,
+                                        companionPublicKey: Self.otherCompanion, transmit: radio.transmit)
+    #expect(other == .blocked(.companionNotIdentity))
+    #expect(radio.sent.isEmpty)
+    #expect(model.draft(for: "conv_1") == "Synthetic text")
+
+    // The identity's own Companion under the lease: transmitted once, uncertain, never again.
+    let sent = await model.sendOffline(text: "Synthetic text", conversationID: "conv_1", destination: Self.destination,
+                                       companionPublicKey: Self.companion, transmit: radio.transmit)
+    #expect(sent == .attempted(.notConfirmed))
+    #expect(radio.sent == ["Synthetic text"])
+    #expect(model.draft(for: "conv_1").isEmpty)
+    #expect(model.offlineAttempts("conv_1").map(\.state) == [.notConfirmed])
+
+    // The clock set back behind the trusted mark: refused, nothing transmitted.
+    device.clock.now = Date().addingTimeInterval(-3600)
+    let rolledBack = await model.sendOffline(text: "Later", conversationID: "conv_1", destination: Self.destination,
+                                             companionPublicKey: Self.companion, transmit: radio.transmit)
+    #expect(rolledBack == .blocked(.lease(.invalidLease(.clockRolledBack))))
+
+    // After the lease expires: the history still reads, nothing sends.
+    device.clock.now = backend.expiresAt.addingTimeInterval(60)
+    let expired = await model.sendOffline(text: "Later", conversationID: "conv_1", destination: Self.destination,
+                                          companionPublicKey: Self.companion, transmit: radio.transmit)
+    #expect(expired == .blocked(.lease(.invalidLease(.expired))))
+    #expect(model.chats.map(\.title) == ["Synthetic chat"])
+    #expect(radio.sent == ["Synthetic text"])
+    #expect(model.draft(for: "conv_1") == "Later", "a refused send stays a draft")
+  }
+
+  @Test
+  func `back online: offline ends, drafts stay, and nothing is sent by itself`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    let model = try await offlineRun(device, backend: backend)
+    await model.unlockOffline(reason: "Synthetic reason")
+    let radio = TransmitCounter(.notConfirmed)
+    _ = await model.sendOffline(text: "Uncertain", conversationID: "conv_1", destination: Self.destination,
+                                companionPublicKey: Self.companion, transmit: radio.transmit)
+    model.setDraft("Written offline", for: "conv_1")
+    // Still unreachable: trying again keeps offline mode and its unlock.
+    await model.reconnectIfOffline()
+    #expect(model.isOffline)
+    #expect(model.offlineRead.isUnlocked)
+
+    backend.setOffline(false)
+    await model.reconnectIfOffline()
+    try await waitUntil("online again") { !model.isOffline && model.snapshot != nil }
+    #expect(model.offlineRead == .locked)
+    #expect(model.offlineAccount == nil)
+    try await waitUntil("draft restored") { model.draft(for: "conv_1") == "Written offline" }
+    await model.settleOfflineCache()
+    // Nothing was posted, reported or transmitted again by itself.
+    #expect(backend.inner.sendRequests.isEmpty)
+    #expect(backend.inner.reportRequests.isEmpty)
+    #expect(radio.sent == ["Uncertain"])
+  }
+
+  @Test
+  func `signing out while offline purges the kept account`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    let model = try await offlineRun(device, backend: backend)
+    await model.unlockOffline(reason: "Synthetic reason")
+    await model.signOut()
+    await model.settleOfflineCache()
+    #expect(model.offlineAccount == nil)
+    #expect(model.chats.isEmpty)
+    #expect(try device.files.names().isEmpty)
+    #expect(try device.keys.names().isEmpty)
+  }
+
+  @Test
+  func `standalone use is never offline`() async {
+    let device = Device()
+    let account = ReaderAccount(endpointStore: InMemoryEndpointStore(), cookieStores: { _ in InMemorySessionCookieStore() })
+    let model = MeconBackendModel(account: account, offlineCache: device.cache())
+    await model.loadIfNeeded()
+    await model.settleOfflineCache()
+    #expect(model.state == .noEndpoint)
+    #expect(model.isOffline == false)
+    #expect(model.showsOfflineShell == false)
+    await model.reconnectIfOffline()
+    #expect(model.isOffline == false)
+  }
+}

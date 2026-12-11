@@ -82,7 +82,11 @@ public enum LocalMapping: Sendable, Equatable {
 
   /// A contact maps only when exactly one device contact's key starts with its prefix.
   public static func map(contact: Contact, deviceContactKeys: [Data]) -> LocalMapping {
-    let prefix = contact.publicKeyPrefix.lowercased()
+    map(contactPrefix: contact.publicKeyPrefix, deviceContactKeys: deviceContactKeys)
+  }
+
+  static func map(contactPrefix: String, deviceContactKeys: [Data]) -> LocalMapping {
+    let prefix = contactPrefix.lowercased()
     guard prefix.count >= minimumPrefixDigits else { return .refused(.prefixTooShort) }
     let matches = Set(deviceContactKeys.filter { hex($0).hasPrefix(prefix) })
     guard let key = matches.first else { return .refused(.contactNotOnDevice) }
@@ -93,11 +97,15 @@ public enum LocalMapping: Sendable, Equatable {
   /// A channel maps only when exactly one device slot has its hash, and that slot has
   /// its name. Two slots with the hash refuse even if only one has the name.
   public static func map(channel: Channel, deviceChannels: [DeviceChannelSlot]) -> LocalMapping {
-    guard let text = channel.hash, let hash = UInt8(text, radix: 16) else { return .refused(.channelHashUnknown) }
+    map(channelName: channel.name, hash: channel.hash, deviceChannels: deviceChannels)
+  }
+
+  static func map(channelName: String, hash text: String?, deviceChannels: [DeviceChannelSlot]) -> LocalMapping {
+    guard let text, let hash = UInt8(text, radix: 16) else { return .refused(.channelHashUnknown) }
     let matches = deviceChannels.filter { $0.hash == hash }
     guard let slot = matches.first else { return .refused(.channelNotOnDevice) }
     guard matches.count == 1 else { return .refused(.channelAmbiguous(count: matches.count)) }
-    guard normalized(slot.name) == normalized(channel.name) else { return .refused(.channelNameMismatch) }
+    guard normalized(slot.name) == normalized(channelName) else { return .refused(.channelNameMismatch) }
     return .mapped(.channel(slot: slot.slot))
   }
 

@@ -7,6 +7,7 @@ struct ChatsSplitSidebarContent: View {
   let filteredOthers: [Conversation]
   var backendChats: [BackendChat] = []
   var hasBackendChats = false
+  var backendOffline: MeconBackendModel?
   let emptyStateMessage: (title: String, description: String, systemImage: String)
   let hasLoadedOnce: Bool
   let selectedRoute: ChatRoute?
@@ -27,6 +28,7 @@ struct ChatsSplitSidebarContent: View {
       otherConversations: filteredOthers,
       backendChats: backendChats,
       hasBackendChats: hasBackendChats,
+      backendOffline: backendOffline,
       selectedFilter: $selectedFilter,
       searchText: searchText,
       hasLoadedOnce: hasLoadedOnce,

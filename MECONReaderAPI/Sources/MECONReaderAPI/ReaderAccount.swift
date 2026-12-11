@@ -67,6 +67,10 @@ public actor ReaderAccount {
 
   public private(set) var state: State = .noEndpoint
   public private(set) var baseURL: URL?
+  /// Whether the last session read got no usable answer from the endpoint (offline, a timeout,
+  /// a 5xx or an unreadable answer). A 401 or 403 is an answer, so it clears this. One of the
+  /// signals offline mode is entered on (`OfflineDetector`).
+  public private(set) var sessionUnreachable = false
 
   private let endpointStore: any ReaderEndpointStore
   private let cookieStoreFor: CookieStoreFactory
@@ -112,6 +116,7 @@ public actor ReaderAccount {
     guard let stored = try? endpointStore.load(),
           (try? ReaderAPIClient.validate(baseURL: stored, allowInsecureLoopback: allowInsecureLoopback)) != nil
     else {
+      sessionUnreachable = false
       state = .noEndpoint
       return
     }
@@ -126,6 +131,7 @@ public actor ReaderAccount {
     try endpointStore.save(newURL)
     pendingRequestID = nil
     activate(newURL)
+    sessionUnreachable = false
     state = .signedOut
   }
 
@@ -136,6 +142,7 @@ public actor ReaderAccount {
     pendingRequestID = nil
     current = nil
     baseURL = nil
+    sessionUnreachable = false
     state = .noEndpoint
   }
 
@@ -212,25 +219,31 @@ public actor ReaderAccount {
     pendingRequestID = nil
     if let client = current?.client { try? await client.logout() }
     try? current?.cookies.clear()
+    sessionUnreachable = false
     state = current == nil ? .noEndpoint : .signedOut
   }
 
   /// Re-reads the session, for app launch and return to foreground.
   public func refreshSession() async {
     guard let (client, cookies) = current else {
+      sessionUnreachable = false
       state = .noEndpoint
       return
     }
     let hadCookie = (try? cookies.load()) != nil
     do {
       state = try await .signedIn(client.session())
+      sessionUnreachable = false
     } catch ReaderAPIError.unauthenticated {
+      sessionUnreachable = false
       try? cookies.clear()
       state = hadCookie ? .ended(.sessionExpired) : .signedOut
     } catch let ReaderAPIError.forbidden(body) {
+      sessionUnreachable = false
       state = .ended(.accessDenied(body?.code))
     } catch {
       // Offline or the Backend is unavailable: keep any stored session for a later try.
+      sessionUnreachable = true
       if case .signedIn = state { return }
       state = .signedOut
     }
