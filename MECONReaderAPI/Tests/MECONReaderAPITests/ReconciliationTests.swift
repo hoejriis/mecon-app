@@ -49,7 +49,7 @@ struct ReconciliationTests {
 
   static func local(_ id: String, _ text: String, at seconds: TimeInterval, direction: Message.Direction = .inbound,
                     authority: CompanionAuthority = .assigned(account: alice, identityID: "idn_alice"),
-                    destination: Target? = peer, hash: String? = nil, send: LocalSendOutcome? = nil) -> LocalReception {
+                    destination: Target? = peer, hash: String? = nil, send: LocalSendResult? = nil) -> LocalReception {
     LocalReception(localID: id, authority: authority, destination: destination, direction: direction, text: text,
                    receivedAt: at(seconds), senderTimestamp: at(seconds - 2), packetHash: hash,
                    path: LocalPathEvidence(pathLength: 2, hops: ["a1", "b2"], snr: 7.5), send: send)
@@ -258,7 +258,7 @@ struct ReconciliationTests {
   // MARK: Own sends and uncertain sends
 
   @Test func `a reported local send joins the message its record names`() throws {
-    let send = LocalSendOutcome(status: .transmitted, recordID: "lsr_1", messageID: "msg_obs")
+    let send = LocalSendResult(status: .transmitted, recordID: "lsr_1", messageID: "msg_obs")
     let timeline = try Self.run(Self.history([Self.message("msg_obs", "out", at: 10, direction: "outbound")]),
                                 [Self.local("loc_1", "out", at: 9, direction: .outbound, send: send)])
     expectEqual(timeline.entries.count, 1)
@@ -266,7 +266,7 @@ struct ReconciliationTests {
   }
 
   @Test func `a record joins only the message it names, not another send with the same text`() throws {
-    let send = LocalSendOutcome(status: .transmitted, recordID: "lsr_2", messageID: "msg_2")
+    let send = LocalSendResult(status: .transmitted, recordID: "lsr_2", messageID: "msg_2")
     let timeline = try Self.run(Self.history([Self.message("msg_1", "out", at: 10, direction: "outbound"),
                                               Self.message("msg_2", "out", at: 20, direction: "outbound")]),
                                 [Self.local("loc_1", "out", at: 19, direction: .outbound, send: send)])
@@ -275,7 +275,7 @@ struct ReconciliationTests {
   }
 
   @Test func `a reported local send joins the message listed under its record id`() throws {
-    let send = LocalSendOutcome(status: .acked, recordID: "lsr_1")
+    let send = LocalSendResult(status: .acked, recordID: "lsr_1")
     let timeline = try Self.run(Self.history([Self.message("msg_rep", "out", at: 10, direction: "outbound", attempt: "lsr_1")]),
                                 [Self.local("loc_1", "out", at: 9, direction: .outbound, send: send)])
     expectEqual(timeline.entries.count, 1)
@@ -284,14 +284,14 @@ struct ReconciliationTests {
   }
 
   @Test func `a record id is not compared with another message's attempt`() throws {
-    let send = LocalSendOutcome(status: .transmitted, recordID: "lsr_1")
+    let send = LocalSendResult(status: .transmitted, recordID: "lsr_1")
     let timeline = try Self.run(Self.history([Self.message("msg_x", "out", at: 10, direction: "outbound", attempt: "att_other")]),
                                 [Self.local("loc_1", "out", at: 9, direction: .outbound, send: send)])
     expectEqual(timeline.entries.count, 2)
   }
 
   @Test func `an uncertain local send stays one not-confirmed entry beside a Backend message with its text`() throws {
-    let send = LocalSendOutcome(status: .unknown, recordID: "lsr_1")
+    let send = LocalSendResult(status: .unknown, recordID: "lsr_1")
     let timeline = try Self.run(Self.history([Self.message("msg_obs", "out", at: 10, direction: "outbound", heard: 1)]),
                                 [Self.local("loc_1", "out", at: 9, direction: .outbound, send: send)])
     expectEqual(timeline.entries.map(\.state), [.notConfirmed, .sent])
@@ -300,10 +300,10 @@ struct ReconciliationTests {
 
   @Test func `a timed-out send is not confirmed and a failed one failed`() {
     let timeline = Self.run(nil, [
-      Self.local("loc_1", "a", at: 1, direction: .outbound, send: LocalSendOutcome(status: .timedOut)),
-      Self.local("loc_2", "b", at: 2, direction: .outbound, send: LocalSendOutcome(status: .failed)),
+      Self.local("loc_1", "a", at: 1, direction: .outbound, send: LocalSendResult(status: .timedOut)),
+      Self.local("loc_2", "b", at: 2, direction: .outbound, send: LocalSendResult(status: .failed)),
       Self.local("loc_3", "c", at: 3, direction: .outbound, send: nil),
-      Self.local("loc_4", "d", at: 4, direction: .outbound, send: LocalSendOutcome(status: .transmitted))
+      Self.local("loc_4", "d", at: 4, direction: .outbound, send: LocalSendResult(status: .transmitted))
     ])
     expectEqual(timeline.entries.map(\.state), [.notConfirmed, .failed, .notConfirmed, .sent])
   }
@@ -311,7 +311,7 @@ struct ReconciliationTests {
   @Test func `an uncertain send the Backend proves transmitted by packet hash shows as sent`() throws {
     let timeline = try Self.run(Self.history([Self.message("msg_obs", "out", at: 10, direction: "outbound", hash: Self.hashA)]),
                                 [Self.local("loc_1", "out", at: 9, direction: .outbound, hash: Self.hashA,
-                                            send: LocalSendOutcome(status: .unknown))])
+                                            send: LocalSendResult(status: .unknown))])
     expectEqual(timeline.entries.map(\.state), [.sent])
   }
 }

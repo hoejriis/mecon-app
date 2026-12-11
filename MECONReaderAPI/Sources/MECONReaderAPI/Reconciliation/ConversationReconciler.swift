@@ -53,7 +53,7 @@ public struct LocalPathEvidence: Sendable, Equatable {
 }
 
 /// A local send and what the Backend recorded of it.
-public struct LocalSendOutcome: Sendable, Equatable {
+public struct LocalSendResult: Sendable, Equatable {
   /// What the device reported.
   public var status: LocalSendReport.Status
   /// `LocalSendRecord.id`, once the Backend recorded the report.
@@ -86,11 +86,11 @@ public struct LocalReception: Sendable, Equatable {
   public var packetHash: String?
   public var path: LocalPathEvidence?
   /// Set on a message this app sent through the Companion.
-  public var send: LocalSendOutcome?
+  public var send: LocalSendResult?
 
   public init(localID: String, authority: CompanionAuthority, destination: Target?, direction: Message.Direction,
               text: String, senderLabel: String? = nil, receivedAt: Date, senderTimestamp: Date? = nil,
-              packetHash: String? = nil, path: LocalPathEvidence? = nil, send: LocalSendOutcome? = nil) {
+              packetHash: String? = nil, path: LocalPathEvidence? = nil, send: LocalSendResult? = nil) {
     self.localID = localID
     self.authority = authority
     self.destination = destination
