@@ -1,5 +1,5 @@
 import Foundation
-import MC1Services
+import struct MC1Services.MessageDTO
 import MECONReaderAPI
 
 /// Keeps the configured Backend endpoint in `UserDefaults`. It is not a credential;
