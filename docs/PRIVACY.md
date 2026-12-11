@@ -10,6 +10,7 @@ This describes what the MeshContinuum app (mecon-app) does with your data, as bu
 - **Settings** are kept in the app's preferences on the device.
 - **Passwords** you enter for MeshCore nodes, and the session for a MECON Backend you sign in to, are kept in the iOS Keychain on this device only.
 - **Reception capture** (Settings › Reception Capture) is off unless you turn it on. When on, it records the packets your radio receives and their signal measurements, with no decrypted content and no location, in a bounded store on the device. It is not uploaded. You can clear it on its page.
+- **Coverage** (Settings › Coverage) is off unless you choose Passive or Active, each with its own consent. With Passive, and location while the app is in use, each packet your radio hears from a repeater is stored with your phone's position at that moment in an encrypted outbox on the device. With Active, a test you start stores the answers to one discovery request with your position. Choosing Off or withdrawing consent deletes the outbox and its key. Nothing is uploaded today, because no upload credential can be issued yet.
 - **Debug logs** are collected only while you turn them on (Settings › Feedback). Exporting them creates a text file that you share yourself through the share sheet.
 - **Backups** (the backup export in Settings) create a file of your app data that you save or share yourself. Nothing is backed up anywhere automatically.
 
