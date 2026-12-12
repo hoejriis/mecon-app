@@ -228,7 +228,7 @@ struct CoverageCredentialCoordinatorTests {
   }
 
   @Test
-  func `a credential can be requested only while signed in with the capability offered`() async throws {
+  func `a credential can be requested only while signed in with the capability offered`() async {
     let rig = Rig()
     #expect(!rig.coordinator.canIssue)
     await rig.coordinator.accountSignedIn(scope: scopeA, api: rig.api, offered: false)
