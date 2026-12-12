@@ -253,6 +253,121 @@
       #expect(stored == nil)
     }
 
+    // MARK: Coverage sources
+
+    /// The credential of a source as a list shows it, by id.
+    private static func listed(_ client: ReaderAPIClient, source id: String) async throws -> CoverageSource {
+      try #require(try await client.coverageSources().items.first { $0.sourceID == id }, "source \(id) is not listed")
+    }
+
+    @Test func `a coverage source is issued, adopted, replayed, consented, rotated and revoked through the typed client`() async throws {
+      let (account, client, session) = try await signedIn(Self.carol)
+      let capabilities = try await client.capabilities()
+      guard capabilities.isAvailable(.coverageSources) else {
+        try Test.cancel("the endpoint does not offer coverage_sources")
+      }
+      let scope = OfflineCacheScope.host(client.host, userID: session.user.id)
+      let provider = StoredCoverageCredentialProvider(store: InMemoryCoverageCredentialStore(scope: scope))
+      let key = Self.key("coverage")
+
+      // 201 with the value; adopted before anything else.
+      let created = try await client.createCoverageSource(label: "journey (synthetic)", idempotencyKey: key)
+      guard case let .issued(issued) = created else { Issue.record("expected 201 with a credential, got \(created)"); return }
+      try provider.adopt(issued)
+      let sourceID = issued.sourceID
+      let firstCredentialID = issued.credential.id
+      #expect(try provider.current()?.sourceID == sourceID)
+      #expect(try provider.current()?.credentialID == firstCredentialID)
+
+      // 200 without a value on the same key; the held credential stays.
+      let replay = try await client.createCoverageSource(label: "journey (synthetic)", idempotencyKey: key)
+      guard case let .replayed(ref) = replay else { Issue.record("expected 200 on a replay, got \(replay)"); return }
+      #expect(ref.sourceID == sourceID)
+      #expect(ref.credential.id == firstCredentialID)
+      #expect(ref.credential.state == .active)
+      #expect(try provider.current()?.credentialID == firstCredentialID)
+
+      // Consent: 201 first, 200 when repeated.
+      let consent = try await client.recordCoverageConsent(sourceID: sourceID, noticeVersion: "journey-notice-1")
+      guard case let .recorded(recorded) = consent else { Issue.record("expected 201 for consent, got \(consent)"); return }
+      #expect(recorded.sourceID == sourceID)
+      #expect(recorded.scope == CoverageConsent.requiredScope)
+      #expect(!recorded.isWithdrawn)
+      let again = try await client.recordCoverageConsent(sourceID: sourceID, noticeVersion: "journey-notice-1")
+      guard case .alreadyGranted = again else { Issue.record("expected 200 for repeated consent, got \(again)"); return }
+
+      // The list shows the source, its active credential and its consent, and no value (the
+      // list model has no field for one).
+      let listed = try await Self.listed(client, source: sourceID)
+      #expect(listed.state == .active)
+      #expect(listed.activeCredential?.id == firstCredentialID)
+      #expect(listed.consent?.noticeVersion == "journey-notice-1")
+      let read = try await client.coverageSource(id: sourceID)
+      #expect(read.sourceID == sourceID)
+
+      // Rotation keeps the source, issues another credential and revokes the previous one.
+      let rotated = try await client.rotateCoverageCredential(sourceID: sourceID, idempotencyKey: Self.key("coverage_rotate"))
+      guard case let .issued(next) = rotated else { Issue.record("expected 201 for a rotation, got \(rotated)"); return }
+      try provider.adopt(next)
+      #expect(next.sourceID == sourceID)
+      #expect(next.credential.id != firstCredentialID)
+      #expect(next.credential.value.reveal() != issued.credential.value.reveal())
+      #expect(try provider.current()?.credentialID == next.credential.id)
+      let afterRotation = try await Self.listed(client, source: sourceID)
+      #expect(afterRotation.activeCredential?.id == next.credential.id)
+      #expect(afterRotation.credentials.first { $0.id == firstCredentialID }?.state == .revoked, "the previous credential is revoked")
+
+      // Revoking the current one: 200, the credential reads revoked and the source has none active.
+      let revoked = try await client.revokeCoverageCredential(sourceID: sourceID, credentialID: next.credential.id)
+      #expect(revoked.id == next.credential.id)
+      #expect(revoked.state == .revoked)
+      let afterRevoke = try await Self.listed(client, source: sourceID)
+      #expect(afterRevoke.activeCredential == nil)
+      #expect(afterRevoke.credentials.allSatisfy { $0.state == .revoked })
+
+      // A source that is not the caller's reads as not found, whoever it belongs to.
+      let foreign = "src_0123456789abcdef"
+      do {
+        _ = try await client.coverageSource(id: foreign)
+        Issue.record("an unknown or foreign source must be 404")
+      } catch let error as ReaderAPIError {
+        guard case .notFound = error else { Issue.record("expected 404, got \(error)"); return }
+      }
+      do {
+        _ = try await client.recordCoverageConsent(sourceID: foreign, noticeVersion: "journey-notice-1")
+        Issue.record("consent for a foreign source must be 404")
+      } catch let error as ReaderAPIError {
+        guard case .notFound = error else { Issue.record("expected 404, got \(error)"); return }
+      }
+
+      // Leave the source retired, so a rerun on the same endpoint finds nothing active.
+      _ = try await client.withdrawCoverageConsent(sourceID: sourceID, withDeletion: true)
+      await account.signOut()
+    }
+
+    @Test func `sign-out revokes the held coverage credential and forgets it`() async throws {
+      let (account, client, session) = try await signedIn(Self.alice)
+      guard try await client.capabilities().isAvailable(.coverageSources) else {
+        try Test.cancel("the endpoint does not offer coverage_sources")
+      }
+      let scope = OfflineCacheScope.host(client.host, userID: session.user.id)
+      let provider = StoredCoverageCredentialProvider(store: InMemoryCoverageCredentialStore(scope: scope))
+      let created = try await client.createCoverageSource(label: nil, idempotencyKey: Self.key("coverage_signout"))
+      guard case let .issued(issued) = created else { Issue.record("expected 201 with a credential, got \(created)"); return }
+      try provider.adopt(issued)
+
+      let outcome = try await provider.revokeAndForget(using: client)
+      #expect(outcome == .revokedAndForgotten)
+      #expect(try provider.current() == nil)
+      #expect(try await provider.revokeAndForget(using: client) == .nothingHeld)
+      let source = try await Self.listed(client, source: issued.sourceID)
+      #expect(source.activeCredential == nil, "the credential is revoked on the Backend, not only forgotten here")
+      #expect(source.credentials.first { $0.id == issued.credential.id }?.state == .revoked)
+
+      _ = try? await client.withdrawCoverageConsent(sourceID: issued.sourceID, withDeletion: true)
+      await account.signOut()
+    }
+
     // MARK: Contact and channel writes
 
     // The app test world serves the contract's contact and channel writes. Each journey puts

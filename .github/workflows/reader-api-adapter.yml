@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 30
     env:
       # The public mecon-backend commit whose facade and contract the journey runs against.
-      MECON_BACKEND_REF: d25cc8ba8fcb1e9883208e4fb83d7f20e73a6356  # v0.9.32
+      MECON_BACKEND_REF: 6c44c55bd777fa8737913e1c786c0c84158393e0  # v0.9.35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
