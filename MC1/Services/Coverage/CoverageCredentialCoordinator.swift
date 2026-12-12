@@ -116,6 +116,8 @@ final class CoverageCredentialCoordinator {
 
   private(set) var status: Status = .none
   private(set) var failure: Failure?
+  /// Signed in, and the session offers `coverage_sources`: a credential can be requested.
+  private(set) var canIssue = false
 
   @ObservationIgnored let provider: ScopedCoverageCredentialProvider
   @ObservationIgnored private let defaults: UserDefaults
@@ -162,6 +164,7 @@ final class CoverageCredentialCoordinator {
     let isNew = bound?.scope != scope
     let held = isNew ? StoredCoverageCredentialProvider(store: makeStore(scope)) : bound!.held
     bound = Bound(scope: scope, api: api, offered: offered, held: held)
+    canIssue = offered
     statusScope = scope
     setLastScope(scope)
     provider.use(held)
@@ -318,6 +321,7 @@ final class CoverageCredentialCoordinator {
 
   private func unbind(_ scope: OfflineCacheScope) {
     bound = nil
+    canIssue = false
     provider.use(nil)
     defaults.removeObject(forKey: Self.lastScopeKey)
     statusScope = scope

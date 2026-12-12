@@ -193,7 +193,7 @@ struct CoverageView: View {
         Text(Self.title(for: failure))
           .foregroundStyle(.red)
       }
-      if coverage.consent, coverage.credentials.status != .held, coverage.credentials.status != .pendingRevoke {
+      if coverage.consent, coverage.credentials.canIssue, coverage.credentials.status != .held, coverage.credentials.status != .pendingRevoke {
         Button(L10n.Settings.Coverage.Credential.retry) {
           Task { await coverage.retryCredential() }
         }

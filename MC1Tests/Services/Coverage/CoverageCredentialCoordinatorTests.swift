@@ -228,6 +228,18 @@ struct CoverageCredentialCoordinatorTests {
   }
 
   @Test
+  func `a credential can be requested only while signed in with the capability offered`() async {
+    let rig = Rig()
+    #expect(!rig.coordinator.canIssue)
+    await rig.coordinator.accountSignedIn(scope: scopeA, api: rig.api, offered: false)
+    #expect(!rig.coordinator.canIssue)
+    await rig.coordinator.accountSignedIn(scope: scopeA, api: rig.api, offered: true)
+    #expect(rig.coordinator.canIssue)
+    await rig.coordinator.signOut()
+    #expect(!rig.coordinator.canIssue)
+  }
+
+  @Test
   func `a credential that cannot be stored is revoked, not lost`() async throws {
     let api = FakeCoverageSourceAPI()
     let defaults = try #require(UserDefaults(suiteName: "coverage-credential-tests-\(UUID().uuidString)"))
