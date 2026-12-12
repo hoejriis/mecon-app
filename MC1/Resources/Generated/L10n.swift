@@ -132,6 +132,8 @@ public enum L10n {
           public static let backend = L10n.tr("Chats", "chats.backend.path.backend", fallback: "Seen by the Backend")
           /// Location: BackendChatView.swift - Accessibility label: the message came over Bluetooth
           public static let bluetooth = L10n.tr("Chats", "chats.backend.path.bluetooth", fallback: "Over Bluetooth")
+          /// Location: BackendChatView.swift - Accessibility label: the connected Companion received the message
+          public static let companion = L10n.tr("Chats", "chats.backend.path.companion", fallback: "Received by your Companion")
           /// Location: BackendChatView.swift - Accessibility label: how the message arrived is not known
           public static let unknown = L10n.tr("Chats", "chats.backend.path.unknown", fallback: "Path not known")
         }
