@@ -33,9 +33,16 @@ public protocol CoverageTransport: Sendable {
   func send(_ request: CoverageHTTPRequest) async throws -> CoverageHTTPResponse
 }
 
-/// Scoped credential injection: the native credential of one source on one Deployment. Minting is not built here.
+/// Scoped credential injection: the native credential of one source on one Deployment.
 public protocol CoverageCredentialProvider: Sendable {
   func credential(for endpoint: URL) async -> String?
+  /// The upload route refused `credential` with 401 `credential_revoked`: it will never work again. A provider that
+  /// keeps credentials deletes it here; the uploader makes no further request with it.
+  func credentialWasRevoked(_ credential: String) async
+}
+
+public extension CoverageCredentialProvider {
+  func credentialWasRevoked(_ credential: String) async {}
 }
 
 /// Whether the user's consent to upload is on record. Checked before every request and every queueing.
@@ -327,6 +334,8 @@ public actor CoverageUploader {
         consentRefused = true
         return .blocked(.consentRefusedByBackend(code: code ?? ""))
       }
+      // A revoked credential is gone for good: the provider forgets it, and the uploader stops using it.
+      if response.status == 401, code == "credential_revoked" { await credentials.credentialWasRevoked(credential) }
       refusedCredential = credential
       refusedCode = code ?? "http_\(response.status)"
       return .blocked(.credentialRefused(code: refusedCode))

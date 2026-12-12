@@ -28,8 +28,8 @@ git -C "$work" init -q
 git -C "$work" fetch -q --depth 1 "$source_repo" "$commit"
 got="$(git -C "$work" rev-parse FETCH_HEAD)"
 [ "$got" = "$commit" ] || { echo "fetched $got, expected $commit" >&2; exit 1; }
-# Of the replayable cases only the lease group is vendored (the lease verifier replays it).
-git -C "$work" checkout -q FETCH_HEAD -- "$src_path/openapi.yaml" "$src_path/fixtures" "$src_path/cases/leases.json"
+# Of the replayable cases the lease and native-coverage groups are vendored (replayed by the lease verifier and the coverage sources client).
+git -C "$work" checkout -q FETCH_HEAD -- "$src_path/openapi.yaml" "$src_path/fixtures" "$src_path/cases/leases.json" "$src_path/cases/native.json"
 
 rm -rf "$dest"
 mkdir -p "$dest"
@@ -37,6 +37,7 @@ cp "$work/$src_path/openapi.yaml" "$dest/openapi.yaml"
 cp -R "$work/$src_path/fixtures" "$dest/fixtures"
 mkdir -p "$dest/cases"
 cp "$work/$src_path/cases/leases.json" "$dest/cases/leases.json"
+cp "$work/$src_path/cases/native.json" "$dest/cases/native.json"
 
 version="$(sed -n '/^info:/,/^[a-z]/{s/^  version: *//p;}' "$dest/openapi.yaml" | head -n 1)"
 
@@ -47,7 +48,7 @@ version="$(sed -n '/^info:/,/^[a-z]/{s/^  version: *//p;}' "$dest/openapi.yaml" 
   echo "the test suite fails when a vendored file no longer matches its checksum below."
   echo
   echo "- Source repository: https://github.com/hoejriis/mecon-backend"
-  echo "- Source path: \`$src_path/\` (\`openapi.yaml\`, \`fixtures/\` and \`cases/leases.json\`)"
+  echo "- Source path: \`$src_path/\` (\`openapi.yaml\`, \`fixtures/\`, \`cases/leases.json\` and \`cases/native.json\`)"
   echo "- Commit: \`$commit\`"
   echo "- Contract version (\`info.version\`): \`$version\`"
   echo

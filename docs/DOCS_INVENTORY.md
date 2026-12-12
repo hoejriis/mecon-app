@@ -20,7 +20,7 @@ Every Markdown file, DocC article and extension, and issue template in the repos
 | `docs/Reactions.md` | library users, contributors | no change | Describes the emoji reaction wire format; compatible with MeshCore One, still accurate. |
 | `MC1Tests/Services/OfflineMapEstimateCalibration.md` | contributors | upstream history kept | Upstream calibration record for offline map estimates; no fork-specific claims. |
 | `scripts/mcoimg/README.md` | contributors | upstream history kept | Upstream image-format verification notes; no fork-specific claims. |
-| `MECONReaderAPI/README.md` | library users, contributors | changed | The app's Backend screens and Coverage page use the package; Reader API pin (draft.19) stated apart from the Backend's current draft; coverage upload has no credential yet; findings are observations, no spoofing or bypass. |
+| `MECONReaderAPI/README.md` | library users, contributors | changed | The app's Backend screens and Coverage page use the package; Reader API pin (draft.22); coverage credential issuance, storage and revocation built in the package and not wired into the app; findings are observations, no spoofing or bypass. |
 | `docs/PRIVACY.md` | users | changed | Adds the Coverage modes, their consent and purge, and that nothing is uploaded. |
 | `SECURITY.md` | users, contributors | no change | Reporting policy; states there is no published release. |
 | `docs/COMPANION_MATRIX.md` | contributors | no change | Test-evidence matrix for Companion operations; makes no release or hardware claim. |
