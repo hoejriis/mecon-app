@@ -61,7 +61,7 @@ struct MeconBackendCoverageCredentialTests {
   private static let alice = OfflineCacheScope.host(host, userID: "usr_synthetic_alice")
   private static let value = "wiring-" + String(repeating: "c", count: 40)
 
-  private struct Rig {
+  @MainActor private struct Rig {
     let model: MeconBackendModel
     let coordinator: CoverageCredentialCoordinator
     let backend: CoverageCapableBackend
