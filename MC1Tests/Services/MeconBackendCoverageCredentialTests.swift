@@ -68,8 +68,13 @@ struct MeconBackendCoverageCredentialTests {
     let shelf: InMemoryCoverageCredentialShelf
     let defaults: UserDefaults
 
-    var slot: InMemoryCoverageCredentialStore { InMemoryCoverageCredentialStore(scope: MeconBackendCoverageCredentialTests.alice, shelf: shelf) }
-    var pending: [PendingCoverageRevoke] { PendingCoverageRevokeStore(defaults: defaults).all() }
+    var slot: InMemoryCoverageCredentialStore {
+      InMemoryCoverageCredentialStore(scope: MeconBackendCoverageCredentialTests.alice, shelf: shelf)
+    }
+
+    var pending: [PendingCoverageRevoke] {
+      PendingCoverageRevokeStore(defaults: defaults).all()
+    }
   }
 
   private func makeRig(

@@ -288,7 +288,7 @@ final class CoverageCredentialCoordinator {
   private func revokeOrKeepPending(_ bound: Bound, held: StoredCoverageCredential, withdrawConsent: Bool) async {
     var revoked = false
     if bound.offered {
-      revoked = (try? await bound.held.revokeAndForget(using: bound.api)) != nil
+      revoked = await (try? bound.held.revokeAndForget(using: bound.api)) != nil
     }
     if !revoked {
       try? bound.held.forget()

@@ -106,10 +106,14 @@ final class FakeCoverageSourceAPI: CoverageSourceAPI, @unchecked Sendable {
 
 /// A slot whose writes fail, as when the Keychain refuses.
 private struct RefusingStore: CoverageCredentialStore {
-  func load() throws -> StoredCoverageCredential? { nil }
+  func load() throws -> StoredCoverageCredential? {
+    nil
+  }
+
   func save(_ credential: StoredCoverageCredential) throws {
     throw CoverageCredentialStoreError.storeFailed(operation: "write", status: -1)
   }
+
   func delete() throws {}
 }
 
@@ -137,7 +141,9 @@ struct CoverageCredentialCoordinatorTests {
       InMemoryCoverageCredentialStore(scope: scope, shelf: shelf)
     }
 
-    var pending: [PendingCoverageRevoke] { PendingCoverageRevokeStore(defaults: defaults).all() }
+    var pending: [PendingCoverageRevoke] {
+      PendingCoverageRevokeStore(defaults: defaults).all()
+    }
   }
 
   private func revokes(_ api: FakeCoverageSourceAPI) -> [FakeCoverageSourceAPI.Call] {
@@ -157,7 +163,7 @@ struct CoverageCredentialCoordinatorTests {
     let held = try #require(try slot.load())
     #expect(held.reveal() == FakeCoverageSourceAPI.value)
     #expect(rig.coordinator.status == .held)
-    #expect(await rig.coordinator.provider.credential(for: URL(string: "https://backend.example")!) == FakeCoverageSourceAPI.value)
+    #expect(try await rig.coordinator.provider.credential(for: #require(URL(string: "https://backend.example"))) == FakeCoverageSourceAPI.value)
   }
 
   @Test
@@ -218,13 +224,13 @@ struct CoverageCredentialCoordinatorTests {
     #expect(rig.coordinator.failure == .unavailable)
     await rig.coordinator.disable()
     #expect(rig.api.calls.isEmpty)
-    #expect(await rig.coordinator.provider.credential(for: URL(string: "https://backend.example")!) == nil)
+    #expect(try await rig.coordinator.provider.credential(for: #require(URL(string: "https://backend.example"))) == nil)
   }
 
   @Test
   func `a credential that cannot be stored is revoked, not lost`() async throws {
     let api = FakeCoverageSourceAPI()
-    let defaults = UserDefaults(suiteName: "coverage-credential-tests-\(UUID().uuidString)")!
+    let defaults = try #require(UserDefaults(suiteName: "coverage-credential-tests-\(UUID().uuidString)"))
     let coordinator = CoverageCredentialCoordinator(defaults: defaults) { _ in RefusingStore() }
     await coordinator.accountSignedIn(scope: scopeA, api: api, offered: true)
     #expect(await coordinator.enable() == .failed)
@@ -275,7 +281,7 @@ struct CoverageCredentialCoordinatorTests {
     #expect(revokes(rig.api) == [.revoke(sourceID: "src_0000000000000001", credentialID: "cred-1")])
     #expect(try rig.slot(scopeA).load() == nil)
     #expect(rig.pending.isEmpty)
-    #expect(await rig.coordinator.provider.credential(for: URL(string: "https://backend.example")!) == nil)
+    #expect(try await rig.coordinator.provider.credential(for: #require(URL(string: "https://backend.example"))) == nil)
   }
 
   @Test
@@ -288,13 +294,13 @@ struct CoverageCredentialCoordinatorTests {
     #expect(try rig.slot(scopeA).load() == nil)
     #expect(rig.pending.map(\.credentialID) == ["cred-1"])
     #expect(rig.coordinator.status == .pendingRevoke)
-    #expect(await rig.coordinator.provider.credential(for: URL(string: "https://backend.example")!) == nil)
+    #expect(try await rig.coordinator.provider.credential(for: #require(URL(string: "https://backend.example"))) == nil)
     let stored = String(decoding: rig.defaults.data(forKey: "mecon.coverage.pendingRevoke") ?? Data(), as: UTF8.self)
     #expect(!stored.contains(FakeCoverageSourceAPI.value))
   }
 
   @Test
-  func `a pending revoke is made at the next sign-in of the same account only`() async throws {
+  func `a pending revoke is made at the next sign-in of the same account only`() async {
     let rig = Rig()
     await rig.coordinator.accountSignedIn(scope: scopeA, api: rig.api, offered: true)
     _ = await rig.coordinator.enable()
@@ -316,7 +322,7 @@ struct CoverageCredentialCoordinatorTests {
   }
 
   @Test
-  func `a pending revoke waits while the session does not offer the capability`() async throws {
+  func `a pending revoke waits while the session does not offer the capability`() async {
     let rig = Rig()
     await rig.coordinator.accountSignedIn(scope: scopeA, api: rig.api, offered: true)
     _ = await rig.coordinator.enable()
@@ -378,7 +384,9 @@ struct CoverageCredentialCoordinatorTests {
     await rig.coordinator.accountSignedIn(scope: scopeA, api: rig.api, offered: true)
     _ = await rig.coordinator.enable()
     await rig.coordinator.provider.credentialWasRevoked(FakeCoverageSourceAPI.value)
-    for _ in 0..<20 where rig.coordinator.status != .revoked { await Task.yield() }
+    for _ in 0..<20 where rig.coordinator.status != .revoked {
+      await Task.yield()
+    }
     #expect(try rig.slot(scopeA).load() == nil)
     #expect(rig.coordinator.status == .revoked)
   }
