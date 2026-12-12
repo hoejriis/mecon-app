@@ -81,7 +81,11 @@ struct MeconBackendCoverageCredentialTests {
     offers: Bool = true, revokeAfterStream: Bool = false, unreachable: Bool = false,
     defaults shared: UserDefaults? = nil, shelf sharedShelf: InMemoryCoverageCredentialShelf? = nil
   ) throws -> Rig {
-    let backend = CoverageCapableBackend(inner: FakeBackend(revokeAfterStream: revokeAfterStream), offers: offers)
+    let revoked = #"{"event_id":"e1","kind":"session_revoked","occurred_at":"2030-01-15T10:00:00Z","resource_id":null,"version":1}"#
+    let frames = revokeAfterStream ? ["id: e1\ndata: \(revoked)\n\n"] : []
+    let backend = CoverageCapableBackend(
+      inner: FakeBackend(streamFrames: frames, revokeAfterStream: revokeAfterStream), offers: offers
+    )
     backend.unreachable = unreachable
     let url = try #require(URL(string: "https://\(Self.host)/api/reader/v1"))
     let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "synthetic"))
@@ -143,7 +147,10 @@ struct MeconBackendCoverageCredentialTests {
   func `a revoked session deletes the value and keeps a pending revoke`() async throws {
     let rig = try makeRig(revokeAfterStream: true)
     await rig.model.loadIfNeeded()
-    try await waitUntil("value deleted") { (try? rig.slot.load()) == nil }
+    try await waitUntil("session ended") {
+      if case .ended = rig.model.state { true } else { false }
+    }
+    #expect(try rig.slot.load() == nil)
     // The session was revoked by the Backend: no request could revoke it, so the ids are kept.
     #expect(rig.backend.revokes.isEmpty)
     #expect(rig.pending.map(\.credentialID) == ["cred-1"])
