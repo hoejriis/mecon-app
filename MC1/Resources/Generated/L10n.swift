@@ -5340,6 +5340,34 @@ public enum L10n {
           public static let title = L10n.tr("Settings", "coverage.consent.active.title", fallback: "Active Coverage")
         }
       }
+      public enum Credential {
+        /// Held on this device
+        public static let held = L10n.tr("Settings", "coverage.credential.held", fallback: "Held on this device")
+        /// Coverage: state of the upload credential held on this device
+        public static let label = L10n.tr("Settings", "coverage.credential.label", fallback: "Upload Credential")
+        /// None
+        public static let `none` = L10n.tr("Settings", "coverage.credential.none", fallback: "None")
+        /// Revoke pending
+        public static let pendingRevoke = L10n.tr("Settings", "coverage.credential.pending_revoke", fallback: "Revoke pending")
+        /// Get Upload Credential
+        public static let retry = L10n.tr("Settings", "coverage.credential.retry", fallback: "Get Upload Credential")
+        /// Revoked by the Backend
+        public static let revoked = L10n.tr("Settings", "coverage.credential.revoked", fallback: "Revoked by the Backend")
+        public enum Failed {
+          /// The Backend did not record your consent. Nothing is uploaded; try again.
+          public static let consent = L10n.tr("Settings", "coverage.credential.failed.consent", fallback: "The Backend did not record your consent. Nothing is uploaded; try again.")
+          /// Coverage: a step with the Backend failed; nothing is retried by itself
+          public static let issue = L10n.tr("Settings", "coverage.credential.failed.issue", fallback: "The Backend did not issue an upload credential. Nothing is uploaded; try again.")
+          /// The Backend could not be reached to revoke the credential. It is removed here and will be revoked at the next sign-in to this account.
+          public static let revoke = L10n.tr("Settings", "coverage.credential.failed.revoke", fallback: "The Backend could not be reached to revoke the credential. It is removed here and will be revoked at the next sign-in to this account.")
+          /// The upload credential could not be kept on this device, so it is being revoked. Try again.
+          public static let store = L10n.tr("Settings", "coverage.credential.failed.store", fallback: "The upload credential could not be kept on this device, so it is being revoked. Try again.")
+          /// This Backend does not offer coverage upload for this account, so nothing is uploaded.
+          public static let unavailable = L10n.tr("Settings", "coverage.credential.failed.unavailable", fallback: "This Backend does not offer coverage upload for this account, so nothing is uploaded.")
+          /// The Backend did not record that you withdrew. It will be tried again at the next sign-in to this account.
+          public static let withdraw = L10n.tr("Settings", "coverage.credential.failed.withdraw", fallback: "The Backend did not record that you withdrew. It will be tried again at the next sign-in to this account.")
+        }
+      }
       public enum Mode {
         /// Coverage: mode where the user starts a short coverage test
         public static let active = L10n.tr("Settings", "coverage.mode.active", fallback: "Active")

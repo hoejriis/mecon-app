@@ -116,6 +116,8 @@ final class MeconBackendModel {
   /// The encrypted offline cache (one store per user and Deployment or host). Nil keeps
   /// nothing on disk, as in tests that do not ask for it.
   private let offlineCache: OfflineCache?
+  /// The upload credential of the signed-in account for coverage; set by the app state, nil in tests that do not ask for it.
+  var coverageCredentials: CoverageCredentialCoordinator?
   /// When each account was linked on this device; local messages before it are not imported.
   private let integrations: BackendIntegrationStore
   /// The account the integration time is kept under; nil when not signed in.
@@ -196,6 +198,7 @@ final class MeconBackendModel {
     cancelSignIn()
     // The endpoint's offline cache goes with it.
     forgetOfflineCache(namespace: endpoint?.host.map(OfflineCacheScope.hostNamespace))
+    await coverageCredentials?.signOut()
     await run { try await self.account.removeEndpoint() }
   }
 
@@ -283,6 +286,8 @@ final class MeconBackendModel {
     // Signing out ends the link: a later sign-in is a new link, with a new cut-off.
     if let integrationScope { integrations.forget(integrationScope) }
     forgetOfflineCache(namespace: offlineAccount?.namespace ?? offlineNamespace)
+    // The Backend does not revoke the coverage credential when a session ends: revoke it while the session still stands.
+    await coverageCredentials?.signOut()
     await run { await self.account.signOut() }
   }
 
@@ -931,6 +936,10 @@ final class MeconBackendModel {
     defer { updateOfflineMode() }
     if case let .signedIn(session) = state, let client = await account.client {
       let scope = AccountScope(host: client.host, userID: session.user.id)
+      await coverageCredentials?.accountSignedIn(
+        scope: offlineScope(userID: session.user.id, host: client.host), api: client,
+        offered: ReaderCapabilities(session: session).isAvailable(.coverageSources)
+      )
       guard scope != syncScope else { return }
       if switching, discoveryUserID == nil || discoveryUserID == session.user.id {
         await pauseSync()
@@ -951,6 +960,9 @@ final class MeconBackendModel {
       // No session at the new endpoint yet: nothing is sent, and nothing is dropped.
       await pauseSync()
     } else {
+      // A session that ended (revoked, expired) or was removed: no credential stays on this device. Not when the Backend
+      // simply could not be reached: the stored session is kept for a later try, and so is the credential.
+      if !sessionUnreachable { await coverageCredentials?.sessionEnded() }
       await stopSync()
     }
   }
