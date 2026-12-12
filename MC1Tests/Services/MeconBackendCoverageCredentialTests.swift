@@ -147,9 +147,7 @@ struct MeconBackendCoverageCredentialTests {
   func `a revoked session deletes the value and keeps a pending revoke`() async throws {
     let rig = try makeRig(revokeAfterStream: true)
     await rig.model.loadIfNeeded()
-    try await waitUntil("session ended") {
-      if case .ended = rig.model.state { true } else { false }
-    }
+    try await waitUntil("pending revoke kept") { rig.coordinator.status == .pendingRevoke }
     #expect(try rig.slot.load() == nil)
     // The session was revoked by the Backend: no request could revoke it, so the ids are kept.
     #expect(rig.backend.revokes.isEmpty)
@@ -162,6 +160,9 @@ struct MeconBackendCoverageCredentialTests {
     let rig = try makeRig(offers: false)
     await rig.model.loadIfNeeded()
     try await waitUntil("snapshot loaded") { rig.model.snapshot != nil }
+    // Turning coverage on asks nothing of a Backend that does not offer it.
+    #expect(await rig.coordinator.enable() == .notApplicable)
+    #expect(rig.coordinator.failure == .unavailable)
     await rig.model.signOut()
     #expect(!rig.backend.log.contains { $0.contains("/coverage-sources") })
     #expect(try rig.slot.load() == nil)
