@@ -131,11 +131,11 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
     expectEqual(request.header("Idempotency-Key"), "idk_1")
     expectEqual(request.header("X-CSRF-Token"), "csrf_synthetic_0123456789abcdef")
     expectEqual(request.header("Origin"), "https://reader.example.invalid")
-    expectEqual(try bodyObject(request) as NSDictionary, ["label": "My phone"] as NSDictionary)
+    try expectEqual(bodyObject(request) as NSDictionary, ["label": "My phone"] as NSDictionary)
 
     let bare = MockTransport(handler: routes { _ in jsonResponse(201, issued) })
     _ = try await makeClient(bare).createCoverageSource(idempotencyKey: "idk_2")
-    expectEqual(try bodyObject(unwrap(posts(bare).first)) as NSDictionary, [:] as NSDictionary)
+    try expectEqual(bodyObject(unwrap(posts(bare).first)) as NSDictionary, [:] as NSDictionary)
   }
 
   @Test func `a replayed creation is 200 and carries no value`() async throws {
@@ -155,7 +155,7 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
     else { return failTest("201 is recorded") }
     let request = try unwrap(posts(created).first)
     expectEqual(request.url.path, "/api/reader/v1/coverage-sources/\(sourceA)/consent")
-    expectEqual(try bodyObject(request) as NSDictionary, ["notice_version": "notice-synthetic-1", "scope": "deployment_storage"] as NSDictionary)
+    try expectEqual(bodyObject(request) as NSDictionary, ["notice_version": "notice-synthetic-1", "scope": "deployment_storage"] as NSDictionary)
 
     let standing = MockTransport(handler: routes { _ in jsonResponse(200, consent) })
     guard case .alreadyGranted = try await makeClient(standing).recordCoverageConsent(sourceID: sourceA, noticeVersion: "notice-synthetic-2")
@@ -174,7 +174,7 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
       expectEqual(answer.withdrawnWithDeletion, true)
       let request = try unwrap(posts(transport).first)
       expectEqual(request.url.path, "/api/reader/v1/coverage-sources/\(sourceA)/consent/withdraw")
-      expectEqual(try bodyObject(request) as NSDictionary, ["with_deletion": deletion] as NSDictionary)
+      try expectEqual(bodyObject(request) as NSDictionary, ["with_deletion": deletion] as NSDictionary)
     }
   }
 
@@ -209,8 +209,8 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
       request.url.path.hasSuffix("/coverage-sources") ? jsonResponse(list) : jsonResponse(one)
     })
     let client = makeClient(transport)
-    check(try await client.coverageSources().items.count, 1)
-    check(try await client.coverageSource(id: sourceA).sourceID, sourceA)
+    try await check(client.coverageSources().items.count, 1)
+    try await check(client.coverageSource(id: sourceA).sourceID, sourceA)
     expectEqual(transport.requests.filter { $0.url.path.contains("coverage-sources") }.map(\.method), [.get, .get])
     expectEqual(transport.requests.last?.url.path, "/api/reader/v1/coverage-sources/\(sourceA)")
   }
@@ -236,7 +236,7 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
     }
   }
 
-  @Test func `arguments outside the schema are refused locally, with no request`() async throws {
+  @Test func `arguments outside the schema are refused locally, with no request`() async {
     let transport = MockTransport(handler: routes { _ in HTTPResponse(status: 500) })
     let client = makeClient(transport)
     func refused(_ call: () async throws -> Void) async -> Bool {
@@ -244,24 +244,24 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
     }
     let sixtyFive = String(repeating: "n", count: 65)
     let sixtyFour = String(repeating: "n", count: 64)
-    check(await refused { _ = try await client.createCoverageSource(label: "", idempotencyKey: "idk_1") }, true)
-    check(await refused { _ = try await client.createCoverageSource(label: sixtyFive, idempotencyKey: "idk_1") }, true)
-    check(await refused { _ = try await client.createCoverageSource(idempotencyKey: "") }, true)
-    check(await refused { _ = try await client.recordCoverageConsent(sourceID: sourceA, noticeVersion: "") }, true)
-    check(await refused { _ = try await client.recordCoverageConsent(sourceID: sourceA, noticeVersion: sixtyFive) }, true)
-    check(await refused { _ = try await client.recordCoverageConsent(sourceID: "", noticeVersion: "n") }, true)
-    check(await refused { _ = try await client.rotateCoverageCredential(sourceID: sourceA, idempotencyKey: "") }, true)
-    check(await refused { _ = try await client.revokeCoverageCredential(sourceID: sourceA, credentialID: "") }, true)
+    await check(refused { _ = try await client.createCoverageSource(label: "", idempotencyKey: "idk_1") }, true)
+    await check(refused { _ = try await client.createCoverageSource(label: sixtyFive, idempotencyKey: "idk_1") }, true)
+    await check(refused { _ = try await client.createCoverageSource(idempotencyKey: "") }, true)
+    await check(refused { _ = try await client.recordCoverageConsent(sourceID: sourceA, noticeVersion: "") }, true)
+    await check(refused { _ = try await client.recordCoverageConsent(sourceID: sourceA, noticeVersion: sixtyFive) }, true)
+    await check(refused { _ = try await client.recordCoverageConsent(sourceID: "", noticeVersion: "n") }, true)
+    await check(refused { _ = try await client.rotateCoverageCredential(sourceID: sourceA, idempotencyKey: "") }, true)
+    await check(refused { _ = try await client.revokeCoverageCredential(sourceID: sourceA, credentialID: "") }, true)
     expectEqual(transport.requests.count, 0)
     // The bounds themselves are allowed: 64 characters, counted as code points.
-    check(await refused { _ = try? await client.createCoverageSource(label: sixtyFour, idempotencyKey: "idk_1") }, false)
-    check(await refused { _ = try? await client.createCoverageSource(label: String(repeating: "\u{1F600}", count: 64), idempotencyKey: "idk_1") }, false)
-    check(await refused { _ = try await client.createCoverageSource(label: String(repeating: "\u{1F600}", count: 65), idempotencyKey: "idk_1") }, true)
+    await check(refused { _ = try? await client.createCoverageSource(label: sixtyFour, idempotencyKey: "idk_1") }, false)
+    await check(refused { _ = try? await client.createCoverageSource(label: String(repeating: "\u{1F600}", count: 64), idempotencyKey: "idk_1") }, false)
+    await check(refused { _ = try await client.createCoverageSource(label: String(repeating: "\u{1F600}", count: 65), idempotencyKey: "idk_1") }, true)
   }
 
   // MARK: Errors
 
-  @Test func `the contract's refusals arrive as the typed errors`() async throws {
+  @Test func `the contract's refusals arrive as the typed errors`() async {
     func error(_ status: Int, _ code: String, headers: [String: String] = [:]) async -> ReaderAPIError? {
       let transport = MockTransport(handler: routes { _ in jsonResponse(status, errorBody(code), headers: headers) })
       do { _ = try await makeClient(transport).recordCoverageConsent(sourceID: sourceA, noticeVersion: "n"); return nil } catch let e as ReaderAPIError { return e } catch { return nil }
@@ -298,7 +298,7 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
   @Test func `a success status the contract does not give is not guessed at`() async throws {
     let issued = try Contract.fixture("coverage-credential-issued")
     let transport = MockTransport(handler: routes { _ in jsonResponse(202, issued) })
-    do { _ = try await makeClient(transport).createCoverageSource(idempotencyKey: "idk_1"); failTest("accepted") } catch ReaderAPIError.unexpectedStatus(let status, _) { expectEqual(status, 202) }
+    do { _ = try await makeClient(transport).createCoverageSource(idempotencyKey: "idk_1"); failTest("accepted") } catch let ReaderAPIError.unexpectedStatus(status, _) { expectEqual(status, 202) }
   }
 
   // MARK: Draft 20: the session of an agent token

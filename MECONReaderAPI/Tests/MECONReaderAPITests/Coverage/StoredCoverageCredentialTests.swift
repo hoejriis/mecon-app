@@ -43,10 +43,10 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
 
   @Test func `an adopted credential is what the uploader is given, for any endpoint`() async throws {
     let provider = provider()
-    check(await provider.credential(for: endpointA) == nil, true)
+    await check(provider.credential(for: endpointA) == nil, true)
     try provider.adopt(issued())
-    check(await provider.credential(for: endpointA), valueOne)
-    check(await provider.credential(for: endpointB), valueOne)
+    await check(provider.credential(for: endpointA), valueOne)
+    await check(provider.credential(for: endpointB), valueOne)
     let held = try unwrap(provider.current())
     expectEqual(held.sourceID, "src_0123456789abcdef")
     expectEqual(held.credentialID, "ccr_synthetic_1")
@@ -56,8 +56,8 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     let provider = provider()
     try provider.adopt(issued())
     try provider.adopt(issued(credential: "ccr_synthetic_2", value: valueTwo))
-    check(await provider.credential(for: endpointA), valueTwo)
-    expectEqual(try provider.current()?.credentialID, "ccr_synthetic_2")
+    await check(provider.credential(for: endpointA), valueTwo)
+    try expectEqual(provider.current()?.credentialID, "ccr_synthetic_2")
   }
 
   @Test func `the value appears in no description of what is held`() throws {
@@ -77,7 +77,7 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     let provider = provider()
     try provider.adopt(issued())
     try provider.forget()
-    check(await provider.credential(for: endpointA) == nil, true)
+    await check(provider.credential(for: endpointA) == nil, true)
     try provider.forget()
   }
 
@@ -91,14 +91,14 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     let deployment = provider(scope: .deployment("dep_synthetic", userID: "usr_synthetic_alice"), shelf: shelf)
     try alice.adopt(issued())
     for stranger in [otherUser, otherHost, deployment] {
-      check(await stranger.credential(for: endpointA) == nil, true)
+      await check(stranger.credential(for: endpointA) == nil, true)
     }
     try otherUser.adopt(issued(credential: "ccr_synthetic_9", value: valueTwo))
-    check(await alice.credential(for: endpointA), valueOne)
+    await check(alice.credential(for: endpointA), valueOne)
     try otherUser.forget()
-    check(await alice.credential(for: endpointA), valueOne)
+    await check(alice.credential(for: endpointA), valueOne)
     let sameAccount = provider(scope: .host("READER.example.invalid", userID: "usr_synthetic_alice"), shelf: shelf)
-    check(await sameAccount.credential(for: endpointA), valueOne, "the host is compared lower-cased")
+    await check(sameAccount.credential(for: endpointA), valueOne, "the host is compared lower-cased")
   }
 
   // MARK: credential_revoked
@@ -107,10 +107,10 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     let provider = provider()
     try provider.adopt(issued())
     await provider.credentialWasRevoked("some other value")
-    check(await provider.credential(for: endpointA), valueOne, "another value's revocation changes nothing")
+    await check(provider.credential(for: endpointA), valueOne, "another value's revocation changes nothing")
     await provider.credentialWasRevoked(valueOne)
-    check(await provider.credential(for: endpointA) == nil, true)
-    expectNil(try provider.current())
+    await check(provider.credential(for: endpointA) == nil, true)
+    try expectNil(provider.current())
   }
 
   private func rig(_ provider: StoredCoverageCredentialProvider, _ handler: @escaping ScriptedTransport.Handler) async throws
@@ -130,7 +130,7 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     try provider.adopt(issued())
     let (uploader, transport) = try await rig(provider) { _, _ in errorResponse(401, "credential_revoked") }
     try await check(uploader.flush(), .blocked(.credentialRefused(code: "credential_revoked")))
-    expectNil(try provider.current(), "the revoked credential must be gone")
+    try expectNil(provider.current(), "the revoked credential must be gone")
     for _ in 0..<3 {
       try await check(uploader.flush(), .blocked(.noCredential))
     }
@@ -158,7 +158,7 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
       try provider.adopt(issued())
       let (uploader, _) = try await rig(provider) { _, _ in errorResponse(status, code) }
       _ = try await uploader.flush()
-      expectEqual(try provider.current()?.reveal(), valueOne, "\(status) \(code) must keep the credential")
+      try expectEqual(provider.current()?.reveal(), valueOne, "\(status) \(code) must keep the credential")
     }
   }
 
@@ -168,14 +168,14 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     let provider = provider()
     try provider.adopt(issued())
     let revoker = try FakeRevoker { try revokedCredential() }
-    check(try await provider.revokeAndForget(using: revoker), .revokedAndForgotten)
+    try await check(provider.revokeAndForget(using: revoker), .revokedAndForgotten)
     expectEqual(revoker.calls.with { $0.map { "\($0.0) \($0.1)" } }, ["src_0123456789abcdef ccr_synthetic_1"])
-    expectNil(try provider.current())
+    try expectNil(provider.current())
   }
 
   @Test func `with nothing held there is nothing to revoke`() async throws {
     let revoker = try FakeRevoker { try revokedCredential() }
-    check(try await provider().revokeAndForget(using: revoker), .nothingHeld)
+    try await check(provider().revokeAndForget(using: revoker), .nothingHeld)
     expectEqual(revoker.calls.with { $0.count }, 0)
   }
 
@@ -183,8 +183,8 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
     let provider = provider()
     try provider.adopt(issued())
     let revoker = FakeRevoker { throw ReaderAPIError.notFound(nil) }
-    check(try await provider.revokeAndForget(using: revoker), .revokedAndForgotten)
-    expectNil(try provider.current())
+    try await check(provider.revokeAndForget(using: revoker), .revokedAndForgotten)
+    try expectNil(provider.current())
   }
 
   @Test func `when the revocation fails the credential is kept so it can be tried again`() async throws {
@@ -194,7 +194,7 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
       try provider.adopt(issued())
       let revoker = FakeRevoker { throw failure }
       do { _ = try await provider.revokeAndForget(using: revoker); failTest("\(failure) was swallowed") } catch let error as ReaderAPIError { expectEqual(error, failure) }
-      expectEqual(try provider.current()?.reveal(), valueOne, "\(failure): the credential must stay")
+      try expectEqual(provider.current()?.reveal(), valueOne, "\(failure): the credential must stay")
     }
   }
 
@@ -206,7 +206,7 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
       return try revokedCredential()
     }
     _ = try await provider.revokeAndForget(using: revoker)
-    expectEqual(try provider.current()?.credentialID, "ccr_synthetic_2")
+    try expectEqual(provider.current()?.credentialID, "ccr_synthetic_2")
   }
 
   // MARK: The slot over an item
@@ -245,7 +245,7 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
   // MARK: The Keychain query
 
   #if canImport(Security) && canImport(CryptoKit)
-    @Test func `the Keychain item is this device only, readable after first unlock and not synchronisable`() throws {
+    @Test func `the Keychain item is this device only, readable after first unlock and not synchronisable`() {
       let item = KeychainCoverageCredentialStore.item(scope: scopeAlice, service: "mecon.coverage-credential")
       let query = item.addQuery(Data("x".utf8))
       expectEqual(query[kSecAttrAccessible as String] as? String, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
@@ -258,8 +258,10 @@ private func revokedCredential(id: String = "ccr_synthetic_1") throws -> Coverag
       expectEqual(item.identity[kSecAttrAccount as String] as? String, query[kSecAttrAccount as String] as? String)
     }
 
-    @Test func `the item's account is one name per user and Deployment or host, and shows neither`() throws {
-      func account(_ scope: OfflineCacheScope) -> String { KeychainCoverageCredentialStore.account(for: scope) }
+    @Test func `the item's account is one name per user and Deployment or host, and shows neither`() {
+      func account(_ scope: OfflineCacheScope) -> String {
+        KeychainCoverageCredentialStore.account(for: scope)
+      }
       let base = account(scopeAlice)
       expectEqual(base, account(.host("reader.example.invalid", userID: "usr_synthetic_alice")))
       expectEqual(base, account(.host("READER.example.invalid", userID: "usr_synthetic_alice")))

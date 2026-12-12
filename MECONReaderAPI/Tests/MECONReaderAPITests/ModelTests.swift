@@ -39,6 +39,9 @@ import Testing
       "contact-write-queued": d(ContactWrite.self), "device-write-failed": d(DeviceWrite.self),
       "channel-catalogue": d(Page<ChannelCatalogueEntry>.self), "channel-invite": d(ChannelInvite.self),
       "lease-issued": d(LeaseIssued.self), "lease-keys": d(LeaseKeyList.self),
+      "session-agent-token": d(Session.self),
+      "coverage-sources": d(CoverageSourceList.self), "coverage-credential-issued": d(IssuedCoverageCredential.self),
+      "coverage-consent": d(CoverageConsent.self),
     ]
   }
 

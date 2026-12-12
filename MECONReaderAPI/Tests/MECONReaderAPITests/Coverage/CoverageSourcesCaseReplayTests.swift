@@ -194,7 +194,7 @@ final class CaseRun {
     let forceRaw = request["invalid"] as? Bool == true
     let current = who == "anonymous" ? nil : try? await client.session()
     let agent = current?.credential != nil
-    let capabilityOff = ((try? await client.capabilities())?.state(.coverageSources)).map { $0 != .available } ?? false
+    let capabilityOff = await ((try? client.capabilities())?.state(.coverageSources)).map { $0 != .available } ?? false
     if forceRaw || (agent && Self.isWrite(operation)) || (capabilityOff && Self.isCoverage(operation)) {
       // Not expressible through the typed client (a body it refuses to build, a write with no CSRF token, an operation of a
       // capability it will not call): the request goes to the Backend as bytes, and the typed client is shown to refuse it.
@@ -230,14 +230,14 @@ final class CaseRun {
     do {
       switch operation {
       case "getSession":
-        return try (200, "Session", Project.session(await client.session()))
+        return try await (200, "Session", Project.session(client.session()))
       case "logout":
         try await client.logout()
         return (204, "None", NSNull())
       case "listCoverageSources":
-        return try (200, "CoverageSourceList", Project.list(await client.coverageSources()))
+        return try await (200, "CoverageSourceList", Project.list(client.coverageSources()))
       case "getCoverageSource":
-        return try (200, "CoverageSource", Project.source(await client.coverageSource(id: path["source_id"] ?? "")))
+        return try await (200, "CoverageSource", Project.source(client.coverageSource(id: path["source_id"] ?? "")))
       case "createCoverageSource":
         let issue = try await client.createCoverageSource(label: body["label"] as? String, idempotencyKey: headers["Idempotency-Key"] ?? "")
         return Project.issue(issue)
@@ -271,7 +271,9 @@ final class CaseRun {
   }
 
   static func projectError(_ error: ReaderAPIError) -> (status: Int, schema: String, answer: Any) {
-    func body(_ b: APIErrorBody?) -> Any { orNull(b.map { ["code": $0.code, "retryable": $0.retryable] as [String: Any] }) }
+    func body(_ b: APIErrorBody?) -> Any {
+      orNull(b.map { ["code": $0.code, "retryable": $0.retryable] as [String: Any] })
+    }
     switch error {
     case let .unauthenticated(b): return (401, "Error", body(b))
     case let .forbidden(b): return (403, "Error", body(b))
@@ -309,8 +311,10 @@ final class CaseRun {
     if route.method != .get {
       request.headers["Origin"] = CoverageSourcesWorld.origin
       // A cookie session sends its token; an agent token has none to send.
-      if let token = (try? await client.session())?.csrfToken { request.headers["X-CSRF-Token"] = token }
-      for (key, value) in headers { request.headers[key] = value }
+      if let token = await (try? client.session())?.csrfToken { request.headers["X-CSRF-Token"] = token }
+      for (key, value) in headers {
+        request.headers[key] = value
+      }
       if !body.isEmpty || operation == "createCoverageSource" || operation.contains("Consent") {
         request.body = jsonData(body)
         request.headers["Content-Type"] = "application/json"
@@ -435,7 +439,9 @@ enum Project {
     expectEqual(root["group"] as? String, "native")
     expectEqual(cases.count, 29)
     expectEqual(cases.compactMap { $0["id"] as? String }, (1...29).map { String(format: "native-%02d", $0) })
-    for item in cases { expectEqual(item["world"] as? String, "native-coverage") }
+    for item in cases {
+      expectEqual(item["world"] as? String, "native-coverage")
+    }
   }
 
   /// Every case is run, and each one has to have exercised something: a case that made no request and observed nothing is

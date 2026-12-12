@@ -141,8 +141,8 @@ public extension ReaderAPIClient {
 
   private func decodeIssue(_ response: HTTPResponse) throws -> CoverageCredentialIssue {
     switch response.status {
-    case 201: return try .issued(decode(IssuedCoverageCredential.self, from: response))
-    case 200: return try .replayed(decode(CoverageCredentialRef.self, from: response))
+    case 201: try .issued(decode(IssuedCoverageCredential.self, from: response))
+    case 200: try .replayed(decode(CoverageCredentialRef.self, from: response))
     default: throw ReaderAPIError.unexpectedStatus(response.status, nil)
     }
   }
