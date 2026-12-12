@@ -120,11 +120,14 @@ public struct Session: Codable, Sendable, Equatable {
   public var capabilities: SessionCapabilities
   /// `major.minor`, major fixed by the URL prefix.
   public var contractVersion: String
-  public var csrfToken: String
+  /// Present for a cookie session, absent for an agent token (draft 20).
+  public var csrfToken: String?
+  /// `agent_token` when the request carried an agent token (draft 20); absent for the cookie.
+  public var credential: String?
   public var expiresAt: Timestamp
 
   enum CodingKeys: String, CodingKey {
-    case user, capabilities
+    case user, capabilities, credential
     case contractVersion = "contract_version"
     case csrfToken = "csrf_token"
     case expiresAt = "expires_at"
@@ -135,14 +138,22 @@ public struct Session: Codable, Sendable, Equatable {
     user = try c.decode(User.self, forKey: .user)
     capabilities = try c.decode(SessionCapabilities.self, forKey: .capabilities)
     contractVersion = try c.decode(String.self, forKey: .contractVersion)
-    csrfToken = try c.decode(String.self, forKey: .csrfToken)
+    csrfToken = try c.decodeIfPresent(String.self, forKey: .csrfToken)
+    credential = try c.decodeIfPresent(String.self, forKey: .credential)
     expiresAt = try c.decode(Timestamp.self, forKey: .expiresAt)
     // pattern ^1\.[0-9]+$
     let parts = contractVersion.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 2, parts[0] == "1", !parts[1].isEmpty, parts[1].allSatisfy({ $0.isASCII && $0.isNumber }) else {
       throw invalid(decoder, "contract_version must match ^1\\.[0-9]+$: \(contractVersion)")
     }
-    guard csrfToken.count >= 16 else { throw invalid(decoder, "csrf_token shorter than 16") }
+    // The cookie session has a CSRF token and no credential; an agent token session the reverse (draft 20).
+    if let credential {
+      guard credential == "agent_token" else { throw invalid(decoder, "unknown credential: \(credential)") }
+      guard csrfToken == nil else { throw invalid(decoder, "an agent token session has no csrf_token") }
+    } else {
+      guard let csrfToken else { throw DecodingError.keyNotFound(CodingKeys.csrfToken, .init(codingPath: decoder.codingPath, debugDescription: "csrf_token is required for a cookie session")) }
+      guard csrfToken.count >= 16 else { throw invalid(decoder, "csrf_token shorter than 16") }
+    }
   }
 }
 

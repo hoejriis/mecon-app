@@ -160,13 +160,22 @@ public final class InMemoryCoverageKeyStore: CoverageKeyStore, @unchecked Sendab
     let service: String
     let account: String
 
-    private var identity: [String: Any] {
+    var identity: [String: Any] {
       [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: service,
         kSecAttrAccount as String: account,
         kSecAttrSynchronizable as String: false,
       ]
+    }
+
+    /// What `addIfAbsent` writes: this device only, readable after the first unlock (a background flush must work
+    /// while the phone is locked), never synchronised.
+    func addQuery(_ data: Data) -> [String: Any] {
+      var item = identity
+      item[kSecValueData as String] = data
+      item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      return item
     }
 
     func read() throws -> Data? {
@@ -181,10 +190,7 @@ public final class InMemoryCoverageKeyStore: CoverageKeyStore, @unchecked Sendab
     }
 
     func addIfAbsent(_ data: Data) throws -> Bool {
-      var item = identity
-      item[kSecValueData as String] = data
-      item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-      let status = SecItemAdd(item as CFDictionary, nil)
+      let status = SecItemAdd(addQuery(data) as CFDictionary, nil)
       if status == errSecDuplicateItem { return false }
       guard status == errSecSuccess else { throw Self.failure("write", status) }
       return true

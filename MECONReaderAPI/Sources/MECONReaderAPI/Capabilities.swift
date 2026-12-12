@@ -8,6 +8,7 @@ public enum Capability: String, Sendable, CaseIterable {
   case webPush = "web_push"
   case fleet, admin
   case assignmentOffers = "assignment_offers"
+  case coverageSources = "coverage_sources"
 }
 
 /// What the Backend says this session may use. It is read from `GET /session`:

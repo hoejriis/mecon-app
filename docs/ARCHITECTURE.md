@@ -24,7 +24,7 @@ The app talks to documented public interfaces. MQTT, internal service ports, dat
 | Packet capture | [raw-capture/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/raw-capture/v1), [observation-subscription/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/observation-subscription/v1) — internal ingestion references, not an authorized mobile HTTP interface |
 | Coverage upload | [coverage-ingestion/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/coverage-ingestion/v1) |
 
-Pin contract revisions in client tests. The app's Reader API pin is `1.0.0-draft.19`; the Backend's current Reader API draft is `1.0.0-draft.21`, and the app has not been moved to it. The coverage-ingestion and endpoint-discovery pins are separate (both `1.0.0-draft.2`); see the pin files under `MECONReaderAPI/Contract/`. Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
+Pin contract revisions in client tests. The app's Reader API pin is `1.0.0-draft.22`, which adds the native coverage credential routes (M10). The coverage-ingestion and endpoint-discovery pins are separate (both `1.0.0-draft.2`); see the pin files under `MECONReaderAPI/Contract/`. Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
 
 ## Messaging and trust
 
@@ -44,7 +44,7 @@ Multi-endpoint operation follows the signed catalogue and preference local trust
 
 What each path gives a client to recognise the same message:
 
-| | Local Companion (MeshCore frames) | Backend (Reader API `1.0.0-draft.19`) |
+| | Local Companion (MeshCore frames) | Backend (Reader API `1.0.0-draft.22`) |
 | --- | --- | --- |
 | Direct message received | Sender key prefix (6 bytes), sender timestamp (the sender's clock, seconds), text type, text, path length, SNR, optional signature. No packet hash and no message id in the frame. | `message_id`, `conversation_id`, `identity_id`, `direction`, `source_path`, `observed_at` (the Backend's clock), text. `packet_hash` is defined only for outbound messages, so an inbound one carries none. No sender timestamp, no sender key prefix on the message (the contact is the conversation's target). |
 | Channel message received | Local slot index, sender timestamp, `"sender: body"` text, path length, SNR. No sender key, no hash. | As above, with `identity_id: null` and `sender_label`; no `packet_hash`. |
@@ -83,7 +83,7 @@ Capture is local only: there is no upload, no decryption, no location and no ext
 
 Reception capture and coverage contribution are different things. Capture records what the Companion hears, on the device, and is independent of location. Coverage contribution is a separate opt-in that ties a reception to the phone's position.
 
-Built and simulated, with no upload: a Coverage page with the modes Off (the default), Passive and Active, each with its own consent. Passive needs location while the app is in use and reception capture on; each flooded packet heard from a repeater becomes a `coverage-ingestion/v1` `rx` item in a durable, encrypted on-device outbox. Active is user-tapped, runs one node discovery request (at most one a minute, never automatic) and queues `disc` items, using location only during the test. Setting Off or withdrawing consent purges the outbox and deletes its key. Nothing is uploaded: no credential for the upload route can be issued yet, so the queue only fills, and the upload path in the package is tested only against fixtures and fakes. The coverage route carries no message content or raw packet bytes. There is no coverage map. Dedicated mapping applications remain complementary and independent. Active tests obey firmware airtime controls. None of this has been tried on a radio or a real device.
+Built and simulated, with no upload: a Coverage page with the modes Off (the default), Passive and Active, each with its own consent. Passive needs location while the app is in use and reception capture on; each flooded packet heard from a repeater becomes a `coverage-ingestion/v1` `rx` item in a durable, encrypted on-device outbox. Active is user-tapped, runs one node discovery request (at most one a minute, never automatic) and queues `disc` items, using location only during the test. Setting Off or withdrawing consent purges the outbox and deletes its key. Nothing is uploaded: the app does not yet ask the Backend for a credential, so the queue only fills. The package can already issue, store, rotate and revoke the native credential through the Reader API's coverage source routes (Keychain storage per account, revoked on sign-out, deleted when the upload route reports it revoked), but that is not wired into the app, and the issuing routes and the upload path are tested only against fixtures and a synthetic Backend, never a real one. The coverage route carries no message content or raw packet bytes. There is no coverage map. Dedicated mapping applications remain complementary and independent. Active tests obey firmware airtime controls. None of this has been tried on a radio or a real device.
 
 ## Security and verification
 

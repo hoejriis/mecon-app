@@ -59,7 +59,7 @@ import Testing
   @Test func `the vendored file is the pinned draft and every case is replayed`() throws {
     let url = Contract.v1.appendingPathComponent("cases/leases.json")
     let root = try unwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    expectEqual(root["contract"] as? String, "mecon-reader-api/1.0.0-draft.19")
+    expectEqual(root["contract"] as? String, "mecon-reader-api/1.0.0-draft.22")
     expectEqual(root["synthetic"] as? Bool, true)
     try expectEqual(Set(Self.cases().keys), Set(Self.replayed.keys))
   }

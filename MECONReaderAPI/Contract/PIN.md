@@ -4,9 +4,9 @@ Vendored copy of the public Reader API v1 contract. Do not edit these files by h
 the test suite fails when a vendored file no longer matches its checksum below.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
-- Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/` and `cases/leases.json`)
-- Commit: `317ea79aece3ff06bfdd9dc064500ee8833dd231`
-- Contract version (`info.version`): `1.0.0-draft.19`
+- Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json` and `cases/native.json`)
+- Commit: `9fad76947892f79710f7d19b39df0ea83657b2c2`
+- Contract version (`info.version`): `1.0.0-draft.22`
 
 ## Updating
 
@@ -18,7 +18,8 @@ new compatibility gaps in the README.
 ## Checksums (sha256)
 
 ```
-68568abcc869b7d51888c0204c3db59055fb01f2a45fdd6ddb271503cd7d8e94  reader-api-v1/cases/leases.json
+0688075c0a136d7c62d334537e6d9f8993ca98645ab00e0f52a319b2aca7117d  reader-api-v1/cases/leases.json
+ba088cf1404f4e114651cf28028af4ebb28ea8f7187a6459ec56926b2fb6964c  reader-api-v1/cases/native.json
 045a59591a7bcd4aa1de9369724c88e7f6c60219447fb86be68bebcfaadd1ac6  reader-api-v1/fixtures/README.md
 4a103a9d2e28d703a13c7ea027830379a5b567ddcd649beed982e351f861b1ae  reader-api-v1/fixtures/assignment-offers.json
 8df76b6ecd76fab33ee0e1fdad5017c0004c69f077db9f94131268602407bcef  reader-api-v1/fixtures/channel-catalogue.json
@@ -28,6 +29,9 @@ a696a06987de597dd67ab89708d9f7e03c13d6de752242a5a8642b543ec681eb  reader-api-v1/
 003cfc9072057790b577f8c0e6e02bcf998b038dce748d7dbaf87f9ee143870f  reader-api-v1/fixtures/contact-write-queued.json
 ffc32301f7206d40e7140afd046d23c2d6f2c36756549fe152ab819249a40696  reader-api-v1/fixtures/conversation-one.json
 2b0818c988d76409736c9907236a857bbb8eb9b9b471c5186dcb395c9cf3ecb5  reader-api-v1/fixtures/conversations-merged-pair.json
+07167f6093b5397a3a6bd0b7b08edece1baf00009cad5503c3d5beaaaacd3cac  reader-api-v1/fixtures/coverage-consent.json
+37aaae250146e7bfd04fd497235832bd0bc062d229081e5423e5c29238526e22  reader-api-v1/fixtures/coverage-credential-issued.json
+b832244a04fce7b1cf7e961e1a477bc1f7b752e64c5134331efff29bb16c2e9b  reader-api-v1/fixtures/coverage-sources.json
 d51567ef671727aa8fcfe2150b853db820ccc357b357e9c45f16ea9b4b30bea4  reader-api-v1/fixtures/device-write-failed.json
 33be4d77b4934dbd1db9aa0b8355947372e23285b5eeca0d0d4323da2ceaba19  reader-api-v1/fixtures/devices-empty.json
 28821a9e532adbf9d25f1aafba9fcf811277e7ef3fcc706310990721fa400b84  reader-api-v1/fixtures/devices-one.json
@@ -54,7 +58,8 @@ cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/
 7361ffbf961ce345fd5983605057de4c671e0bccdf345c53a8dd3755cf80e16c  reader-api-v1/fixtures/send-options-relay.json
 97b4c6c47308dd94e485bac75b8a17d446f81ba97bf684f435e46e2906368b81  reader-api-v1/fixtures/send-options.json
 8f0a533c7a20d5bf7fb8efb423e72e0afc36f158e35aa8fb67a34f0510b0c28f  reader-api-v1/fixtures/send-refusal-over-budget.json
+0243833a843feb2eac92cebcc3c80fa444f42bb6c6e3f58f63ce2804441431b6  reader-api-v1/fixtures/session-agent-token.json
 35f42d46e1b4798793fad1f67bc067194ae271f46b2d81d28224eaee7d28e073  reader-api-v1/fixtures/session-device-user.json
 0efe7ab0a0fbf2d6b0181a3415691873f7d6816692d2dc6cb76227c02ffa76f2  reader-api-v1/fixtures/session-no-devices.json
-4caa2b740de76d3a65a39ee0a613bd0555776072c3909f71c148a7fb0c5b99e7  reader-api-v1/openapi.yaml
+4ace89df346e17498886b4750c2d090da088967f1cf1870139cac45e66140a76  reader-api-v1/openapi.yaml
 ```

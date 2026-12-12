@@ -399,7 +399,11 @@ public actor ReaderAPIClient {
              body: Data?, headers: [String: String] = [:]) async throws -> HTTPResponse {
     for attempt in 0..<2 {
       if attempt > 0 || cachedSession == nil { try await session() }
-      guard let token = cachedSession?.csrfToken else { throw ReaderAPIError.unauthenticated(nil) }
+      guard let token = cachedSession?.csrfToken else {
+        // An agent token session carries no CSRF token: this client holds the cookie only and never writes with a token.
+        if cachedSession?.credential != nil { throw ReaderAPIError.unsupportedOperation("a session with an agent token cannot write") }
+        throw ReaderAPIError.unauthenticated(nil)
+      }
       do {
         return try await exchange(builder.change(method, segments, query: query, csrfToken: token, body: body, extraHeaders: headers))
       } catch let ReaderAPIError.forbidden(error) where attempt == 0 && error?.code == "csrf_failed" {
