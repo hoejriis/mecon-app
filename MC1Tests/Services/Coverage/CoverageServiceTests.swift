@@ -189,4 +189,72 @@ struct CoverageServiceTests {
     #expect(CoverageMode.load(from: store) == .off)
     #expect(service.purgeFailed)
   }
+
+  // MARK: Upload credential
+
+  private func boundCoordinator(_ api: FakeCoverageSourceAPI) async -> CoverageCredentialCoordinator {
+    let shelf = InMemoryCoverageCredentialShelf()
+    let coordinator = CoverageCredentialCoordinator(defaults: defaults()) { InMemoryCoverageCredentialStore(scope: $0, shelf: shelf) }
+    await coordinator.accountSignedIn(scope: .host("backend.example", userID: "user-a"), api: api, offered: true)
+    return coordinator
+  }
+
+  @Test
+  func `turning coverage on issues the credential and records consent on the Backend first`() async {
+    let api = FakeCoverageSourceAPI()
+    let coordinator = await boundCoordinator(api)
+    let service = CoverageService(
+      locationService: LocationService(isInert: true), defaults: defaults(), consentStore: InMemoryCoverageConsentStore(),
+      hub: failingHub(), credentials: coordinator
+    )
+    await service.grantPassive()
+    #expect(api.calls.count == 2)
+    #expect(coordinator.status == .held)
+  }
+
+  @Test
+  func `a failed credential step stops turning coverage on and shows`() async {
+    let api = FakeCoverageSourceAPI()
+    api.failCreate = true
+    let coordinator = await boundCoordinator(api)
+    let store = defaults()
+    let service = CoverageService(
+      locationService: LocationService(isInert: true), defaults: store, consentStore: InMemoryCoverageConsentStore(),
+      hub: failingHub(), credentials: coordinator
+    )
+    await service.grantPassive()
+    #expect(service.mode == .off)
+    #expect(!service.consent)
+    #expect(!service.setupFailed)
+    #expect(coordinator.failure == .issue)
+    #expect(api.calls.count == 1)
+  }
+
+  @Test
+  func `signed out, turning coverage on makes no request and proceeds as before`() async {
+    let service = service(defaults: defaults())
+    await service.grantPassive()
+    // The failing hub is what stops it here: the credential step did not.
+    #expect(service.setupFailed)
+    #expect(service.credentials.failure == nil)
+  }
+
+  @Test
+  func `turning coverage off withdraws consent, revokes the credential and purges`() async {
+    let api = FakeCoverageSourceAPI()
+    let coordinator = await boundCoordinator(api)
+    _ = await coordinator.enable()
+    let store = defaults()
+    CoverageMode.passive.save(to: store)
+    let service = CoverageService(
+      locationService: LocationService(isInert: true), defaults: store, consentStore: InMemoryCoverageConsentStore(granted: true),
+      hub: failingHub(), credentials: coordinator
+    )
+    await service.turnOff()
+    let tail = Array(api.calls.suffix(2))
+    #expect(tail.count == 2)
+    if case .withdraw = tail[0], case .revoke = tail[1] {} else { Issue.record("expected withdraw then revoke: \(tail)") }
+    #expect(coordinator.status == .none)
+    #expect(!service.consent)
+  }
 }

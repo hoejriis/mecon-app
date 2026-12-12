@@ -188,6 +188,16 @@ struct CoverageView: View {
       if coverage.failedCount > 0 {
         LabeledContent(L10n.Settings.Coverage.Status.failed, value: coverage.failedCount.formatted())
       }
+      LabeledContent(L10n.Settings.Coverage.Credential.label, value: Self.title(for: coverage.credentials.status))
+      if let failure = coverage.credentials.failure {
+        Text(Self.title(for: failure))
+          .foregroundStyle(.red)
+      }
+      if coverage.consent, coverage.credentials.status != .held, coverage.credentials.status != .pendingRevoke {
+        Button(L10n.Settings.Coverage.Credential.retry) {
+          Task { await coverage.retryCredential() }
+        }
+      }
       if coverage.noCredential {
         Text(L10n.Settings.Coverage.Status.noCredential)
           .font(.footnote)
@@ -227,6 +237,26 @@ struct CoverageView: View {
       }
     }
     .themedRowBackground(theme)
+  }
+
+  static func title(for status: CoverageCredentialCoordinator.Status) -> String {
+    switch status {
+    case .none: L10n.Settings.Coverage.Credential.none
+    case .held: L10n.Settings.Coverage.Credential.held
+    case .revoked: L10n.Settings.Coverage.Credential.revoked
+    case .pendingRevoke: L10n.Settings.Coverage.Credential.pendingRevoke
+    }
+  }
+
+  static func title(for failure: CoverageCredentialCoordinator.Failure) -> String {
+    switch failure {
+    case .unavailable: L10n.Settings.Coverage.Credential.Failed.unavailable
+    case .issue: L10n.Settings.Coverage.Credential.Failed.issue
+    case .store: L10n.Settings.Coverage.Credential.Failed.store
+    case .consent: L10n.Settings.Coverage.Credential.Failed.consent
+    case .withdraw: L10n.Settings.Coverage.Credential.Failed.withdraw
+    case .revoke: L10n.Settings.Coverage.Credential.Failed.revoke
+    }
   }
 
   static func title(for reason: CoverageRxSkip) -> String {

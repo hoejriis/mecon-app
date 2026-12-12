@@ -553,6 +553,7 @@ final class AppState {
 
     let coverageService = CoverageService(locationService: locationService, defaults: defaults)
     coverage = coverageService
+    if !isPlaceholder { MeconBackendModel.shared.coverageCredentials = coverageService.credentials }
     connectionManager = injectedConnectionManager
       ?? ConnectionManager(
         modelContainer: modelContainer, defaults: defaults, receptionSinkWrapper: coverageService.sinkWrapper()

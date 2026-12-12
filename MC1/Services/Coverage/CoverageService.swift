@@ -6,7 +6,7 @@ import MeshCore
 import Observation
 
 /// The app's coverage contribution: the mode and its consent, the phone's recent location fixes, the outbox
-/// and what the coverage page shows. Passive and Active modes exist, each with its own consent; nothing is uploaded until a credential can be issued.
+/// and what the coverage page shows. Passive and Active modes exist, each with its own consent; nothing is uploaded without the signed-in account's upload credential.
 @Observable
 @MainActor
 final class CoverageService {
@@ -36,6 +36,8 @@ final class CoverageService {
   @ObservationIgnored private let fixes = CoverageFixStore()
   @ObservationIgnored private let ledger = CoverageIntakeLedger()
   @ObservationIgnored private let hub: CoverageUploadHub
+  /// The signed-in account's upload credential: issued when coverage is turned on, revoked when it is turned off.
+  let credentials: CoverageCredentialCoordinator
   @ObservationIgnored private var flushTask: Task<Void, Never>?
 
   /// How long after the first queued observation a flush is attempted.
@@ -47,13 +49,18 @@ final class CoverageService {
 
   init(
     locationService: LocationService, defaults: UserDefaults = .standard,
-    consentStore: (any CoverageConsentStore)? = nil, hub: CoverageUploadHub? = nil
+    consentStore: (any CoverageConsentStore)? = nil, hub: CoverageUploadHub? = nil,
+    credentials: CoverageCredentialCoordinator? = nil
   ) {
+    let credentials = credentials ?? CoverageCredentialCoordinator(defaults: defaults)
+    self.credentials = credentials
     let consentStore = consentStore ?? UserDefaultsCoverageConsentStore(defaults: defaults)
     self.defaults = defaults
     self.consentStore = consentStore
     self.locationService = locationService
-    self.hub = hub ?? CoverageUploadHub.live(defaults: defaults, consentStore: consentStore)
+    self.hub = hub ?? CoverageUploadHub.live(
+      defaults: defaults, consentStore: consentStore, credentials: credentials.provider
+    )
     let storedConsent = consentStore.load()
     let modeConsent = CoverageModeConsent(defaults: defaults)
     self.modeConsent = modeConsent
@@ -121,7 +128,15 @@ final class CoverageService {
     await refresh()
   }
 
+  /// Asks the Backend for the upload credential again, after a failed step or a sign-in that left none.
+  func retryCredential() async {
+    _ = await credentials.enable()
+    await refresh()
+  }
+
   private func grant(_ newMode: CoverageMode) async {
+    // The credential comes first: issued and kept, then consent recorded on the Backend. A failure stops here and shows.
+    if await credentials.enable() == .failed { return }
     do {
       try await hub.grantConsent()
     } catch {
@@ -176,6 +191,7 @@ final class CoverageService {
     flushTask = nil
     locationService.stopContinuousUpdates()
     fixes.removeAll()
+    await credentials.disable()
     do {
       try await hub.withdrawConsent()
       purgeFailed = false

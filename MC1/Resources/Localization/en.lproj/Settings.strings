@@ -2993,6 +2993,32 @@
 /* Coverage: shown when the queue could not be deleted after switching off */
 "coverage.status.purge_failed" = "Coverage is off, but the queue on this device could not be deleted. Try Withdraw again.";
 
+/* Coverage: state of the upload credential held on this device */
+"coverage.credential.label" = "Upload Credential";
+
+"coverage.credential.none" = "None";
+
+"coverage.credential.held" = "Held on this device";
+
+"coverage.credential.revoked" = "Revoked by the Backend";
+
+"coverage.credential.pending_revoke" = "Revoke pending";
+
+/* Coverage: a step with the Backend failed; nothing is retried by itself */
+"coverage.credential.failed.issue" = "The Backend did not issue an upload credential. Nothing is uploaded; try again.";
+
+"coverage.credential.failed.store" = "The upload credential could not be kept on this device, so it is being revoked. Try again.";
+
+"coverage.credential.failed.consent" = "The Backend did not record your consent. Nothing is uploaded; try again.";
+
+"coverage.credential.failed.withdraw" = "The Backend did not record that you withdrew. It will be tried again at the next sign-in to this account.";
+
+"coverage.credential.failed.revoke" = "The Backend could not be reached to revoke the credential. It is removed here and will be revoked at the next sign-in to this account.";
+
+"coverage.credential.failed.unavailable" = "This Backend does not offer coverage upload for this account, so nothing is uploaded.";
+
+"coverage.credential.retry" = "Get Upload Credential";
+
 /* Coverage: header of the section counting packets that were not used */
 "coverage.skipped.header" = "Packets Not Used";
 

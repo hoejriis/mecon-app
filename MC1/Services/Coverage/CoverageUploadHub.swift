@@ -12,8 +12,11 @@ actor CoverageUploadHub {
   }
 
   /// The production controller: a sealed outbox in Application Support, the sealing key in the Keychain, the
-  /// Backend the user signed in to as the only endpoint, and no credential, because none can be issued yet.
-  static func live(defaults: UserDefaults, consentStore: any CoverageConsentStore) -> CoverageUploadHub {
+  /// Backend the user signed in to as the only endpoint, and the signed-in account's credential (none when signed out).
+  static func live(
+    defaults: UserDefaults, consentStore: any CoverageConsentStore,
+    credentials: any CoverageCredentialProvider = UnavailableCoverageCredentialProvider()
+  ) -> CoverageUploadHub {
     // Read now; `refresh` on the page keeps the controller's endpoints current afterwards.
     let endpoints = backendEndpoints(defaults: defaults)
     return CoverageUploadHub {
@@ -29,7 +32,7 @@ actor CoverageUploadHub {
         storage: FileCoverageOutboxStorage(url: directory.appendingPathComponent("outbox.sealed")), sealer: sealer, keyStore: keyStore
       )
       return CoverageUploadController(
-        outbox: outbox, transport: URLSessionCoverageTransport(), consentStore: consentStore,
+        outbox: outbox, transport: URLSessionCoverageTransport(), credentials: credentials, consentStore: consentStore,
         configuration: CoverageUploaderConfiguration(endpoints: endpoints)
       )
     }
