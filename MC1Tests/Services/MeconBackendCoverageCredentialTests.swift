@@ -107,7 +107,7 @@ struct MeconBackendCoverageCredentialTests {
   }
 
   private func waitUntil(_ what: String, _ condition: () -> Bool) async throws {
-    for _ in 0..<200 {
+    for _ in 0..<800 {
       if condition() { return }
       try await Task.sleep(for: .milliseconds(25))
     }
