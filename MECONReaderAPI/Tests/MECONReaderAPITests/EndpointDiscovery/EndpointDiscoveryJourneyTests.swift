@@ -132,7 +132,7 @@
     private let verifier = Ed25519DiscoveryVerifier()
 
     private func bootstrap() throws -> EndpointRef {
-      EndpointRef(id: "bootstrap", origin: try #require(DiscoveryJourney.origin))
+      try EndpointRef(id: "bootstrap", origin: #require(DiscoveryJourney.origin))
     }
 
     private func fetchPublicCatalogue() async throws -> EndpointCatalogue {
@@ -147,13 +147,13 @@
       let deploymentId = try DiscoveryJourney.deploymentId()
       expectEqual(doc.form, "public")
       expectEqual(doc.deploymentId, deploymentId)
-      expectEqual(doc.genesisKey, try DiscoveryJourney.publicKey(label: "app-test-genesis"))
-      expectEqual(doc.rootKey, try DiscoveryJourney.publicKey(label: "app-test-root"))
+      try expectEqual(doc.genesisKey, DiscoveryJourney.publicKey(label: "app-test-genesis"))
+      try expectEqual(doc.rootKey, DiscoveryJourney.publicKey(label: "app-test-root"))
       expectEqual(doc.signature.count, 86)
       expectEqual(doc.endpoints.count, 1)
       expectEqual(doc.endpoints.first?.origin, DiscoveryJourney.origin)
       expectEqual(doc.endpoints.first?.kind, "cloud")
-      expectEqual(doc.endpoints.first?.instanceKey, try DiscoveryJourney.publicKey(label: "app-test-instance"))
+      try expectEqual(doc.endpoints.first?.instanceKey, DiscoveryJourney.publicKey(label: "app-test-instance"))
       // Genesis to root: one signed link, then the catalogue signed by the root.
       expectEqual(doc.rootChain.count, 1)
       let checker = CatalogueChecker(verifier: verifier)
@@ -175,7 +175,7 @@
       let reply = await transport.identity(from: ref, nonce: nonce)
       expectEqual(reply.status, 200, "identity: \(reply.reason)")
       let answer = try #require(reply.body?.answer)
-      expectEqual(answer.deploymentId, try DiscoveryJourney.deploymentId())
+      try expectEqual(answer.deploymentId, DiscoveryJourney.deploymentId())
       expectEqual(answer.instanceId, endpoint.instanceId)
       expectEqual(answer.host, DiscoveryJourney.endpointHost.lowercased())
       expectEqual(answer.nonce, nonce)
@@ -229,7 +229,7 @@
       let client = try EndpointDiscoveryClient(
         kind: .native, user: "journey", transport: DiscoveryJourney.transport(), verifier: verifier, now: DiscoveryJourney.now()
       )
-      let other = Invitation(deploymentId: "dep_" + String(repeating: "1", count: 32), bootstrap: try bootstrap())
+      let other = try Invitation(deploymentId: "dep_" + String(repeating: "1", count: 32), bootstrap: bootstrap())
       let enrolled = await client.enrol(other)
       expectFalse(enrolled.accepted)
       expectEqual(enrolled.reason, CatalogueRefusal.deploymentMismatch.rawValue)

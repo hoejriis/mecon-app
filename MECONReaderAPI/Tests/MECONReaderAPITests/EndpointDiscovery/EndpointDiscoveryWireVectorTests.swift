@@ -31,17 +31,17 @@
     }
 
     @Test func `the file holds five signed documents, a pin and five request shapes`() throws {
-      expectEqual(try vectors().count, 12)
-      expectEqual(try signed().count, 5)
-      expectEqual(try vectors().filter { $0["kind"]?.stringValue == "exchange_shape" }.count, 5)
+      try expectEqual(vectors().count, 12)
+      try expectEqual(signed().count, 5)
+      try expectEqual(vectors().filter { $0["kind"]?.stringValue == "exchange_shape" }.count, 5)
     }
 
     @Test func `JCS of each signed document without its signature is the vector's canonical string`() throws {
       for v in try signed() {
         let id = try unwrap(v["id"]?.stringValue)
         let document = try unwrap(v["document"])
-        expectEqual(JCS.canonicalize(unsigned(document)), try unwrap(v["jcs"]?.stringValue), "\(id) canonical form")
-        expectEqual(JCS.canonicalBytes(unsigned(document)), Array(try unwrap(v["jcs"]?.stringValue).utf8), "\(id) canonical bytes")
+        try expectEqual(JCS.canonicalize(unsigned(document)), unwrap(v["jcs"]?.stringValue), "\(id) canonical form")
+        try expectEqual(JCS.canonicalBytes(unsigned(document)), Array(unwrap(v["jcs"]?.stringValue).utf8), "\(id) canonical bytes")
       }
     }
 
@@ -52,7 +52,7 @@
         let signature = try unwrap(v["signature"]?.stringValue)
         expectEqual(document["signature"]?.stringValue, signature, "\(id) carries its signature")
         expectEqual(signature.count, 86)
-        expectTrue(verifier.verify(signature: signature, publicKey: try unwrap(v["public_key"]?.stringValue), message: JCS.canonicalBytes(unsigned(document))), "\(id) verifies")
+        try expectTrue(verifier.verify(signature: signature, publicKey: unwrap(v["public_key"]?.stringValue), message: JCS.canonicalBytes(unsigned(document))), "\(id) verifies")
       }
     }
 
@@ -60,9 +60,9 @@
       for key in try unwrap(vector("w-01")["keys"]?.arrayValue) {
         let label = try unwrap(key["label"]?.stringValue)
         let seed = Data(CryptoKit.SHA256.hash(data: Array("mecon-test-seed:\(label)".utf8)))
-        expectEqual(DiscoveryEncoding.hex(Array(seed)), try unwrap(key["seed_hex"]?.stringValue), "\(label) seed")
+        try expectEqual(DiscoveryEncoding.hex(Array(seed)), unwrap(key["seed_hex"]?.stringValue), "\(label) seed")
         let pair = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
-        expectEqual(DiscoveryEncoding.base64URLEncode(Array(pair.publicKey.rawRepresentation)), try unwrap(key["public_key"]?.stringValue), "\(label) key")
+        try expectEqual(DiscoveryEncoding.base64URLEncode(Array(pair.publicKey.rawRepresentation)), unwrap(key["public_key"]?.stringValue), "\(label) key")
       }
     }
 
@@ -95,21 +95,21 @@
     @Test func `the Deployment id is derived from the genesis key's raw bytes as in w-01`() throws {
       let v = try vector("w-01")
       let genesis = try unwrap(v["keys"]?.arrayValue?.first { $0["label"]?.stringValue == v["deployment_genesis"]?.stringValue }?["public_key"]?.stringValue)
-      expectEqual(verifier.deploymentID(genesisKey: genesis), try unwrap(v["deployment_id"]?.stringValue))
-      expectFalse(try verifier.deploymentID(genesisKey: "mg1_KN19uy2qBgTKeIZlY_EbFRH_-TIBgyKn4AAL504") == unwrap(v["deployment_id"]?.stringValue))
+      try expectEqual(verifier.deploymentID(genesisKey: genesis), unwrap(v["deployment_id"]?.stringValue))
+      try expectFalse(verifier.deploymentID(genesisKey: "mg1_KN19uy2qBgTKeIZlY_EbFRH_-TIBgyKn4AAL504") == unwrap(v["deployment_id"]?.stringValue))
       // The catalogues of the vectors name that Deployment and that genesis key.
       for id in ["w-03", "w-04"] {
         let document = try unwrap(vector(id)["document"])
         expectEqual(document["genesis_key"]?.stringValue, genesis)
-        expectEqual(document["deployment_id"]?.stringValue, try unwrap(v["deployment_id"]?.stringValue))
+        try expectEqual(document["deployment_id"]?.stringValue, unwrap(v["deployment_id"]?.stringValue))
       }
     }
 
     @Test func `the SPKI pin code recomputes w-07's pin from its DER, and w-03 lists it`() throws {
       let v = try vector("w-07")
-      let der = try unwrap(Data(base64Encoded: try unwrap(v["spki_der_base64"]?.stringValue)))
+      let der = try unwrap(Data(base64Encoded: unwrap(v["spki_der_base64"]?.stringValue)))
       let pin = SPKIPin.pin(forSPKI: Array(der), using: verifier)
-      expectEqual(pin, try unwrap(v["pin"]?.stringValue))
+      try expectEqual(pin, unwrap(v["pin"]?.stringValue))
       expectEqual(pin.count, 43)
       expectTrue(SPKIPin.accepts(presented: pin, listed: [pin]))
       expectFalse(SPKIPin.accepts(presented: pin, listed: ["x"]))
@@ -119,7 +119,7 @@
       var changed = Array(der)
       changed[changed.count - 1] ^= 0x01
       expectFalse(SPKIPin.pin(forSPKI: changed, using: verifier) == pin)
-      let listed = try unwrap(vector("w-03")["document"]?["endpoints"]?.arrayValue?.compactMap { $0["tls"]?["pins"]?.arrayValue }.flatMap { $0 }.compactMap(\.stringValue))
+      let listed = try unwrap(vector("w-03")["document"]?["endpoints"]?.arrayValue?.compactMap { $0["tls"]?["pins"]?.arrayValue }.flatMap(\.self).compactMap(\.stringValue))
       expectEqual(listed, [pin])
     }
 
@@ -149,7 +149,7 @@
     @Test func `the grant of w-06 is the grant the exchange of w-09 presents`() throws {
       let grant = try GrantDocument(json: unwrap(vector("w-06")["document"]))
       expectEqual(grant.audience, "C1")
-      expectEqual(try unwrap(vector("w-09")["request"]?["body"]?["grant"]), grant.json)
+      try expectEqual(unwrap(vector("w-09")["request"]?["body"]?["grant"]), grant.json)
     }
   }
 #endif
