@@ -133,8 +133,23 @@ jobs:
         # The archive was unsigned, so the entitlements the Release configuration asks for must have
         # come through the export's signing. Each key of the entitlements file must be in the signed
         # app; only key names are printed.
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
-          ipa=$(ls "$RUNNER_TEMP"/export/*.ipa)
+          # The upload export sends the IPA to Apple and keeps no copy, so sign a second, local-only
+          # export from the same archive and read its entitlements.
+          sed 's#<string>upload</string>#<string>export</string>#' "$RUNNER_TEMP/ExportOptions.plist" > "$RUNNER_TEMP/ExportLocal.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/MC1.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportLocal.plist" \
+            -exportPath "$RUNNER_TEMP/export-check" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc-key.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" > "$RUNNER_TEMP/export-check.log" 2>&1 \
+            || { tail -20 "$RUNNER_TEMP/export-check.log"; exit 1; }
+          ipa=$(ls "$RUNNER_TEMP"/export-check/*.ipa)
           rm -rf "$RUNNER_TEMP/ipa" && mkdir "$RUNNER_TEMP/ipa" && unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
           app=$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app)
           codesign -d --entitlements :- "$app" > "$RUNNER_TEMP/signed.plist" 2>/dev/null
