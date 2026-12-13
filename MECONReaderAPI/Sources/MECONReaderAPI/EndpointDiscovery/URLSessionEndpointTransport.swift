@@ -94,6 +94,8 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
   private let timeout: TimeInterval
   private let lock = NSLock()
   private var cookies: [String: String] = [:]
+  /// The CSRF token of an origin's session, with the session id it belongs to (draft.3: a token is that endpoint's, sent to it only).
+  private var csrfTokens: [String: (sid: String, token: String)] = [:]
 
   /// - Parameters:
   ///   - pinsFor: the pins the catalogue lists for an origin (`https://host[:port]`); empty for a `public_ca` endpoint.
@@ -136,18 +138,59 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
 
   public func checkSession(at endpoint: EndpointRef, sessionId: String) async -> EndpointReply<Void> {
     let r = await fetch(endpoint, "GET", "/api/reader/v1/session", cookie: sessionId, body: nil)
+    if case let .response(status, _, data) = r, status == 200,
+       let token = (try? JSONDecoder().decode(JSONValue.self, from: data))?["csrf_token"]?.stringValue, !token.isEmpty {
+      setCSRF(token, sessionId: sessionId, origin: endpoint.origin)
+    }
     return status(r)
+  }
+
+  /// The CSRF token of this endpoint's session: the one held, or the one its `GET /api/reader/v1/session` gives. A failure is the
+  /// reply to hand back instead of sending the write without a token.
+  private func csrfToken(at endpoint: EndpointRef, sessionId: String) async -> CSRFLookup {
+    if let held = heldCSRF(sessionId: sessionId, origin: endpoint.origin) { return .token(held) }
+    let r = await fetch(endpoint, "GET", "/api/reader/v1/session", cookie: sessionId, body: nil)
+    guard case let .response(status, _, data) = r, status == 200 else { return .failed(r) }
+    guard let token = (try? JSONDecoder().decode(JSONValue.self, from: data))?["csrf_token"]?.stringValue, !token.isEmpty else {
+      return .failed(.failure(.malformed))
+    }
+    setCSRF(token, sessionId: sessionId, origin: endpoint.origin)
+    return .token(token)
+  }
+
+  private enum CSRFLookup {
+    case token(String)
+    case failed(Fetched)
+  }
+
+  private func heldCSRF(sessionId: String, origin: String) -> String? {
+    lock.lock(); defer { lock.unlock() }
+    guard let held = csrfTokens[origin], held.sid == sessionId else { return nil }
+    return held.token
+  }
+
+  private func setCSRF(_ token: String?, sessionId: String = "", origin: String) {
+    lock.lock(); defer { lock.unlock() }
+    csrfTokens[origin] = token.map { (sessionId, $0) }
   }
 
   public func requestGrant(at endpoint: EndpointRef, sessionId: String, audienceInstance: String) async -> EndpointReply<GrantDocument> {
     let body = JSONValue.object(["audience_instance_id": .string(audienceInstance)])
-    let r = await fetch(endpoint, "POST", "/api/endpoints/v1/grants", cookie: sessionId, body: body)
+    // Draft 3: the session cookie, the endpoint's own CSRF token and its own origin as Origin.
+    let csrf: String
+    switch await csrfToken(at: endpoint, sessionId: sessionId) {
+    case let .token(t): csrf = t
+    case let .failed(r): return decode(r) { try GrantDocument(json: $0) }
+    }
+    let r = await fetch(endpoint, "POST", "/api/endpoints/v1/grants", cookie: sessionId, body: body, csrf: csrf, origin: endpoint.origin)
+    if case let .response(status, _, _) = r, status == 401 || status == 403 { setCSRF(nil, origin: endpoint.origin) }
     return decode(r) { try GrantDocument(json: $0) }
   }
 
   public func exchange(at endpoint: EndpointRef, grant: GrantDocument) async -> EndpointReply<ExchangedSession> {
     // No session exists yet: the grant in the body is the only credential.
-    let r = await fetch(endpoint, "POST", "/api/endpoints/v1/exchange", cookie: nil, body: .object(["grant": grant.json]))
+    // No cookie and no CSRF token; Origin is the audience endpoint's own.
+    let r = await fetch(endpoint, "POST", "/api/endpoints/v1/exchange", cookie: nil, body: .object(["grant": grant.json]), origin: endpoint.origin)
     guard case let .response(status, headers, data) = r else { return .failed(r.failure) }
     guard status == 200 else { return refusal(status, headers, data) }
     guard let url = URL(string: endpoint.origin),
@@ -160,9 +203,26 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
   }
 
   public func signOut(at endpoint: EndpointRef, sessionId: String) async -> EndpointReply<Void> {
-    let r = await fetch(endpoint, "POST", "/api/reader/v1/logout", cookie: sessionId, body: nil)
+    let csrf: String
+    switch await csrfToken(at: endpoint, sessionId: sessionId) {
+    case let .token(t): csrf = t
+    case let .failed(r):
+      // The session is already gone at that endpoint: nothing to revoke.
+      if case let .response(status, _, _) = r, status == 401 { setCookie(nil, origin: endpoint.origin); setCSRF(nil, origin: endpoint.origin) }
+      return status(r)
+    }
+    let r = await fetch(endpoint, "POST", "/api/reader/v1/logout", cookie: sessionId, body: nil, csrf: csrf, origin: endpoint.origin)
+    // 204 revoked, 401 already gone (draft 3); 200 is accepted as before. Each clears the cookie. Anything else is kept as it was.
+    if case let .response(status, _, _) = r, status == 204 {
+      setCookie(nil, origin: endpoint.origin)
+      setCSRF(nil, origin: endpoint.origin)
+      return .ok()
+    }
     let reply = status(r)
-    if reply.status == 200 || reply.status == 401 { setCookie(nil, origin: endpoint.origin) }
+    if reply.status == 200 || reply.status == 401 {
+      setCookie(nil, origin: endpoint.origin)
+      setCSRF(nil, origin: endpoint.origin)
+    }
     return reply
   }
 
@@ -202,7 +262,8 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
   }
 
   private func fetch(
-    _ endpoint: EndpointRef, _ method: String, _ path: String, cookie: String?, body: JSONValue?, invite: String? = nil
+    _ endpoint: EndpointRef, _ method: String, _ path: String, cookie: String?, body: JSONValue?, invite: String? = nil,
+    csrf: String? = nil, origin: String? = nil
   ) async -> Fetched {
     guard endpoint.origin.hasPrefix("https://"), let url = URL(string: endpoint.origin + path) else { return .failure(.refused) }
     #if !(canImport(CryptoKit) && canImport(Security))
@@ -219,6 +280,8 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     if let invite {
       request.setValue(invite, forHTTPHeaderField: InvitationParser.tokenHeader)
     }
+    if let csrf { request.setValue(csrf, forHTTPHeaderField: "X-CSRF-Token") }
+    if let origin { request.setValue(origin, forHTTPHeaderField: "Origin") }
     if let cookie {
       setCookie(cookie, origin: endpoint.origin)
       request.setValue("\(SessionCookie.name)=\(cookie)", forHTTPHeaderField: "Cookie")

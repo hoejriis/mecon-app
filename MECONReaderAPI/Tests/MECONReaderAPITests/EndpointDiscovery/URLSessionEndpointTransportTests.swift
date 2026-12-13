@@ -14,6 +14,8 @@
       var method: String
       var cookie: String?
       var invite: String?
+      var csrf: String?
+      var origin: String?
       var body: Data?
     }
 
@@ -53,7 +55,8 @@
       }
       Self.seen.with { $0.append(Seen(
         url: url, method: request.httpMethod ?? "", cookie: request.value(forHTTPHeaderField: "Cookie"),
-        invite: request.value(forHTTPHeaderField: "Mecon-Invite"), body: body
+        invite: request.value(forHTTPHeaderField: "Mecon-Invite"),
+        csrf: request.value(forHTTPHeaderField: "X-CSRF-Token"), origin: request.value(forHTTPHeaderField: "Origin"), body: body
       )) }
       let reply = Self.answer.with { $0 }(url)
       let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
@@ -83,6 +86,12 @@
 
     private func serve(_ answer: @escaping @Sendable (URL) -> StubEndpointProtocol.Answer) {
       StubEndpointProtocol.answer.with { $0 = answer }
+    }
+
+    /// An endpoint that answers its session route with a CSRF token and everything else with `other`.
+    private func serveSession(csrf: String = "csrf-token-1", other: @escaping @Sendable (URL) -> StubEndpointProtocol.Answer) {
+      let body = json(.object(["csrf_token": .string(csrf)]))
+      serve { url in url.path == "/api/reader/v1/session" ? .init(body: body) : other(url) }
     }
 
     private func grant() throws -> GrantDocument {
@@ -152,6 +161,7 @@
 
     @Test func `a session cookie goes only to the origin of its own endpoint`() async {
       let t = transport()
+      serveSession { _ in .init(status: 204) }
       _ = await t.checkSession(at: a, sessionId: "sid-a")
       _ = await t.checkSession(at: b, sessionId: "sid-b")
       _ = await t.signOut(at: a, sessionId: "sid-a")
@@ -165,7 +175,7 @@
         if s.url.host == "b.example.test" { expectFalse(cookie.contains("sid-a"), "b's request carried a's cookie") }
         if routeWithCredentials { expectEqual(cookie, "\(SessionCookie.name)=\(s.url.host == "a.example.test" ? "sid-a" : "sid-b")") } else { expectNil(s.cookie) }
       }
-      expectEqual(seen.map(\.url.port), [nil, 8443, nil, 8443, 8443])
+      expectEqual(seen.map(\.url.port), [nil, 8443, nil, 8443, 8443], "the token of a was held, so sign-out needed no second session fetch")
     }
 
     @Test func `an exchange sends only the grant, keeps the cookie it is given per origin and returns its value`() async throws {
@@ -186,15 +196,108 @@
       expectEqual(t.storedCookie(origin: a.origin), "old-a")
     }
 
-    @Test func `a grant request names the audience and carries the session cookie`() async throws {
+    @Test func `a grant request names the audience and carries the cookie, the endpoint's CSRF token and its own origin`() async throws {
       let t = transport()
       let g = try grant()
-      serve { _ in .init(body: json(g.json)) }
-      let r = await t.requestGrant(at: a, sessionId: "sid-a", audienceInstance: "L1")
+      serveSession { _ in .init(body: json(g.json)) }
+      let r = await t.requestGrant(at: b, sessionId: "sid-b", audienceInstance: "L1")
       expectEqual(r.body?.audience, "L1")
-      let seen = try #require(StubEndpointProtocol.seen.with { $0 }.last)
-      expectEqual(seen.cookie, "\(SessionCookie.name)=sid-a")
+      let all = StubEndpointProtocol.seen.with { $0 }
+      expectEqual(all.count, 2, "no token held: the endpoint's session route is fetched first")
+      expectEqual(all.first?.url.path, "/api/reader/v1/session")
+      expectEqual(all.first?.method, "GET")
+      expectNil(all.first?.csrf)
+      expectNil(all.first?.origin)
+      let seen = try #require(all.last)
+      expectEqual(seen.url.absoluteString, "https://b.example.test:8443/api/endpoints/v1/grants")
+      expectEqual(seen.cookie, "\(SessionCookie.name)=sid-b")
+      expectEqual(seen.csrf, "csrf-token-1")
+      expectEqual(seen.origin, "https://b.example.test:8443")
       try expectEqual(JSONDecoder().decode(JSONValue.self, from: #require(seen.body)), .object(["audience_instance_id": .string("L1")]))
+    }
+
+    @Test func `a token the session check gave is reused, and is not sent to another endpoint`() async throws {
+      let t = transport()
+      let g = try grant()
+      serveSession(csrf: "tok-a") { _ in .init(body: json(g.json)) }
+      _ = await t.checkSession(at: a, sessionId: "sid-a")
+      _ = await t.requestGrant(at: a, sessionId: "sid-a", audienceInstance: "L1")
+      _ = await t.requestGrant(at: a, sessionId: "sid-a", audienceInstance: "L2")
+      var seen = StubEndpointProtocol.seen.with { $0 }
+      expectEqual(seen.map(\.url.path), ["/api/reader/v1/session", "/api/endpoints/v1/grants", "/api/endpoints/v1/grants"])
+      expectEqual(seen.dropFirst().map(\.csrf), ["tok-a", "tok-a"])
+      _ = await t.requestGrant(at: b, sessionId: "sid-b", audienceInstance: "L1")
+      seen = StubEndpointProtocol.seen.with { $0 }
+      expectEqual(seen.suffix(2).map(\.url.path), ["/api/reader/v1/session", "/api/endpoints/v1/grants"], "b's token is fetched from b")
+    }
+
+    @Test func `no grant is sent when the endpoint gives no CSRF token`() async {
+      let t = transport()
+      serve { _ in .init(body: json(.object(["user": .string("u1")]))) }
+      let r = await t.requestGrant(at: a, sessionId: "sid-a", audienceInstance: "L1")
+      expectEqual(r.failure, .malformed)
+      serve { _ in .init(status: 401) }
+      let r2 = await t.requestGrant(at: a, sessionId: "sid-a", audienceInstance: "L1")
+      expectEqual(r2.status, 401)
+      expectTrue(StubEndpointProtocol.seen.with { $0 }.allSatisfy { $0.url.path == "/api/reader/v1/session" })
+    }
+
+    @Test func `an exchange sends the audience's origin and neither a cookie nor a CSRF token`() async throws {
+      let t = transport()
+      serve { _ in .init(headers: ["Set-Cookie": "\(SessionCookie.name)=fresh; Path=/; Secure; HttpOnly"], body: json(.object(["expires": .int(4000)]))) }
+      _ = await t.checkSession(at: b, sessionId: "old-b")
+      _ = try await t.exchange(at: b, grant: grant())
+      let s = try #require(StubEndpointProtocol.seen.with { $0 }.last)
+      expectEqual(s.url.path, "/api/endpoints/v1/exchange")
+      expectNil(s.cookie)
+      expectNil(s.csrf)
+      expectEqual(s.origin, "https://b.example.test:8443")
+    }
+
+    @Test func `sign-out at another endpoint sends cookie, token and origin, and 204 clears the cookie`() async {
+      let t = transport()
+      serveSession { _ in .init(status: 204) }
+      _ = await t.checkSession(at: a, sessionId: "sid-a")
+      expectEqual(t.storedCookie(origin: a.origin), "sid-a")
+      let r = await t.signOut(at: a, sessionId: "sid-a")
+      expectEqual(r.status, 200, "204 is a revoked session")
+      expectNil(r.failure)
+      let s = StubEndpointProtocol.seen.with { $0 }.last
+      expectEqual(s?.method, "POST")
+      expectEqual(s?.url.absoluteString, "https://a.example.test/api/reader/v1/logout")
+      expectEqual(s?.cookie, "\(SessionCookie.name)=sid-a")
+      expectEqual(s?.csrf, "csrf-token-1")
+      expectEqual(s?.origin, "https://a.example.test")
+      expectNil(t.storedCookie(origin: a.origin))
+    }
+
+    @Test func `a 401 at sign-out is already gone and clears; any other status keeps the cookie`() async {
+      let t = transport()
+      serveSession { _ in .init(status: 401) }
+      let gone = await t.signOut(at: a, sessionId: "sid-a")
+      expectEqual(gone.status, 401)
+      expectNil(t.storedCookie(origin: a.origin))
+      serveSession { _ in .init(status: 500) }
+      let kept = await t.signOut(at: b, sessionId: "sid-b")
+      expectEqual(kept.status, 500)
+      expectEqual(t.storedCookie(origin: b.origin), "sid-b")
+      serveSession { _ in .init(status: 403, body: json(.object(["code": .string("csrf_rejected")]))) }
+      let refused = await t.signOut(at: b, sessionId: "sid-b")
+      expectEqual(refused.status, 403)
+      expectEqual(refused.code, "csrf_rejected")
+      expectEqual(t.storedCookie(origin: b.origin), "sid-b")
+    }
+
+    @Test func `the plain routes send no CSRF token and no Origin`() async {
+      let t = transport()
+      serve { _ in .init() }
+      _ = await t.catalogue(from: a, entitlement: .none)
+      _ = await t.identity(from: a, nonce: "n9")
+      _ = await t.checkSession(at: a, sessionId: "sid-a")
+      for s in StubEndpointProtocol.seen.with({ $0 }) {
+        expectNil(s.csrf)
+        expectNil(s.origin)
+      }
     }
 
     @Test func `a 429 is a throttle with its wait, a refusal keeps its code, and non-JSON is malformed`() async {

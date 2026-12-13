@@ -90,7 +90,7 @@ public enum DiscoveryDocumentValidator {
   public static func grantBundleIssues(_ doc: JSONValue) -> [String] {
     var p = Problems()
     guard let o = doc.objectValue else { return ["not an object"] }
-    p.exactKeys(o, required: ["grant", "grant_request", "exchange_request"], allowed: nil)
+    p.exactKeys(o, required: ["grant", "grant_request", "exchange_request", "exchange_answer"], allowed: nil)
     if let g = o["grant"] { grantIssues(g, &p) }
     if let r = o["grant_request"]?.objectValue {
       p.exactKeys(r, required: ["audience_instance_id"], allowed: nil)
@@ -99,6 +99,10 @@ public enum DiscoveryDocumentValidator {
     if let x = o["exchange_request"]?.objectValue {
       p.exactKeys(x, required: ["grant"], allowed: nil)
       if let g = x["grant"] { grantIssues(g, &p) }
+    }
+    if let a = o["exchange_answer"]?.objectValue {
+      p.exactKeys(a, required: ["expires"], allowed: nil)
+      p.integer(a["expires"], atLeast: 1, "expires")
     }
     return p.items
   }

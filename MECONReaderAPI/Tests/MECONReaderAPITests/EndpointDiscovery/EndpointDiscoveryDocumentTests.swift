@@ -30,7 +30,8 @@ import Testing
     }
     let grant = try JSONValue.object([
       "grant": example("invalid", "grant_without_audience"), "grant_request": .object(["audience_instance_id": .string("C1")]),
-      "exchange_request": .object(["grant": example("invalid", "grant_without_audience")])
+      "exchange_request": .object(["grant": example("invalid", "grant_without_audience")]),
+      "exchange_answer": .object(["expires": .int(43200)])
     ])
     expectFalse(DiscoveryDocumentValidator.grantBundleIssues(grant).isEmpty, "a grant without an audience")
     for name in ["handoff_with_a_credential", "handoff_bad_attempt_state"] {
@@ -38,14 +39,25 @@ import Testing
     }
   }
 
-  @Test func `the golden catalogue is what the fake world signs for the first catalogue`() throws {
+  @Test func `the golden catalogue is what the fake world builds for the first catalogue, apart from the signature`() throws {
     let spec = try DiscoveryFixtures.world()
-    let signed = try FakeDiscoveryWorld.signCatalogue(unwrap(spec["catalogues"]?["cat-v1"]))
-    try expectEqual(signed.json, example("catalogue"))
+    let built = try FakeDiscoveryWorld.signCatalogue(unwrap(spec["catalogues"]?["cat-v1"]))
+    func unsigned(_ v: JSONValue) -> JSONValue {
+      guard case var .object(o) = v else { return v }
+      o["signature"] = nil
+      return .object(o)
+    }
+    try expectEqual(unsigned(built.json), unsigned(example("catalogue")))
   }
 
   @Test func `a golden catalogue decodes, is accepted at enrolment and its Deployment id is the hash of the genesis key`() throws {
-    let data = try JSONEncoder().encode(example("catalogue"))
+    // The example's signature is shaped like Ed25519 but is not verifiable (the contract's cases use a stand-in signature); the fake
+    // world signs the same body, and the real signatures are checked against wire.json in EndpointDiscoveryWireVectorTests.
+    let spec = try DiscoveryFixtures.world()
+    let fakeSigned = try FakeDiscoveryWorld.signCatalogue(unwrap(spec["catalogues"]?["cat-v1"]))
+    guard case var .object(o) = try example("catalogue") else { return failTest("not an object") }
+    o["signature"] = fakeSigned.json["signature"]
+    let data = try JSONEncoder().encode(JSONValue.object(o))
     let doc = try JSONDecoder().decode(EndpointCatalogue.self, from: data)
     expectEqual(doc.endpoints.map(\.id), ["ep-local", "ep-cloud", "ep-proxy"])
     expectEqual(doc.version, 1)
@@ -91,7 +103,7 @@ import Testing
 
   @Test func `a handoff carries drafts and attempt states but no credential`() {
     let h = Handoff(
-      contract: "mecon-endpoint-discovery/1.0.0-draft.2",
+      contract: "mecon-endpoint-discovery/1.0.0-draft.3",
       deploymentId: "dep_" + String(repeating: "0", count: 32),
       from: "ep-a",
       to: "ep-b",

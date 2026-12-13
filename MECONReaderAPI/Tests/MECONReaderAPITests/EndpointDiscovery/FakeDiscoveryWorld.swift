@@ -7,7 +7,7 @@ private typealias Crypto = FakeCrypto
 /// network between them and the client. It is a port of the contract's reference world and talks to the client as an `EndpointTransport`.
 /// Single task only; the lock-free state is why it is `@unchecked Sendable`.
 final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
-  static let contractVersion = "1.0.0-draft.2"
+  static let contractVersion = "1.0.0-draft.3"
   static let staleLimit = 3600
 
   final class Session {
