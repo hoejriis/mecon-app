@@ -21,7 +21,16 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.2-noble
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Plain git, not actions/checkout: the forge's runner does not put Node.js into job
+      # containers, and this image has none. The repository is public, so no credential is used.
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H'
       - name: Test
         run: swift test --package-path MECONReaderAPI
 
@@ -51,9 +60,12 @@ jobs:
           ref: ${{ env.MECON_BACKEND_REF }}
           path: .journey/mecon-backend
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Python 3.12 from Homebrew: actions/setup-python installs under the hosted runner's home
+      # (/Users/runner), which the forge's macOS host runner does not have.
+      - name: Python 3.12
+        run: |
+          command -v python3.12 >/dev/null 2>&1 || brew install python@3.12
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
       - name: Facade dependencies (hash-pinned)
         run: |
           python -m venv .journey/venv
@@ -81,9 +93,12 @@ jobs:
           ref: ${{ env.DISCOVERY_BACKEND_REF }}
           path: .journey/mecon-backend
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Python 3.12 from Homebrew: actions/setup-python installs under the hosted runner's home
+      # (/Users/runner), which the forge's macOS host runner does not have.
+      - name: Python 3.12
+        run: |
+          command -v python3.12 >/dev/null 2>&1 || brew install python@3.12
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
       - name: Endpoint dependencies (hash-pinned)
         run: |
           python -m venv .journey/venv

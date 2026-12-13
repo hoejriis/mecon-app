@@ -57,26 +57,41 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
-          if ! xcrun simctl list devices available | grep -q "iPhone 17e"; then
-            echo "::error::No available iPhone 17e simulator on this runner image"
-            xcrun simctl list devices available
-            exit 1
-          fi
+          xcrun simctl list devicetypes | grep -q "iPhone 17e" || { echo "::error::this Xcode has no iPhone 17e device type"; exit 1; }
 
       # Several suites walk SwiftUI's accessibility tree in-process. SwiftUI builds
       # that tree only while accessibility is active, which a developer's simulator
       # usually has (Xcode, Accessibility Inspector) and a fresh CI simulator lacks.
       - name: Boot the simulator with accessibility active
         run: |
+          # An iPhone 17e on the newest iOS 27.x runtime the runner has; created if the runner has none.
           udid=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          for runtime, entries in devices.items():
-              if runtime.endswith("iOS-27-0"):
-                  for entry in entries:
-                      if entry["name"] == "iPhone 17e":
-                          print(entry["udid"]); sys.exit(0)
-          sys.exit("no iPhone 17e on iOS 27.0")')
+          def version(r):
+              parts = []
+              for x in r.rsplit("iOS-", 1)[1].split("-"):
+                  if not x.isdigit(): break
+                  parts.append(int(x))
+              return parts
+          runtimes = sorted((r for r in devices if "SimRuntime.iOS-27-" in r), key=version, reverse=True)
+          for runtime in runtimes:
+              for entry in devices[runtime]:
+                  if entry["name"] == "iPhone 17e":
+                      print(entry["udid"]); sys.exit(0)
+          ')
+          if [ -z "$udid" ]; then
+            runtime=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          want = "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["version"].startswith("27.")
+                and any(d.get("identifier") == want for d in r.get("supportedDeviceTypes", []))]
+          rs.sort(key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True)
+          print(rs[0]["identifier"] if rs else "")')
+            [ -n "$runtime" ] || { echo "::error::no iOS 27 runtime on this runner"; exit 1; }
+            udid=$(xcrun simctl create "iPhone 17e" com.apple.CoreSimulator.SimDeviceType.iPhone-17e "$runtime")
+          fi
+          echo "APP_TEST_SIM=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
           for key in ApplicationAccessibilityEnabled AccessibilityEnabled; do
@@ -94,9 +109,12 @@ jobs:
           path: .journey/mecon-backend
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Python 3.12 from Homebrew: actions/setup-python installs under the hosted runner's home
+      # (/Users/runner), which the forge's macOS host runner does not have.
+      - name: Python 3.12
+        run: |
+          command -v python3.12 >/dev/null 2>&1 || brew install python@3.12
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
 
       - name: Journey Backend dependencies (hash-pinned)
         run: |
@@ -110,6 +128,8 @@ jobs:
           # Passed to the test host without the prefix; see docs/Testing.md.
           TEST_RUNNER_MC1_SKIP_SEARCH_PRESERVATION: "1"
           TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: "1"
+          # A cold build on the forge's Mac runner has no build cache.
+          APP_TEST_TIMEOUT_SECONDS: "2700"
         run: |
           set -f
           args=()
@@ -154,6 +174,8 @@ jobs:
 
       - name: Upload logs and result bundle
         if: always()
+        # upload-artifact v4+ is refused by the forge (it reports GHES); the log stays on the runner.
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-tests-${{ github.run_id }}-${{ github.run_attempt }}

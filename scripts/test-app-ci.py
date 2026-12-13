@@ -14,8 +14,10 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SIMULATOR = "platform=iOS Simulator,name=iPhone 17e,OS=27.0"
-TIMEOUT_SECONDS = 12 * 60
+# The workflow names the simulator it booted (APP_TEST_SIM) and may allow a cold build longer
+# (APP_TEST_TIMEOUT_SECONDS); the defaults are the hosted image's.
+SIMULATOR = os.environ.get("APP_TEST_SIM") or "platform=iOS Simulator,name=iPhone 17e,OS=27.0"
+TIMEOUT_SECONDS = int(os.environ.get("APP_TEST_TIMEOUT_SECONDS") or 12 * 60)
 HEARTBEAT_SECONDS = 30
 SAMPLE_SECONDS = 3
 COMMAND_TIMEOUT_SECONDS = 5

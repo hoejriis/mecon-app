@@ -4,6 +4,9 @@ import Testing
 
 @Suite("RegionalAreas")
 struct RegionalAreasTests {
+  /// Display names are localised; these expectations are English, whatever the machine's locale.
+  static let english = Locale(identifier: "en_US")
+
   @Test
   func `matchSubdivision finds California from normalized state name`() {
     #expect(RegionalAreas.matchSubdivision(country: "US", normalized: "ca") == "US-CA")
@@ -74,13 +77,13 @@ struct RegionalAreasTests {
   @Test
   func `displayName uses short form for US states`() {
     let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-CA", source: .manual)
-    #expect(RegionalAreas.displayName(for: region) == "California")
+    #expect(RegionalAreas.displayName(for: region, locale: Self.english) == "California")
   }
 
   @Test
   func `displayName uses disambiguated form for AU territories`() {
     let region = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-QLD", source: .manual)
-    let name = RegionalAreas.displayName(for: region)
+    let name = RegionalAreas.displayName(for: region, locale: Self.english)
     #expect(name.contains("Queensland"))
     #expect(name.contains("Australia"))
   }
@@ -138,7 +141,7 @@ struct RegionalAreasTests {
   @Test
   func `displayName uses short form for British Columbia`() {
     let region = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-BC", source: .manual)
-    #expect(RegionalAreas.displayName(for: region) == "British Columbia")
+    #expect(RegionalAreas.displayName(for: region, locale: Self.english) == "British Columbia")
   }
 
   @Test
@@ -193,7 +196,7 @@ struct RegionalAreasTests {
   @Test
   func `displayName uses short form for Texas`() {
     let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-TX", source: .manual)
-    #expect(RegionalAreas.displayName(for: region) == "Texas")
+    #expect(RegionalAreas.displayName(for: region, locale: Self.english) == "Texas")
   }
 
   @Test
@@ -204,7 +207,7 @@ struct RegionalAreasTests {
   @Test
   func `displayName uses short form for Pennsylvania`() {
     let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-PA", source: .manual)
-    #expect(RegionalAreas.displayName(for: region) == "Pennsylvania")
+    #expect(RegionalAreas.displayName(for: region, locale: Self.english) == "Pennsylvania")
   }
 
   @Test

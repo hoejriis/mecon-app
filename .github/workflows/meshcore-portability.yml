@@ -26,10 +26,16 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      # Plain git, not actions/checkout: the forge's runner does not put Node.js into job
+      # containers, and this image has none. The repository is public, so no credential is used.
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H'
 
       - name: Build MeshCore library target
         run: swift build --package-path MeshCore --target MeshCore
