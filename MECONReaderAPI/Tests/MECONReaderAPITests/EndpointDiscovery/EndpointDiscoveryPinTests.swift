@@ -25,7 +25,7 @@ enum DiscoveryContract {
 
   @Test func `every vendored file matches its pinned checksum`() throws {
     let pinned = try checksums()
-    expectEqual(pinned.count, 20)
+    expectEqual(pinned.count, 22)
     for (path, expected) in pinned {
       let data = try Data(contentsOf: Contract.directory.appendingPathComponent(path))
       expectEqual(SHA256.hex(data), expected, "\(path) differs from PIN-endpoint-discovery.md")
@@ -45,7 +45,7 @@ enum DiscoveryContract {
 
   @Test func `pin names the commit, the source and the contract version`() throws {
     let pin = try pinText()
-    expectTrue(pin.contains("7534cb7e32785ccdc0c4579ea9a721ccd683e25d"))
+    expectTrue(pin.contains("931f5af8c4af442e32bbe81a222bc109f246c350"))
     expectTrue(pin.contains("https://github.com/hoejriis/mecon-backend"))
     let profile = try String(contentsOf: DiscoveryContract.v1.appendingPathComponent("profile.json"), encoding: .utf8)
     let line = try unwrap(profile.split(separator: "\n").first { $0.contains("\"version\"") })

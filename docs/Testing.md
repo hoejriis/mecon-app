@@ -77,6 +77,8 @@ Sign-in ends in a typed confirmation code. The endpoint approves each login itse
 
 The package journey also covers the coverage-sources routes (issue, replay, consent, list, rotate, revoke, a foreign source, and sign-out revoke) through the typed client and the stored-credential provider on its in-memory store; CI pins the Backend at v0.9.35 for it.
 
+The endpoint-discovery journey (`EndpointDiscoveryJourneyTests`, CI job `discovery-journey`) runs the same script with `JOURNEY_HOST=localhost`, because endpoint discovery's public catalogue lists no address literal, and the endpoint served over https with its throwaway certificate; the test trusts that certificate for the run only. CI pins that job to mecon-backend commit `931f5af8c4af442e32bbe81a222bc109f246c350`, separately from the pin above.
+
 `MeconBackendJourneyTests` in the app suite does the same for the app's screens. Two synthetic users of different fleets sign in through `MeconBackendModel`. The MECON Backend page and the conversation view are rendered in a window. Each user's own conversations and messages must show, and the other user's must not. The suite is skipped unless the endpoint is running. The App Tests workflow starts the endpoint with `run.sh <checkout> <python> -- <command>`, which runs the command with `MECON_READER_JOURNEY_URL`, `_CA`, `_DOMAIN`, `_ALICE_TEXT` and `_CODES` set, together with their `TEST_RUNNER_` copies for the simulator test host. The session cookie is kept in memory there, because Keychain writes block on the unsigned CI simulator.
 
 ## Test Targets

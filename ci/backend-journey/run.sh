@@ -13,6 +13,9 @@
 # the page. A code alone signs no one in: it works only with the request id the app holds.
 # No code is ever printed.
 # A throwaway certificate for 127.0.0.1 is made for the run and deleted afterwards.
+# JOURNEY_HOST=<name> serves the endpoint under that name instead of the address literal (the
+# certificate then also names it, and the origin is https://<name>:<port>): endpoint discovery's
+# public catalogue lists no address literal, so its journey runs with JOURNEY_HOST=localhost.
 # With "-- command", runs that command instead of the package suite, with
 # MECON_READER_JOURNEY_URL, _CA, _DOMAIN and _ALICE_TEXT set, and their TEST_RUNNER_
 # copies for an xcodebuild test host.
@@ -28,6 +31,12 @@ if [ $# -gt 0 ] && [ "$1" != "--" ]; then
 fi
 [ $# -gt 0 ] && [ "$1" = "--" ] && shift
 port="${JOURNEY_PORT:-8787}"
+host_name="${JOURNEY_HOST:-127.0.0.1}"
+case "$host_name" in
+  *[!A-Za-z0-9.-]*|"") echo "JOURNEY_HOST must be a host name or an address" >&2; exit 2 ;;
+esac
+san="IP:127.0.0.1"
+[ "$host_name" = "127.0.0.1" ] || san="$san,DNS:$host_name"
 
 work="$(mktemp -d)"
 server=""
@@ -44,14 +53,14 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
-  -subj "/CN=journey loopback" -addext "subjectAltName=IP:127.0.0.1" \
+  -subj "/CN=journey loopback" -addext "subjectAltName=$san" \
   -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" \
   -keyout "$work/key.pem" -out "$work/cert.pem" 2>/dev/null
 chmod 600 "$work/key.pem"
 
 # Not -I: the module is imported from the checkout through PYTHONPATH.
 PYTHONPATH="$backend/reader-backend/src" "$python" -m mecon_reader_backend.app_test \
-  --origin "https://127.0.0.1:$port" --host 127.0.0.1 --port "$port" --approve-after-s 0.5 \
+  --origin "https://$host_name:$port" --host 127.0.0.1 --port "$port" --approve-after-s 0.5 \
   --control-socket "$work/control.sock" --tls-cert "$work/cert.pem" --tls-key "$work/key.pem" >"$work/server.log" 2>&1 &
 server=$!
 
@@ -70,7 +79,7 @@ export MECON_READER_JOURNEY_DOMAIN=example.org
 export MECON_READER_JOURNEY_ALICE_TEXT="only Alice may read this (synthetic)"
 export MECON_READER_JOURNEY_CODES="$codes_dir"
 
-url="https://127.0.0.1:$port/api/reader/v1"
+url="https://$host_name:$port/api/reader/v1"
 i=0
 until curl -s --cacert "$work/cert.pem" -o /dev/null "$url/session"; do
   i=$((i + 1))
