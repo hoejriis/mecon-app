@@ -78,7 +78,7 @@ targets:
       base:
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: 0.1.0
+        MARKETING_VERSION: 0.1.1
         CURRENT_PROJECT_VERSION: 1
         VERSIONING_SYSTEM: apple-generic
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -104,6 +104,10 @@ targets:
         Release:
           INFOPLIST_FILE: MC1/Info.plist
           PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.app
+          # Universal links for Deployment invitations (/join on the link domain). Release only: the
+          # TestFlight build signs automatically and enables the capability on the App ID; local Debug
+          # builds and the unsigned CI builds are unaffected.
+          CODE_SIGN_ENTITLEMENTS: MC1/MC1-Release.entitlements
 
   MC1Tests:
     type: bundle.unit-test
@@ -121,7 +125,7 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: MC1Tests/Info.plist
-        MARKETING_VERSION: 0.1.0
+        MARKETING_VERSION: 0.1.1
         CURRENT_PROJECT_VERSION: 1
         VERSIONING_SYSTEM: apple-generic
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MC1.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MC1"
@@ -150,7 +154,7 @@ targets:
       - path: Shared
     settings:
       base:
-        MARKETING_VERSION: 0.1.0
+        MARKETING_VERSION: 0.1.1
         CURRENT_PROJECT_VERSION: 1
         VERSIONING_SYSTEM: apple-generic
         TARGETED_DEVICE_FAMILY: "1,2"
