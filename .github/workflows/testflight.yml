@@ -98,6 +98,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}"
 
+      - name: Carry the entitlements into the archive
+        # An unsigned archive holds no entitlements, and the export signs with what the archived app's
+        # signature carries; without this the app keeps only the profile's defaults. An ad-hoc
+        # signature with the Release entitlements file gives the export the keys to ask for.
+        run: |
+          file=$(xcodebuild -project MC1.xcodeproj -target MC1 -configuration Release -showBuildSettings 2>/dev/null | awk -F' = ' '/ CODE_SIGN_ENTITLEMENTS = /{print $2}')
+          [ -z "$file" ] && { echo "No entitlements file in Release; nothing to carry."; exit 0; }
+          app=$(echo "$RUNNER_TEMP"/MC1.xcarchive/Products/Applications/*.app)
+          codesign --force --sign - --entitlements "$file" --generate-entitlement-der "$app"
+          codesign -d --entitlements :- "$app" 2>/dev/null | plutil -p -
+
       - name: Upload to TestFlight
         env:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
