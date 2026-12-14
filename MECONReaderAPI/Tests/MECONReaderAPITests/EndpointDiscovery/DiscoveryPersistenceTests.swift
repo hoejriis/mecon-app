@@ -139,6 +139,29 @@ final class FailingDiscoverySecretItem: DiscoverySecretItem, @unchecked Sendable
     expectEqual(client.snapshot().state, .notEnrolled)
   }
 
+  @Test func `the enrolment file and its directory are excluded from backups after every save`() throws {
+    let url = temporaryURL()
+    let directory = url.deletingLastPathComponent()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = FileDiscoveryBlobStorage(url: url)
+    try file.save(Data("one".utf8))
+    // A second atomic save replaces the file; the flag must be set again.
+    try file.save(Data("two".utf8))
+    try expectEqual(file.load(), Data("two".utf8))
+    #if canImport(Darwin)
+      expectTrue(file.isExcludedFromBackup)
+      expectTrue(BackupExclusion.isExcluded(directory))
+      // The file carries its own flag, not only the directory's.
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = false
+      var unflagged = directory
+      try unflagged.setResourceValues(values)
+      expectTrue(file.isExcludedFromBackup)
+    #else
+      expectFalse(file.isExcludedFromBackup)
+    #endif
+  }
+
   @Test func `a damaged real file recovers the same way`() throws {
     let url = temporaryURL()
     defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

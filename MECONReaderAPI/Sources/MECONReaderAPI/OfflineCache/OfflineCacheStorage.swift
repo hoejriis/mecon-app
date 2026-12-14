@@ -152,23 +152,12 @@ public struct DirectoryOfflineCacheStorage: OfflineCacheFileStorage {
   }
 
   static func excludeFromBackup(_ url: URL) throws {
-    #if canImport(Darwin)
-      var values = URLResourceValues()
-      values.isExcludedFromBackup = true
-      var target = url
-      try target.setResourceValues(values)
-    #endif
+    try BackupExclusion.exclude(url)
   }
 
   /// Whether `url` is marked excluded from backups (always false where the flag does not exist).
   public static func isExcludedFromBackup(_ url: URL) -> Bool {
-    #if canImport(Darwin)
-      var fresh = url
-      fresh.removeAllCachedResourceValues()
-      return (try? fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) == true
-    #else
-      return false
-    #endif
+    BackupExclusion.isExcluded(url)
   }
 }
 

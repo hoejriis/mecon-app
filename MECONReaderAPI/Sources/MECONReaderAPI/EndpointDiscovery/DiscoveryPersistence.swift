@@ -139,7 +139,8 @@ public struct DiscoveryStoreArchive: Sendable {
 }
 
 /// A file replaced atomically on each save. On Apple platforms it is written with file protection until the first unlock after a restart
-/// (a background refresh must read it while the device is locked).
+/// (a background refresh must read it while the device is locked), and the file and its directory are excluded from device backups:
+/// the enrolment belongs to this device, like the session ids kept beside it in the Keychain (this device only).
 public struct FileDiscoveryBlobStorage: DiscoveryBlobStorage {
   public let url: URL
 
@@ -160,12 +161,21 @@ public struct FileDiscoveryBlobStorage: DiscoveryBlobStorage {
   }
 
   public func save(_ data: Data) throws {
-    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let directory = url.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try BackupExclusion.exclude(directory)
     #if canImport(Darwin)
       try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     #else
       try data.write(to: url, options: .atomic)
     #endif
+    // An atomic write replaces the file, so the flag is set again on every save.
+    try BackupExclusion.exclude(url)
+  }
+
+  /// Whether the file reads as excluded from device backups (always false where the flag does not exist).
+  public var isExcludedFromBackup: Bool {
+    BackupExclusion.isExcluded(url)
   }
 
   public func delete() throws {
