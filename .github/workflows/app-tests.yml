@@ -22,6 +22,10 @@ on:
         description: "Repeat the selected tests up to this many times, stopping at the first failure (1-100); empty runs once"
         required: false
         default: ""
+      animation_frames:
+        description: "on: run the animation-frame suites, which CI otherwise skips, and keep their captured frames"
+        required: false
+        default: ""
   schedule:
     - cron: "17 3 * * 1"
 
@@ -125,7 +129,8 @@ jobs:
           ONLY: ${{ inputs.only }}
           ITERATIONS: ${{ inputs.iterations }}
           # Animation-frame sampling still fails intermittently here; see docs/Testing.md.
-          TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: "1"
+          # A dispatch with animation_frames=on runs those suites.
+          TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: ${{ inputs.animation_frames == 'on' && '0' || '1' }}
           # A cold build on the forge's Mac runner has no build cache.
           APP_TEST_TIMEOUT_SECONDS: "2700"
         run: |
@@ -170,11 +175,25 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           while IFS= read -r name; do echo "::warning title=Failed at least once::$name"; done <<< "$names"
 
+      - name: Keep the captured animation frames
+        if: always()
+        # The animation-frame tests write their frames into the simulator app's temporary
+        # directory, which the next run's reinstall removes. Copy them next to the logs.
+        run: |
+          udid=${APP_TEST_SIM##*id=}
+          root="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Containers/Data/Application"
+          [ -n "${APP_TEST_SIM:-}" ] && [ -d "$root" ] || exit 0
+          mkdir -p "$RUNNER_TEMP/app-tests/frames"
+          find "$root" -maxdepth 3 -type d \( -name 'tiled-animated-inset-*' -o -name 'chat-keyboard-transition-*' \) \
+            -exec cp -R {} "$RUNNER_TEMP/app-tests/frames/" \;
+          echo "Frame directories kept: $(find "$RUNNER_TEMP/app-tests/frames" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+
       - name: Upload logs and result bundle
         if: always()
-        # upload-artifact v4+ is refused by the forge (it reports GHES); the log stays on the runner.
+        # The forge reports itself as GHES and refuses upload-artifact v4+; v3 uses the
+        # protocol it supports.
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de # v3.2.2-node20
         with:
           name: app-tests-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/app-tests
