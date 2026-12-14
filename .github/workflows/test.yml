@@ -5,6 +5,11 @@ on:
     branches:
       - main
       - dev
+    # Docs-only changes build nothing. The app itself is built by App Tests on every
+    # pull request, so this workflow runs only the package tests.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
 
 permissions:
@@ -106,37 +111,3 @@ jobs:
           else
             exit "$STATUS"
           fi
-
-  xcode-build:
-    name: Xcode Build
-    runs-on: xcode-27
-    # A cold build on the forge's Mac runner, with no build cache.
-    timeout-minutes: 60
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Install dependencies
-        run: |
-          brew install make
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          command -v swiftgen >/dev/null 2>&1 || brew install swiftgen
-
-      - name: Generate Xcode project
-        run: make generate
-
-      - name: Build
-        run: |
-          xcodebuild build \
-            -project MC1.xcodeproj \
-            -scheme MC1 \
-            -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath .derivedData \
-            CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO

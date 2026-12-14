@@ -5,11 +5,9 @@ on:
     branches:
       - main
       - dev
-
-  push:
-    branches:
-      - main
-      - dev
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 
 permissions:
   contents: read
@@ -20,7 +18,8 @@ concurrency:
 
 jobs:
   linting:
-    name: Formatting and Linting
+    # One Mac job: formatting, linting and the generated-code check share a checkout.
+    name: Formatting, Linting and Code Generation
     runs-on: xcode-27
 
     steps:
@@ -52,23 +51,13 @@ jobs:
           swiftformat --version
           swiftformat --lint --strict .
 
-  codegen:
-    name: Code Generation Checks
-    runs-on: xcode-27
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      - name: Install dependencies
+      - name: Install SwiftGen
         run: command -v swiftgen >/dev/null 2>&1 || brew install swiftgen
 
       - name: Regenerate
         run: swiftgen config run --config swiftgen.yml
 
-      - name: Verify no changes
+      - name: Verify no generated changes
         run: |
           if ! git diff --exit-code; then
             echo "::error::Generated files are out of date. Run 'swiftgen config run --config swiftgen.yml' and commit the result."

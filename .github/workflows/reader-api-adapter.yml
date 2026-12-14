@@ -6,12 +6,6 @@ on:
       - 'MECONReaderAPI/**'
       - '.github/workflows/reader-api-adapter.yml'
       - 'ci/backend-journey/**'
-  push:
-    branches: [main]
-    paths:
-      - 'MECONReaderAPI/**'
-      - '.github/workflows/reader-api-adapter.yml'
-      - 'ci/backend-journey/**'
 
 permissions:
   contents: read
