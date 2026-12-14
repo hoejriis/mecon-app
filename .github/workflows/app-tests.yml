@@ -6,9 +6,8 @@ name: App Tests
 #
 # Runs on every pull request to main, by hand on a branch (gh workflow run
 # app-tests.yml --ref <branch>, optionally with `only`), and weekly on main.
-# A full run takes about 35 to 50 minutes on a hosted runner. Checks that are
-# unreliable on the hosted simulator are switched off below and listed in
-# docs/Testing.md.
+# It runs on the forge's Mac runner. The animation-frame suites are switched
+# off below; the switches are listed in docs/Testing.md.
 
 on:
   pull_request:
@@ -125,8 +124,7 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           ITERATIONS: ${{ inputs.iterations }}
-          # Passed to the test host without the prefix; see docs/Testing.md.
-          TEST_RUNNER_MC1_SKIP_SEARCH_PRESERVATION: "1"
+          # Animation-frame sampling still fails intermittently here; see docs/Testing.md.
           TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: "1"
           # A cold build on the forge's Mac runner has no build cache.
           APP_TEST_TIMEOUT_SECONDS: "2700"

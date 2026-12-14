@@ -56,7 +56,7 @@ The service-only `SettingsServiceRadioWiFi` suites run in `MC1ServicesTests`; ap
 
 On every pull request, CI (GitHub-hosted `xcode-27` runners) runs lint, formatting and code-generation checks, the MeshCore and MC1Services package tests, an unsigned iOS Simulator build, the MeshCore Linux build, and the `MECONReaderAPI` package tests on Linux and macOS.
 
-The full app suite ("App Tests" workflow) also runs on every pull request to `main`, by hand (`workflow_dispatch`, optionally with `only` for chosen tests) and weekly on `main`. A full run takes about 35 to 50 minutes; the job limit is 90 minutes. Outside an `iterations` dispatch, a failing test runs once more (`-retry-tests-on-failure -test-iterations 2`), so a real failure still fails the job. Several imported upstream tests are timing-sensitive on the hosted simulator. Every test that failed before passing is named in the job summary and as a warning, and each one needs its own flake Issue. Checks switched off on the hosted simulator are listed under "Checks skipped on hosted CI" below. The StoreKit suites are not run in CI. Run them locally with the make targets above.
+The full app suite ("App Tests" workflow) also runs on every pull request to `main`, by hand (`workflow_dispatch`, optionally with `only` for chosen tests) and weekly on `main`. A full run takes about 35 to 50 minutes; the job limit is 90 minutes. Outside an `iterations` dispatch, a failing test runs once more (`-retry-tests-on-failure -test-iterations 2`), so a real failure still fails the job. Several imported upstream tests are timing-sensitive. Every test that failed before passing is named in the job summary and as a warning, and each one needs its own flake Issue. Switches for timing-sensitive checks are listed under "Switches for timing-sensitive checks" below. The StoreKit suites are not run in CI. Run them locally with the make targets above.
 
 For a local app test run that saves logs and an `.xcresult` bundle, use `scripts/test-app-ci.py`. It runs `make test-app` on iPhone 17e / iOS 27.0 (the CI workflow passes a longer `--timeout`) and reuses `.derivedData`.
 
@@ -171,14 +171,14 @@ The Companion interoperability matrix, with the simulated-fixture test for each 
 - **Service-layer tests** use `ServiceContainer.forTesting()` or inject individual mock actors.
 - **MeshCore tests** are self-contained with no external dependencies.
 
-## Checks skipped on hosted CI
+## Switches for timing-sensitive checks
 
-The App Tests workflow runs on GitHub-hosted `xcode-27` runners (iPhone 17e, iOS 27 simulator). It turns these checks off there. Local runs keep them.
+The App Tests workflow runs on the forge's own Mac runner (`macos`, `xcode-27`; iPhone 17e, iOS 27 simulator). These checks failed intermittently on GitHub's shared hosted runners, so two switches turn them off (pass `TEST_RUNNER_<switch>=1` to xcodebuild). The workflow sets `MC1_SKIP_ANIMATION_FRAME_CHECKS` and runs the search-preservation checks. Local runs set neither.
 
-| Check | Switch | Reason |
+| Check | Switch | Why it exists |
 | --- | --- | --- |
-| Settings navigation tests (`SettingsTabNavigationTests`): typing a search query on the Translate Into page and expecting it to survive a tab switch, a resize or a disconnect | `MC1_SKIP_SEARCH_PRESERVATION` | On the hosted simulator the page's search controller intermittently drops the query after a resize to compact height, or never settles after activation. It failed this way in several runs and passed in others. The navigation itself is still checked. Whether a real device drops the query on rotation is open as Issue #36. |
-| Chat keyboard transitions (`ChatKeyboardTransitionTests`) and the animated bottom inset (`TiledViewAnimatedInsetTests`), whole suites | `MC1_SKIP_ANIMATION_FRAME_CHECKS` | They sample intermediate animation frames and measure positions to within 2 points. On a shared hosted runner, frames are dropped or late: in some runs no usable intermediate frames were captured, in others rows were left 7 to 13 points unpainted. In other runs they passed. Hosted CI is the only CI, so for now they run only locally; Issue #40 is to run them in CI again. |
+| Settings navigation tests (`SettingsTabNavigationTests`): typing a search query on the Translate Into page and expecting it to survive a tab switch, a resize or a disconnect | `MC1_SKIP_SEARCH_PRESERVATION` | On the shared hosted simulator the page's search controller sometimes dropped the query after a resize to compact height, or never settled after activation. The navigation itself is checked either way. On the forge's Mac runner the check passed in a full run and in 10 repeated runs. |
+| Chat keyboard transitions (`ChatKeyboardTransitionTests`) and the animated bottom inset (`TiledViewAnimatedInsetTests`), whole suites | `MC1_SKIP_ANIMATION_FRAME_CHECKS` | They sample intermediate animation frames and measure positions to within 2 points. On a shared hosted runner frames were dropped or late, and rows were left 7 to 13 points unpainted in some runs. On the forge's Mac runner they passed in 11 runs and failed in the 12th the same way (a row left 12 points unpainted while the inset collapsed), so the workflow keeps them off. |
 
 ## File Organization
 
