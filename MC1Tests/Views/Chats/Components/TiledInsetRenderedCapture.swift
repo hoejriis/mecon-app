@@ -12,6 +12,9 @@ final class TiledInsetRenderedCapture {
     static let minimumAlpha: UInt8 = 240
     /// Fixture colors must retain chroma when antialiased row edges blend.
     static let minimumChroma: UInt8 = 64
+    /// UIColor.gray, the fixture reservation's colour.
+    static let reservationGrey = 128
+    static let greyTolerance = 24
   }
 
   let directory: URL
@@ -27,6 +30,10 @@ final class TiledInsetRenderedCapture {
     frames[name] = render(window, region: window.bounds)
   }
 
+  func hasFrame(named name: String) -> Bool {
+    frames[name] != nil
+  }
+
   func writeFrames() throws {
     for (name, image) in frames {
       let data = try #require(image.pngData(), "could not encode rendered timeline frame")
@@ -34,7 +41,19 @@ final class TiledInsetRenderedCapture {
     }
   }
 
+  /// Unpainted rows split by colour: reservation grey (the reservation reached into the strip)
+  /// against anything else (background showing through a gap).
+  struct UnpaintedRows {
+    var total: CGFloat
+    var reservationGrey: CGFloat
+    var other: CGFloat
+  }
+
   func unpaintedRowHeight(in window: UIWindow, readableRect: CGRect) throws -> CGFloat {
+    try unpaintedRows(in: window, readableRect: readableRect).total
+  }
+
+  func unpaintedRows(in window: UIWindow, readableRect: CGRect) throws -> UnpaintedRows {
     let region = CGRect(
       x: readableRect.minX + readableRect.width * Metrics.sampleColumn,
       y: readableRect.minY,
@@ -59,6 +78,7 @@ final class TiledInsetRenderedCapture {
     }
     try #require(decoded, "could not read rendered timeline pixels")
     var unpainted = 0
+    var grey = 0
     for offset in stride(from: 0, to: pixels.count, by: bytesPerRow) {
       let red = pixels[offset]
       let green = pixels[offset + 1]
@@ -67,9 +87,16 @@ final class TiledInsetRenderedCapture {
       let chroma = max(red, green, blue) - min(red, green, blue)
       if alpha < Metrics.minimumAlpha || chroma < Metrics.minimumChroma {
         unpainted += 1
+        if alpha >= Metrics.minimumAlpha, abs(Int(green) - Metrics.reservationGrey) <= Metrics.greyTolerance {
+          grey += 1
+        }
       }
     }
-    return CGFloat(unpainted) / Metrics.scale
+    return UnpaintedRows(
+      total: CGFloat(unpainted) / Metrics.scale,
+      reservationGrey: CGFloat(grey) / Metrics.scale,
+      other: CGFloat(unpainted - grey) / Metrics.scale
+    )
   }
 
   private func render(_ window: UIWindow, region: CGRect) -> UIImage {

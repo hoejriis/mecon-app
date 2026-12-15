@@ -117,6 +117,11 @@ struct TiledViewAnimatedInsetTests {
   private struct Sample {
     let uncoveredHeight: CGFloat
     let unpaintedHeight: CGFloat
+    let unpainted: TiledInsetRenderedCapture.UnpaintedRows
+    /// Time from reading the presented frames to the end of the pixel render.
+    let renderSeconds: TimeInterval
+    /// How far the reservation's presented top moved during that time.
+    let reservationDrift: CGFloat
     let reservationHeight: CGFloat
     let horizontalOffset: CGFloat
     let diagnostic: String
@@ -215,6 +220,9 @@ struct TiledViewAnimatedInsetTests {
       try await Task.sleep(for: .seconds(Metrics.sampleInterval))
       let current = try sample(host, capture: capture)
       samples.append(current)
+      if current.unpaintedHeight >= Metrics.tolerance, !capture.hasFrame(named: "worst-unpainted") {
+        capture.captureFrame(of: host.window, name: "worst-unpainted")
+      }
       let progress = (initialReservationHeight - current.reservationHeight) / Metrics.keyboardLift
       if captureIndex < Metrics.captureProgress.count,
          progress >= Metrics.captureProgress[captureIndex] {
@@ -242,6 +250,17 @@ struct TiledViewAnimatedInsetTests {
       "blank viewport height \(worst?.uncoveredHeight ?? -1); \(worst?.diagnostic ?? "no samples")"
     )
     let mostUnpainted = samples.map(\.unpaintedHeight).max() ?? .infinity
+    let worstUnpainted = samples.max { $0.unpaintedHeight < $1.unpaintedHeight }
+    // One line per test for the frame-check investigation; see docs/Testing.md.
+    print(
+      "TiledInsetFrames \(position): samples=\(samples.count) unpainted=\(mostUnpainted)"
+        + " grey=\(worstUnpainted?.unpainted.reservationGrey ?? -1) other=\(worstUnpainted?.unpainted.other ?? -1)"
+        + " drift=\(worstUnpainted?.reservationDrift ?? -1)"
+        + " maxGrey=\(samples.map(\.unpainted.reservationGrey).max() ?? -1)"
+        + " maxOther=\(samples.map(\.unpainted.other).max() ?? -1)"
+        + " maxRenderMs=\(Int((samples.map(\.renderSeconds).max() ?? 0) * 1000))"
+        + " maxDrift=\(samples.map(\.reservationDrift).max() ?? 0)"
+    )
     #expect(mostUnpainted < Metrics.tolerance, "unpainted row height \(mostUnpainted); \(capture.directory.path)")
     #expect(samples.allSatisfy { abs($0.horizontalOffset - offsetBefore.x) < Metrics.tolerance })
     #expect(firstCollectionView(in: host.window) === host.collectionView)
@@ -302,6 +321,7 @@ struct TiledViewAnimatedInsetTests {
   }
 
   private func sample(_ host: Host, capture: TiledInsetRenderedCapture) throws -> Sample {
+    let started = CACurrentMediaTime()
     let collection = host.collectionView
     let viewport = presentedFrame(collection, in: host.window)
     let reservation = presentedFrame(host.reservation, in: host.window)
@@ -323,9 +343,15 @@ struct TiledViewAnimatedInsetTests {
       coveredUntil = max(coveredUntil, min(frame.maxY, bottom))
     }
     uncoveredHeight += max(0, bottom - coveredUntil)
-    return try Sample(
+    let unpainted = try capture.unpaintedRows(in: host.window, readableRect: readableRect)
+    let renderSeconds = CACurrentMediaTime() - started
+    let reservationDrift = presentedFrame(host.reservation, in: host.window).minY - reservation.minY
+    return Sample(
       uncoveredHeight: uncoveredHeight,
-      unpaintedHeight: capture.unpaintedRowHeight(in: host.window, readableRect: readableRect),
+      unpaintedHeight: unpainted.total,
+      unpainted: unpainted,
+      renderSeconds: renderSeconds,
+      reservationDrift: reservationDrift,
       reservationHeight: reservation.height,
       horizontalOffset: collection.layer.presentation()?.bounds.minX ?? collection.bounds.minX,
       diagnostic: "viewport \(viewport), readable \(top)...\(bottom), cells \(cells.count), frames \(frames)"

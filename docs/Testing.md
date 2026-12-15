@@ -175,6 +175,8 @@ The Companion interoperability matrix, with the simulated-fixture test for each 
 
 The App Tests workflow runs on the forge's own Mac runner (`macos`, `xcode-27`; iPhone 17e, iOS 27 simulator). These checks failed intermittently on GitHub's shared hosted runners, so two switches turn them off (pass `TEST_RUNNER_<switch>=1` to xcodebuild). The workflow sets `MC1_SKIP_ANIMATION_FRAME_CHECKS` and runs the search-preservation checks. Local runs set neither. A manual App Tests run with `animation_frames` set to `on` runs the animation-frame suites and keeps their captured frames under `frames/` in the run's artifact.
 
+Each animated-inset test also prints one `TiledInsetFrames` line to the test log. It gives the most unpainted height in the sampled strip, split into reservation grey (`grey`, the reservation reached into the strip) and anything else (`other`, background showing through a gap), with the longest sample render (`maxRenderMs`) and how far the reservation moved while a sample was rendered (`drift`, `maxDrift`). A sample with an unpainted row keeps its frame as `worst-unpainted.png`.
+
 | Check | Switch | Why it exists |
 | --- | --- | --- |
 | Settings navigation tests (`SettingsTabNavigationTests`): typing a search query on the Translate Into page and expecting it to survive a tab switch, a resize or a disconnect | `MC1_SKIP_SEARCH_PRESERVATION` | On the shared hosted simulator the page's search controller sometimes dropped the query after a resize to compact height, or never settled after activation. The navigation itself is checked either way. On the forge's Mac runner the check is on; it passed in 4 full runs and 10 repeated runs, then once failed to settle after activation and passed on retry, so a rare retry is expected there. |
