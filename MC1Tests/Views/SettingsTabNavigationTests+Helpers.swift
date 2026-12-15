@@ -23,8 +23,7 @@ extension SettingsTabNavigationTests {
   func captureSearch(_ destination: SettingsDestination, on harness: SettingsTabHarness) async throws {
     guard destination.preservesSearch else { return }
     try #require(try await harness.waitUntil { harness.searchQuery() != nil }, "\(harness.describe())")
-    try #require(harness.activateSearch(), "\(harness.describe())")
-    try #require(try await harness.waitUntil { harness.searchPresentationIsSettled }, "\(harness.describe())")
+    try #require(try await harness.activateSearch(), "\(harness.describe())")
     try #require(harness.setSearchQuery(SettingsTabHarness.searchQuery), "\(harness.describe())")
     try #require(try await harness.waitUntil {
       harness.searchPresentationIsSettled

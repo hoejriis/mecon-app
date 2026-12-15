@@ -97,11 +97,23 @@ extension SettingsTabHarness {
     window.layoutIfNeeded()
   }
 
-  func activateSearch() -> Bool {
-    guard let searchController = currentSearchController else { return false }
-    searchController.isActive = true
-    window.layoutIfNeeded()
-    return true
+  /// Activates search once the pushed page has finished its transition, and asks again while UIKit
+  /// leaves the search idle and inactive: an activation sent during a push can be dropped.
+  func activateSearch() async throws -> Bool {
+    guard try await waitUntil({ navigationAcceptsInput && currentSearchController != nil }) else { return false }
+    var activations = 0
+    let settled = try await waitUntil {
+      if searchPresentationIsSettled { return true }
+      guard let searchController = currentSearchController, !searchController.isActive,
+            !searchController.isBeingPresented, !searchController.isBeingDismissed,
+            searchController.transitionCoordinator == nil, navigationAcceptsInput else { return false }
+      searchController.isActive = true
+      activations += 1
+      window.layoutIfNeeded()
+      return false
+    }
+    note = "\(note) search-activations=\(activations)"
+    return settled
   }
 
   var searchPresentationIsSettled: Bool {
