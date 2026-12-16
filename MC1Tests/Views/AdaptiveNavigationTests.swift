@@ -753,8 +753,8 @@ struct AdaptiveNavigationTests {
       "\(describe(host, appState: appState))"
     )
 
-    appState.navigation.refreshChatsSelection(
-      from: [route.toConversation()],
+    try appState.navigation.refreshChatsSelection(
+      from: [#require(route.toConversation())],
       retainingDirectContactIDs: nil
     )
     settle(host.window)
