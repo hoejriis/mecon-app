@@ -133,6 +133,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_changed_files.py -v
 
+      - name: Release candidate
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_release_candidate.py -v
+
       - name: Check target matches the gating jobs
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_ci_check_parity.py -v
@@ -642,3 +646,33 @@ jobs:
               print("::error title=ci gate::not green: " + ", ".join(f"{n}={r}" for n, r in sorted(bad.items())))
               sys.exit(1)
           PY
+
+  release-candidate:
+    # After a green gate on a push to main: tags v<MARKETING_VERSION> on this commit unless
+    # that tag exists (nothing unreleased) or a release tag is less than two hours old
+    # (ci/release_candidate.py). The tag starts testflight.yml, which checks the gate again.
+    # Not part of the gate: a skipped or failed candidate never blocks a merge.
+    name: release-candidate
+    needs: gate
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.gate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: release-candidate
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Fetch tags
+        run: git fetch -q --force --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+
+      - name: Tag when due
+        env:
+          FORGEJO_TOKEN: ${{ github.token }}
+        run: python3 ci/release_candidate.py "$GITHUB_SHA"

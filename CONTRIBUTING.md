@@ -13,12 +13,21 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 - Describe the change and why it is made.
 - Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
 - Run `swiftlint lint` and fix warnings and errors. CI also checks formatting and generated code.
-- State how you tested it and on which simulator or device. CI runs the package tests and an unsigned simulator build on every pull request; the full app suite is not a pull-request check (see [docs/Testing.md](docs/Testing.md)), so run the relevant suites locally.
+- State how you tested it and on which simulator or device. CI runs lint, the package tests and the full app suite on every pull request (see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
 - Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.
 - Do not edit the vendored contract files under `MECONReaderAPI/Contract/`; they are pinned and checksummed (see `MECONReaderAPI/Contract/PIN.md`).
 - Merging upstream releases follows [docs/UPSTREAM.md](docs/UPSTREAM.md) and uses a merge commit, never a squash or rebase.
 
-Pull requests are reviewed by the maintainer. A request that lacks a description, tests or a clear scope may be sent back for changes.
+Every pull request gets an automated code review, posted as a comment on the pull request, before it is merged. On security, keychain, BLE pairing, authentication or release-gate code, every finding is addressed or answered before merge. A pull request is merged once its `ci / gate` check is green. A request that lacks a description, tests or a clear scope may be sent back for changes.
+
+### Merge rules
+
+- Pull requests are squash-merged by default.
+- Rebase only to resolve a conflict, and then once, at merge time.
+- Upstream merges keep a merge commit (see [docs/UPSTREAM.md](docs/UPSTREAM.md)).
+- A red `main` is fixed within the hour, or the change that broke it is reverted.
+- A test that fails twice with no cause in the code moves to the advisory set, with an issue filed the same day. CI retries a failing test once; a run is not requeued again and again.
+- Releases are tagged from a green `main`; the version change rides in the pull request that should ship. After `ci / gate` passes on `main`, the `release-candidate` job tags `v<version>` on that commit when the tag does not exist yet and the commit is still the newest on `main`, at most once every two hours; the tag starts the TestFlight upload. A version change that lands inside the two-hour window is tagged by the next green push to `main` after it, on that newer commit; there is no timer. Nobody tags by hand.
 
 Contributions are licensed under the repository's license (GPL-3.0; the MeshCore library is MIT).
 
@@ -58,7 +67,7 @@ make test-services   # MC1Services package, macOS host
 make test-app        # full app suite, iPhone 17e on an iOS 27 simulator
 ```
 
-The full app suite runs on every pull request but is slow (about 35 to 50 minutes); while developing, prefer the package suites and targeted `-only-testing` filters while developing. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
+The full app suite runs on every pull request but is slow (about 35 to 50 minutes); while developing, prefer the package suites and targeted `-only-testing` filters. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
 
 ### Branches
 

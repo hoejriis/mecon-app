@@ -110,7 +110,7 @@ xcodebuild test 2>&1 | xcsift
 xcodebuild test -enableCodeCoverage YES 2>&1 | xcsift --coverage
 ```
 
-The full app suite does not yet pass in CI; a baseline is still being recorded. The standalone `MECONReaderAPI` package has its own tests (`swift test --package-path MECONReaderAPI`), run by the `reader-*` jobs of `.github/workflows/ci.yml`; see its README. `make check` runs the host-capable CI jobs (lint, script tests, package tests and the app suite) in CI's order.
+The full app suite runs in CI on every pull request as part of `ci / gate`. The standalone `MECONReaderAPI` package has its own tests (`swift test --package-path MECONReaderAPI`), run by the `reader-*` jobs of `.github/workflows/ci.yml`; see its README. `make check` runs the host-capable CI jobs (lint, script tests, package tests and the app suite) in CI's order.
 
 ### Test Infrastructure
 

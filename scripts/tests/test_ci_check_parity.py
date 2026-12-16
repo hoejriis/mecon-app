@@ -4,6 +4,7 @@ import os
 import re
 import unittest
 
+AFTER_GATE = ("release-candidate",)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 
@@ -42,8 +43,11 @@ class Parity(unittest.TestCase):
         self.ci_only = make_var(self.make, "CI_ONLY_JOBS")
 
     def test_the_gate_needs_every_other_job(self):
-        self.assertEqual(sorted(self.needs), sorted(i for i in self.ids if i != "gate"))
-        self.assertEqual(self.ids[-1], "gate")
+        # Jobs after the gate (release-candidate) only run once it succeeded; they gate nothing.
+        before = self.ids[:self.ids.index("gate")]
+        after = self.ids[self.ids.index("gate") + 1:]
+        self.assertEqual(after, list(AFTER_GATE))
+        self.assertEqual(sorted(self.needs), sorted(before))
 
     def test_make_check_covers_every_gating_job_exactly_once(self):
         self.assertTrue(self.check_jobs)
