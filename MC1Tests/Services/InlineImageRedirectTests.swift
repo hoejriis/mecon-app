@@ -67,12 +67,14 @@ struct InlineImageRedirectTests {
       Issue.record("Bundled malware domain list not found")
       return
     }
+    // The shared filter prefers a cached, network-refreshed copy of the list over the bundled
+    // one, so take the first bundled host that the filter blocks right now.
     var blockedHost: String?
     for rawLine in text.split(whereSeparator: \.isNewline) {
       let line = rawLine.trimmingCharacters(in: .whitespaces)
       if line.isEmpty || line.hasPrefix("#") { continue }
       let parts = line.split(maxSplits: 1, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
-      if parts.count == 2 {
+      if parts.count == 2, await MalwareDomainFilter.shared.isBlocked(String(parts[1])) {
         blockedHost = String(parts[1])
         break
       }

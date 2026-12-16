@@ -149,7 +149,7 @@ struct ChatKeyboardLiftTests {
     #expect(abs((window.bounds.maxY - late.maxY) - homeIndicator) <= HostedLayout.tolerance)
   }
 
-  @Test
+  @Test(.disabled("Issue #40: the iPhone simulator's keyboard never lifts the guide in a regular-width window"))
   @MainActor
   func `regular width keeps the timeline at the window bottom and the composer flush with the keyboard`() async throws {
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

@@ -22,6 +22,8 @@ struct AppearanceView: View {
           }
         }
         .pickerStyle(.segmented)
+      } header: {
+        Text(L10n.Settings.Appearance.Scheme.header)
       }
       .themedRowBackground(theme)
     }
