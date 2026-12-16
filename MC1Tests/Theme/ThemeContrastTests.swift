@@ -4,14 +4,14 @@ import Testing
 import UIKit
 
 /// Guards the legibility of outgoing message text against its bubble fill (the theme accent) for
-/// every paid theme, in every appearance/contrast combination, and the legibility of identity and
+/// the MeshContinuum theme, in every appearance/contrast combination, and the legibility of identity and
 /// category avatar colors against the surfaces they render on. These are surfaces a user reads under
 /// stress and outdoor glare, so they must clear the WCAG AA 4.5:1 floor.
 @Suite("Theme contrast")
 struct ThemeContrastTests {
-  /// Derived from the registry so a future paid theme is covered automatically rather than
-  /// shipping with no contrast validation because someone forgot to extend a hand-written list.
-  private static let paidThemes: [Theme] = ThemeRegistry.allThemes.filter { $0.id != Theme.default.id }
+  /// The app ships a single theme; the loops below stay list-shaped so a future theme added here
+  /// is validated by every check.
+  private static let allThemes: [Theme] = [.meshContinuum]
 
   private static let traits: [(name: String, style: UIUserInterfaceStyle, collection: UITraitCollection)] = [
     ("light", .light, UITraitCollection(userInterfaceStyle: .light)),
@@ -25,9 +25,7 @@ struct ThemeContrastTests {
   ]
 
   /// The appearances a theme actually renders in. A forced color scheme pins the theme to one
-  /// appearance, so asserting contrast in the other tests a combination users never see — e.g.
-  /// Ember is dark-only, and its hashtag is tuned for its dark surface, not the light bubble it
-  /// never shows on.
+  /// appearance, so asserting contrast in the other tests a combination users never see.
   private static func traits(
     for theme: Theme
   ) -> [(name: String, style: UIUserInterfaceStyle, collection: UITraitCollection)] {
@@ -48,7 +46,7 @@ struct ThemeContrastTests {
     WCAGContrast.relativeLuminance(of: UIColor(color).resolvedColor(with: collection))
   }
 
-  /// Canvas (or system background for the surfaceless default theme) and incoming bubble — the two
+  /// Canvas (or system background for a surfaceless theme) and incoming bubble — the two
   /// surfaces identity colors must stay legible against.
   private static func surfaceLuminances(_ theme: Theme, _ collection: UITraitCollection) -> [Double] {
     [theme.surfaces?.canvas ?? Color(.systemBackground), theme.incomingBubbleColor]
@@ -62,7 +60,7 @@ struct ThemeContrastTests {
 
   @Test
   func `outgoing text clears WCAG AA 4.5:1 against the accent in every appearance`() {
-    for theme in Self.paidThemes {
+    for theme in Self.allThemes {
       for trait in Self.traits(for: theme) {
         let text = Self.luminance(of: theme.outgoingTextColor, trait.collection)
         let fill = Self.luminance(of: theme.accentColor, trait.collection)
@@ -74,7 +72,7 @@ struct ThemeContrastTests {
 
   @Test
   func `incoming hashtag links clear WCAG AA 4.5:1 against the incoming bubble in every appearance`() {
-    for theme in Self.paidThemes {
+    for theme in Self.allThemes {
       for trait in Self.traits(for: theme) {
         let hashtag = Self.luminance(of: theme.hashtagColor, trait.collection)
         let bubble = Self.luminance(of: theme.incomingBubbleColor, trait.collection)
@@ -86,7 +84,7 @@ struct ThemeContrastTests {
 
   @Test
   func `identity colors clear AA against their surfaces for every theme and appearance`() {
-    for theme in ThemeRegistry.allThemes {
+    for theme in Self.allThemes {
       for trait in Self.traits(for: theme) {
         let floor = Self.floor(forTraitNamed: trait.name)
         let highContrast = trait.name.contains("highContrast")
@@ -123,9 +121,9 @@ struct ThemeContrastTests {
 
   @Test
   func `gamut-derived category colors clear AA against the list canvas`() {
-    // The System theme pins category colors to fixed legacy values that predate this AA bar, so
-    // it is exempt; every gamut-derived theme must clear it against the canvas it renders on.
-    for theme in ThemeRegistry.allThemes where theme.categoryAvatarOverride == nil {
+    // A theme that pins category colors is exempt; every gamut-derived theme must clear AA
+    // against the canvas it renders on.
+    for theme in Self.allThemes where theme.categoryAvatarOverride == nil {
       for trait in Self.traits(for: theme) {
         let floor = Self.floor(forTraitNamed: trait.name)
         let highContrast = trait.name.contains("highContrast")
@@ -140,7 +138,7 @@ struct ThemeContrastTests {
 
   @Test
   func `channel, repeater, and room avatars resolve to distinct on-anchor hues for every gamut theme`() {
-    for theme in ThemeRegistry.allThemes where theme.categoryAvatarOverride == nil {
+    for theme in Self.allThemes where theme.categoryAvatarOverride == nil {
       let anchors = Set(theme.identityGamut.sortedAnchors)
       let hues = AvatarCategory.anchorPriority.map { theme.categoryHue(for: $0) }
       #expect(Set(hues).count == hues.count, "\(theme.id) category hues collide: \(hues)")
@@ -150,7 +148,7 @@ struct ThemeContrastTests {
 
   @Test
   func `avatar glyph clears AA against the identity fill for every theme and appearance`() {
-    for theme in ThemeRegistry.allThemes {
+    for theme in Self.allThemes {
       for trait in Self.traits(for: theme) {
         let backgrounds = Self.surfaceLuminances(theme, trait.collection)
         for name in Self.identityNames.prefix(100) {

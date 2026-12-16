@@ -83,9 +83,10 @@ public struct EnvInputs: Sendable, Hashable {
     self.translationOffersEnabled = translationOffersEnabled
   }
 
-  /// Identifier of the built-in default theme. Shared so `EnvInputs.default` and `Theme.default.id`
-  /// (defined in the MC1 layer, which cannot see `Theme` from here) cannot drift apart.
-  public static let defaultThemeID = "default"
+  /// Identifier of the one built-in theme (MeshContinuum). Shared so `EnvInputs.default` and
+  /// `Theme.meshContinuum.id` (defined in the MC1 layer, which cannot see `Theme` from here)
+  /// cannot drift apart.
+  public static let defaultThemeID = "meshcontinuum"
 
   /// The system's unscaled Dynamic Type baseline (`DynamicTypeSize.large`). Shared so
   /// `EnvInputs.default` and the MC1-side token mapper agree on the baseline string and

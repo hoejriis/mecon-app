@@ -1132,7 +1132,7 @@ private struct ChatNativeSplitHarness: View {
       }
     }
     .environment(\.appState, model.appState)
-    .themedChrome(.default)
+    .themedChrome(.meshContinuum)
     .onAppear { syncTraits() }
     .onChange(of: sizeClass) { _, _ in syncTraits() }
   }
@@ -1214,7 +1214,7 @@ private struct ChatNativeSplitHarness: View {
               .allowsHitTesting(false)
           }
       },
-      contentBackground: Theme.default.surfaces?.canvas,
+      contentBackground: Theme.meshContinuum.surfaces?.canvas,
       isAtBottom: $model.isAtBottom,
       unreadCount: $model.unreadCount,
       scrollToBottomRequest: model.scrollToBottomRequest,
@@ -1253,7 +1253,7 @@ private struct ChatNativeSplitHarness: View {
       contactName: model.contact.displayName,
       deviceName: "Device",
       configuration: .directMessage,
-      theme: .default,
+      theme: .meshContinuum,
       openURL: OpenURLAction { _ in .discarded },
       resolver: BubbleResolver(viewModel: model.chatViewModel),
       actions: BubbleActions(

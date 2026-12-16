@@ -211,7 +211,7 @@ struct RoomConversationViewModelTranslationTests {
     viewModel.messages = [pure, mixed]
 
     let lightStyle = MessageFormattingStyle(
-      theme: .default,
+      theme: .meshContinuum,
       colorScheme: .light,
       contrast: .standard
     )
@@ -225,7 +225,7 @@ struct RoomConversationViewModelTranslationTests {
     #expect(String(lightProse.characters) == "check")
 
     let darkStyle = MessageFormattingStyle(
-      theme: .default,
+      theme: .meshContinuum,
       colorScheme: .dark,
       contrast: .increased
     )

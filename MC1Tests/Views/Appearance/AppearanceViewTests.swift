@@ -29,7 +29,7 @@ struct AppearanceViewTests {
   }
 
   @Test
-  func `selecting a dark-only theme disables the color scheme picker and displays dark-only metadata`() async throws {
+  func `the page offers the light and dark picker and no theme choice`() async throws {
     let appState = AppState(defaults: defaults)
     defer { appState.shutdown() }
 
@@ -37,28 +37,24 @@ struct AppearanceViewTests {
     defer { host.close() }
     host.layout()
 
-    let emberOwnedLabel = L10n.Settings.Appearance.Accessibility.ThemeCard.ownedLabel(Theme.ember.localizedName)
-    let emberButton = try #require(accessibilityNodes(in: host.window).first {
-      $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == emberOwnedLabel
-    })
-    #expect(emberButton.accessibilityActivate())
-    #expect(appState.themeService.current.id == Theme.ember.id)
-
-    try await waitUntil("dark-only metadata appears and scheme picker is disabled") {
-      host.layout()
-      let nodes = accessibilityNodes(in: host.window)
-      let hasDarkOnlyHeader = nodes.contains {
-        ($0.accessibilityLabel ?? "").contains(L10n.Settings.Appearance.Preview.darkOnly)
-      }
-      let systemSegment = nodes.first {
-        $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == L10n.Settings.Appearance.Scheme.system
-      }
-      let lightSegment = nodes.first {
-        $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == L10n.Settings.Appearance.Scheme.light
-      }
-      return hasDarkOnlyHeader
-        && (systemSegment?.accessibilityTraits.contains(.notEnabled) ?? false)
-        && (lightSegment?.accessibilityTraits.contains(.notEnabled) ?? false)
+    let nodes = accessibilityNodes(in: host.window)
+    let segmentLabels = [
+      L10n.Settings.Appearance.Scheme.system,
+      L10n.Settings.Appearance.Scheme.light,
+      L10n.Settings.Appearance.Scheme.dark
+    ]
+    for label in segmentLabels {
+      #expect(nodes.contains { $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == label })
     }
+    #expect(!nodes.contains { ($0.accessibilityLabel ?? "").contains(L10n.Settings.Appearance.Themes.sectionTitle) })
+
+    let darkSegment = try #require(nodes.first {
+      $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == L10n.Settings.Appearance.Scheme.dark
+    })
+    #expect(darkSegment.accessibilityActivate())
+    try await waitUntil("dark preference is stored") {
+      appState.themeService.colorSchemePreference == .dark
+    }
+    #expect(appState.themeService.current.id == Theme.meshContinuum.id)
   }
 }

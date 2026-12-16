@@ -15,6 +15,6 @@ struct ChatInputBarThemedChromeTests {
   @available(iOS 26, *)
   @Test
   func `themed canvas does not paint an opaque fill on Liquid Glass`() {
-    #expect(ChatInputBarChrome.opaqueFill(themedCanvas: Theme.ember.surfaces?.canvas) == nil)
+    #expect(ChatInputBarChrome.opaqueFill(themedCanvas: Theme.meshContinuum.surfaces?.canvas) == nil)
   }
 }

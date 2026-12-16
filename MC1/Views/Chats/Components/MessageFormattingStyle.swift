@@ -33,9 +33,8 @@ struct MessageFormattingStyle: Sendable, Equatable {
 
   @MainActor
   init(envInputs: EnvInputs) {
-    let theme = ThemeRegistry.theme(forID: envInputs.themeID) ?? .default
     self.init(
-      theme: theme,
+      theme: .meshContinuum,
       colorScheme: envInputs.isDark ? .dark : .light,
       contrast: envInputs.isHighContrast ? .increased : .standard,
       currentUserName: envInputs.currentUserName

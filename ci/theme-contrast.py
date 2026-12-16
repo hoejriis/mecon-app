@@ -11,7 +11,7 @@ dark+increased-contrast, and prints the ratio of each pair the theme code uses
   hashtag on the canvas             (text, 4.5:1)
   accent on canvas / card           links and tinted controls, text-sized (4.5:1)
   accent on canvas                  the accent as a UI element or large text (3:1)
-  AppAccentColor on the system backgrounds, used by the System theme (4.5:1)
+  AppAccentColor on the system backgrounds, the global accent and default tint (4.5:1)
 
 Exits 1 when a pair is below its floor. Python standard library only.
 Usage: ci/theme-contrast.py [path to Assets.xcassets]

@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 enum MessageTextTestSupport {
   static func formattedText(_ text: String) -> AttributedString {
-    let theme = Theme.default
+    let theme = Theme.meshContinuum
     return MessageText.buildFormattedText(
       text: text,
       isOutgoing: false,

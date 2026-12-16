@@ -16,7 +16,7 @@ struct ChatCellContentFactory {
   let configuration: MessageBubbleConfiguration
   /// The active theme, injected into each hosted cell. Custom environment values do not
   /// auto-cross the cell-hosting boundary, so the bubble fill would otherwise see only
-  /// `Theme.default`. A visible cell adopts a theme change only when reconfigured or
+  /// `Theme.meshContinuum`. A visible cell adopts a theme change only when reconfigured or
   /// recycled; `ChatTiledView` rebuilds the whole list (keyed on the appearance identity)
   /// when the theme changes so every cell repaints.
   let theme: Theme

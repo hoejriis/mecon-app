@@ -11,49 +11,25 @@ struct ThemeServicePureTests {
   }
 
   @Test
-  func `missing selectedThemeID uses the MeshContinuum theme in memory and does NOT write back`() {
+  func `a fresh install uses the MeshContinuum theme and stores no theme id`() {
     let defaults = freshDefaults()
     let service = ThemeService(defaults: defaults)
     #expect(service.current.id == Theme.meshContinuum.id)
     #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil)
   }
 
-  @Test
-  func `a stored System theme choice stays System, not the fresh-install theme`() {
+  @Test(arguments: ["default", "ember", "fern", "marine", "ghost-theme", "meshcontinuum"])
+  func `a theme id stored by an older build is ignored and the stale key is removed`(storedID: String) {
     let defaults = freshDefaults()
-    defaults.set(Theme.default.id, forKey: PersistenceKeys.selectedThemeID)
+    defaults.set(storedID, forKey: PersistenceKeys.selectedThemeID)
     let service = ThemeService(defaults: defaults)
-    #expect(service.current.id == Theme.default.id)
+    #expect(service.current.id == Theme.meshContinuum.id)
+    #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil)
   }
 
   @Test
-  func `unknown selectedThemeID falls back to default and overwrites the stored value`() {
-    let defaults = freshDefaults()
-    defaults.set("ghost-theme", forKey: PersistenceKeys.selectedThemeID)
-    let service = ThemeService(defaults: defaults)
-    #expect(service.current.id == Theme.default.id)
-    #expect(defaults.string(forKey: PersistenceKeys.selectedThemeID) == Theme.default.id)
-  }
-
-  @Test
-  func `cold start retains a persisted non-default theme`() {
-    let defaults = freshDefaults()
-    defaults.set(Theme.ember.id, forKey: PersistenceKeys.selectedThemeID)
-    let service = ThemeService(defaults: defaults)
-    #expect(service.current.id == Theme.ember.id)
-    // Valid registry ID — not overwritten on init.
-    #expect(defaults.string(forKey: PersistenceKeys.selectedThemeID) == Theme.ember.id)
-  }
-
-  @Test
-  func `every registry theme can be selected and is persisted`() {
-    let defaults = freshDefaults()
-    let service = ThemeService(defaults: defaults)
-    for theme in ThemeRegistry.allThemes {
-      service.setCurrent(theme)
-      #expect(service.current.id == theme.id)
-      #expect(defaults.string(forKey: PersistenceKeys.selectedThemeID) == theme.id)
-    }
+  func `the stored theme key keeps its historical name`() {
+    #expect(PersistenceKeys.selectedThemeID == "selectedThemeID")
   }
 
   @Test
@@ -84,7 +60,7 @@ struct ThemeServicePureTests {
   }
 
   @Test
-  func `effectiveColorScheme: default theme defers to the preference`() {
+  func `effectiveColorScheme follows the preference`() {
     let service = ThemeService(defaults: freshDefaults())
     service.setColorSchemePreference(.system)
     #expect(service.effectiveColorScheme == nil)
@@ -95,40 +71,15 @@ struct ThemeServicePureTests {
   }
 
   @Test
-  func `effectiveColorScheme: Ember forces .dark regardless of the preference`() {
-    let defaults = freshDefaults()
-    defaults.set(Theme.ember.id, forKey: PersistenceKeys.selectedThemeID)
-    let service = ThemeService(defaults: defaults)
-    service.setColorSchemePreference(.light)
-    #expect(service.effectiveColorScheme == .dark)
-    service.setColorSchemePreference(.system)
-    #expect(service.effectiveColorScheme == .dark)
-  }
-
-  @Test
-  func `refreshFromUserDefaults adopts an externally written theme and scheme`() {
+  func `refreshFromUserDefaults adopts an externally written scheme and drops a restored theme id`() {
     let defaults = freshDefaults()
     let service = ThemeService(defaults: defaults)
-    defaults.set(Theme.fern.id, forKey: PersistenceKeys.selectedThemeID)
+    defaults.set("fern", forKey: PersistenceKeys.selectedThemeID)
     defaults.set("dark", forKey: PersistenceKeys.appColorSchemePreference)
     service.refreshFromUserDefaults()
-    #expect(service.current.id == Theme.fern.id)
+    #expect(service.current.id == Theme.meshContinuum.id)
+    #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil)
     #expect(service.colorSchemePreference == .dark)
-  }
-
-  @Test
-  func `refreshFromUserDefaults overwrites an unknown selectedThemeID with the default`() {
-    // Seed after init so the unknown-value path is exercised in refresh, not init. This is
-    // the mid-session backup-import shape: BackupUserDefaults.restore writes the foreign
-    // value into defaults, then notifyDataRestored calls refreshFromUserDefaults.
-    let defaults = freshDefaults()
-    let service = ThemeService(defaults: defaults)
-    defaults.set("future-build-theme-id", forKey: PersistenceKeys.selectedThemeID)
-
-    service.refreshFromUserDefaults()
-
-    #expect(service.current.id == Theme.default.id)
-    #expect(defaults.string(forKey: PersistenceKeys.selectedThemeID) == Theme.default.id)
   }
 
   @Test
@@ -157,13 +108,13 @@ struct ThemeServicePureTests {
   }
 
   @Test
-  func `restore-origin downgrade: an unknown backed-up theme ID falls back to default on init`() {
+  func `restore-origin: a backed-up non-MeshContinuum theme id is ignored on init`() {
     let defaults = freshDefaults()
     var prefs = BackupUserDefaults()
-    prefs.selectedThemeID = "theme-from-a-future-build"
+    prefs.selectedThemeID = "ember"
     prefs.restore(to: defaults)
     let service = ThemeService(defaults: defaults)
-    #expect(service.current.id == Theme.default.id)
-    #expect(defaults.string(forKey: PersistenceKeys.selectedThemeID) == Theme.default.id)
+    #expect(service.current.id == Theme.meshContinuum.id)
+    #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil)
   }
 }

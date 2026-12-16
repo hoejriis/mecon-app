@@ -236,7 +236,7 @@ private struct ChatsFilterHost: View {
       .searchFocused($searchFocused)
     }
     .environment(\.appState, appState)
-    .environment(\.appTheme, .default)
+    .environment(\.appTheme, .meshContinuum)
     .onAppear { searchFocused = probe.focusSearch }
     .onChange(of: probe.focusSearch) { _, focused in
       searchFocused = focused
