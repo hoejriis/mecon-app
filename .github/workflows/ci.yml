@@ -34,6 +34,7 @@ jobs:
     # One Mac job: formatting, linting and the generated-code check share a checkout.
     name: Formatting, Linting and Code Generation
     runs-on: xcode-27
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -60,22 +61,24 @@ jobs:
           SWIFTFORMAT_SHA256: ec017c91fdd46233e5a22dc43ff9564a3cc4b37023d3b4681b6c7d7b781de113
         run: |
           # Pinned rather than using the runner image's preinstalled build, so an
-          # image update cannot change the lint result without a commit here. The
-          # verified binary is kept per version under the runner user's home, so the
-          # download happens only when that version is missing.
-          dir="$HOME/.cache/swiftformat/${SWIFTFORMAT_VERSION}"
-          if [ ! -x "$dir/swiftformat" ]; then
-            tmp=$(mktemp -d)
-            curl -sSL --fail -o "$tmp/swiftformat.zip" \
+          # image update cannot change the lint result without a commit here. Only the
+          # release zip is kept under the runner user's home, to skip the download; it is
+          # checked against the pinned hash on every run and unpacked into this job's
+          # temporary directory, so a changed cache file is downloaded again, never run.
+          cache="$HOME/.cache/swiftformat/${SWIFTFORMAT_VERSION}"
+          zip="$cache/swiftformat.zip"
+          mkdir -p "$cache"
+          if ! echo "${SWIFTFORMAT_SHA256}  $zip" | shasum -a 256 -c - > /dev/null 2>&1; then
+            curl -sSL --fail -o "$zip.part" \
               "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip"
-            echo "${SWIFTFORMAT_SHA256}  $tmp/swiftformat.zip" | shasum -a 256 -c -
-            unzip -o -q "$tmp/swiftformat.zip" -d "$tmp/bin"
-            chmod +x "$tmp/bin/swiftformat"
-            mkdir -p "$dir"
-            mv "$tmp/bin/swiftformat" "$dir/swiftformat"
-            rm -rf "$tmp"
+            mv "$zip.part" "$zip"
           fi
-          echo "$dir" >> "$GITHUB_PATH"
+          echo "${SWIFTFORMAT_SHA256}  $zip" | shasum -a 256 -c -
+          bin="$RUNNER_TEMP/swiftformat-bin"
+          rm -rf "$bin"
+          unzip -o -q "$zip" -d "$bin"
+          chmod +x "$bin/swiftformat"
+          echo "$bin" >> "$GITHUB_PATH"
 
       - name: Lint
         if: ${{ steps.changes.outputs.changed == 'true' }}
@@ -137,7 +140,7 @@ jobs:
   spm-tests:
     name: SPM Package Tests
     runs-on: xcode-27
-    # A cold build on the forge's Mac runner, with no build cache.
+    # A cold build takes most of this; later runs reuse the build directories (Build cache step).
     timeout-minutes: 60
 
     steps:
@@ -154,14 +157,23 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: ci/changed-files.sh ignore '^docs/' '\.md$'
 
+      - name: Build cache
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          # Build directories outside the job workspace, kept between runs (ci/cache-dir.sh).
+          d=$(ci/cache-dir.sh meshcore)
+          echo "MESHCORE_SCRATCH=$d" >> "$GITHUB_ENV"
+          d=$(ci/cache-dir.sh services)
+          echo "SERVICES_SCRATCH=$d" >> "$GITHUB_ENV"
+
       - name: Test MeshCore
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: |
           # The 8 minute kill starts after the build, so compile time is not part of the test budget.
-          swift build --package-path MeshCore --build-tests
+          swift build --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --build-tests
           run_tests() {
             rm -f "$RUNNER_TEMP/watchdog-fired"
-            swift test --package-path MeshCore --no-parallel --skip-build &
+            swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --no-parallel --skip-build &
             TEST_PID=$!
             (
               sleep 480
@@ -199,10 +211,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: |
           # The 8 minute kill starts after the build, so compile time is not part of the test budget.
-          swift build --package-path MC1Services --build-tests
+          swift build --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --build-tests
           run_tests() {
             rm -f "$RUNNER_TEMP/watchdog-fired"
-            swift test --package-path MC1Services --no-parallel --skip-build &
+            swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build &
             TEST_PID=$!
             (
               sleep 480
@@ -254,6 +266,16 @@ jobs:
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: ci/changed-files.sh ignore '^docs/' '\.md$'
+
+      - name: Build cache
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          # DerivedData and resolved packages outside the job workspace, kept between runs
+          # (ci/cache-dir.sh), so a later run rebuilds only what changed.
+          d=$(ci/cache-dir.sh derived-data)
+          echo "APP_TEST_DERIVED_DATA=$d" >> "$GITHUB_ENV"
+          d=$(ci/cache-dir.sh source-packages)
+          echo "APP_TEST_SOURCE_PACKAGES=$d" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         if: ${{ steps.changes.outputs.changed == 'true' }}
@@ -351,7 +373,7 @@ jobs:
           ITERATIONS: ""
           # Animation-frame sampling still fails intermittently here; see docs/Testing.md.
           TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: "1"
-          # A cold build on the forge's Mac runner has no build cache.
+          # Allows for a cold build: the first run after an Xcode update has no build cache.
           APP_TEST_TIMEOUT_SECONDS: "2700"
         run: |
           set -f
@@ -423,6 +445,7 @@ jobs:
   reader-linux:
     runs-on: ubuntu-latest
     container: swift:6.2-noble
+    timeout-minutes: 20
     steps:
       # Plain git, not actions/checkout: the forge's runner does not put Node.js into job
       # containers, and this image has none. The repository is public, so no credential is used.
@@ -446,31 +469,12 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: swift test --package-path MECONReaderAPI
 
-  reader-macos:
-    # A GitHub-hosted image whose default toolchain is Xcode 27.
-    runs-on: xcode-27
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Changed files
-        id: changes
-        env:
-          # Only pull requests are filtered: a push to main runs every job, so main's gate never
-          # rests on an earlier, possibly red, commit.
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
-
-      - name: Toolchain
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: swift --version
-      - name: Test
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: swift test --package-path MECONReaderAPI
-
   reader-journey:
-    # The adapter against the public Reader API facade on its synthetic world, over HTTP and
-    # the event stream (macOS: the Linux transport has no streaming). See docs/Testing.md.
+    # The package tests on macOS, then the adapter against the public Reader API facade on its
+    # synthetic world, over HTTP and the event stream (macOS: the Linux transport has no
+    # streaming). One job, so MECONReaderAPI is built once. See docs/Testing.md.
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       # The public mecon-backend commit whose facade and contract the journey runs against.
       MECON_BACKEND_REF: 6c44c55bd777fa8737913e1c786c0c84158393e0  # v0.9.35
@@ -483,6 +487,20 @@ jobs:
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+
+      - name: Build cache
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          d=$(ci/cache-dir.sh reader)
+          echo "READER_SCRATCH=$d" >> "$GITHUB_ENV"
+
+      - name: Toolchain
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: swift --version
+
+      - name: Package tests
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: swift test --package-path MECONReaderAPI --scratch-path "$READER_SCRATCH"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ steps.changes.outputs.changed == 'true' }}
@@ -505,7 +523,7 @@ jobs:
           .journey/venv/bin/pip install --require-hashes --no-deps -r .journey/mecon-backend/reader-backend/requirements.lock
       - name: Journey
         if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python
+        run: SWIFT_TEST_FLAGS="--scratch-path $READER_SCRATCH" ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python
 
   reader-discovery-journey:
     # The endpoint-discovery client against the mecon-backend app test endpoint, which signs a
@@ -548,12 +566,17 @@ jobs:
         run: |
           python -m venv .journey/venv
           .journey/venv/bin/pip install --require-hashes --no-deps -r .journey/mecon-backend/reader-backend/requirements.lock
+      - name: Build cache
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          d=$(ci/cache-dir.sh reader)
+          echo "READER_SCRATCH=$d" >> "$GITHUB_ENV"
       - name: Discovery journey
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: |
           set -o pipefail
           JOURNEY_HOST=localhost ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python -- \
-            swift test --package-path MECONReaderAPI --filter EndpointDiscoveryJourneyTests | tee journey.log
+            swift test --package-path MECONReaderAPI --scratch-path "$READER_SCRATCH" --filter EndpointDiscoveryJourneyTests | tee journey.log
           # A suite that skipped itself would also pass; require that the journey actually ran.
           grep -q "Test run with 6 tests in 1 suite passed" journey.log || { echo "the discovery journey did not run" >&2; exit 1; }
 
@@ -599,7 +622,6 @@ jobs:
       - spm-tests
       - app-tests
       - reader-linux
-      - reader-macos
       - reader-journey
       - reader-discovery-journey
       - meshcore-linux-build

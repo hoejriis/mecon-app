@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # (APP_TEST_TIMEOUT_SECONDS); the defaults are the hosted image's.
 SIMULATOR = os.environ.get("APP_TEST_SIM") or "platform=iOS Simulator,name=iPhone 17e,OS=27.0"
 TIMEOUT_SECONDS = int(os.environ.get("APP_TEST_TIMEOUT_SECONDS") or 12 * 60)
+# A workflow may keep build state between runs: APP_TEST_DERIVED_DATA and APP_TEST_SOURCE_PACKAGES
+# name directories outside the checkout (the defaults are inside it, so they are lost with it).
+DERIVED_DATA = os.environ.get("APP_TEST_DERIVED_DATA") or str(ROOT / ".derivedData")
+SOURCE_PACKAGES = os.environ.get("APP_TEST_SOURCE_PACKAGES")
 HEARTBEAT_SECONDS = 30
 SAMPLE_SECONDS = 3
 COMMAND_TIMEOUT_SECONDS = 5
@@ -117,7 +121,8 @@ def run(artifacts, timeout, extra_arguments):
         if shutil.which(executable) is None:
             raise RuntimeError(f"Required tool is missing: {executable}")
     arguments = ["-resultBundlePath", str(artifacts / "results.xcresult"),
-                 "-derivedDataPath", str(ROOT / ".derivedData"),
+                 "-derivedDataPath", DERIVED_DATA,
+                 *(["-clonedSourcePackagesDirPath", SOURCE_PACKAGES] if SOURCE_PACKAGES else []),
                  'CODE_SIGN_IDENTITY=-', "CODE_SIGNING_REQUIRED=NO", "CODE_SIGNING_ALLOWED=NO",
                  "COMPILER_INDEX_STORE_ENABLE=NO", *extra_arguments]
     command = ["make", "test-app", f"SIM={SIMULATOR}",

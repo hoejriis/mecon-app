@@ -93,7 +93,7 @@ test: test-packages test-app ## Run package suites and app tests (iOS 27)
 # CI_ONLY_JOBS are the other gating jobs (Linux container, backend journey or MECONReaderAPI
 # on its own). scripts/tests/test_ci_check_parity.py fails when these lists and ci.yml differ.
 CHECK_JOBS := linting:lint scripts:test-scripts spm-tests:test-packages app-tests:test-app
-CI_ONLY_JOBS := reader-linux reader-macos reader-journey reader-discovery-journey meshcore-linux-build
+CI_ONLY_JOBS := reader-linux reader-journey reader-discovery-journey meshcore-linux-build
 
 check: $(foreach j,$(CHECK_JOBS),$(word 2,$(subst :, ,$j))) ## Run the gating CI checks a Mac host can run, in CI's order
 
@@ -115,13 +115,17 @@ test-packages: test-meshcore test-services ## Run both Swift package suites on t
 # xcrun uses that SDK's swift. Override SWIFT to select another toolchain.
 SWIFT ?= xcrun --sdk macosx swift
 
+# Extra swift test options per package, e.g. a --scratch-path outside the checkout.
+MESHCORE_TEST_FLAGS ?=
+SERVICES_TEST_FLAGS ?=
+
 # SwiftPM's --no-parallel does not serialize Swift Testing suites on this toolchain.
 # Width one also isolates suites that use process-wide state, including the persistent logger.
 test-meshcore: ## Run MeshCore protocol/session tests on the macOS host
-	$(SWIFT) test --package-path MeshCore --no-parallel --experimental-maximum-parallelization-width 1
+	$(SWIFT) test --package-path MeshCore --no-parallel --experimental-maximum-parallelization-width 1 $(MESHCORE_TEST_FLAGS)
 
 test-services: ## Run MC1Services transport/lifecycle tests on the macOS host
-	$(SWIFT) test --package-path MC1Services --no-parallel --experimental-maximum-parallelization-width 1
+	$(SWIFT) test --package-path MC1Services --no-parallel --experimental-maximum-parallelization-width 1 $(SERVICES_TEST_FLAGS)
 
 # Skip sysdiagnose collection. xcodebuild can spawn simctl diagnose after the
 # suite and block the recipe for minutes even when every test passed.

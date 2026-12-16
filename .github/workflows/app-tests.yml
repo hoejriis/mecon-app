@@ -34,8 +34,13 @@ on:
 permissions:
   contents: read
 
-# No concurrency group: this forge does not give each run a distinct run id, so a group
-# keyed on it made a second manual run cancel the first. Runs are not grouped, so none cancels another.
+concurrency:
+  # One run per ref at a time; a running one is never cancelled, so a weekly run on main
+  # finishes. The group is keyed on the ref, not the run id: this forge does not give each
+  # run a distinct run id, so a group keyed on it made a second manual run cancel the first.
+  # A run that is still waiting is replaced by a newer one on the same ref.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   app-tests:
@@ -48,6 +53,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
+
+      - name: Build cache
+        run: |
+          # DerivedData and resolved packages outside the job workspace, kept between runs
+          # (ci/cache-dir.sh), so a later run rebuilds only what changed.
+          d=$(ci/cache-dir.sh derived-data)
+          echo "APP_TEST_DERIVED_DATA=$d" >> "$GITHUB_ENV"
+          d=$(ci/cache-dir.sh source-packages)
+          echo "APP_TEST_SOURCE_PACKAGES=$d" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: |
@@ -138,7 +152,7 @@ jobs:
           # Animation-frame sampling still fails intermittently here; see docs/Testing.md.
           # A dispatch with animation_frames=on runs those suites.
           TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: ${{ inputs.animation_frames == 'on' && '0' || '1' }}
-          # A cold build on the forge's Mac runner has no build cache.
+          # Allows for a cold build: the first run after an Xcode update has no build cache.
           APP_TEST_TIMEOUT_SECONDS: "2700"
         run: |
           set -f
