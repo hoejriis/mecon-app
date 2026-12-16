@@ -41,6 +41,7 @@ scripts/
 !/scripts/tests/test_changed_files.py
 !/scripts/tests/test_ci_check_parity.py
 !/scripts/tests/test_release_candidate.py
+!/scripts/tests/test_cache_dir.py
 
 ## User settings
 xcuserdata/

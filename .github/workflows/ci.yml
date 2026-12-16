@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # A pull request from a fork builds in a directory removed with its job, so it never reads or
+  # writes a kept build cache (ci/cache-dir.sh).
+  CI_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+
 concurrency:
   # A new push to a pull request cancels the superseded run. A push to main has its own
   # group per commit and is never cancelled, so every main commit gets a gate status.
@@ -137,6 +142,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_release_candidate.py -v
 
+      - name: Build cache directories
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_cache_dir.py -v
+
       - name: Check target matches the gating jobs
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_ci_check_parity.py -v
@@ -180,7 +189,11 @@ jobs:
             swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --no-parallel --skip-build &
             TEST_PID=$!
             (
-              sleep 480
+              # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
+              # `kill $WATCHDOG` and held the step's output open, so a passing step waited 8 minutes.
+              trap 'kill "${nap:-}" 2>/dev/null; exit 0' TERM
+              sleep 480 & nap=$!
+              wait "$nap"
               touch "$RUNNER_TEMP/watchdog-fired"
               echo "::warning::swift test still running after 8 minutes - sampling process tree"
               for pid in $(pgrep -f "MeshCorePackageTests|swiftpm-testing-helper|swift-test" || true); do
@@ -221,7 +234,11 @@ jobs:
             swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build &
             TEST_PID=$!
             (
-              sleep 480
+              # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
+              # `kill $WATCHDOG` and held the step's output open, so a passing step waited 8 minutes.
+              trap 'kill "${nap:-}" 2>/dev/null; exit 0' TERM
+              sleep 480 & nap=$!
+              wait "$nap"
               touch "$RUNNER_TEMP/watchdog-fired"
               echo "::warning::swift test still running after 8 minutes - sampling process tree"
               for pid in $(pgrep -f "MC1ServicesPackageTests|swiftpm-testing-helper|swift-test" || true); do
@@ -435,7 +452,9 @@ jobs:
           echo "Frame directories kept: $(find "$RUNNER_TEMP/app-tests/frames" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 
       - name: Upload logs and result bundle
-        if: ${{ always() && steps.changes.outputs.changed == 'true' }}
+        # Only when the job failed: uploading the result bundle took about six minutes of the single
+        # Mac runner on every green run. The advisory App Tests workflow uploads on every run.
+        if: ${{ !success() && steps.changes.outputs.changed == 'true' }}
         # The forge reports itself as GHES and refuses upload-artifact v4+; v3 uses the
         # protocol it supports.
         continue-on-error: true
@@ -494,6 +513,9 @@ jobs:
 
       - name: Build cache
         if: ${{ steps.changes.outputs.changed == 'true' }}
+        env:
+          # Both reader journeys build the same package: one shared directory (one job at a time).
+          CACHE_JOB: reader-journeys
         run: |
           d=$(ci/cache-dir.sh reader)
           echo "READER_SCRATCH=$d" >> "$GITHUB_ENV"
@@ -572,6 +594,9 @@ jobs:
           .journey/venv/bin/pip install --require-hashes --no-deps -r .journey/mecon-backend/reader-backend/requirements.lock
       - name: Build cache
         if: ${{ steps.changes.outputs.changed == 'true' }}
+        env:
+          # Both reader journeys build the same package: one shared directory (one job at a time).
+          CACHE_JOB: reader-journeys
         run: |
           d=$(ci/cache-dir.sh reader)
           echo "READER_SCRATCH=$d" >> "$GITHUB_ENV"
