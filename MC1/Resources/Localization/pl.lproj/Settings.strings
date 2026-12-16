@@ -2416,24 +2416,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Kopia zapasowa zapisana jako %@";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "Nie posiadasz tego motywu.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "Przywrócono motyw domyślny.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "Wesprzyj MeshCore One";
 "Support.Header.Body" = "MeshCore One jest darmowy i ma otwarty kod źródłowy. Odblokuj dodatkowe motywy albo zostaw napiwek, żeby wesprzeć dalsze prace.";
 "Support.Row.Subtitle" = "Opcjonalne motywy i napiwki";
 "Support.Row.SupporterSubtitle" = "Dzięki za wsparcie";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "Motywy";
-"Support.Themes.Owned" = "Posiadane";
-"Support.Themes.PurchasedFooter" = "Zastosuj nowy motyw w Ustawienia → Wygląd.";
-"Support.Themes.AllUnlocked" = "Wszystkie motywy odblokowane!";
-"Support.Bundle.Title" = "Wszystkie motywy";
-"Support.Bundle.Subtitle" = "Obejmuje motywy dodane w przyszłości.";
 "Support.Contributions.Title" = "Wpłaty";
 "Support.Contributions.Footer" = "Napiwek z podziękowaniem wspierający rozwój MC1. Bez dóbr fizycznych, bez korzyści członkowskich.";
 "Support.Contributions.HighValueConfirm" = "Wysłać %@?";
@@ -2453,15 +2441,6 @@
 "Feedback.Header.Body" = "Zgłaszaj błędy i pomysły jako GitHub Issue.";
 "Feedback.GitHub.Link" = "Otwórz GitHub Issue";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "Domyślny";
-"Support.Theme.Ember" = "Żar";
-"Support.Theme.Fern" = "Paproć";
-"Support.Theme.Marine" = "Morski";
-"Support.Theme.Olive" = "Oliwka";
-"Support.Theme.Lavender" = "Lawenda";
-"Support.Theme.Spruce" = "Świerk";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Nie udało się wczytać produktów.";
 "Support.Error.ProductNotFound" = "Nie znaleziono produktu.";
@@ -2473,11 +2452,6 @@
 "Support.Error.Unsupported" = "Zakupy w aplikacji nie są obsługiwane na tym urządzeniu.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "Motyw %@, zablokowany";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "Motyw %@, posiadany";
-"Support.Accessibility.BundleCard.LockedLabel" = "Pakiet Wszystkie motywy, zablokowany, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "Kupuje pakiet Wszystkie motywy";
-"Support.Accessibility.BundleCard.LoadingLabel" = "Pakiet Wszystkie motywy, ładowanie ceny";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "Wysyła napiwek z podziękowaniem";
 "Support.Accessibility.TipConfirmAnnouncement" = "Dziękujemy za napiwek.";
@@ -2488,35 +2462,6 @@
 "Appearance.Scheme.System" = "Systemowy";
 "Appearance.Scheme.Light" = "Jasny";
 "Appearance.Scheme.Dark" = "Ciemny";
-"Appearance.Themes.Header" = "Wybierz motyw";
-/* TODO: translate */
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "Wybrany";
-"Appearance.MoreThemes.Link" = "Odblokuj wszystkie motywy";
-"Appearance.Themes.Footer" = "Obejmuje wszystkie obecne i przyszłe motywy oraz wspiera MeshCore One.";
-"Appearance.Themes.AllUnlockedFooter" = "Wszystkie motywy odblokowane. Dzięki za wsparcie.";
-"Appearance.Preview.DualMode" = "Jasny i ciemny";
-"Appearance.Preview.DarkOnly" = "Tylko ciemny";
-"Appearance.Preview.UnlockButton" = "Odblokuj wszystkie motywy — %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "Odblokuj wszystkie motywy";
-"Appearance.Preview.Footnote" = "Jednorazowy zakup. Obejmuje motywy dodane w przyszłości.";
-"Appearance.Preview.Badge" = "Podgląd";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "Sprawdzenie sygnału";
-"Appearance.Preview.SampleOutgoing" = "Odebrano 2 skoki stąd";
-/* TODO: translate */
-"Appearance.Preview.SampleSender" = "Alice";
-/* TODO: translate */
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "Podgląd przykładowej rozmowy w motywie %@";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Motyw %@, posiadany";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "Stosuje ten motyw";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Motyw %@, aktualnie wybrany";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "Pokazuje podgląd tego motywu";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, wariant jasny i ciemny";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, tylko ciemny";
 
 // MARK: - Quick Replies
 

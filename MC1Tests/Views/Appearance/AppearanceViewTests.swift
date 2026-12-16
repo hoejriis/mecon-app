@@ -46,7 +46,7 @@ struct AppearanceViewTests {
     for label in segmentLabels {
       #expect(nodes.contains { $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == label })
     }
-    #expect(!nodes.contains { ($0.accessibilityLabel ?? "").contains(L10n.Settings.Appearance.Themes.sectionTitle) })
+    #expect(!nodes.contains { ($0.accessibilityLabel ?? "").contains("Theme") })
 
     let darkSegment = try #require(nodes.first {
       $0.accessibilityTraits.contains(.button) && $0.accessibilityLabel == L10n.Settings.Appearance.Scheme.dark

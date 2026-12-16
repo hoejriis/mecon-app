@@ -121,9 +121,8 @@ struct ThemeContrastTests {
 
   @Test
   func `gamut-derived category colors clear AA against the list canvas`() {
-    // A theme that pins category colors is exempt; every gamut-derived theme must clear AA
-    // against the canvas it renders on.
-    for theme in Self.allThemes where theme.categoryAvatarOverride == nil {
+    // Every gamut-derived theme must clear AA against the canvas it renders on.
+    for theme in Self.allThemes {
       for trait in Self.traits(for: theme) {
         let floor = Self.floor(forTraitNamed: trait.name)
         let highContrast = trait.name.contains("highContrast")
@@ -138,7 +137,7 @@ struct ThemeContrastTests {
 
   @Test
   func `channel, repeater, and room avatars resolve to distinct on-anchor hues for every gamut theme`() {
-    for theme in Self.allThemes where theme.categoryAvatarOverride == nil {
+    for theme in Self.allThemes {
       let anchors = Set(theme.identityGamut.sortedAnchors)
       let hues = AvatarCategory.anchorPriority.map { theme.categoryHue(for: $0) }
       #expect(Set(hues).count == hues.count, "\(theme.id) category hues collide: \(hues)")

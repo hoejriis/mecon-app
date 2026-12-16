@@ -37,13 +37,11 @@ extension Theme {
     )
   }
 
-  /// The single fixed color for a channel / repeater / room avatar. The System theme pins these to
-  /// legacy values; every other theme resolves each category at its curated `categoryHue`, against
-  /// the list canvas only and at the darkest legible brightness, so the swatch is a deep, on-theme
+  /// The single fixed color for a channel / repeater / room avatar. Each category resolves at its
+  /// curated `categoryHue`, against the list canvas only and at the darkest legible brightness, so the swatch is a deep, on-theme
   /// color (and the three stay distinct even when a room and a channel share the Chats list).
   func categoryAvatarColor(_ category: AvatarCategory, colorScheme: ColorScheme, contrast: ColorSchemeContrast) -> Color {
-    if let override = categoryAvatarOverride { return override.color(for: category) }
-    return identityGamut.color(
+    identityGamut.color(
       forName: category.gamutSeed,
       backgroundLuminances: [categorySurfaceLuminance(colorScheme: colorScheme, contrast: contrast)],
       highContrast: contrast == .increased,
@@ -52,25 +50,16 @@ extension Theme {
     )
   }
 
-  /// Glyph (initials / icon) color for an avatar of the given fill. The System category override
-  /// keeps the historical white glyph; gamut-derived avatars adapt so the glyph reads whether the
-  /// fill resolved light (dark appearance) or dark (light appearance).
+  /// Glyph (initials / icon) color for an avatar of the given fill. The glyph adapts so it reads
+  /// whether the fill resolved light (dark appearance) or dark (light appearance).
   func avatarGlyphColor(
     forFill fill: Color,
-    usesCategoryOverride: Bool,
     colorScheme: ColorScheme,
     contrast: ColorSchemeContrast
   ) -> Color {
-    guard !usesCategoryOverride else { return .white }
     let traits = Self.traitCollection(colorScheme: colorScheme, contrast: contrast)
     let luminance = WCAGContrast.relativeLuminance(of: UIColor(fill).resolvedColor(with: traits))
     return IdentityGamut.glyphColor(forFillLuminance: luminance)
-  }
-
-  /// True when this theme pins its category avatars to fixed colors (System) rather than deriving
-  /// them from the gamut. Drives the glyph choice in the avatar views.
-  var usesCategoryAvatarOverride: Bool {
-    categoryAvatarOverride != nil
   }
 
   static func traitCollection(colorScheme: ColorScheme, contrast: ColorSchemeContrast) -> UITraitCollection {

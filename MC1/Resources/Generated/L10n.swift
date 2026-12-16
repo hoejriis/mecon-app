@@ -4814,70 +4814,6 @@ public enum L10n {
     public enum Appearance {
       /// MARK: Appearance (selection) screen
       public static let title = L10n.tr("Settings", "Appearance.Title", fallback: "Appearance")
-      public enum Accessibility {
-        /// VoiceOver announcement when a refund reverts the active theme to the default
-        public static let themeReverted = L10n.tr("Settings", "Appearance.Accessibility.ThemeReverted", fallback: "Theme reverted to the default.")
-        public enum Swatch {
-          /// %@, dark only
-          public static func darkOnly(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Appearance.Accessibility.Swatch.DarkOnly", String(describing: p1), fallback: "%@, dark only")
-          }
-          /// %@, light and dark variants
-          public static func dualMode(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Appearance.Accessibility.Swatch.DualMode", String(describing: p1), fallback: "%@, light and dark variants")
-          }
-        }
-        public enum ThemeCard {
-          /// Previews this theme
-          public static let lockedHint = L10n.tr("Settings", "Appearance.Accessibility.ThemeCard.LockedHint", fallback: "Previews this theme")
-          /// Applies this theme
-          public static let ownedHint = L10n.tr("Settings", "Appearance.Accessibility.ThemeCard.OwnedHint", fallback: "Applies this theme")
-          /// MARK: Appearance accessibility
-          public static func ownedLabel(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Appearance.Accessibility.ThemeCard.OwnedLabel", String(describing: p1), fallback: "Theme %@, owned")
-          }
-          /// Theme %@, currently selected
-          public static func selectedLabel(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Appearance.Accessibility.ThemeCard.SelectedLabel", String(describing: p1), fallback: "Theme %@, currently selected")
-          }
-        }
-      }
-      public enum MoreThemes {
-        /// Unlock All Themes
-        public static let link = L10n.tr("Settings", "Appearance.MoreThemes.Link", fallback: "Unlock All Themes")
-      }
-      public enum Preview {
-        /// Preview
-        public static let badge = L10n.tr("Settings", "Appearance.Preview.Badge", fallback: "Preview")
-        /// Dark Only
-        public static let darkOnly = L10n.tr("Settings", "Appearance.Preview.DarkOnly", fallback: "Dark Only")
-        /// Light and Dark
-        public static let dualMode = L10n.tr("Settings", "Appearance.Preview.DualMode", fallback: "Light and Dark")
-        /// One-time purchase. Includes future themes.
-        public static let footnote = L10n.tr("Settings", "Appearance.Preview.Footnote", fallback: "One-time purchase. Includes future themes.")
-        /// #public
-        public static let sampleChannel = L10n.tr("Settings", "Appearance.Preview.SampleChannel", fallback: "#public")
-        /// Signal check
-        public static let sampleIncoming = L10n.tr("Settings", "Appearance.Preview.SampleIncoming", fallback: "Signal check")
-        /// Test
-        public static let sampleMessage = L10n.tr("Settings", "Appearance.Preview.SampleMessage", fallback: "Test")
-        /// Received 2 hops away
-        public static let sampleOutgoing = L10n.tr("Settings", "Appearance.Preview.SampleOutgoing", fallback: "Received 2 hops away")
-        /// Alice
-        public static let sampleSender = L10n.tr("Settings", "Appearance.Preview.SampleSender", fallback: "Alice")
-        /// Unlock All Themes — %@
-        public static func unlockButton(_ p1: Any) -> String {
-          return L10n.tr("Settings", "Appearance.Preview.UnlockButton", String(describing: p1), fallback: "Unlock All Themes — %@")
-        }
-        /// Unlock All Themes
-        public static let unlockButtonNoPrice = L10n.tr("Settings", "Appearance.Preview.UnlockButtonNoPrice", fallback: "Unlock All Themes")
-        public enum Accessibility {
-          /// Sample conversation preview using the %@ theme
-          public static func sampleLabel(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Appearance.Preview.Accessibility.SampleLabel", String(describing: p1), fallback: "Sample conversation preview using the %@ theme")
-          }
-        }
-      }
       public enum Scheme {
         /// Dark
         public static let dark = L10n.tr("Settings", "Appearance.Scheme.Dark", fallback: "Dark")
@@ -4887,18 +4823,6 @@ public enum L10n {
         public static let light = L10n.tr("Settings", "Appearance.Scheme.Light", fallback: "Light")
         /// System
         public static let system = L10n.tr("Settings", "Appearance.Scheme.System", fallback: "System")
-      }
-      public enum Themes {
-        /// All themes unlocked. Thank you for your support.
-        public static let allUnlockedFooter = L10n.tr("Settings", "Appearance.Themes.AllUnlockedFooter", fallback: "All themes unlocked. Thank you for your support.")
-        /// Includes all current and future themes and supports MeshCore One.
-        public static let footer = L10n.tr("Settings", "Appearance.Themes.Footer", fallback: "Includes all current and future themes and supports MeshCore One.")
-        /// Choose a theme
-        public static let header = L10n.tr("Settings", "Appearance.Themes.Header", fallback: "Choose a theme")
-        /// Theme
-        public static let sectionTitle = L10n.tr("Settings", "Appearance.Themes.SectionTitle", fallback: "Theme")
-        /// Selected
-        public static let selected = L10n.tr("Settings", "Appearance.Themes.Selected", fallback: "Selected")
       }
     }
     public enum Feedback {
@@ -4919,40 +4843,14 @@ public enum L10n {
       public enum Accessibility {
         /// Thank you for your tip.
         public static let tipConfirmAnnouncement = L10n.tr("Settings", "Support.Accessibility.TipConfirmAnnouncement", fallback: "Thank you for your tip.")
-        public enum BundleCard {
-          /// All Themes bundle, loading price
-          public static let loadingLabel = L10n.tr("Settings", "Support.Accessibility.BundleCard.LoadingLabel", fallback: "All Themes bundle, loading price")
-          /// Purchases the All Themes bundle
-          public static let lockedHint = L10n.tr("Settings", "Support.Accessibility.BundleCard.LockedHint", fallback: "Purchases the All Themes bundle")
-          /// All Themes bundle, locked, %@
-          public static func lockedLabel(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Support.Accessibility.BundleCard.LockedLabel", String(describing: p1), fallback: "All Themes bundle, locked, %@")
-          }
-        }
         public enum ContributionRow {
           /// Sends a thank-you tip
           public static let hint = L10n.tr("Settings", "Support.Accessibility.ContributionRow.Hint", fallback: "Sends a thank-you tip")
-          /// %1$@, %2$@
+          /// MARK: Support accessibility (label = identity+state, hint = action)
           public static func label(_ p1: Any, _ p2: Any) -> String {
             return L10n.tr("Settings", "Support.Accessibility.ContributionRow.Label", String(describing: p1), String(describing: p2), fallback: "%1$@, %2$@")
           }
         }
-        public enum ThemeCard {
-          /// MARK: Support accessibility (label = identity+state, hint = action)
-          public static func lockedLabel(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Support.Accessibility.ThemeCard.LockedLabel", String(describing: p1), fallback: "Theme %@, locked")
-          }
-          /// Theme %@, owned
-          public static func ownedLabel(_ p1: Any) -> String {
-            return L10n.tr("Settings", "Support.Accessibility.ThemeCard.OwnedLabel", String(describing: p1), fallback: "Theme %@, owned")
-          }
-        }
-      }
-      public enum Bundle {
-        /// Including any themes added later.
-        public static let subtitle = L10n.tr("Settings", "Support.Bundle.Subtitle", fallback: "Including any themes added later.")
-        /// All Themes
-        public static let title = L10n.tr("Settings", "Support.Bundle.Title", fallback: "All Themes")
       }
       public enum Contact {
         /// Email the developer
@@ -4987,8 +4885,6 @@ public enum L10n {
         }
         /// This product isn't available in your region.
         public static let storefrontUnavailable = L10n.tr("Settings", "Support.Error.StorefrontUnavailable", fallback: "This product isn't available in your region.")
-        /// Error shown when applying a theme the user does not own
-        public static let themeNotOwned = L10n.tr("Settings", "Support.Error.ThemeNotOwned", fallback: "You don't own this theme.")
         /// In-app purchases aren't supported on this device.
         public static let unsupported = L10n.tr("Settings", "Support.Error.Unsupported", fallback: "In-app purchases aren't supported on this device.")
         /// Could not verify your purchase.
@@ -5027,32 +4923,6 @@ public enum L10n {
         public static let body = L10n.tr("Settings", "Support.ThankYou.Body", fallback: "Thanks for your support, it means a lot. I'll keep working on making MC1 better!")
         /// Thank you!
         public static let title = L10n.tr("Settings", "Support.ThankYou.Title", fallback: "Thank you!")
-      }
-      public enum Theme {
-        /// MARK: Theme display names
-        public static let `default` = L10n.tr("Settings", "Support.Theme.Default", fallback: "Default")
-        /// Ember
-        public static let ember = L10n.tr("Settings", "Support.Theme.Ember", fallback: "Ember")
-        /// Fern
-        public static let fern = L10n.tr("Settings", "Support.Theme.Fern", fallback: "Fern")
-        /// Lavender
-        public static let lavender = L10n.tr("Settings", "Support.Theme.Lavender", fallback: "Lavender")
-        /// Marine
-        public static let marine = L10n.tr("Settings", "Support.Theme.Marine", fallback: "Marine")
-        /// Olive
-        public static let olive = L10n.tr("Settings", "Support.Theme.Olive", fallback: "Olive")
-        /// Spruce
-        public static let spruce = L10n.tr("Settings", "Support.Theme.Spruce", fallback: "Spruce")
-      }
-      public enum Themes {
-        /// All themes unlocked!
-        public static let allUnlocked = L10n.tr("Settings", "Support.Themes.AllUnlocked", fallback: "All themes unlocked!")
-        /// Owned
-        public static let owned = L10n.tr("Settings", "Support.Themes.Owned", fallback: "Owned")
-        /// Apply your new theme in Settings → Appearance.
-        public static let purchasedFooter = L10n.tr("Settings", "Support.Themes.PurchasedFooter", fallback: "Apply your new theme in Settings → Appearance.")
-        /// Themes
-        public static let title = L10n.tr("Settings", "Support.Themes.Title", fallback: "Themes")
       }
     }
     public enum About {
@@ -8895,12 +8765,6 @@ public enum L10n {
         public static let description = L10n.tr("WhatsNew", "whatsNew.rxLog.description", fallback: "Search packets, filter by packet type, and the log no longer moves unless you're at the top.")
         /// What's New v1.8 - Revamped RX Log, title
         public static let title = L10n.tr("WhatsNew", "whatsNew.rxLog.title", fallback: "Revamped RX Log")
-      }
-      public enum Spruce {
-        /// What's New v1.9 - Spruce, description
-        public static let description = L10n.tr("WhatsNew", "whatsNew.spruce.description", fallback: "A light and dark theme inspired by a warm cabin in snowy woods. Find it in Settings > Appearance.")
-        /// What's New v1.9 - Spruce, title
-        public static let title = L10n.tr("WhatsNew", "whatsNew.spruce.title", fallback: "Spruce")
       }
       public enum Watchlist {
         /// What's New v1.8 - Watchlist, description

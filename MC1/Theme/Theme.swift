@@ -13,9 +13,6 @@ struct Theme: Identifiable, Equatable {
   /// The theme's identity-color space for contact avatars, channel sender names, and mentions.
   /// Varied per identity, drawn from the theme's character hues.
   let identityGamut: IdentityGamut
-  /// Optionally pins channel / repeater / room avatars to fixed colors. `nil` (MeshContinuum)
-  /// derives the category colors from `identityGamut`.
-  let categoryAvatarOverride: CategoryAvatarColors?
   /// Curated channel / repeater / room avatar hues for a gamut theme, each picked from the theme's
   /// anchors to be on-palette and distinct. `nil` falls back to a distinct auto-anchor pick.
   let categoryHues: CategoryHues?
@@ -28,7 +25,6 @@ struct Theme: Identifiable, Equatable {
     preferredColorScheme: ColorScheme?,
     surfaces: Surfaces? = nil,
     identityGamut: IdentityGamut,
-    categoryAvatarOverride: CategoryAvatarColors? = nil,
     categoryHues: CategoryHues? = nil
   ) {
     self.id = id
@@ -38,13 +34,12 @@ struct Theme: Identifiable, Equatable {
     self.preferredColorScheme = preferredColorScheme
     self.surfaces = surfaces
     self.identityGamut = identityGamut
-    self.categoryAvatarOverride = categoryAvatarOverride
     self.categoryHues = categoryHues
   }
 }
 
 extension Theme {
-  /// Canvas (system grouped replacement) + card (secondary system grouped replacement) for paid themes.
+  /// Canvas (system grouped replacement) + card (secondary system grouped replacement).
   /// `card == nil` means "paint the canvas but leave card rows on the system tier" (a canvas-only theme).
   struct Surfaces: Equatable {
     let canvas: Color

@@ -2421,24 +2421,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "백업이 %@(으)로 저장되었습니다";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "소유하지 않은 테마입니다.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "테마가 기본값으로 되돌아갔습니다.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "MeshCore One 지원";
 "Support.Header.Body" = "MeshCore One은 무료 오픈 소스 앱입니다. 지속적인 개발을 지원하려면 추가 테마를 잠금 해제하거나 팁을 남기십시오.";
 "Support.Row.Subtitle" = "선택 사항인 테마와 팁";
 "Support.Row.SupporterSubtitle" = "지원해 주셔서 감사합니다.";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "테마";
-"Support.Themes.Owned" = "소유함";
-"Support.Themes.PurchasedFooter" = "설정 → 화면 모드에서 새 테마를 적용하십시오.";
-"Support.Themes.AllUnlocked" = "모든 테마가 잠금 해제되었습니다!";
-"Support.Bundle.Title" = "모든 테마";
-"Support.Bundle.Subtitle" = "나중에 추가되는 테마도 포함됩니다.";
 "Support.Contributions.Title" = "팁";
 "Support.Contributions.Footer" = "팁은 감사의 표시이며 MC1 개발을 지원합니다. 상품, 서비스 또는 멤버십 혜택은 포함되지 않습니다.";
 "Support.Contributions.HighValueConfirm" = "%@을(를) 보내겠습니까?";
@@ -2457,15 +2445,6 @@
 "Feedback.Header.Body" = "버그와 아이디어는 GitHub Issue로 알려 주세요.";
 "Feedback.GitHub.Link" = "GitHub 이슈 열기";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "기본";
-"Support.Theme.Ember" = "엠버";
-"Support.Theme.Fern" = "펀";
-"Support.Theme.Marine" = "마린";
-"Support.Theme.Olive" = "올리브";
-"Support.Theme.Lavender" = "라벤더";
-"Support.Theme.Spruce" = "스프루스";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "제품을 불러올 수 없습니다.";
 "Support.Error.ProductNotFound" = "제품을 찾을 수 없습니다.";
@@ -2477,11 +2456,6 @@
 "Support.Error.Unsupported" = "이 기기에서는 앱 내 구입을 지원하지 않습니다.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "테마 %@, 잠김";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "테마 %@, 소유함";
-"Support.Accessibility.BundleCard.LockedLabel" = "모든 테마 번들, 잠김, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "모든 테마 번들을 구입합니다";
-"Support.Accessibility.BundleCard.LoadingLabel" = "모든 테마 번들, 가격 불러오는 중";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "감사의 팁을 보냅니다";
 "Support.Accessibility.TipConfirmAnnouncement" = "팁을 보내 주셔서 감사합니다.";
@@ -2492,35 +2466,6 @@
 "Appearance.Scheme.System" = "시스템";
 "Appearance.Scheme.Light" = "라이트";
 "Appearance.Scheme.Dark" = "다크";
-"Appearance.Themes.Header" = "테마 선택";
-/* TODO: translate */
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "선택됨";
-"Appearance.MoreThemes.Link" = "모든 테마 잠금 해제";
-"Appearance.Themes.Footer" = "현재 테마와 나중에 추가되는 테마가 모두 포함되며 MeshCore One을 지원합니다.";
-"Appearance.Themes.AllUnlockedFooter" = "모든 테마가 잠금 해제되었습니다. 지원해 주셔서 감사합니다.";
-"Appearance.Preview.DualMode" = "라이트 및 다크";
-"Appearance.Preview.DarkOnly" = "다크 전용";
-"Appearance.Preview.UnlockButton" = "모든 테마 잠금 해제 — %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "모든 테마 잠금 해제";
-"Appearance.Preview.Footnote" = "일회성 구입입니다. 나중에 추가되는 테마도 포함됩니다.";
-"Appearance.Preview.Badge" = "미리보기";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "신호 확인";
-"Appearance.Preview.SampleOutgoing" = "2홉 떨어진 곳에서 받았어요";
-/* TODO: translate */
-"Appearance.Preview.SampleSender" = "Alice";
-/* TODO: translate */
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "%@ 테마를 사용한 샘플 대화 미리보기";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "테마 %@, 소유함";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "이 테마를 적용합니다";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "테마 %@, 현재 선택됨";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "이 테마를 미리 봅니다";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, 라이트 및 다크 버전";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, 다크 전용";
 
 // MARK: - Quick Replies
 

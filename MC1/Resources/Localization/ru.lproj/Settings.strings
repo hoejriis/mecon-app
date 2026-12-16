@@ -2416,24 +2416,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Резервная копия сохранена как %@";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "У вас нет этой темы.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "Тема возвращена к стандартной.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "Поддержать MeshCore One";
 "Support.Header.Body" = "MeshCore One — бесплатное приложение с открытым исходным кодом. Разблокируйте дополнительные темы или оставьте чаевые, чтобы поддержать дальнейшую работу.";
 "Support.Row.Subtitle" = "Необязательные темы и чаевые";
 "Support.Row.SupporterSubtitle" = "Спасибо за вашу поддержку";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "Темы";
-"Support.Themes.Owned" = "Приобретено";
-"Support.Themes.PurchasedFooter" = "Примените новую тему в разделе «Настройки → Внешний вид».";
-"Support.Themes.AllUnlocked" = "Все темы разблокированы!";
-"Support.Bundle.Title" = "Все темы";
-"Support.Bundle.Subtitle" = "Включая темы, добавленные позже.";
 "Support.Contributions.Title" = "Пожертвования";
 "Support.Contributions.Footer" = "Благодарственное пожертвование в поддержку разработки MC1. Без физических товаров и привилегий участника.";
 "Support.Contributions.HighValueConfirm" = "Отправить %@?";
@@ -2453,15 +2441,6 @@
 "Feedback.Header.Body" = "Сообщайте об ошибках и идеях через GitHub Issues.";
 "Feedback.GitHub.Link" = "Открыть issue на GitHub";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "Стандартная";
-"Support.Theme.Ember" = "Уголь";
-"Support.Theme.Fern" = "Папоротник";
-"Support.Theme.Marine" = "Морская";
-"Support.Theme.Olive" = "Оливковая";
-"Support.Theme.Lavender" = "Лаванда";
-"Support.Theme.Spruce" = "Ель";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Не удалось загрузить товары.";
 "Support.Error.ProductNotFound" = "Товар не найден.";
@@ -2473,11 +2452,6 @@
 "Support.Error.Unsupported" = "Встроенные покупки не поддерживаются на этом устройстве.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "Тема %@, заблокирована";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "Тема %@, приобретена";
-"Support.Accessibility.BundleCard.LockedLabel" = "Набор «Все темы», заблокирован, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "Покупка набора «Все темы»";
-"Support.Accessibility.BundleCard.LoadingLabel" = "Набор «Все темы», загрузка цены";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "Отправляет благодарственное пожертвование";
 "Support.Accessibility.TipConfirmAnnouncement" = "Спасибо за ваше пожертвование.";
@@ -2488,35 +2462,6 @@
 "Appearance.Scheme.System" = "Системная";
 "Appearance.Scheme.Light" = "Светлая";
 "Appearance.Scheme.Dark" = "Тёмная";
-"Appearance.Themes.Header" = "Выберите тему";
-/* TODO: translate */
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "Выбрана";
-"Appearance.MoreThemes.Link" = "Разблокировать все темы";
-"Appearance.Themes.Footer" = "Включает все текущие и будущие темы и поддерживает MeshCore One.";
-"Appearance.Themes.AllUnlockedFooter" = "Все темы разблокированы. Спасибо за вашу поддержку.";
-"Appearance.Preview.DualMode" = "Светлая и тёмная";
-"Appearance.Preview.DarkOnly" = "Только тёмная";
-"Appearance.Preview.UnlockButton" = "Разблокировать все темы — %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "Разблокировать все темы";
-"Appearance.Preview.Footnote" = "Разовая покупка. Включает темы, добавленные позже.";
-"Appearance.Preview.Badge" = "Просмотр";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "Проверка связи";
-"Appearance.Preview.SampleOutgoing" = "Принято за 2 хопа";
-/* TODO: translate */
-"Appearance.Preview.SampleSender" = "Alice";
-/* TODO: translate */
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "Просмотр образца разговора в теме %@";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Тема %@, приобретена";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "Применяет эту тему";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Тема %@, выбрана в данный момент";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "Просматривает эту тему";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, светлый и тёмный варианты";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, только тёмный";
 
 // MARK: - Quick Replies
 

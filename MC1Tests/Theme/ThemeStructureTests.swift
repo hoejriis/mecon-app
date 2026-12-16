@@ -26,11 +26,6 @@ struct ThemeStructureTests {
   }
 
   @Test
-  func `MeshContinuum derives category colors from its gamut`() {
-    #expect(Theme.meshContinuum.categoryAvatarOverride == nil)
-  }
-
-  @Test
   func `MeshContinuum's outgoingTextColor resolves differently in light vs dark`() {
     let light = UITraitCollection(userInterfaceStyle: .light)
     let dark = UITraitCollection(userInterfaceStyle: .dark)

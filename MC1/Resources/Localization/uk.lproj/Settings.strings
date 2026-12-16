@@ -2416,24 +2416,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Резервну копію збережено як %@";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "Ви не володієте цією темою.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "Тему повернено на стандартну.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "Підтримати MeshCore One";
 "Support.Header.Body" = "MeshCore One — безкоштовний і з відкритим кодом. Розблокуйте додаткові теми або залиште чайові, щоб підтримати подальшу роботу.";
 "Support.Row.Subtitle" = "Необов’язкові теми та чайові";
 "Support.Row.SupporterSubtitle" = "Дякуємо за вашу підтримку";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "Теми";
-"Support.Themes.Owned" = "Придбано";
-"Support.Themes.PurchasedFooter" = "Застосуйте нову тему в меню Налаштування → Зовнішній вигляд.";
-"Support.Themes.AllUnlocked" = "Усі теми розблоковано!";
-"Support.Bundle.Title" = "Усі теми";
-"Support.Bundle.Subtitle" = "Включно з темами, доданими пізніше.";
 "Support.Contributions.Title" = "Внески";
 "Support.Contributions.Footer" = "Подяка-чайові на підтримку розробки MC1. Жодних фізичних товарів, жодних переваг членства.";
 "Support.Contributions.HighValueConfirm" = "Надіслати %@?";
@@ -2453,15 +2441,6 @@
 "Feedback.Header.Body" = "Повідомляйте про помилки та ідеї через GitHub Issues.";
 "Feedback.GitHub.Link" = "Відкрити issue на GitHub";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "Стандартна";
-"Support.Theme.Ember" = "Жар";
-"Support.Theme.Fern" = "Папороть";
-"Support.Theme.Marine" = "Морський";
-"Support.Theme.Olive" = "Оливковий";
-"Support.Theme.Lavender" = "Лаванда";
-"Support.Theme.Spruce" = "Ялина";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Не вдалося завантажити товари.";
 "Support.Error.ProductNotFound" = "Товар не знайдено.";
@@ -2473,11 +2452,6 @@
 "Support.Error.Unsupported" = "Покупки в застосунку не підтримуються на цьому пристрої.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "Тема %@, заблоковано";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "Тема %@, придбано";
-"Support.Accessibility.BundleCard.LockedLabel" = "Набір «Усі теми», заблоковано, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "Купує набір «Усі теми»";
-"Support.Accessibility.BundleCard.LoadingLabel" = "Набір «Усі теми», завантаження ціни";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "Надсилає подяку-чайові";
 "Support.Accessibility.TipConfirmAnnouncement" = "Дякуємо за ваші чайові.";
@@ -2488,35 +2462,6 @@
 "Appearance.Scheme.System" = "Системна";
 "Appearance.Scheme.Light" = "Світла";
 "Appearance.Scheme.Dark" = "Темна";
-"Appearance.Themes.Header" = "Виберіть тему";
-/* TODO: translate */
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "Вибрано";
-"Appearance.MoreThemes.Link" = "Розблокувати усі теми";
-"Appearance.Themes.Footer" = "Включає усі поточні та майбутні теми і підтримує MeshCore One.";
-"Appearance.Themes.AllUnlockedFooter" = "Усі теми розблоковано. Дякуємо за вашу підтримку.";
-"Appearance.Preview.DualMode" = "Світлий і темний";
-"Appearance.Preview.DarkOnly" = "Лише темний";
-"Appearance.Preview.UnlockButton" = "Розблокувати усі теми — %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "Розблокувати усі теми";
-"Appearance.Preview.Footnote" = "Одноразова покупка. Включно з темами, доданими пізніше.";
-"Appearance.Preview.Badge" = "Перегляд";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "Перевірка сигналу";
-"Appearance.Preview.SampleOutgoing" = "Прийнято за 2 хопи";
-/* TODO: translate */
-"Appearance.Preview.SampleSender" = "Alice";
-/* TODO: translate */
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "Перегляд зразка розмови в темі %@";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Тема %@, придбано";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "Застосовує цю тему";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Тема %@, наразі вибрано";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "Переглядає цю тему";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, світлий і темний варіанти";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, лише темний";
 
 // MARK: - Quick Replies
 

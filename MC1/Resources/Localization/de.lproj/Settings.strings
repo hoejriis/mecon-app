@@ -2416,24 +2416,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Sicherung gespeichert als %@";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "Du besitzt dieses Design nicht.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "Design auf den Standard zurückgesetzt.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "MeshCore One unterstützen";
 "Support.Header.Body" = "MeshCore One ist kostenlos und Open Source. Schalte zusätzliche Designs frei oder hinterlasse ein Trinkgeld, um die laufende Arbeit zu unterstützen.";
 "Support.Row.Subtitle" = "Optionale Designs und Trinkgelder";
 "Support.Row.SupporterSubtitle" = "Danke für deine Unterstützung";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "Designs";
-"Support.Themes.Owned" = "Im Besitz";
-"Support.Themes.PurchasedFooter" = "Wende dein neues Design unter Einstellungen → Erscheinungsbild an.";
-"Support.Themes.AllUnlocked" = "Alle Designs freigeschaltet!";
-"Support.Bundle.Title" = "Alle Designs";
-"Support.Bundle.Subtitle" = "Einschließlich später hinzugefügter Designs.";
 "Support.Contributions.Title" = "Beiträge";
 "Support.Contributions.Footer" = "Ein Dankeschön-Trinkgeld, das die Entwicklung von MC1 unterstützt. Keine physischen Waren, keine Mitgliedsvorteile.";
 "Support.Contributions.HighValueConfirm" = "%@ senden?";
@@ -2453,15 +2441,6 @@
 "Feedback.Header.Body" = "Bitte melde Fehler und Ideen als GitHub Issue.";
 "Feedback.GitHub.Link" = "GitHub Issue eröffnen";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "Standard";
-"Support.Theme.Ember" = "Ember";
-"Support.Theme.Fern" = "Fern";
-"Support.Theme.Marine" = "Marine";
-"Support.Theme.Olive" = "Olive";
-"Support.Theme.Lavender" = "Lavender";
-"Support.Theme.Spruce" = "Spruce";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Produkte konnten nicht geladen werden.";
 "Support.Error.ProductNotFound" = "Produkt nicht gefunden.";
@@ -2473,11 +2452,6 @@
 "Support.Error.Unsupported" = "In-App-Käufe werden auf diesem Gerät nicht unterstützt.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "Design %@, gesperrt";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "Design %@, im Besitz";
-"Support.Accessibility.BundleCard.LockedLabel" = "Paket „Alle Designs“, gesperrt, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "Kauft das Paket „Alle Designs“";
-"Support.Accessibility.BundleCard.LoadingLabel" = "Paket „Alle Designs“, Preis wird geladen";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "Sendet ein Dankeschön-Trinkgeld";
 "Support.Accessibility.TipConfirmAnnouncement" = "Danke für dein Trinkgeld.";
@@ -2488,35 +2462,6 @@
 "Appearance.Scheme.System" = "System";
 "Appearance.Scheme.Light" = "Hell";
 "Appearance.Scheme.Dark" = "Dunkel";
-"Appearance.Themes.Header" = "Design auswählen";
-/* TODO: translate */
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "Ausgewählt";
-"Appearance.MoreThemes.Link" = "Alle Designs freischalten";
-"Appearance.Themes.Footer" = "Enthält alle aktuellen und zukünftigen Designs und unterstützt MeshCore One.";
-"Appearance.Themes.AllUnlockedFooter" = "Alle Designs freigeschaltet. Danke für deine Unterstützung.";
-"Appearance.Preview.DualMode" = "Hell und Dunkel";
-"Appearance.Preview.DarkOnly" = "Nur Dunkel";
-"Appearance.Preview.UnlockButton" = "Alle Designs freischalten – %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "Alle Designs freischalten";
-"Appearance.Preview.Footnote" = "Einmalkauf. Enthält zukünftige Designs.";
-"Appearance.Preview.Badge" = "Vorschau";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "Funkcheck";
-"Appearance.Preview.SampleOutgoing" = "Hab dich 2 Hops entfernt gehört";
-/* TODO: translate */
-"Appearance.Preview.SampleSender" = "Alice";
-/* TODO: translate */
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "Vorschau einer Beispielunterhaltung mit dem Design %@";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Design %@, im Besitz";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "Wendet dieses Design an";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Design %@, derzeit ausgewählt";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "Zeigt eine Vorschau dieses Designs";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, helle und dunkle Variante";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, nur dunkel";
 
 // MARK: - Quick Replies
 

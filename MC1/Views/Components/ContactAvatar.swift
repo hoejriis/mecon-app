@@ -78,7 +78,6 @@ struct ContactAvatar: View {
   private var glyphColor: Color {
     theme.avatarGlyphColor(
       forFill: avatarColor,
-      usesCategoryOverride: false,
       colorScheme: colorScheme,
       contrast: colorSchemeContrast
     )

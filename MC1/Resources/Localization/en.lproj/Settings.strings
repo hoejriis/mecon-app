@@ -2422,24 +2422,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Backup saved as %@";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "You don't own this theme.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "Theme reverted to the default.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "Support MeshCore One";
 "Support.Header.Body" = "MeshCore One is free and open source. Unlock extra themes or leave a tip to support ongoing work.";
 "Support.Row.Subtitle" = "Optional themes and tips";
 "Support.Row.SupporterSubtitle" = "Thank you for your support";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "Themes";
-"Support.Themes.Owned" = "Owned";
-"Support.Themes.PurchasedFooter" = "Apply your new theme in Settings → Appearance.";
-"Support.Themes.AllUnlocked" = "All themes unlocked!";
-"Support.Bundle.Title" = "All Themes";
-"Support.Bundle.Subtitle" = "Including any themes added later.";
 "Support.Contributions.Title" = "Tips";
 "Support.Contributions.Footer" = "Tips are a thank-you and support MC1's development. They don't include any goods, services, or membership benefits.";
 "Support.Contributions.HighValueConfirm" = "Send a %@?";
@@ -2458,15 +2446,6 @@
 "Feedback.Header.Body" = "Please report bugs and ideas as a GitHub Issue.";
 "Feedback.GitHub.Link" = "Open a GitHub Issue";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "Default";
-"Support.Theme.Ember" = "Ember";
-"Support.Theme.Fern" = "Fern";
-"Support.Theme.Marine" = "Marine";
-"Support.Theme.Olive" = "Olive";
-"Support.Theme.Lavender" = "Lavender";
-"Support.Theme.Spruce" = "Spruce";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Products could not be loaded.";
 "Support.Error.ProductNotFound" = "Product not found.";
@@ -2478,11 +2457,6 @@
 "Support.Error.Unsupported" = "In-app purchases aren't supported on this device.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "Theme %@, locked";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "Theme %@, owned";
-"Support.Accessibility.BundleCard.LockedLabel" = "All Themes bundle, locked, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "Purchases the All Themes bundle";
-"Support.Accessibility.BundleCard.LoadingLabel" = "All Themes bundle, loading price";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "Sends a thank-you tip";
 "Support.Accessibility.TipConfirmAnnouncement" = "Thank you for your tip.";
@@ -2493,32 +2467,6 @@
 "Appearance.Scheme.System" = "System";
 "Appearance.Scheme.Light" = "Light";
 "Appearance.Scheme.Dark" = "Dark";
-"Appearance.Themes.Header" = "Choose a theme";
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "Selected";
-"Appearance.MoreThemes.Link" = "Unlock All Themes";
-"Appearance.Themes.Footer" = "Includes all current and future themes and supports MeshCore One.";
-"Appearance.Themes.AllUnlockedFooter" = "All themes unlocked. Thank you for your support.";
-"Appearance.Preview.DualMode" = "Light and Dark";
-"Appearance.Preview.DarkOnly" = "Dark Only";
-"Appearance.Preview.UnlockButton" = "Unlock All Themes — %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "Unlock All Themes";
-"Appearance.Preview.Footnote" = "One-time purchase. Includes future themes.";
-"Appearance.Preview.Badge" = "Preview";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "Signal check";
-"Appearance.Preview.SampleOutgoing" = "Received 2 hops away";
-"Appearance.Preview.SampleSender" = "Alice";
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "Sample conversation preview using the %@ theme";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Theme %@, owned";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "Applies this theme";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Theme %@, currently selected";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "Previews this theme";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, light and dark variants";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, dark only";
 
 
 // MARK: - MECON Backend

@@ -79,8 +79,6 @@
 	<false/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<key>SKIncludeConsumableInAppPurchaseHistory</key>
-	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -2414,24 +2414,12 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Backup guardado como %@";
 
-/* Error shown when applying a theme the user does not own */
-"Support.Error.ThemeNotOwned" = "Não possui este tema.";
-
-/* VoiceOver announcement when a refund reverts the active theme to the default */
-"Appearance.Accessibility.ThemeReverted" = "Tema reposto para o predefinido.";
-
 /* MARK: Support (purchase) screen */
 "Support.Title" = "Apoiar o MeshCore One";
 "Support.Header.Body" = "O MeshCore One é gratuito e de código aberto. Desbloqueie temas extra ou deixe um donativo para apoiar o trabalho contínuo.";
 "Support.Row.Subtitle" = "Temas e donativos opcionais";
 "Support.Row.SupporterSubtitle" = "Obrigado pelo seu apoio";
 "Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Themes.Title" = "Temas";
-"Support.Themes.Owned" = "Adquirido";
-"Support.Themes.PurchasedFooter" = "Aplique o novo tema em Definições → Aspeto.";
-"Support.Themes.AllUnlocked" = "Todos os temas desbloqueados!";
-"Support.Bundle.Title" = "Todos os temas";
-"Support.Bundle.Subtitle" = "Inclui quaisquer temas adicionados mais tarde.";
 "Support.Contributions.Title" = "Donativos";
 "Support.Contributions.Footer" = "Os donativos são um agradecimento e apoiam o desenvolvimento do MC1. Não incluem bens, serviços nem benefícios de associação.";
 "Support.Contributions.HighValueConfirm" = "Enviar %@?";
@@ -2450,15 +2438,6 @@
 "Feedback.Header.Body" = "Comunique erros e ideias numa GitHub Issue.";
 "Feedback.GitHub.Link" = "Abrir um GitHub Issue";
 
-/* MARK: Theme display names */
-"Support.Theme.Default" = "Predefinido";
-"Support.Theme.Ember" = "Ember";
-"Support.Theme.Fern" = "Fern";
-"Support.Theme.Marine" = "Marine";
-"Support.Theme.Olive" = "Olive";
-"Support.Theme.Lavender" = "Lavender";
-"Support.Theme.Spruce" = "Spruce";
-
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Não foi possível carregar os produtos.";
 "Support.Error.ProductNotFound" = "Produto não encontrado.";
@@ -2470,11 +2449,6 @@
 "Support.Error.Unsupported" = "As compras na app não são suportadas neste dispositivo.";
 
 /* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ThemeCard.LockedLabel" = "Tema %@, bloqueado";
-"Support.Accessibility.ThemeCard.OwnedLabel" = "Tema %@, adquirido";
-"Support.Accessibility.BundleCard.LockedLabel" = "Pacote Todos os temas, bloqueado, %@";
-"Support.Accessibility.BundleCard.LockedHint" = "Compre o pacote Todos os temas";
-"Support.Accessibility.BundleCard.LoadingLabel" = "Pacote Todos os temas, a carregar o preço";
 "Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
 "Support.Accessibility.ContributionRow.Hint" = "Envie um donativo de agradecimento";
 "Support.Accessibility.TipConfirmAnnouncement" = "Obrigado pelo donativo.";
@@ -2485,35 +2459,6 @@
 "Appearance.Scheme.System" = "Sistema";
 "Appearance.Scheme.Light" = "Claro";
 "Appearance.Scheme.Dark" = "Escuro";
-"Appearance.Themes.Header" = "Escolha um tema";
-/* TODO: translate */
-"Appearance.Themes.SectionTitle" = "Theme";
-"Appearance.Themes.Selected" = "Selecionado";
-"Appearance.MoreThemes.Link" = "Desbloquear todos os temas";
-"Appearance.Themes.Footer" = "Inclui todos os temas atuais e futuros e apoia o MeshCore One.";
-"Appearance.Themes.AllUnlockedFooter" = "Todos os temas desbloqueados. Obrigado pelo seu apoio.";
-"Appearance.Preview.DualMode" = "Claro e escuro";
-"Appearance.Preview.DarkOnly" = "Apenas escuro";
-"Appearance.Preview.UnlockButton" = "Desbloquear todos os temas — %@";
-"Appearance.Preview.UnlockButtonNoPrice" = "Desbloquear todos os temas";
-"Appearance.Preview.Footnote" = "Compra única. Inclui os temas futuros.";
-"Appearance.Preview.Badge" = "Pré-visualização";
-"Appearance.Preview.SampleChannel" = "#public";
-"Appearance.Preview.SampleIncoming" = "Teste de sinal";
-"Appearance.Preview.SampleOutgoing" = "Recebido a 2 saltos de distância";
-/* TODO: translate */
-"Appearance.Preview.SampleSender" = "Alice";
-/* TODO: translate */
-"Appearance.Preview.SampleMessage" = "Test";
-"Appearance.Preview.Accessibility.SampleLabel" = "Pré-visualização de uma conversa de exemplo com o tema %@";
-
-/* MARK: Appearance accessibility */
-"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Tema %@, adquirido";
-"Appearance.Accessibility.ThemeCard.OwnedHint" = "Aplica este tema";
-"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Tema %@, selecionado neste momento";
-"Appearance.Accessibility.ThemeCard.LockedHint" = "Pré-visualiza este tema";
-"Appearance.Accessibility.Swatch.DualMode" = "%@, variantes clara e escura";
-"Appearance.Accessibility.Swatch.DarkOnly" = "%@, apenas escuro";
 
 // MARK: - Quick Replies
 

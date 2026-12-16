@@ -44,7 +44,6 @@ struct NodeAvatar: View {
   private var glyph: Color {
     theme.avatarGlyphColor(
       forFill: fill,
-      usesCategoryOverride: theme.usesCategoryAvatarOverride,
       colorScheme: colorScheme,
       contrast: colorSchemeContrast
     )
