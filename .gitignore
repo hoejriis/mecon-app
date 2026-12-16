@@ -38,6 +38,8 @@ scripts/
 /scripts/tests/*
 !/scripts/tests/test_app_ci.py
 !/scripts/tests/test_testflight_gate.py
+!/scripts/tests/test_changed_files.py
+!/scripts/tests/test_ci_check_parity.py
 
 ## User settings
 xcuserdata/

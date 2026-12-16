@@ -4,17 +4,16 @@ name: App Tests
 # runs it locally (make test-app, scripts/test-app-ci.py); this workflow is
 # ours, so upstream's own workflow files stay unchanged.
 #
-# Runs on every pull request to main, by hand on a branch (gh workflow run
-# app-tests.yml --ref <branch>, optionally with `only`), and weekly on main.
+# Advisory: the pull-request run of the full app suite is the `app-tests` job of ci.yml.
+# This workflow keeps the two runs that are not part of a pull request: by hand on a
+# branch, optionally with `only`, `iterations` or `animation_frames` (the Actions tab's
+# "Run workflow" button, or POST /api/v1/repos/{owner}/{repo}/actions/workflows/app-tests.yml/dispatches
+# with {"ref": "<branch>", "inputs": {"only": "MC1Tests/SomeTests"}}), and weekly on main.
 # It runs on the forge's Mac runner. The animation-frame suites are switched
-# off below; the switches are listed in docs/Testing.md.
+# off below; the switches are listed in docs/Testing.md. A failed run writes an
+# ::error:: line with the run's URL; nothing files an Issue for it automatically.
 
 on:
-  pull_request:
-    branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
   workflow_dispatch:
     inputs:
       only:
@@ -35,9 +34,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
+# No concurrency group: this forge does not give each run a distinct run id, so a group
+# keyed on it made a second manual run cancel the first. Runs are not grouped, so none cancels another.
 
 jobs:
   app-tests:
@@ -208,3 +206,12 @@ jobs:
           path: ${{ runner.temp }}/app-tests
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Report the failed run
+        # Advisory runs (manual and weekly) have no pull request to carry a red check.
+        if: ${{ failure() }}
+        run: |
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          echo "::error title=Advisory App Tests failed::${GITHUB_EVENT_NAME} run on ${GITHUB_REF_NAME} failed: ${url} - file an Issue for any test that failed"
+          echo "### Advisory App Tests run failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "${url}" >> "$GITHUB_STEP_SUMMARY"

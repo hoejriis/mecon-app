@@ -3,7 +3,9 @@ name: Screenshots
 # mecon-app: captures the demo screenshots for the project's public page. The UI test
 # MC1ScreenshotUITests launches the app with -screenshotMode (synthetic simulator demo data
 # only) in light and dark appearance, on the same simulator model as App Tests. By hand only:
-#   gh workflow run screenshots.yml --ref <branch>
+#   the Actions tab's "Run workflow" button, or POST
+#   /api/v1/repos/{owner}/{repo}/actions/workflows/screenshots.yml/dispatches
+#   with {"ref": "<branch>"}
 # The PNGs (and the app icon) are uploaded as one artifact; commit them to docs/screenshots/.
 
 on:

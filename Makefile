@@ -59,7 +59,7 @@ XCSIFT_WITH_HEARTBEAT = { \
 	}
 
 .DEFAULT_GOAL := help
-.PHONY: help generate test test-packages test-meshcore test-services test-app mecp-sync
+.PHONY: help generate test test-packages test-meshcore test-services test-app mecp-sync lint test-scripts check
 # Package suites run on the host.
 # .NOTPARALLEL keeps `make -j` from colliding on shared builds and simulators.
 .NOTPARALLEL:
@@ -87,6 +87,27 @@ mecp-sync: ## Vendor MECP language packs and conformance vectors for VER=vX.Y.Z
 	scripts/mecp-sync.sh $(VER)
 
 test: test-packages test-app ## Run package suites and app tests (iOS 27)
+
+# `make check` runs, in order, what the gating jobs of .github/workflows/ci.yml run that a
+# Mac host can run: each entry is <ci.yml job id>:<target that runs the same commands>.
+# CI_ONLY_JOBS are the other gating jobs (Linux container, backend journey or MECONReaderAPI
+# on its own). scripts/tests/test_ci_check_parity.py fails when these lists and ci.yml differ.
+CHECK_JOBS := linting:lint scripts:test-scripts spm-tests:test-packages app-tests:test-app
+CI_ONLY_JOBS := reader-linux reader-macos reader-journey reader-discovery-journey meshcore-linux-build
+
+check: $(foreach j,$(CHECK_JOBS),$(word 2,$(subst :, ,$j))) ## Run the gating CI checks a Mac host can run, in CI's order
+
+lint: ## Lint, format check and generated-code check (the linting job)
+	swiftlint lint --strict
+	swiftformat --version
+	swiftformat --lint --strict .
+	swiftgen config run --config swiftgen.yml
+	git diff --exit-code
+
+test-scripts: ## Run the Python script tests (the scripts job)
+	python3 scripts/tests/test_testflight_gate.py -v
+	python3 scripts/tests/test_changed_files.py -v
+	python3 scripts/tests/test_ci_check_parity.py -v
 
 test-packages: test-meshcore test-services ## Run both Swift package suites on the macOS host
 
