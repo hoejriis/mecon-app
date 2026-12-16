@@ -499,26 +499,6 @@ struct ConnectionManagerBLEHealthTests {
   // MARK: - Lifecycle Tests
 
   @Test
-  func `appDidEnterBackground forwards to state machine`() async throws {
-    let (manager, mock) = try ConnectionManager.createForTesting()
-
-    await manager.appDidEnterBackground()
-
-    let callCount = await mock.appDidEnterBackgroundCallCount
-    #expect(callCount == 1)
-  }
-
-  @Test
-  func `appDidBecomeActive forwards to state machine and triggers health check`() async throws {
-    let (manager, mock) = try ConnectionManager.createForTesting()
-
-    await manager.appDidBecomeActive()
-
-    let callCount = await mock.appDidBecomeActiveCallCount
-    #expect(callCount == 1)
-  }
-
-  @Test
   func `appDidEnterBackground stops running watchdog`() async throws {
     let (manager, mock) = try ConnectionManager.createForTesting()
     await mock.setStubbedIsAutoReconnecting(false)

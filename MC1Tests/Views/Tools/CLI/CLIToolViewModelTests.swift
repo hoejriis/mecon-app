@@ -600,7 +600,7 @@ actor ParkingContactStore: PersistenceStoreProtocol {
     throw PersistenceStoreError.contactNotFound
   }
 
-  func updateContactTelemetryPermissions(contactID: UUID, granted: Bool) async throws -> ContactDTO {
+  func updateContactTelemetryPermissions(contactID: UUID, telemetryBits: ContactFlags) async throws -> ContactDTO {
     throw PersistenceStoreError.contactNotFound
   }
 
@@ -713,7 +713,8 @@ actor ParkingContactStore: PersistenceStoreProtocol {
     snr: Double?,
     rssi: Int?,
     receivedAt: Date,
-    rxLogEntryID: UUID?
+    rxLogEntryID: UUID?,
+    canonicalContext: IncomingCanonicalContext?
   ) async throws -> IncomingPathAdmission {
     .missingParent
   }
@@ -835,19 +836,19 @@ actor ParkingContactStore: PersistenceStoreProtocol {
 
   func updateMessageReactionSummary(messageID: UUID, summary: String?) async throws {}
   func deleteReactionsForMessage(messageID: UUID) async throws {}
-  func findChannelMessageForReaction(radioID: UUID, channelIndex: UInt8, parsedReaction: ParsedReaction, localNodeName: String?, timestampWindow: ClosedRange<UInt32>, limit: Int) async throws -> MessageDTO? {
+  func findChannelMessageForReaction(radioID: UUID, channelIndex: UInt8, parsedReaction: ParsedReaction, localNodeName: String?, limit: Int) async throws -> MessageDTO? {
     nil
   }
 
-  func fetchChannelMessageCandidates(radioID: UUID, channelIndex: UInt8, timestampWindow: ClosedRange<UInt32>, limit: Int) async throws -> [MessageDTO] {
+  func fetchChannelMessageCandidates(radioID: UUID, channelIndex: UInt8, limit: Int) async throws -> [MessageDTO] {
     []
   }
 
-  func fetchDMMessageCandidates(radioID: UUID, contactID: UUID, timestampWindow: ClosedRange<UInt32>, limit: Int) async throws -> [MessageDTO] {
+  func fetchDMMessageCandidates(radioID: UUID, contactID: UUID, limit: Int) async throws -> [MessageDTO] {
     []
   }
 
-  func findDMMessageForReaction(radioID: UUID, contactID: UUID, messageHash: String, timestampWindow: ClosedRange<UInt32>, limit: Int) async throws -> MessageDTO? {
+  func findDMMessageForReaction(radioID: UUID, contactID: UUID, messageHash: String, limit: Int) async throws -> MessageDTO? {
     nil
   }
 
@@ -941,9 +942,6 @@ actor ParkingContactStore: PersistenceStoreProtocol {
   func deleteRemoteNodeSession(id: UUID) async throws {}
   func incrementRoomUnreadCount(_ sessionID: UUID) async throws {}
   func resetRoomUnreadCount(_ sessionID: UUID) async throws {}
-  func findContactByPublicKey(_ publicKey: Data) async throws -> ContactDTO? {
-    nil
-  }
 
   func findContactNameByKeyPrefix(_ prefix: Data) async throws -> String? {
     nil

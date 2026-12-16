@@ -27,6 +27,7 @@ struct RxLogParserTests {
     #expect(result?.pathLength == 0)
     #expect(result?.pathNodes == [])
     #expect(result?.packetPayload == Data([0xAA, 0xBB, 0xCC]))
+    #expect(result?.senderPubkeyPrefix == nil)
   }
 
   @Test
@@ -169,16 +170,6 @@ struct RxLogParserTests {
   }
 
   @Test
-  func `Parse FLOOD GROUP_TEXT has nil sender pubkey prefix`() {
-    let payload = Data([0x15, 0x00, 0xAA, 0xBB, 0xCC])
-
-    let result = RxLogParser.parse(snr: 8.0, rssi: -85, payload: payload)
-
-    #expect(result != nil)
-    #expect(result?.senderPubkeyPrefix == nil)
-  }
-
-  @Test
   func `Parse rejects reserved (mode 3) path length encoding`() {
     // Header: routeType=2 (DIRECT), payloadType=2 (TEXT_MSG), version=0 -> 0x0A
     // pathLen: bits 7-6 = 0b11 (mode 3, reserved), hopCount=1 -> 0b11_000001 = 0xC1
@@ -207,5 +198,40 @@ struct RxLogParserTests {
     #expect(result?.payloadType == .textMessage)
     #expect(result?.senderPubkeyPrefix == Data([srcHash]))
     #expect(result?.recipientPubkeyPrefix == Data([destHash]))
+  }
+
+  @Test(arguments: [
+    (UInt8(0), PayloadType.request),
+    (UInt8(5), PayloadType.groupText),
+    (UInt8(11), PayloadType.control),
+    (UInt8(12), PayloadType.unknown),
+    (UInt8(13), PayloadType.unknown),
+    (UInt8(14), PayloadType.unknown),
+    (UInt8(15), PayloadType.rawCustom),
+  ])
+  func `PayloadType fromBits maps valid, reserved, and rawCustom nibbles`(bits: UInt8, expected: PayloadType) {
+    #expect(PayloadType(fromBits: bits) == expected)
+  }
+
+  @Test
+  func `ParsedRxLogData packetHash is 16-char hex stable across metadata`() {
+    let payload = Data([0xAA, 0xBB, 0xCC])
+    let data1 = ParsedRxLogData(
+      snr: nil, rssi: nil, rawPayload: Data(),
+      routeType: .flood, payloadType: .groupText, payloadVersion: 0,
+      payloadTypeBits: 5,
+      transportCode: nil, pathLength: 0, pathNodes: [],
+      packetPayload: payload
+    )
+    let data2 = ParsedRxLogData(
+      snr: 5.0, rssi: -90, rawPayload: Data([0xFF]),
+      routeType: .direct, payloadType: .ack, payloadVersion: 2,
+      payloadTypeBits: 3,
+      transportCode: Data([0x01, 0x02, 0x03, 0x04]), pathLength: 3, pathNodes: [0x11, 0x22, 0x33],
+      packetPayload: payload
+    )
+
+    #expect(data1.packetHash.count == 16)
+    #expect(data1.packetHash == data2.packetHash)
   }
 }

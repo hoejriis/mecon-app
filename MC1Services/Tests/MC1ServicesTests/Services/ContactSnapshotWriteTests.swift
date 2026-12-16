@@ -241,7 +241,7 @@ struct ContactSnapshotWriteTests {
       return true
     }
     await #expect {
-      try await fixture.service.setTelemetryPermissions(fixture.contact.id, granted: true)
+      try await fixture.service.setTelemetryPermissions(fixture.contact.id, telemetryBits: .telemetryAll)
     } throws: { error in
       guard case ContactServiceError.contactNotFound = error else { return false }
       return true
@@ -813,7 +813,7 @@ enum RadioFlagPeer: Sendable {
     case .favorite:
       _ = try await fixture.service.setContactFavorite(fixture.contact.id, isFavorite: true)
     case .telemetry:
-      try await fixture.service.setTelemetryPermissions(fixture.contact.id, granted: true)
+      try await fixture.service.setTelemetryPermissions(fixture.contact.id, telemetryBits: .telemetryAll)
     case .remoteCLI:
       try await fixture.service.setRemoteCLIAllowed(fixture.contact.id, granted: true)
     }
@@ -854,7 +854,9 @@ private final class RecordingCleanup: ContactCleanupHandling, Sendable {
 
   func handleDeletion(contactID: UUID, publicKey: Data) async {}
 
-  func flushDeletionUpdates(contactIDs: Set<UUID>) async {}
+  func handleDeletions(publicKeys: Set<Data>) async {}
+
+  func flushDeletionUpdates(contactIDs: Set<UUID>, updateBadge: Bool) async {}
 
   func recordedReasons() -> [String] {
     reasons.withLock { $0 }

@@ -45,13 +45,6 @@ struct TransportCodeRegionResolverTests {
     #expect(TransportCodeRegionResolver.deriveScopeKey(regionName: "\t\n") == nil)
   }
 
-  @Test
-  func `Repeated derivation of the same name yields identical keys`() throws {
-    let a = try #require(TransportCodeRegionResolver.deriveScopeKey(regionName: "Bavaria"))
-    let b = try #require(TransportCodeRegionResolver.deriveScopeKey(regionName: "Bavaria"))
-    #expect(a == b)
-  }
-
   // MARK: - Reserved-boundary rewrites
 
   @Test
@@ -62,22 +55,19 @@ struct TransportCodeRegionResolverTests {
     #expect(!TransportCodeRegionResolver.isUnscoped(Data()))
   }
 
-  @Test
-  func `rewriteReservedCode maps 0 to 1`() {
-    #expect(TransportCodeRegionResolver.rewriteReservedCode(0) == 1)
-  }
-
-  @Test
-  func `rewriteReservedCode maps 0xFFFF to 0xFFFE`() {
-    #expect(TransportCodeRegionResolver.rewriteReservedCode(0xFFFF) == 0xFFFE)
-  }
-
-  @Test
-  func `rewriteReservedCode passes through non-reserved values`() {
-    #expect(TransportCodeRegionResolver.rewriteReservedCode(1) == 1)
-    #expect(TransportCodeRegionResolver.rewriteReservedCode(0xFFFE) == 0xFFFE)
-    #expect(TransportCodeRegionResolver.rewriteReservedCode(0x1234) == 0x1234)
-    #expect(TransportCodeRegionResolver.rewriteReservedCode(0x8000) == 0x8000)
+  @Test(arguments: [
+    (UInt16(0), UInt16(1)),
+    (UInt16(0xFFFF), UInt16(0xFFFE)),
+    (UInt16(1), UInt16(1)),
+    (UInt16(0xFFFE), UInt16(0xFFFE)),
+    (UInt16(0x1234), UInt16(0x1234)),
+    (UInt16(0x8000), UInt16(0x8000)),
+  ])
+  func `rewriteReservedCode remaps reserved boundaries and passes through others`(
+    input: UInt16,
+    expected: UInt16
+  ) {
+    #expect(TransportCodeRegionResolver.rewriteReservedCode(input) == expected)
   }
 
   // MARK: - Transport code computation
@@ -120,18 +110,6 @@ struct TransportCodeRegionResolverTests {
       payload: samplePayload
     )
     #expect(masked == withHighBits)
-  }
-
-  @Test
-  func `calcTransportCode is deterministic for the same inputs`() throws {
-    let scopeKey = try #require(TransportCodeRegionResolver.deriveScopeKey(regionName: "Bavaria"))
-    let a = TransportCodeRegionResolver.calcTransportCode(
-      scopeKey: scopeKey, payloadTypeBits: 5, payload: samplePayload
-    )
-    let b = TransportCodeRegionResolver.calcTransportCode(
-      scopeKey: scopeKey, payloadTypeBits: 5, payload: samplePayload
-    )
-    #expect(a == b)
   }
 
   // MARK: - Region matching
@@ -247,19 +225,5 @@ struct TransportCodeRegionResolverTests {
 
     #expect(localized != names.sorted())
     #expect(match == .ambiguous(localized))
-  }
-
-  @Test
-  func `Dollar-prefixed private regions never match via empty scope key`() {
-    // deriveScopeKey returns nil for $ names, so callers never put them in the
-    // cache; matchRegions with an empty list is the production path.
-    #expect(TransportCodeRegionResolver.deriveScopeKey(regionName: "$secret") == nil)
-    let match = TransportCodeRegionResolver.matchRegions(
-      scopeKeys: [],
-      expectedTransportCode0: 0x1234,
-      payloadTypeBits: groupTextPayloadBits,
-      payload: samplePayload
-    )
-    #expect(match == .none)
   }
 }

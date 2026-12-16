@@ -12,7 +12,7 @@ struct DeviceWriterTests {
     let canonical = DeviceDTO.testDevice(publicKey: Data(repeating: 0xB9, count: 32), isActive: false).copy {
       $0.connectionMethods = []
     }
-    let gate = Gate()
+    let gate = MainActorTestGate()
     let sink = CallbackSink()
     let store = HeldOCVStore(store: env.manager.persistenceStore, gate: gate)
     let service = DeviceService(dataStore: store)
@@ -25,7 +25,7 @@ struct DeviceWriterTests {
         try await service.updateOCVSettings(deviceID: current.id, preset: "custom", customArray: "4100,3900")
       }
       writing = write
-      try await waitUntil { gate.entered }
+      try await waitUntil { gate.arrived }
       if remove {
         try await env.manager.deleteDevice(id: current.id)
       } else {
@@ -33,7 +33,7 @@ struct DeviceWriterTests {
           currentDeviceID: current.id, newPublicKey: canonical.publicKey
         ) == canonical.radioID)
       }
-      gate.release()
+      gate.open()
       let result = await write.result
       if remove {
         #expect(try await env.manager.persistenceStore.fetchDevice(id: current.id) == nil)
@@ -52,31 +52,12 @@ struct DeviceWriterTests {
         #expect(await sink.value?.publicKey == canonical.publicKey)
       }
     } catch {
-      gate.release()
+      gate.open()
       _ = await writing?.result
       await env.close()
       throw error
     }
     await env.close()
-  }
-
-  @MainActor
-  private final class Gate {
-    private(set) var entered = false
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var released = false
-
-    func wait() async {
-      entered = true
-      guard !released else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func release() {
-      released = true
-      continuation?.resume()
-      continuation = nil
-    }
   }
 
   private actor CallbackSink {
@@ -88,9 +69,9 @@ struct DeviceWriterTests {
 
   private actor HeldOCVStore: DevicePersisting {
     let store: PersistenceStore
-    let gate: Gate
+    let gate: MainActorTestGate
 
-    init(store: PersistenceStore, gate: Gate) {
+    init(store: PersistenceStore, gate: MainActorTestGate) {
       self.store = store
       self.gate = gate
     }

@@ -52,6 +52,17 @@ final class ChatTimeline {
     /// When set, `loadOlder` throws this after the interleave hook.
     var loadOlderTestError: Error?
 
+    /// Awaited in `loadNewer` after the fetch so tests can interleave mid-fetch arrivals.
+    @ObservationIgnored
+    var loadNewerInterleaveHook: (@MainActor () async -> Void)?
+
+    /// When set, `loadNewer` throws this after the interleave hook.
+    var loadNewerTestError: Error?
+
+    /// Awaited immediately after `precomputeOffMain` and before cancellation checks during page loads.
+    @ObservationIgnored
+    var loadPageAfterPrecomputeHook: (@MainActor () async -> Void)?
+
     /// When set, populate throws this after the entry spinner clear.
     var testPopulateFetchError: Error?
   #endif
@@ -67,6 +78,17 @@ final class ChatTimeline {
   /// Runs after a full-timeline Bake applies; Prime leaves it nil.
   @ObservationIgnored
   var postApply: (@MainActor () -> Void)?
+
+  /// Invoked when a disjoint window swap replaces loaded messages so callers can cancel off-window fetch tasks.
+  @ObservationIgnored
+  var onWindowReplaced: (@MainActor (Set<UUID>) -> Void)?
+
+  /// Buffers live arrivals admitted while a tail-reattaching window operation is suspended.
+  @ObservationIgnored
+  var isBufferingTailArrivals = false
+
+  @ObservationIgnored
+  var pendingTailArrivals: [MessageDTO] = []
 
   init(role: ChatWriterRole) {
     self.role = role
@@ -120,12 +142,21 @@ final class ChatTimeline {
       renderItemRebuilder: { [weak self] messageID in
         self?.rebakeRow(messageID)
       },
-      renderStateInvalidated: { [weak self] in
-        self?.rebakeAll()
+      renderStateInvalidated: { [weak self] didReplaceWindow in
+        self?.handleRenderStateInvalidated(didReplaceWindow: didReplaceWindow)
       }
     )
     self.coordinator = coordinator
     return writer != nil
+  }
+
+  private func handleRenderStateInvalidated(didReplaceWindow: Bool) {
+    if didReplaceWindow, let coordinator {
+      let liveIDs = Set(coordinator.messages.map(\.id))
+      bake.pruneToLiveIDs(liveIDs)
+      onWindowReplaced?(liveIDs)
+    }
+    rebakeAll()
   }
 
   /// Releases writer authority for Prime while off screen, because SwiftUI can
@@ -135,6 +166,8 @@ final class ChatTimeline {
       coordinator.releaseWriter(owner: self)
     }
     writer = nil
+    isBufferingTailArrivals = false
+    pendingTailArrivals.removeAll()
   }
 
   #if DEBUG
@@ -150,16 +183,24 @@ final class ChatTimeline {
   /// Update env-derived inputs and rebake everything when the value changes
   /// and there are messages to rebake. Idempotent on no-change.
   func applyEnvInputs(_ new: EnvInputs) {
-    guard envInputs != new else { return }
+    let old = envInputs
+    guard old != new else { return }
     // Retry cached map-snapshot failures when the network returns, rather than
     // waiting for memory pressure to evict failures from the outage.
-    if envInputs.isOffline, !new.isOffline {
+    if old.isOffline, !new.isOffline {
       MapSnapshotStore.shared.clearFailures()
     }
     envInputs = new
-    // Cached formatting depends on the environment, so every row must be rebuilt.
-    bake.formattedTextCache.removeAll()
+    if new.textFormattingChangedFrom(old) {
+      bake.invalidateFormattedTextCache()
+    }
     guard !messages.isEmpty else { return }
+    if new.differsOnlyInMapAppearanceOrOffline(from: old),
+       bake.mapPreviewRequestIndex.isEmpty,
+       items.count == messages.count,
+       !bake.formattedTextCache.isEmpty {
+      return
+    }
     rebakeAll()
   }
 
@@ -181,6 +222,13 @@ final class ChatTimeline {
   /// Bake's divider changes alongside coordinator mutations, so observing the
   /// current items and open state keeps this decision current.
   var firstSnapshot: ChatOpenAnchorState.FirstSnapshotDecision {
+    firstSnapshot(hasPendingScrollTarget: false, resolvedScrollTargetID: nil)
+  }
+
+  func firstSnapshot(
+    hasPendingScrollTarget: Bool,
+    resolvedScrollTargetID: UUID?
+  ) -> ChatOpenAnchorState.FirstSnapshotDecision {
     let dividerMessageID = bake.newMessagesDividerMessageID
     let dividerRowOnScreen = dividerMessageID.flatMap { id -> Bool? in
       guard let index = itemIndexByID[id], items.indices.contains(index) else { return nil }
@@ -188,7 +236,10 @@ final class ChatTimeline {
     } ?? false
     return openAnchorState.firstSnapshot(
       dividerMessageID: dividerMessageID,
-      dividerRowOnScreen: dividerRowOnScreen
+      dividerRowOnScreen: dividerRowOnScreen,
+      hasPendingScrollTarget: hasPendingScrollTarget,
+      resolvedScrollTargetID: resolvedScrollTargetID,
+      isDetachedFromTail: renderState.hasNewerMessages
     )
   }
 

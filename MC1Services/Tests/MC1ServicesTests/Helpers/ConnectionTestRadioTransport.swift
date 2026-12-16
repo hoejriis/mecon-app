@@ -650,6 +650,7 @@ actor ConnectionTestRadioTransport: iOSMeshTransport, WiFiMeshTransport {
       if data.count >= 2 { selfInfoTxPower = data[1] }
       return Data([ResponseCode.ok.rawValue])
     case .appStart: return selfInfoPacket()
+    case .sendMessage: return Data([ResponseCode.messageSent.rawValue, 0, 1, 2, 3, 4, 0x88, 0x13, 0, 0])
     default: return nil
     }
   }

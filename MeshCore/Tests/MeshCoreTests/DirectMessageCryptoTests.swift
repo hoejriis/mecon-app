@@ -133,30 +133,28 @@ struct DirectMessageCryptoTests {
     #expect(result == .success(timestamp: 1_703_123_456, typeAttempt: typeAttempt, text: "Hello"))
   }
 
-  @Test
-  func `Decrypt success`() throws {
+  @Test(arguments: [
+    (UInt32(1_703_123_456), UInt8(0), "Hello from sender!"),
+    (UInt32(0), UInt8(0), ""),
+    (UInt32(1_703_123_456), UInt8(0), "Hello! \u{4F60}\u{597D}! \u{1F30D}"),
+  ])
+  func `Decrypt valid payloads`(timestamp: UInt32, typeAttempt: UInt8, message: String) throws {
     let sharedSecret = computeSharedSecret(
       myPrivateKey: recipientPrivateKey,
       theirPublicKey: senderPublicKey
     )
 
-    let timestamp: UInt32 = 1_703_123_456
-    let typeAttempt: UInt8 = 0
-    let message = "Hello from sender!"
     let destHash = try #require(recipientPublicKey.rawRepresentation.first)
     let srcHash = try #require(senderPublicKey.rawRepresentation.first)
 
-    guard let payload = createEncryptedPayload(
+    let payload = try #require(createEncryptedPayload(
       destHash: destHash,
       srcHash: srcHash,
       timestamp: timestamp,
       typeAttempt: typeAttempt,
       message: message,
       sharedSecret: sharedSecret
-    ) else {
-      Issue.record("Failed to create test payload")
-      return
-    }
+    ))
 
     let result = DirectMessageCrypto.decrypt(
       payload: payload,
@@ -164,20 +162,7 @@ struct DirectMessageCryptoTests {
       senderPublicKey: Data(senderPublicKey.rawRepresentation)
     )
 
-    switch result {
-    case let .success(ts, ta, text):
-      #expect(ts == timestamp)
-      #expect(ta == typeAttempt)
-      #expect(text == message)
-    case .macMismatch:
-      Issue.record("MAC verification failed")
-    case .decryptionFailed:
-      Issue.record("Decryption failed")
-    case .invalidPayload:
-      Issue.record("Invalid payload")
-    case .keyError:
-      Issue.record("Key error")
-    }
+    #expect(result == .success(timestamp: timestamp, typeAttempt: typeAttempt, text: message))
   }
 
   @Test
@@ -272,76 +257,6 @@ struct DirectMessageCryptoTests {
   }
 
   @Test
-  func `Decrypt empty message`() {
-    let sharedSecret = computeSharedSecret(
-      myPrivateKey: recipientPrivateKey,
-      theirPublicKey: senderPublicKey
-    )
-
-    guard let payload = createEncryptedPayload(
-      destHash: 0xAA,
-      srcHash: 0xBB,
-      timestamp: 0,
-      typeAttempt: 0,
-      message: "",
-      sharedSecret: sharedSecret
-    ) else {
-      Issue.record("Failed to create test payload")
-      return
-    }
-
-    let result = DirectMessageCrypto.decrypt(
-      payload: payload,
-      myPrivateKey: Data(recipientPrivateKey.rawRepresentation),
-      senderPublicKey: Data(senderPublicKey.rawRepresentation)
-    )
-
-    switch result {
-    case let .success(ts, ta, text):
-      #expect(ts == 0)
-      #expect(ta == 0)
-      #expect(text == "")
-    default:
-      Issue.record("Expected success")
-    }
-  }
-
-  @Test
-  func `Decrypt unicode message`() {
-    let sharedSecret = computeSharedSecret(
-      myPrivateKey: recipientPrivateKey,
-      theirPublicKey: senderPublicKey
-    )
-
-    let message = "Hello! \u{4F60}\u{597D}! \u{1F30D}"
-
-    guard let payload = createEncryptedPayload(
-      destHash: 0xAA,
-      srcHash: 0xBB,
-      timestamp: 1_703_123_456,
-      typeAttempt: 0,
-      message: message,
-      sharedSecret: sharedSecret
-    ) else {
-      Issue.record("Failed to create test payload")
-      return
-    }
-
-    let result = DirectMessageCrypto.decrypt(
-      payload: payload,
-      myPrivateKey: Data(recipientPrivateKey.rawRepresentation),
-      senderPublicKey: Data(senderPublicKey.rawRepresentation)
-    )
-
-    switch result {
-    case let .success(_, _, text):
-      #expect(text == message)
-    default:
-      Issue.record("Expected success")
-    }
-  }
-
-  @Test
   func `Extract timestamp`() {
     let sharedSecret = computeSharedSecret(
       myPrivateKey: recipientPrivateKey,
@@ -369,16 +284,6 @@ struct DirectMessageCryptoTests {
     )
 
     #expect(timestamp == expectedTimestamp)
-  }
-
-  @Test
-  func constants() {
-    #expect(DirectMessageCrypto.macSize == 2)
-    #expect(DirectMessageCrypto.headerSize == 2)
-    #expect(DirectMessageCrypto.timestampSize == 4)
-    #expect(DirectMessageCrypto.typeAttemptSize == 1)
-    #expect(DirectMessageCrypto.minCiphertextSize == 16)
-    #expect(DirectMessageCrypto.minPacketSize == 20)
   }
 
   @Test

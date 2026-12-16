@@ -111,6 +111,33 @@ struct RoomConversationViewModelTranslationTests {
   }
 
   @Test
+  func `mixed-prose sq1: message strips sequence before translation while pure sequence suppresses translation`() async throws {
+    let ringtone = "sq1:#fKAyc7W0pXd1Em&+\"uJPY\""
+    let viewModel = RoomConversationViewModel()
+    viewModel.preferredLanguageCode = "en"
+    let pure = roomMessage(text: ringtone, timestamp: 99)
+    let mixed = roomMessage(text: "\(german) \(ringtone)", timestamp: 100)
+    viewModel.appendMessageIfNew(pure)
+    viewModel.appendMessageIfNew(mixed)
+
+    let pureRow = try #require(viewModel.tiledRows.first { $0.id == pure.id })
+    #expect(pureRow.translation == nil)
+    #expect(pureRow.meshSeqs.count == 1)
+    #expect(pureRow.proseText == "")
+
+    let mixedRow = try #require(viewModel.tiledRows.first { $0.id == mixed.id })
+    #expect(mixedRow.translation?.phase == .offer)
+    #expect(mixedRow.meshSeqs.count == 1)
+    #expect(mixedRow.proseText == german)
+
+    let recorder = RecordingMessageTranslator()
+    viewModel.performTranslationAction(for: mixed.id)
+    try await performCurrent(viewModel, using: recorder)
+    #expect(recorder.lastInput == german)
+    #expect(recorder.lastInput?.contains("sq1:") == false)
+  }
+
+  @Test
   func `needs download leaves the in-flight request for the system sheet`() async throws {
     let viewModel = seededGermanRoom()
     let message = try #require(viewModel.messages.first)
@@ -175,6 +202,43 @@ struct RoomConversationViewModelTranslationTests {
     #expect(viewModel.messages.first?.text == german)
   }
 
+  @Test
+  func `applyFormattingStyle caches mixed-prose formatting, skips pure sequences, and prunes removed rows`() throws {
+    let ringtone = "sq1:#fKAyc7W0pXd1Em&+\"uJPY\""
+    let viewModel = RoomConversationViewModel()
+    let pure = roomMessage(text: ringtone, timestamp: 100)
+    let mixed = roomMessage(text: "check \(ringtone)", timestamp: 200)
+    viewModel.messages = [pure, mixed]
+
+    let lightStyle = MessageFormattingStyle(
+      theme: .default,
+      colorScheme: .light,
+      contrast: .standard
+    )
+    viewModel.applyFormattingStyle(lightStyle)
+
+    let pureRow = try #require(viewModel.tiledRows.first { $0.id == pure.id })
+    #expect(pureRow.formattedProse == nil)
+
+    let mixedRow = try #require(viewModel.tiledRows.first { $0.id == mixed.id })
+    let lightProse = try #require(mixedRow.formattedProse)
+    #expect(String(lightProse.characters) == "check")
+
+    let darkStyle = MessageFormattingStyle(
+      theme: .default,
+      colorScheme: .dark,
+      contrast: .increased
+    )
+    viewModel.applyFormattingStyle(darkStyle)
+    let updatedMixedRow = try #require(viewModel.tiledRows.first { $0.id == mixed.id })
+    #expect(updatedMixedRow.formattedProse != nil)
+
+    viewModel.messages = [mixed]
+    let parsedAfterShrink = viewModel.cachedParsedMeshSeqByID()
+    #expect(parsedAfterShrink[pure.id] == nil)
+    #expect(parsedAfterShrink[mixed.id] != nil)
+  }
+
   @discardableResult
   private func performCurrent(
     _ viewModel: RoomConversationViewModel,
@@ -219,5 +283,15 @@ private final class CountingMessageTranslator: MessageTranslating {
   func translate(_: String) async throws -> String {
     translateCount += 1
     return try result.get()
+  }
+}
+
+@MainActor
+private final class RecordingMessageTranslator: MessageTranslating {
+  var lastInput: String?
+
+  func translate(_ text: String) async throws -> String {
+    lastInput = text
+    return "Hello"
   }
 }

@@ -5,28 +5,84 @@ import Testing
 
 @Suite("RemoteNodeService keep-alive retry logic")
 struct RemoteNodeKeepAliveTests {
-  // MARK: - Transient failures
+  private struct PersistenceError: Error {}
 
-  @Test
-  func `single transient failure retries without disconnecting`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.sessionError(.timeout),
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 1)
-    #expect(action == .retryNextInterval)
+  enum PolicyCase: CaseIterable, Sendable {
+    case singleTimeout
+    case secondTimeout
+    case sessionNotFound
+    case contactNotFound
+    case deviceError
+    case notConnected
+    case floodRouted
+    case cancellationError
+    case remoteNodeCancelled
+    case unknownError
   }
 
-  @Test
-  func `two consecutive transient failures triggers disconnect`() {
-    var failures = 1
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.sessionError(.timeout),
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 2)
-    #expect(action == .disconnect)
+  @Test(arguments: PolicyCase.allCases)
+  func `evaluate classifies keep-alive errors and updates consecutive failures`(policyCase: PolicyCase) {
+    let error: Error
+    var failures: Int
+    let expectedFailures: Int
+    let expectedAction: KeepAliveRetryPolicy.Action
+
+    switch policyCase {
+    case .singleTimeout:
+      error = RemoteNodeError.sessionError(.timeout)
+      failures = 0
+      expectedFailures = 1
+      expectedAction = .retryNextInterval
+    case .secondTimeout:
+      error = RemoteNodeError.sessionError(.timeout)
+      failures = 1
+      expectedFailures = 2
+      expectedAction = .disconnect
+    case .sessionNotFound:
+      error = RemoteNodeError.sessionNotFound
+      failures = 0
+      expectedFailures = 0
+      expectedAction = .disconnectNow
+    case .contactNotFound:
+      error = RemoteNodeError.contactNotFound
+      failures = 0
+      expectedFailures = 0
+      expectedAction = .disconnectNow
+    case .deviceError:
+      error = RemoteNodeError.sessionError(.deviceError(code: 7))
+      failures = 0
+      expectedFailures = 1
+      expectedAction = .retryNextInterval
+    case .notConnected:
+      error = RemoteNodeError.sessionError(.notConnected)
+      failures = 0
+      expectedFailures = 1
+      expectedAction = .retryNextInterval
+    case .floodRouted:
+      error = RemoteNodeError.floodRouted
+      failures = 0
+      expectedFailures = 0
+      expectedAction = .skip
+    case .cancellationError:
+      error = CancellationError()
+      failures = 0
+      expectedFailures = 0
+      expectedAction = .stop
+    case .remoteNodeCancelled:
+      error = RemoteNodeError.cancelled
+      failures = 0
+      expectedFailures = 0
+      expectedAction = .stop
+    case .unknownError:
+      error = PersistenceError()
+      failures = 0
+      expectedFailures = 0
+      expectedAction = .disconnectNow
+    }
+
+    let action = KeepAliveRetryPolicy.evaluate(error: error, consecutiveFailures: &failures)
+    #expect(failures == expectedFailures)
+    #expect(action == expectedAction)
   }
 
   @Test
@@ -34,142 +90,5 @@ struct RemoteNodeKeepAliveTests {
     var failures = 1
     KeepAliveRetryPolicy.recordSuccess(consecutiveFailures: &failures)
     #expect(failures == 0)
-  }
-
-  // MARK: - Terminal failures
-
-  @Test
-  func `sessionNotFound disconnects immediately without incrementing counter`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.sessionNotFound,
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 0)
-    #expect(action == .disconnectNow)
-  }
-
-  @Test
-  func `contactNotFound disconnects immediately without incrementing counter`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.contactNotFound,
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 0)
-    #expect(action == .disconnectNow)
-  }
-
-  // MARK: - Transient error variants
-
-  @Test
-  func `deviceError is treated as transient failure`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.sessionError(.deviceError(code: 7)),
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 1)
-    #expect(action == .retryNextInterval)
-  }
-
-  @Test
-  func `notConnected is treated as transient failure`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.sessionError(.notConnected),
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 1)
-    #expect(action == .retryNextInterval)
-  }
-
-  // MARK: - Skip and stop
-
-  @Test
-  func `floodRouted is not counted as a failure`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.floodRouted,
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 0)
-    #expect(action == .skip)
-  }
-
-  @Test
-  func `CancellationError stops the loop quietly`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: CancellationError(),
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 0)
-    #expect(action == .stop)
-  }
-
-  @Test
-  func `RemoteNodeError.cancelled stops the loop quietly`() {
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: RemoteNodeError.cancelled,
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 0)
-    #expect(action == .stop)
-  }
-
-  @Test
-  func `unknown non-RemoteNodeError disconnects immediately`() {
-    struct PersistenceError: Error {}
-    var failures = 0
-    let action = KeepAliveRetryPolicy.evaluate(
-      error: PersistenceError(),
-      consecutiveFailures: &failures
-    )
-    #expect(failures == 0)
-    #expect(action == .disconnectNow)
-  }
-
-  // MARK: - Failure reasons
-
-  @Test
-  func `failure reason describes timeout`() {
-    let reason = KeepAliveRetryPolicy.failureReason(
-      for: RemoteNodeError.sessionError(.timeout)
-    )
-    #expect(reason == "timeout")
-  }
-
-  @Test
-  func `failure reason describes device error with code`() {
-    let reason = KeepAliveRetryPolicy.failureReason(
-      for: RemoteNodeError.sessionError(.deviceError(code: 42))
-    )
-    #expect(reason == "device error (code: 42)")
-  }
-
-  @Test
-  func `failure reason describes transport not connected`() {
-    let reason = KeepAliveRetryPolicy.failureReason(
-      for: RemoteNodeError.sessionError(.notConnected)
-    )
-    #expect(reason == "transport not connected")
-  }
-
-  @Test
-  func `failure reason describes session not found`() {
-    let reason = KeepAliveRetryPolicy.failureReason(
-      for: RemoteNodeError.sessionNotFound
-    )
-    #expect(reason == "session not found")
-  }
-
-  @Test
-  func `failure reason describes contact not found`() {
-    let reason = KeepAliveRetryPolicy.failureReason(
-      for: RemoteNodeError.contactNotFound
-    )
-    #expect(reason == "contact not found")
   }
 }

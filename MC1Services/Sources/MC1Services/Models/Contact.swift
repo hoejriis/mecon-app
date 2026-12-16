@@ -9,7 +9,8 @@ import SwiftData
 public final class Contact {
   #Index<Contact>(
     [\.radioID],
-    [\.radioID, \.publicKey]
+    [\.radioID, \.publicKey],
+    [\.publicKey]
   )
 
   /// Unique identifier (derived from public key hash)
@@ -186,7 +187,7 @@ public final class Contact {
       unreadMentionCount: dto.unreadMentionCount,
       ocvPreset: dto.ocvPreset,
       customOCVArrayString: dto.customOCVArrayString,
-      avatarImageData: dto.avatarImageData,
+      avatarImageData: nil,
       isMyNode: dto.isMyNode,
       myNodeFirmwareVersion: dto.myNodeFirmwareVersion
     )
@@ -220,7 +221,7 @@ public final class Contact {
     unreadMentionCount = dto.unreadMentionCount
     ocvPreset = dto.ocvPreset
     customOCVArrayString = dto.customOCVArrayString
-    avatarImageData = dto.avatarImageData
+    avatarImageData = nil
   }
 
   /// Creates a Contact from a protocol ContactFrame
@@ -245,10 +246,22 @@ public final class Contact {
 
 // MARK: - Computed Properties
 
+public extension ContactType {
+  /// Whether this contact type can be added to the Watchlist (subject to V-contact exclusion for `.chat`).
+  var supportsWatchlist: Bool {
+    self == .repeater || self == .chat
+  }
+}
+
 public extension Contact {
   /// The contact type enum
   var type: ContactType {
     ContactType(rawValue: typeRawValue) ?? .chat
+  }
+
+  /// Whether this raw contact type supports Watchlist membership without coercing unknown types.
+  var supportsWatchlist: Bool {
+    ContactType(rawValue: typeRawValue)?.supportsWatchlist == true
   }
 
   /// Display name (nickname if set, otherwise name)
@@ -426,6 +439,10 @@ public struct ContactDTO: Sendable, Equatable, Identifiable, Hashable, Codable, 
   }
 
   public init(from contact: Contact) {
+    self.init(from: contact, avatarImageData: contact.avatarImageData)
+  }
+
+  public init(from contact: Contact, avatarImageData: Data?) {
     id = contact.id
     radioID = contact.radioID
     textRulesID = contact.textRulesID
@@ -451,7 +468,7 @@ public struct ContactDTO: Sendable, Equatable, Identifiable, Hashable, Codable, 
     unreadMentionCount = contact.unreadMentionCount
     ocvPreset = contact.ocvPreset
     customOCVArrayString = contact.customOCVArrayString
-    avatarImageData = contact.avatarImageData
+    self.avatarImageData = avatarImageData
     isMyNode = contact.isMyNode
     myNodeFirmwareVersion = contact.myNodeFirmwareVersion
   }
@@ -515,6 +532,11 @@ public struct ContactDTO: Sendable, Equatable, Identifiable, Hashable, Codable, 
 
   public var type: ContactType {
     ContactType(rawValue: typeRawValue) ?? .chat
+  }
+
+  /// Whether this raw contact type supports Watchlist membership without coercing unknown types.
+  public var supportsWatchlist: Bool {
+    ContactType(rawValue: typeRawValue)?.supportsWatchlist == true
   }
 
   /// True when this contact can be offered Remote CLI. A sensor stored as raw

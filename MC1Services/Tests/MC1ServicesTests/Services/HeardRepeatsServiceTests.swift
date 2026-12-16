@@ -8,68 +8,25 @@ import Testing
 struct HeardRepeatsServiceTests {
   // MARK: - ChannelMessageFormat.parse Tests
 
-  @Test
-  func `parse with valid format returns sender and message`() {
-    let result = ChannelMessageFormat.parse("NodeName: Hello world")
+  @Test(arguments: [
+    ("NodeName: Hello world", Optional("NodeName"), Optional("Hello world")),
+    ("No colon here", nil, nil),
+    (": Message without sender", nil, nil),
+    ("Sender:", Optional("Sender"), Optional("")),
+    ("Sender: Time is 10:30:00", Optional("Sender"), Optional("Time is 10:30:00")),
+    ("Node:   Padded message   ", Optional("Node"), Optional("Padded message")),
+    ("Node With Spaces: Message", Optional("Node With Spaces"), Optional("Message")),
+    ("Alice : hello", Optional("Alice"), Optional("hello"))
+  ])
+  func `ChannelMessageFormat.parse splits sender and body`(
+    input: String,
+    expectedSender: String?,
+    expectedText: String?
+  ) {
+    let result = ChannelMessageFormat.parse(input)
 
-    #expect(result != nil)
-    #expect(result?.senderName == "NodeName")
-    #expect(result?.messageText == "Hello world")
-  }
-
-  @Test
-  func `parse with no colon returns nil`() {
-    let result = ChannelMessageFormat.parse("No colon here")
-
-    #expect(result == nil)
-  }
-
-  @Test
-  func `parse with colon at start returns nil`() {
-    let result = ChannelMessageFormat.parse(": Message without sender")
-
-    #expect(result == nil)
-  }
-
-  @Test
-  func `parse with empty message returns empty text`() {
-    let result = ChannelMessageFormat.parse("Sender:")
-
-    #expect(result != nil)
-    #expect(result?.senderName == "Sender")
-    #expect(result?.messageText == "")
-  }
-
-  @Test
-  func `parse with message containing colons only splits on first`() {
-    let result = ChannelMessageFormat.parse("Sender: Time is 10:30:00")
-
-    #expect(result != nil)
-    #expect(result?.senderName == "Sender")
-    #expect(result?.messageText == "Time is 10:30:00")
-  }
-
-  @Test
-  func `parse trims whitespace from message`() {
-    let result = ChannelMessageFormat.parse("Node:   Padded message   ")
-
-    #expect(result != nil)
-    #expect(result?.messageText == "Padded message")
-  }
-
-  @Test
-  func `parse preserves spaces in sender name`() {
-    let result = ChannelMessageFormat.parse("Node With Spaces: Message")
-
-    #expect(result != nil)
-    #expect(result?.senderName == "Node With Spaces")
-  }
-
-  @Test
-  func `parse trims leading and trailing whitespace from sender`() {
-    let result = ChannelMessageFormat.parse("Alice : hello")
-    #expect(result?.senderName == "Alice")
-    #expect(result?.messageText == "hello")
+    #expect(result?.senderName == expectedSender)
+    #expect(result?.messageText == expectedText)
   }
 
   // MARK: - processForRepeats Matching Tests
@@ -94,13 +51,16 @@ struct HeardRepeatsServiceTests {
     id: UUID = UUID(),
     pathNodes: [UInt8] = [0x42],
     pathLength: UInt8 = 1,
-    receivedAt: Date = Date()
+    receivedAt: Date = Date(),
+    routeType: RouteType = .flood,
+    regionScope: String? = nil,
+    regionScopeMatches: [String] = []
   ) -> RxLogEntryDTO {
     let parsed = ParsedRxLogData(
       snr: 8.0,
       rssi: -70,
       rawPayload: Data([0x01]),
-      routeType: .flood,
+      routeType: routeType,
       payloadType: .groupText,
       payloadVersion: 0,
       payloadTypeBits: 5,
@@ -118,6 +78,8 @@ struct HeardRepeatsServiceTests {
       channelName: "Test",
       decryptStatus: .success,
       senderTimestamp: senderTimestamp,
+      regionScope: regionScope,
+      regionScopeMatches: regionScopeMatches,
       decodedText: "\(senderName): \(body)"
     )
   }
@@ -615,6 +577,117 @@ struct HeardRepeatsServiceTests {
   }
 
   @Test
+  func `harvest adopts route and region when the canonical path was unknown`() async throws {
+    let (store, service) = try makeStoreAndService()
+    let radioID = UUID()
+    let channelIndex: UInt8 = 0
+    let wireTimestamp: UInt32 = 1_704_067_207
+    let message = incomingChannelMessage(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      text: "scoped copy",
+      senderName: Self.testNodeName,
+      wireTimestamp: wireTimestamp,
+      pathNodes: nil,
+      pathLength: 0
+    )
+    try await store.saveMessage(message)
+
+    let rx = makeEcho(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      senderTimestamp: wireTimestamp,
+      body: "scoped copy",
+      pathNodes: [0xAA],
+      routeType: .tcFlood,
+      regionScope: "Cascade",
+      regionScopeMatches: ["Cascade"]
+    )
+    await service.harvestIncomingPaths(for: message, decodedCandidates: [rx])
+
+    let updated = try #require(await store.fetchMessage(id: message.id))
+    #expect(updated.pathNodes == Data([0xAA]))
+    #expect(updated.routeType == .tcFlood)
+    #expect(updated.regionScope == "Cascade")
+    #expect(updated.regionScopeMatches == ["Cascade"])
+  }
+
+  @Test
+  func `processForRepeats adopts route and region when the canonical path was unknown`() async throws {
+    let (store, service) = try makeStoreAndService()
+    let radioID = UUID()
+    let channelIndex: UInt8 = 0
+    let wireTimestamp: UInt32 = 1_704_067_208
+    let message = incomingChannelMessage(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      text: "late rx",
+      senderName: Self.testNodeName,
+      wireTimestamp: wireTimestamp,
+      pathNodes: nil,
+      pathLength: 0
+    )
+    try await store.saveMessage(message)
+    await service.configure(radioID: radioID)
+
+    let count = await service.processForRepeats(makeEcho(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      senderTimestamp: wireTimestamp,
+      body: "late rx",
+      pathNodes: [0xAA],
+      routeType: .flood
+    ))
+
+    #expect(count == nil)
+    let updated = try #require(await store.fetchMessage(id: message.id))
+    #expect(updated.pathNodes == Data([0xAA]))
+    #expect(updated.routeType == .flood)
+    #expect(updated.regionScope == nil)
+    #expect(updated.regionScopeMatches == [])
+    #expect(updated.heardRepeats == 0)
+  }
+
+  @Test
+  func `adopting a path does not replace a known route or region`() async throws {
+    let (store, service) = try makeStoreAndService()
+    let radioID = UUID()
+    let channelIndex: UInt8 = 0
+    let wireTimestamp: UInt32 = 1_704_067_209
+    var message = incomingChannelMessage(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      text: "keep mine",
+      senderName: Self.testNodeName,
+      wireTimestamp: wireTimestamp,
+      pathNodes: nil,
+      pathLength: 0
+    )
+    message.routeType = .direct
+    message.regionScope = "Kept"
+    message.regionScopeMatches = ["Kept"]
+    try await store.saveMessage(message)
+    await service.configure(radioID: radioID)
+
+    _ = await service.processForRepeats(makeEcho(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      senderTimestamp: wireTimestamp,
+      body: "keep mine",
+      pathNodes: [0xBB],
+      routeType: .tcFlood,
+      regionScope: "Other",
+      regionScopeMatches: ["Other"]
+    ))
+
+    let updated = try #require(await store.fetchMessage(id: message.id))
+    #expect(updated.pathNodes == Data([0xBB]))
+    #expect(updated.routeType == .direct)
+    #expect(updated.regionScope == "Kept")
+    #expect(updated.regionScopeMatches == ["Kept"])
+  }
+
+  @Test
   func `harvest adopts the first matching path and records the later extra`() async throws {
     let (store, service) = try makeStoreAndService()
     let radioID = UUID()
@@ -830,7 +903,7 @@ struct HeardRepeatsServiceTests {
     let later = earlier.addingTimeInterval(2)
     let first = makeDatagramEcho(
       radioID: radioID, channelIndex: 3, blob: blob,
-      pathNodes: [0xAA], pathLength: 1, receivedAt: earlier, routeType: .flood, regionScope: "Ridge"
+      pathNodes: [0xAA], pathLength: 1, receivedAt: earlier, routeType: .tcFlood, regionScope: "Ridge"
     )
     let second = makeDatagramEcho(
       radioID: radioID, channelIndex: 3, blob: blob,
@@ -841,7 +914,7 @@ struct HeardRepeatsServiceTests {
     let updated = try #require(await store.fetchMessage(id: message.id))
     #expect(updated.pathNodes == Data([0xAA]))
     #expect(updated.pathLength == 1)
-    #expect(updated.routeType == .flood)
+    #expect(updated.routeType == .tcFlood)
     #expect(updated.regionScope == "Ridge")
     #expect(updated.heardRepeats == 1)
     #expect(updated.senderTimestamp == 0)
@@ -1000,6 +1073,73 @@ struct HeardRepeatsServiceTests {
     let afterExtraDedupCalls = await spy.fetchMessageByDedupKeyCalls
     #expect(afterExtraDedupCalls == 1)
   }
+
+  @Test
+  func `admitIncomingPath adopts rssi when canonical path is unknown and backfills rssi on same-path match`() async throws {
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let store = PersistenceStore(modelContainer: container)
+    let radioID = UUID()
+    let message = incomingChannelMessage(
+      radioID: radioID,
+      channelIndex: 0,
+      text: "rssi test",
+      senderName: Self.testNodeName,
+      wireTimestamp: 1_704_067_600,
+      pathNodes: nil,
+      pathLength: 0xFF
+    )
+    try await store.saveMessage(message)
+
+    let adopted = try await store.admitIncomingPath(
+      messageID: message.id,
+      pathNodes: Data([0xAA]),
+      pathLength: 1,
+      snr: 5.0,
+      rssi: -91,
+      receivedAt: Date(timeIntervalSince1970: 1_704_067_601),
+      rxLogEntryID: nil
+    )
+    #expect(adopted == .adoptedCanonical)
+    let afterAdopt = try #require(await store.fetchMessage(id: message.id))
+    #expect(afterAdopt.rssi == -91)
+
+    let missingRSSI = incomingChannelMessage(
+      radioID: radioID,
+      channelIndex: 0,
+      text: "backfill rssi",
+      senderName: Self.testNodeName,
+      wireTimestamp: 1_704_067_610,
+      pathNodes: Data([0xBB]),
+      pathLength: 1
+    )
+    try await store.saveMessage(missingRSSI)
+
+    let unchanged = try await store.admitIncomingPath(
+      messageID: missingRSSI.id,
+      pathNodes: Data([0xBB]),
+      pathLength: 1,
+      snr: 4.0,
+      rssi: -86,
+      receivedAt: Date(timeIntervalSince1970: 1_704_067_611),
+      rxLogEntryID: nil
+    )
+    #expect(unchanged == .unchanged)
+    let afterBackfill = try #require(await store.fetchMessage(id: missingRSSI.id))
+    #expect(afterBackfill.rssi == -86)
+
+    let second = try await store.admitIncomingPath(
+      messageID: missingRSSI.id,
+      pathNodes: Data([0xBB]),
+      pathLength: 1,
+      snr: 4.0,
+      rssi: -70,
+      receivedAt: Date(timeIntervalSince1970: 1_704_067_612),
+      rxLogEntryID: nil
+    )
+    #expect(second == .unchanged)
+    let preserved = try #require(await store.fetchMessage(id: missingRSSI.id))
+    #expect(preserved.rssi == -86)
+  }
 }
 
 private actor CountingHeardRepeatStore: HeardRepeatPersisting {
@@ -1058,7 +1198,8 @@ private actor CountingHeardRepeatStore: HeardRepeatPersisting {
     snr: Double?,
     rssi: Int?,
     receivedAt: Date,
-    rxLogEntryID: UUID?
+    rxLogEntryID: UUID?,
+    canonicalContext: IncomingCanonicalContext?
   ) async throws -> IncomingPathAdmission {
     try await inner.admitIncomingPath(
       messageID: messageID,
@@ -1067,7 +1208,8 @@ private actor CountingHeardRepeatStore: HeardRepeatPersisting {
       snr: snr,
       rssi: rssi,
       receivedAt: receivedAt,
-      rxLogEntryID: rxLogEntryID
+      rxLogEntryID: rxLogEntryID,
+      canonicalContext: canonicalContext
     )
   }
 

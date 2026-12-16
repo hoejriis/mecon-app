@@ -590,4 +590,157 @@ struct TracePathMapFilterTests {
     #expect(mapVM.mapLines[0].style == MapLine.LineStyle.forSNR(pathSNR))
     #expect(!mapVM.badgePoints.isEmpty)
   }
+
+  @Test
+  func `handleSavedPathLoaded replaces traced badges and centers 1-hop path without userLocation`() {
+    let pk1 = Data([0xAA] + Array(repeating: 0x11, count: 31))
+    let pk2 = Data([0xBB] + Array(repeating: 0x22, count: 31))
+    let repeater1 = Self.makeContact(isFavorite: true, publicKey: pk1)
+    let repeater2 = Self.makeDiscovered(publicKey: pk2, latitude: 38.0, longitude: -122.0)
+    let twoHopSaved = SavedTracePathDTO(
+      id: UUID(),
+      radioID: UUID(),
+      name: "Ridge",
+      pathBytes: Data([0xAA, 0xBB]),
+      hashSize: 1,
+      createdDate: Date(),
+      runs: []
+    )
+    let oneHopSaved = SavedTracePathDTO(
+      id: UUID(),
+      radioID: UUID(),
+      name: "Solo",
+      pathBytes: Data([0xAA]),
+      hashSize: 1,
+      createdDate: Date(),
+      runs: []
+    )
+
+    let traceVM = TracePathViewModel()
+    traceVM.availableRepeaters = [repeater1]
+    traceVM.discoveredRepeaters = [repeater2]
+    traceVM.autoReturnPath = false
+    traceVM.addNode(repeater1)
+    traceVM.addNode(repeater2)
+    traceVM.result = TraceResult(
+      hops: [
+        TraceHop(hashBytes: nil, resolvedName: nil, snr: 0, isStartNode: true, isEndNode: false, latitude: nil, longitude: nil),
+        TraceHop(hashBytes: Data([0xAA]), resolvedName: repeater1.name, snr: 5.0, isStartNode: false, isEndNode: false, latitude: repeater1.latitude, longitude: repeater1.longitude),
+        TraceHop(hashBytes: Data([0xBB]), resolvedName: repeater2.name, snr: 4.0, isStartNode: false, isEndNode: false, latitude: repeater2.latitude, longitude: repeater2.longitude),
+        TraceHop(hashBytes: nil, resolvedName: nil, snr: 0, isStartNode: false, isEndNode: true, latitude: nil, longitude: nil)
+      ],
+      durationMs: 50,
+      success: true,
+      errorMessage: nil,
+      tracedPathBytes: [0xAA, 0xBB],
+      hashSize: 1
+    )
+
+    let mapVM = TracePathMapViewModel()
+    mapVM.configure(traceViewModel: traceVM, userLocation: nil)
+    mapVM.applyFilter(MapFilterState.seed(for: .tracePath))
+    mapVM.rebuildOverlays()
+    #expect(!mapVM.badgePoints.isEmpty)
+    let versionBefore = mapVM.cameraRegionVersion
+
+    let loadVersionBefore = traceVM.savedPathLoadVersion
+    traceVM.loadSavedPath(twoHopSaved)
+    mapVM.handleSavedPathLoaded()
+
+    #expect(traceVM.savedPathLoadVersion == loadVersionBefore + 1)
+    #expect(traceVM.result == nil)
+    #expect(mapVM.badgePoints.isEmpty)
+    #expect(mapVM.pathState[repeater1.id]?.inPath == true)
+    #expect(mapVM.pathState[repeater2.id]?.inPath == true)
+    #expect(mapVM.cameraRegionVersion == versionBefore + 1)
+    #expect(mapVM.cameraRegion != nil)
+
+    let versionAfterTwoHop = mapVM.cameraRegionVersion
+    traceVM.loadSavedPath(oneHopSaved)
+    mapVM.handleSavedPathLoaded()
+    #expect(traceVM.savedPathLoadVersion == loadVersionBefore + 2)
+    #expect(mapVM.pathState[repeater1.id]?.inPath == true)
+    #expect(mapVM.pathState[repeater2.id]?.inPath != true)
+    #expect(mapVM.cameraRegionVersion == versionAfterTwoHop + 1)
+  }
+
+  @Test
+  func `centerOnAllRepeaters excludes outlier, re-emits after pan, and centerOnPath stays exact`() throws {
+    let local = ContactDTO(
+      id: UUID(),
+      radioID: UUID(),
+      publicKey: Data(repeating: 0xAA, count: 32),
+      name: "Local",
+      typeRawValue: ContactType.repeater.rawValue,
+      flags: 0,
+      outPathLength: 0,
+      outPath: Data(),
+      lastAdvertTimestamp: 0,
+      latitude: 37.7749,
+      longitude: -122.4194,
+      lastModified: 0,
+      lastHeardTimestamp: nil,
+      nickname: nil,
+      isBlocked: false,
+      isMuted: false,
+      isFavorite: false,
+      lastMessageDate: nil,
+      unreadCount: 0,
+      unreadMentionCount: 0,
+      ocvPreset: nil,
+      customOCVArrayString: nil
+    )
+    let troll = ContactDTO(
+      id: UUID(),
+      radioID: UUID(),
+      publicKey: Data(repeating: 0xBB, count: 32),
+      name: "Troll",
+      typeRawValue: ContactType.repeater.rawValue,
+      flags: 0,
+      outPathLength: 0,
+      outPath: Data(),
+      lastAdvertTimestamp: 0,
+      latitude: -75.0,
+      longitude: 0.0,
+      lastModified: 0,
+      lastHeardTimestamp: nil,
+      nickname: nil,
+      isBlocked: false,
+      isMuted: false,
+      isFavorite: false,
+      lastMessageDate: nil,
+      unreadCount: 0,
+      unreadMentionCount: 0,
+      ocvPreset: nil,
+      customOCVArrayString: nil
+    )
+
+    let traceVM = TracePathViewModel()
+    traceVM.availableRepeaters = [local, troll]
+    let mapVM = TracePathMapViewModel()
+    mapVM.configure(
+      traceViewModel: traceVM,
+      userLocation: CLLocation(latitude: 37.7749, longitude: -122.4194)
+    )
+    mapVM.applyFilter(MapFilterState.seed(for: .tracePath))
+    mapVM.rebuildOverlays()
+
+    #expect(mapVM.hasRepeatersForCenterAll)
+    mapVM.centerOnAllRepeaters()
+    let notice = try #require(mapVM.outlierNotice)
+    #expect(notice.excludedCount == 1)
+    #expect(mapVM.cameraRegion?.span.latitudeDelta ?? 999 < 10)
+
+    mapVM.dismissOutlierNotice()
+    #expect(mapVM.outlierNotice == nil)
+    mapVM.centerOnAllRepeaters()
+    #expect(mapVM.outlierNotice?.excludedCount == 1)
+
+    traceVM.addNode(local)
+    traceVM.addNode(troll)
+    mapVM.rebuildOverlays()
+    mapVM.centerOnPath()
+    #expect(mapVM.outlierNotice == nil)
+    #expect(mapVM.cameraRegion?.span.latitudeDelta ?? 0 > 100)
+  }
 }

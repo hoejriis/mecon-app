@@ -155,6 +155,10 @@ extension RxLogService {
           regionScopeMatches: resolved.regionScopeMatches
         ))
 
+        // Message rows only learn a flood region from a transport flood. A direct
+        // transport code must not stamp that message as tcFlood.
+        guard entry.routeType == .tcFlood else { continue }
+
         if entry.senderTimestamp == nil, entry.payloadType == .groupData, let channelIndex = entry.channelIndex {
           datagramRegionUpdates.append((
             channelIndex: channelIndex,
@@ -196,8 +200,8 @@ extension RxLogService {
             radioID: radioID,
             channelIndex: channelIndex,
             payloadType: .groupData,
-            receivedWithin: MCOImageTransport.datagramReceiveWindow(around: earliest).lowerBound
-              ... MCOImageTransport.datagramReceiveWindow(around: latest).upperBound
+            receivedWithin: ChannelAppDataEnvelope.datagramReceiveWindow(around: earliest).lowerBound
+              ... ChannelAppDataEnvelope.datagramReceiveWindow(around: latest).upperBound
           )
           let decoded = decodedEntries(raw)
           for update in updates {

@@ -1,11 +1,9 @@
-> **Historical upstream reference.** This is MeshCore One's original README, kept unchanged below for attribution. It describes the upstream app, including its App Store listing and releases, which are not this project's. mecon-app has no published release; see the [project README](../README.md).
-
 # MeshCore One (MC1)
 
 A MeshCore client built for Apple devices in Swift.   
 Disclaimer: Decisions are made by a human, but almost all code is created with AI.
 
-Download from the App Store or sideload using unsigned IPA files under [Releases](https://github.com/Avi0n/MeshCoreOne/releases).
+Download from the App Store or sideload using unsigned IPA files under [Releases](https://github.com/MeshCore-One/MeshCoreOne/releases).
 
 <a href="https://apps.apple.com/app/meshcore-one/id6757419477">
   <img src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg" alt="Download on the App Store" height="50">
@@ -80,7 +78,10 @@ Download from the App Store or sideload using unsigned IPA files under [Releases
 2.  Run `make generate` (creates a gitignored `dev.yml` — set your Apple team ID there for local signing).
 3.  Open `MC1.xcodeproj`.
 
-For more details, see the [Development Guide](Development.md).
+For more details, see the [Development Guide](docs/Development.md).
+
+## Supporting MeshCore One
+MeshCore One is free and open source, with all mesh features unlocked. If you'd like to support ongoing development, you can unlock the optional Theme Bundle or leave a tip in Settings in the App Store app, or sponsor on [GitHub Sponsors](https://github.com/sponsors/Avi0n).
 
 ## Acknowledgements
 Thank you to the MeshCore dev team and all its contributors for contributing their time, money, and energy. This project would not exist without their hard work and dedication.
@@ -93,5 +94,5 @@ Maps use [MapLibre Native](https://maplibre.org/). Emoji data comes from [Emojib
 
 ## License
 
-MeshCore One - GNU General Public License v3.0   
+MeshCore One - GNU General Public License v3.0 ([CLA](CLA.md) required for contributions to permit official app store distribution)   
 Swift MeshCore - MIT

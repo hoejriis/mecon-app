@@ -267,32 +267,6 @@
 /* Label for longitude display */
 "locationPicker.longitude" = "Довгота:";
 
-// MARK: - Trusted Contacts Picker
-
-/* Navigation title for trusted contacts picker */
-"trustedContacts.title" = "Довірені контакти";
-
-/* Title for empty state when no contacts exist */
-"trustedContacts.noContacts" = "Немає контактів";
-
-/* Description for empty state */
-"trustedContacts.noContactsDescription" = "Додайте контакти, щоб вибрати довірених";
-
-/* Title for empty state when search returns no results */
-"trustedContacts.noResults" = "Немає результатів";
-
-/* Description for empty state when search returns no results */
-"trustedContacts.noResultsDescription" = "Жоден контакт не відповідає \"%@\"";
-
-/* Search prompt for trusted contacts list */
-"trustedContacts.searchPrompt" = "Пошук контактів";
-
-/* Toggle label for showing only favorite contacts */
-"trustedContacts.favoritesOnly" = "Лише обрані";
-
-/* Apply button label */
-"trustedContacts.apply" = "Застосувати";
-
 // MARK: - Remote CLI
 
 /* Section header for remote CLI permission */
@@ -850,6 +824,24 @@
 /* Toggle label for low battery warnings */
 "notifications.lowBattery" = "Попередження про низький заряд";
 
+/* Section header for message notification toggles */
+"notifications.messages.header" = "Повідомлення";
+
+/* Section header for discovery notification toggles */
+"notifications.discovery.header" = "Виявлення";
+
+/* Picker label for the low battery alert percentage */
+"notifications.lowBatteryThreshold" = "Попереджати при";
+
+/* Footer when low battery alerts are off */
+"notifications.lowBatteryFooter.off" = "Отримуйте сповіщення, коли заряд батареї вашого радіо низький.";
+
+/* Footer when the alert percentage is the 5% floor. %@ is the formatted percentage. */
+"notifications.lowBatteryFooter.singleAlert" = "Сповіщає вас один раз при %@.";
+
+/* Footer when a higher alert percentage also warns at 5%. %1$@ is the chosen percentage, %2$@ is 5%. */
+"notifications.lowBatteryFooter.twoAlerts" = "Сповіщає вас один раз при %1$@ і ще раз при %2$@.";
+
 /* Toggle label for reaction notifications */
 "notifications.reactions" = "Реакції";
 
@@ -922,35 +914,164 @@
 /* Section header for telemetry settings */
 "telemetry.header" = "Телеметрія";
 
-/* Toggle label for allowing telemetry requests */
-"telemetry.allowRequests" = "Дозволити запити телеметрії";
+/* Row label on Advanced settings opening telemetry sharing settings */
+"telemetry.open" = "Дозволи поширення";
 
-/* Description for telemetry requests toggle */
-"telemetry.allowRequestsDescription" = "Потрібно для ручного трасування шляху до вас іншими користувачами. Показує рівень заряду батареї.";
+/* Menu picker row label for selecting who can request a telemetry category */
+"telemetry.whoCanRequest" = "Хто може запитувати";
 
-/* Toggle label for including location in telemetry */
-"telemetry.includeLocation" = "Включити місцезнаходження";
+/* Audience picker option: Off */
+"telemetry.audience.off" = "Вимк.";
 
-/* Description for include location toggle */
-"telemetry.includeLocationDescription" = "Передавати GPS-координати в телеметрії";
+/* Audience picker option: Contacts */
+"telemetry.audience.contacts" = "Контакти";
 
-/* Toggle label for including environment sensors */
-"telemetry.includeEnvironment" = "Включити датчики середовища";
+/* Audience picker option: Everyone */
+"telemetry.audience.everyone" = "Усі";
 
-/* Description for include environment toggle */
-"telemetry.includeEnvironmentDescription" = "Передавати температуру, вологість тощо";
+/* Telemetry category noun: Battery */
+"telemetry.category.battery" = "Батарея";
 
-/* Toggle label for trusted contacts only */
-"telemetry.trustedOnly" = "Передавати лише довіреним контактам";
+/* Telemetry category noun: Location */
+"telemetry.category.location" = "Місцезнаходження";
 
-/* Description for trusted contacts toggle */
-"telemetry.trustedOnlyDescription" = "Обмежити телеметрію вибраними контактами";
+/* Telemetry category noun: Sensors */
+"telemetry.category.sensors" = "Датчики";
 
-/* Link to manage trusted contacts */
-"telemetry.manageTrusted" = "Керування довіреними контактами";
+/* Summary on Advanced settings when telemetry requests are off */
+"telemetry.summary.off" = "Вимк.";
 
-/* Footer explaining telemetry */
-"telemetry.footer" = "Коли увімкнено, інші вузли можуть запитувати дані телеметрії вашого пристрою.";
+/* Summary segment when telemetry items are open to everyone */
+"telemetry.summary.forEveryone" = "Усі: %@";
+
+/* Summary segment when telemetry items are limited to selected contacts */
+"telemetry.summary.forSelectedContacts" = "Контакти: %@";
+
+/* Row label for battery requests */
+"telemetry.requests.header" = "Батарея";
+
+/* Footer when Requests is set to Off */
+"telemetry.requests.off" = "Ніхто не може запитувати рівень твоєї батареї або трасувати шлях до тебе.";
+
+/* Footer when Requests is set to Contacts */
+"telemetry.requests.contacts" = "Лише вибрані контакти можуть запитувати рівень твоєї батареї або трасувати шлях до тебе.";
+
+/* Footer when Requests is set to Everyone */
+"telemetry.requests.everyone" = "Будь-хто може запитувати рівень твоєї батареї або трасувати шлях до тебе.";
+
+/* Footer when Requests is Off in the Who Can Request section */
+"telemetry.settings.requestsRequired" = "Дозволь «Батарея», щоб включати місцезнаходження або показники датчиків.";
+
+/* Section header and Sharing row label for location */
+"telemetry.location.header" = "Місцезнаходження";
+
+/* Footer when Location is set to Off */
+"telemetry.location.off" = "Це не впливає на «Публічно ділитися місцезнаходженням».";
+
+/* Footer when Location is set to Contacts and Requests is Everyone */
+"telemetry.location.contacts" = "Вибрані контакти отримують твоє місцезнаходження. Усі інші все одно можуть запитувати телеметрію без нього.";
+
+/* Footer when Location is set to Contacts and Requests is Contacts */
+"telemetry.location.contactsLimited" = "Лише контакти, яким ти дозволяєш нижче, отримують твоє місцезнаходження.";
+
+/* Footer when Location is set to Everyone */
+"telemetry.location.everyone" = "Будь-хто, хто запитує телеметрію, також отримує твоє місцезнаходження.";
+
+/* Footer when Location is set to Everyone and Battery is Contacts */
+"telemetry.location.everyoneLimited" = "Твоє місцезнаходження включено для кожного контакту, якому дозволено запитувати телеметрію.";
+
+/* Confirmation dialog title before sharing location with everyone */
+"telemetry.location.confirmTitle" = "Поділитися місцезнаходженням з усіма?";
+
+/* Confirmation dialog message before sharing location with everyone */
+"telemetry.location.confirmMessage" = "Будь-хто, хто запитує телеметрію, отримає твоє місцезнаходження.";
+
+/* Confirmation dialog message before sharing location with everyone while Battery is Contacts */
+"telemetry.location.confirmMessageContacts" = "Дозволені контакти отримають твоє місцезнаходження зараз. Якщо пізніше вибереш «Усі» для «Батарея», його отримає будь-хто в mesh-мережі.";
+
+/* Confirmation button to share location with everyone */
+"telemetry.location.confirmShare" = "Поділитися місцезнаходженням";
+
+/* Section header and Sharing row label for sensors */
+"telemetry.sensors.header" = "Датчики";
+
+/* Footer when Sensors is set to Contacts and Requests is Everyone */
+"telemetry.sensors.contacts" = "Вибрані контакти отримують температуру, вологість та інші показники датчиків.";
+
+/* Footer when Sensors is set to Contacts and Requests is Contacts */
+"telemetry.sensors.contactsLimited" = "Лише контакти, яким ти дозволяєш нижче, отримують температуру, вологість та інші показники датчиків.";
+
+/* Footer when Sensors is set to Everyone */
+"telemetry.sensors.everyone" = "Будь-хто, хто запитує телеметрію, також отримує показники датчиків.";
+
+/* Footer when Sensors is set to Everyone and Battery is Contacts */
+"telemetry.sensors.everyoneLimited" = "Показники датчиків включено для кожного контакту, якому дозволено запитувати телеметрію.";
+
+/* Section header for the telemetry contact list */
+"telemetry.contacts.header" = "Контакти";
+
+/* Search prompt for the telemetry contact list */
+"telemetry.contacts.searchPrompt" = "Пошук контактів";
+
+/* Toggle label for showing only favorite contacts */
+"telemetry.contacts.favoritesOnly" = "Лише обрані";
+
+/* Empty state title when there are no chat contacts */
+"telemetry.contacts.noContacts" = "Немає контактів";
+
+/* Empty state description when there are no chat contacts */
+"telemetry.contacts.noContactsDescription" = "Додай контакти, щоб вибрати, хто може запитувати телеметрію.";
+
+/* Empty state title when search has no matching contacts */
+"telemetry.contacts.noResults" = "Немає результатів";
+
+/* Empty state description when search has no matching contacts */
+"telemetry.contacts.noResultsDescription" = "Жоден контакт не відповідає \"%@\".";
+
+/* Empty state title when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavorites" = "Немає обраних";
+
+/* Empty state description when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavoritesDescription" = "Познач контакти як обрані, щоб бачити їх тут.";
+
+/* Footer under the telemetry contacts section */
+"telemetry.contacts.footer" = "Вибери, які контакти можуть запитувати будь-яку категорію, для якої вибрано «Контакти». Ретранслятори, кімнати та вузли-датчики керуються окремо.";
+
+/* Navigation title for the per-contact telemetry sharing screen */
+"telemetry.sharing.title" = "Поширення телеметрії";
+
+/* Contact sharing status when base requests are required and not granted */
+"telemetry.sharing.noAccess" = "Не поширено";
+
+/* Contact sharing status when telemetry requests are off */
+"telemetry.sharing.repliesOff" = "Вимк.";
+
+/* Contact sharing status when no matching radio is connected */
+"telemetry.sharing.unavailable" = "Недоступно";
+
+/* Contact sharing status when base is Contacts, category is Everyone, and contact has Requests */
+"telemetry.sharing.included" = "Включено";
+
+/* Contact sharing status when Battery is Contacts, category is Everyone, and contact lacks Battery */
+"telemetry.sharing.requiresBattery" = "Потрібна «Батарея»";
+
+/* Sharing screen footer when no matching radio is connected */
+"telemetry.sharing.unavailableFooter" = "Підключи радіо цього контакту, щоб змінити поширення телеметрії.";
+
+/* Sharing screen footer when telemetry requests are off */
+"telemetry.sharing.repliesOffFooter" = "Поширення телеметрії вимкнено в «Дозволи поширення».";
+
+/* Sharing screen footer when contact lacks base request permission */
+"telemetry.sharing.needsRequests" = "Дозволь «Батарея», щоб ділитися телеметрією з цим контактом.";
+
+/* Sharing screen footer when contact lacks base request permission and dependent categories use Contacts */
+"telemetry.sharing.needsRequestsWithDependent" = "Дозволь «Батарея», щоб ділитися телеметрією з цим контактом. Якщо дозволити %@, також дозволяється «Батарея».";
+
+/* Sharing screen footer when disabling Requests also removes dependent categories */
+"telemetry.sharing.requestsStopsSharing" = "Якщо вимкнути «Батарея», поширення «%@» цьому контакту також припиняється.";
+
+/* Sharing screen footer when one or more items are controlled globally */
+"telemetry.sharing.managedInSettings" = "Зміни в «Дозволи поширення», хто може запитувати кожну категорію.";
 
 // MARK: - Radio WiFi
 
@@ -1243,7 +1364,7 @@
 /* Accessibility label for BLE status indicator */
 "bleStatus.accessibilityLabel" = "Стан Bluetooth-підключення";
 
-/* TODO: translate - Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
+/* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
 /* Accessibility hint when disconnected */
@@ -2302,8 +2423,11 @@
 "Appearance.Accessibility.ThemeReverted" = "Тему повернено на стандартну.";
 
 /* MARK: Support (purchase) screen */
-"Support.Title" = "Підтримати розробку";
-"Support.Header.Body" = "Якщо вам подобається MC1, ось кілька способів підтримати його розробку! Усе тут необов’язкове, лише кілька чайових і кілька додаткових тем.";
+"Support.Title" = "Підтримати MeshCore One";
+"Support.Header.Body" = "MeshCore One — безкоштовний і з відкритим кодом. Розблокуйте додаткові теми або залиште чайові, щоб підтримати подальшу роботу.";
+"Support.Row.Subtitle" = "Необов’язкові теми та чайові";
+"Support.Row.SupporterSubtitle" = "Дякуємо за вашу підтримку";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
 "Support.Themes.Title" = "Теми";
 "Support.Themes.Owned" = "Придбано";
 "Support.Themes.PurchasedFooter" = "Застосуйте нову тему в меню Налаштування → Зовнішній вигляд.";
@@ -2336,6 +2460,7 @@
 "Support.Theme.Marine" = "Морський";
 "Support.Theme.Olive" = "Оливковий";
 "Support.Theme.Lavender" = "Лаванда";
+"Support.Theme.Spruce" = "Ялина";
 
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Не вдалося завантажити товари.";
@@ -2364,12 +2489,189 @@
 "Appearance.Scheme.Light" = "Світла";
 "Appearance.Scheme.Dark" = "Темна";
 "Appearance.Themes.Header" = "Виберіть тему";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
 "Appearance.Themes.Selected" = "Вибрано";
-"Appearance.MoreThemes.Link" = "Придбати інші теми";
+"Appearance.MoreThemes.Link" = "Розблокувати усі теми";
+"Appearance.Themes.Footer" = "Включає усі поточні та майбутні теми і підтримує MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "Усі теми розблоковано. Дякуємо за вашу підтримку.";
+"Appearance.Preview.DualMode" = "Світлий і темний";
+"Appearance.Preview.DarkOnly" = "Лише темний";
+"Appearance.Preview.UnlockButton" = "Розблокувати усі теми — %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Розблокувати усі теми";
+"Appearance.Preview.Footnote" = "Одноразова покупка. Включно з темами, доданими пізніше.";
+"Appearance.Preview.Badge" = "Перегляд";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Перевірка сигналу";
+"Appearance.Preview.SampleOutgoing" = "Прийнято за 2 хопи";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Перегляд зразка розмови в темі %@";
 
 /* MARK: Appearance accessibility */
 "Appearance.Accessibility.ThemeCard.OwnedLabel" = "Тема %@, придбано";
 "Appearance.Accessibility.ThemeCard.OwnedHint" = "Застосовує цю тему";
 "Appearance.Accessibility.ThemeCard.SelectedLabel" = "Тема %@, наразі вибрано";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Переглядає цю тему";
 "Appearance.Accessibility.Swatch.DualMode" = "%@, світлий і темний варіанти";
 "Appearance.Accessibility.Swatch.DarkOnly" = "%@, лише темний";
+
+// MARK: - Quick Replies
+
+/* Navigation title and Chat Settings row for Quick Replies */
+"quickReplies.title" = "Швидкі відповіді";
+
+/* Section header for incoming message replies */
+"quickReplies.messageReplies.header" = "Відповіді";
+
+/* Section footer explaining automatic placement and DM path gating */
+"quickReplies.messageReplies.footer" = "Показуються, коли довго натискаєш вхідне повідомлення. Шаблони, яким потрібен шлях, приховані в прямих повідомленнях.";
+
+/* Action button inside Replies section to add a new reply */
+"quickReplies.messageReplies.addButton" = "Додати відповідь";
+
+/* Section header for standalone plain-text messages */
+"quickReplies.quickMessages.header" = "Швидкі повідомлення";
+
+/* Section footer for standalone messages */
+"quickReplies.quickMessages.footer" = "Доступні з меню «+» у будь-якому каналі або прямому повідомленні.";
+
+/* Action button inside Quick Messages section to add a new quick message */
+"quickReplies.quickMessages.addButton" = "Додати швидке повідомлення";
+
+/* Section header for global path formatting options */
+"quickReplies.pathFormat.header" = "Формат шляху";
+
+/* Section footer for global path formatting options */
+"quickReplies.pathFormat.footer" = "Застосовується до «Шлях», «Перший перехід» і «Останній перехід».";
+
+/* Picker label for path hop separator */
+"quickReplies.pathFormat.separator.label" = "Роздільник";
+
+/* Comma separator option */
+"quickReplies.pathFormat.separator.comma" = "A1,2B";
+
+/* Arrow separator option */
+"quickReplies.pathFormat.separator.arrow" = "A1 → 2B";
+
+/* Space separator option */
+"quickReplies.pathFormat.separator.space" = "A1 2B";
+
+/* Toggle label for uppercase hop hex bytes */
+"quickReplies.pathFormat.uppercaseHex" = "Великі шістнадцяткові літери";
+
+/* Picker label for 0-hop arrival formatting */
+"quickReplies.pathFormat.zeroHop.label" = "Мітка 0-переходу";
+
+/* 0-hop label option: direct */
+"quickReplies.pathFormat.zeroHop.direct" = "Прямий";
+
+/* 0-hop label option: 0-hop */
+"quickReplies.pathFormat.zeroHop.zeroHop" = "0-перехід";
+
+/* Button to reset Quick Replies to starter defaults */
+"quickReplies.restoreDefaults.button" = "Відновити типові";
+
+/* Confirmation title before restoring default Quick Replies */
+"quickReplies.restoreDefaults.title" = "Відновити типові?";
+
+/* Confirmation message before restoring default Quick Replies */
+"quickReplies.restoreDefaults.message" = "Твої власні швидкі відповіді та формат шляху буде замінено на значення за замовчуванням.";
+
+/* Confirmation button to restore default Quick Replies */
+"quickReplies.restoreDefaults.confirm" = "Відновити";
+
+/* Navigation title when creating a new Reply */
+"quickReplies.editor.newTitle" = "Нова відповідь";
+
+/* Navigation title when editing an existing Reply */
+"quickReplies.editor.editTitle" = "Редагувати відповідь";
+
+/* Navigation title when creating a new Quick Message */
+"quickReplies.editor.newQuickMessageTitle" = "Нове швидке повідомлення";
+
+/* Navigation title when editing an existing Quick Message */
+"quickReplies.editor.editQuickMessageTitle" = "Редагувати швидке повідомлення";
+
+/* Section header above the template text field */
+"quickReplies.editor.messageHeader" = "Повідомлення";
+
+/* Placeholder inside Reply editor text field */
+"quickReplies.editor.placeholder" = "Введи відповідь або встав змінні нижче";
+
+/* Placeholder inside Quick Message editor text field */
+"quickReplies.editor.quickMessagePlaceholder" = "Введи повідомлення або встав змінні нижче";
+
+/* Accessibility label for variable chip bar */
+"quickReplies.editor.insertVariable" = "Вставити змінну";
+
+/* Preview text in editor footer; %@ is the resolved sample output */
+"quickReplies.editor.previewSample" = "Попередній перегляд: %@";
+
+/* Destructive button inside editor when editing an existing Reply */
+"quickReplies.editor.deleteReplyButton" = "Видалити відповідь";
+
+/* Destructive button inside editor when editing an existing Quick Message */
+"quickReplies.editor.deleteQuickMessageButton" = "Видалити швидке повідомлення";
+
+/* Variable chip label for packet path */
+"quickReplies.token.path" = "Шлях";
+
+/* Variable chip label for message sender */
+"quickReplies.token.sender" = "Відправник";
+
+/* Variable chip label for hop count */
+"quickReplies.token.hops" = "Переходи";
+
+/* Variable chip label for signal-to-noise ratio */
+"quickReplies.token.snr" = "SNR";
+
+/* Variable chip label for last repeater hop */
+"quickReplies.token.lastHop" = "Останній перехід";
+
+/* Variable chip label for first repeater hop */
+"quickReplies.token.firstHop" = "Перший перехід";
+
+/* Variable chip label for signal strength in dBm */
+"quickReplies.token.rssi" = "RSSI";
+
+/* Variable chip label for received message time */
+"quickReplies.token.msgTime" = "Час повідомлення";
+
+/* Variable chip label for arrival count */
+"quickReplies.token.arrivals" = "Прибуття";
+
+/* Variable chip label for last repeater name */
+"quickReplies.token.lastHopName" = "Ім'я останнього переходу";
+
+/* Variable chip label for first repeater name */
+"quickReplies.token.firstHopName" = "Ім'я першого переходу";
+
+/* Variable chip label for current local time */
+"quickReplies.token.time" = "Час";
+
+/* Variable chip label for current UTC time */
+"quickReplies.token.utc" = "UTC";
+
+/* Variable chip label for current local date */
+"quickReplies.token.date" = "Дата";
+
+/* Variable chip label for connected radio battery percentage */
+"quickReplies.token.battery" = "Батарея";
+
+/* Variable chip label for connected radio battery voltage */
+"quickReplies.token.voltage" = "Напруга";
+
+/* Variable chip label for active region scope */
+"quickReplies.token.region" = "Регіон";
+
+/* Variable chip label for Maidenhead grid square */
+"quickReplies.token.grid" = "Локатор";
+
+/* Variable chip label for latitude and longitude coordinates */
+"quickReplies.token.coords" = "Координати";
+
+/* Variable chip label for current altitude */
+"quickReplies.token.altitude" = "Висота";

@@ -90,6 +90,7 @@ public actor ContactService {
   let clock: any Clock<Duration>
   let defaults: UserDefaults
   let onDeferredRouteRestore: (@Sendable (PendingRouteRestore) async -> Void)?
+  private var onRadioContactMutation: (@Sendable () async -> Void)?
   var failedRepairDeadlines: [FailedRepairKey: @Sendable () -> Duration] = [:]
 
   struct FailedRepairKey: Hashable {
@@ -148,6 +149,34 @@ public actor ContactService {
   /// Whether a cleanup coordinator was injected at construction.
   var hasCleanupCoordinatorWired: Bool {
     cleanupCoordinator != nil
+  }
+
+  func setRadioContactMutationHandler(_ handler: (@Sendable () async -> Void)?) {
+    onRadioContactMutation = handler
+  }
+
+  private func noteRadioContactMutation() async {
+    await onRadioContactMutation?()
+  }
+
+  func performRadioContactMutation<T>(
+    ignoredErrorCodes: Set<UInt8> = [],
+    _ operation: () async throws -> T
+  ) async throws -> T {
+    do {
+      let result = try await operation()
+      await noteRadioContactMutation()
+      return result
+    } catch let error as MeshCoreError {
+      if case let .deviceError(code) = error, ignoredErrorCodes.contains(code) {
+        throw error
+      }
+      await noteRadioContactMutation()
+      throw error
+    } catch {
+      await noteRadioContactMutation()
+      throw error
+    }
   }
 
   // MARK: - Contact Sync
@@ -320,7 +349,9 @@ public actor ContactService {
   ) async throws {
     do {
       let meshContact = contact.toMeshContact()
-      try await session.addContact(meshContact)
+      try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+        try await session.addContact(meshContact)
+      }
 
       let partition: UUID
       if let radioIDAtInsert {
@@ -377,7 +408,9 @@ public actor ContactService {
     }
 
     do {
-      try await session.removeContact(publicKey: publicKey)
+      try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.notFound.rawValue]) {
+        try await session.removeContact(publicKey: publicKey)
+      }
 
       var deletedID: UUID?
       if let contact = try await dataStore.fetchContact(radioID: radioID, publicKey: publicKey) {
@@ -488,7 +521,9 @@ public actor ContactService {
 
   private func resetPathOwned(radioID: UUID, publicKey: Data) async throws {
     do {
-      try await session.resetPath(publicKey: publicKey)
+      try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.notFound.rawValue]) {
+        try await session.resetPath(publicKey: publicKey)
+      }
     } catch let error as MeshCoreError {
       if case let .deviceError(code) = error, code == ProtocolError.notFound.rawValue {
         throw ContactServiceError.contactNotFound
@@ -595,7 +630,9 @@ public actor ContactService {
       lastModified: radio.lastModified
     )
     do {
-      try await session.addContact(updated)
+      try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+        try await session.addContact(updated)
+      }
     } catch let error as MeshCoreError {
       if case let .deviceError(code) = error, code == ProtocolError.tableFull.rawValue {
         throw ContactServiceError.contactTableFull
@@ -678,7 +715,9 @@ public actor ContactService {
   public func importContact(cardData: Data) async throws {
     try await withContactOperation {
       do {
-        try await session.importContact(cardData: cardData)
+        try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+          try await session.importContact(cardData: cardData)
+        }
       } catch let error as MeshCoreError {
         throw ContactServiceError.sessionError(error)
       }
@@ -730,7 +769,7 @@ public actor ContactService {
     guard let existing = try await dataStore.fetchContact(id: contactID) else {
       throw ContactServiceError.contactNotFound
     }
-    try rejectMarkedRepeaterUnfavorite(existing, isFavorite: isFavorite)
+    try await rejectWatchlistUnfavorite(existing, isFavorite: isFavorite)
 
     let nicknameUpdate: ContactNicknameUpdate
     if let nickname {
@@ -828,7 +867,7 @@ public actor ContactService {
       guard let existing = try await dataStore.fetchContact(id: contactID) else {
         throw ContactServiceError.contactNotFound
       }
-      try rejectMarkedRepeaterUnfavorite(existing, isFavorite: isFavorite)
+      try await rejectWatchlistUnfavorite(existing, isFavorite: isFavorite)
       let saved = try await setContactFavoriteOwned(existing: existing, isFavorite: isFavorite)
       await syncCoordinator?.notifyContactsChanged()
       return saved
@@ -846,8 +885,15 @@ public actor ContactService {
       guard let existing = try await dataStore.fetchContact(id: contactID), existing.radioID == radioID else {
         throw ContactServiceError.contactNotFound
       }
-      guard existing.type == .repeater else {
+      guard existing.supportsWatchlist else {
         throw ContactServiceError.invalidResponse
+      }
+      if isMember, existing.typeRawValue == ContactType.chat.rawValue {
+        guard let selfPublicKey = try? await dataStore.fetchDevice(radioID: radioID)?.publicKey,
+              selfPublicKey.count == ProtocolLimits.publicKeySize,
+              !VContactIdentity.isVContact(publicKey: existing.publicKey, selfPublicKey: selfPublicKey) else {
+          throw ContactServiceError.invalidResponse
+        }
       }
       if isMember {
         _ = try await setContactFavoriteOwned(existing: existing, isFavorite: true)
@@ -872,10 +918,13 @@ public actor ContactService {
     }
   }
 
-  private func rejectMarkedRepeaterUnfavorite(_ existing: ContactDTO, isFavorite: Bool?) throws {
-    if isFavorite == false, existing.isMyNode, existing.type == .repeater {
-      throw ContactServiceError.removeFromWatchlistBeforeUnfavorite
+  private func rejectWatchlistUnfavorite(_ existing: ContactDTO, isFavorite: Bool?) async throws {
+    guard isFavorite == false, existing.isMyNode, existing.supportsWatchlist else { return }
+    if existing.typeRawValue == ContactType.chat.rawValue,
+       await isProtectedVContact(radioID: existing.radioID, publicKey: existing.publicKey) {
+      return
     }
+    throw ContactServiceError.removeFromWatchlistBeforeUnfavorite
   }
 
   /// The caller holds the contact operation gate through the radio readback and local save.
@@ -946,7 +995,9 @@ public actor ContactService {
       ? radio.flags.rawValue | mask
       : radio.flags.rawValue & ~mask
     do {
-      try await session.changeContactFlags(radio, flags: ContactFlags(rawValue: newFlags))
+      try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+        try await session.changeContactFlags(radio, flags: ContactFlags(rawValue: newFlags))
+      }
     } catch let error as MeshCoreError {
       throw ContactServiceError.sessionError(error)
     }
@@ -964,7 +1015,9 @@ public actor ContactService {
     guard let radio, radio.flags.contains(.remoteCLIAllowed) else { return }
     let cleared = radio.flags.rawValue & ~ContactFlags.remoteCLIAllowed.rawValue
     do {
-      try await session.changeContactFlags(radio, flags: ContactFlags(rawValue: cleared))
+      try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+        try await session.changeContactFlags(radio, flags: ContactFlags(rawValue: cleared))
+      }
     } catch let error as MeshCoreError {
       throw ContactServiceError.sessionError(error)
     }
@@ -986,29 +1039,55 @@ public actor ContactService {
     (flags & 0x0E) != 0
   }
 
-  /// Sets telemetry permission flags on a contact's device record.
-  /// Bits 1-3 of contact.flags control base/location/environment permissions.
-  /// Bit 0 (favourite) is preserved.
-  ///
-  /// - Parameters:
-  ///   - contactID: The contact's UUID.
-  ///   - granted: Whether to grant telemetry permissions.
-  /// - Throws: `ContactServiceError` if the device update fails.
-  public func setTelemetryPermissions(_ contactID: UUID, granted: Bool) async throws {
-    try await withContactOperation {
+  /// Sets telemetry permission bits (1–3) on a contact's device record and local row.
+  /// Non-telemetry bits are masked out; favorite and remote CLI bits stay intact.
+  @discardableResult
+  public func setTelemetryPermissions(_ contactID: UUID, telemetryBits: MeshCore.ContactFlags) async throws -> ContactDTO {
+    let desiredBits = telemetryBits.intersection(.telemetryAll).rawValue
+    return try await withContactOperation {
       guard let existing = try await dataStore.fetchContact(id: contactID) else {
         throw ContactServiceError.contactNotFound
       }
-      try await writeOwnedRadioFlags(
-        publicKey: existing.publicKey,
-        mask: ContactFlags.telemetryAll.rawValue,
-        granted: granted
-      )
+      let radio: MeshContact
       do {
-        _ = try await dataStore.updateContactTelemetryPermissions(contactID: contactID, granted: granted)
+        guard let fetched = try await session.getContact(publicKey: existing.publicKey) else {
+          throw ContactServiceError.contactNotFound
+        }
+        radio = fetched
+      } catch let error as ContactServiceError {
+        throw error
+      } catch let error as MeshCoreError {
+        throw ContactServiceError.sessionError(error)
+      }
+
+      let radioBits = radio.flags.rawValue & ContactFlags.telemetryAll.rawValue
+      let localBits = existing.flags & ContactFlags.telemetryAll.rawValue
+      if radioBits == desiredBits, localBits == desiredBits {
+        return existing
+      }
+
+      if radioBits != desiredBits {
+        let newFlags = (radio.flags.rawValue & ~ContactFlags.telemetryAll.rawValue) | desiredBits
+        do {
+          try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+            try await session.changeContactFlags(radio, flags: ContactFlags(rawValue: newFlags))
+          }
+        } catch let error as MeshCoreError {
+          throw ContactServiceError.sessionError(error)
+        }
+      }
+
+      let saved: ContactDTO
+      do {
+        saved = try await dataStore.updateContactTelemetryPermissions(
+          contactID: contactID,
+          telemetryBits: ContactFlags(rawValue: desiredBits)
+        )
       } catch let error as PersistenceStoreError {
         throw mapStoreError(error)
       }
+      await syncCoordinator?.notifyContactsChanged()
+      return saved
     }
   }
 
@@ -1112,7 +1191,9 @@ public actor ContactService {
       }
       let frame = contact.floodedContactFrame(asOf: UInt32(Date().timeIntervalSince1970))
       do {
-        try await session.addContact(frame.toMeshContact())
+        try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+          try await session.addContact(frame.toMeshContact())
+        }
       } catch let error as MeshCoreError {
         if case let .deviceError(code) = error, code == ProtocolError.tableFull.rawValue {
           throw ContactServiceError.contactTableFull
@@ -1134,7 +1215,9 @@ public actor ContactService {
   public func importRadioContact(radioID: UUID, contact: MeshContact) async throws {
     try await withContactOperation {
       do {
-        try await session.addContact(contact)
+        try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+          try await session.addContact(contact)
+        }
       } catch let error as MeshCoreError {
         if case let .deviceError(code) = error, code == ProtocolError.tableFull.rawValue {
           throw ContactServiceError.contactTableFull
@@ -1215,7 +1298,9 @@ public actor ContactService {
         lastModified: baseContact.lastModified
       )
       do {
-        try await session.addContact(directContact)
+        try await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.tableFull.rawValue]) {
+          try await session.addContact(directContact)
+        }
       } catch let error as MeshCoreError {
         throw ContactServiceError.sessionError(error)
       }
@@ -1245,7 +1330,9 @@ public actor ContactService {
               current.outPath.isEmpty else {
           return
         }
-        try? await session.resetPath(publicKey: publicKey)
+        try? await performRadioContactMutation(ignoredErrorCodes: [ProtocolError.notFound.rawValue]) {
+          try await session.resetPath(publicKey: publicKey)
+        }
       }
     }.value
   }

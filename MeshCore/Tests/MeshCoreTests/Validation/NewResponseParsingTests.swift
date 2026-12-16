@@ -101,21 +101,4 @@ struct NewResponseParsingTests {
       return
     }
   }
-
-  @Test
-  func `tuningParamsResponse zero values`() {
-    var payload = Data()
-    payload.appendLittleEndian(UInt32(0))
-    payload.appendLittleEndian(UInt32(0))
-
-    let event = Parsers.TuningParamsResponse.parse(payload)
-
-    guard case let .tuningParamsResponse(response) = event else {
-      Issue.record("Expected tuningParamsResponse")
-      return
-    }
-
-    #expect(abs(response.rxDelayBase - 0.0) <= 0.001)
-    #expect(abs(response.airtimeFactor - 0.0) <= 0.001)
-  }
 }

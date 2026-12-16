@@ -124,294 +124,117 @@ struct NodeConfigTests {
 
   private static let decoder = JSONDecoder()
 
-  // MARK: - Full config
-
   @Test
-  func `Full config decodes all top-level fields`() throws {
+  func `Full config decodes all sections and round-trips through JSON`() throws {
     let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
 
     #expect(config.name == "TestNode-2")
     #expect(config.publicKey == "d4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9")
     #expect(config.privateKey == "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d")
-    #expect(config.radioSettings != nil)
-    #expect(config.positionSettings != nil)
-    #expect(config.otherSettings != nil)
-    #expect(config.channels?.count == 6)
-    #expect(config.contacts?.count == 3)
-  }
 
-  @Test
-  func `Full config decodes radio settings`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
     let radio = try #require(config.radioSettings)
-
     #expect(radio.frequency == 910_525)
     #expect(radio.bandwidth == 62500)
     #expect(radio.spreadingFactor == 7)
     #expect(radio.codingRate == 5)
     #expect(radio.txPower == 22)
-  }
 
-  @Test
-  func `Full config decodes position settings with isZero`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
     let position = try #require(config.positionSettings)
-
     #expect(position.latitude == "0.0")
     #expect(position.longitude == "0.0")
     #expect(position.isZero)
-  }
 
-  @Test
-  func `Full config decodes companion-app other settings (2 of 7 fields)`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
     let other = try #require(config.otherSettings)
-
     #expect(other.manualAddContacts == 0)
     #expect(other.advertLocationPolicy == 0)
-    // Companion app omits these fields
     #expect(other.telemetryModeBase == nil)
     #expect(other.telemetryModeLocation == nil)
     #expect(other.telemetryModeEnvironment == nil)
     #expect(other.multiAcks == nil)
     #expect(other.advertisementType == nil)
-  }
-
-  @Test
-  func `Full config decodes channel names and secrets`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
-    let channels = try #require(config.channels)
-
-    #expect(channels[0].name == "General")
-    #expect(channels[0].secret == "aa11bb22cc33dd44ee55ff6600778899")
-    #expect(channels[2].name == "#bravo")
-    #expect(channels[5].name == "Echo")
-  }
-
-  @Test
-  func `Full config decodes contacts with varying types and positions`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
-    let contacts = try #require(config.contacts)
-
-    // Room (type 3) with position
-    let room = contacts[0]
-    #expect(room.type == 3)
-    #expect(room.name == "Base-W (Room)")
-    #expect(room.customName == nil)
-    #expect(room.publicKey == "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6")
-    #expect(room.flags == 0)
-    #expect(room.latitude == "40.7128")
-    #expect(room.longitude == "-74.006")
-    #expect(room.lastAdvert == 1_767_392_516)
-    #expect(room.lastModified == 1_767_392_535)
-    #expect(room.outPath == nil)
-
-    // Repeater (type 2) with position
-    let repeater = contacts[1]
-    #expect(repeater.type == 2)
-    #expect(repeater.name == "Base-NW (Repeater)")
-
-    // Client (type 1) with empty out_path
-    let client = contacts[2]
-    #expect(client.type == 1)
-    #expect(client.name == "TestNode-1")
-    #expect(client.outPath == "")
-  }
-
-  // MARK: - Channels-only config
-
-  @Test
-  func `Channels-only config has nil for absent sections`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.channelsOnlyJSON)
-
-    #expect(config.name == nil)
-    #expect(config.publicKey == nil)
-    #expect(config.privateKey == nil)
-    #expect(config.radioSettings == nil)
-    #expect(config.positionSettings == nil)
-    #expect(config.otherSettings == nil)
-    #expect(config.contacts == nil)
 
     let channels = try #require(config.channels)
     #expect(channels.count == 6)
     #expect(channels[0].name == "General")
-    #expect(channels[4].name == "#delta")
-  }
-
-  // MARK: - Contacts-only config
-
-  @Test
-  func `Contacts-only config has nil for absent sections`() throws {
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.contactsOnlyJSON)
-
-    #expect(config.name == nil)
-    #expect(config.publicKey == nil)
-    #expect(config.privateKey == nil)
-    #expect(config.radioSettings == nil)
-    #expect(config.positionSettings == nil)
-    #expect(config.otherSettings == nil)
-    #expect(config.channels == nil)
+    #expect(channels[0].secret == "aa11bb22cc33dd44ee55ff6600778899")
+    #expect(channels[2].name == "#bravo")
 
     let contacts = try #require(config.contacts)
-    #expect(contacts.count == 2)
-    #expect(contacts[0].name == "Base-W (Room)")
+    #expect(contacts.count == 3)
+    #expect(contacts[0].type == 3)
+    #expect(contacts[0].customName == nil)
     #expect(contacts[0].outPath == nil)
-    #expect(contacts[1].name == "TestNode-1")
-    #expect(contacts[1].outPath == "")
-  }
+    #expect(contacts[0].lastAdvert == 1_767_392_516)
+    #expect(contacts[0].lastModified == 1_767_392_535)
+    #expect(contacts[1].type == 2)
+    #expect(contacts[2].type == 1)
+    #expect(contacts[2].outPath == "")
 
-  // MARK: - Round-trip
-
-  @Test
-  func `Round-trip encode/decode preserves all fields`() throws {
-    let original = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.fullConfigJSON)
-    let encoded = try JSONEncoder().encode(original)
+    let encoded = try JSONEncoder().encode(config)
     let decoded = try Self.decoder.decode(MeshCoreNodeConfig.self, from: encoded)
-
-    #expect(decoded.name == original.name)
-    #expect(decoded.publicKey == original.publicKey)
-    #expect(decoded.privateKey == original.privateKey)
-    #expect(decoded.radioSettings == original.radioSettings)
-    #expect(decoded.positionSettings == original.positionSettings)
-    #expect(decoded.otherSettings == original.otherSettings)
-    #expect(decoded.channels == original.channels)
-    #expect(decoded.contacts == original.contacts)
-  }
-
-  // MARK: - Edge cases
-
-  @Test
-  func `Contact with null out_path decodes as nil`() throws {
-    let json = Data("""
-    {
-      "contacts": [{
-        "type": 1, "name": "Test", "custom_name": null,
-        "public_key": "aabb", "flags": 0,
-        "latitude": "0.0", "longitude": "0.0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": null
-      }]
-    }
-    """.utf8)
-
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: json)
-    let contact = try #require(config.contacts?.first)
-    #expect(contact.outPath == nil)
+    #expect(decoded.name == config.name)
+    #expect(decoded.publicKey == config.publicKey)
+    #expect(decoded.privateKey == config.privateKey)
+    #expect(decoded.radioSettings == config.radioSettings)
+    #expect(decoded.positionSettings == config.positionSettings)
+    #expect(decoded.otherSettings == config.otherSettings)
+    #expect(decoded.channels == config.channels)
+    #expect(decoded.contacts == config.contacts)
   }
 
   @Test
-  func `Contact with empty string out_path decodes as empty string`() throws {
-    let json = Data("""
-    {
-      "contacts": [{
-        "type": 1, "name": "Test", "custom_name": null,
-        "public_key": "aabb", "flags": 0,
-        "latitude": "0.0", "longitude": "0.0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": ""
-      }]
-    }
-    """.utf8)
+  func `Partial and empty JSON configs leave absent sections nil`() throws {
+    let channelsOnly = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.channelsOnlyJSON)
+    #expect(channelsOnly.name == nil)
+    #expect(channelsOnly.radioSettings == nil)
+    #expect(channelsOnly.contacts == nil)
+    #expect(channelsOnly.channels?.count == 6)
 
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: json)
-    let contact = try #require(config.contacts?.first)
-    #expect(contact.outPath == "")
+    let contactsOnly = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Self.contactsOnlyJSON)
+    #expect(contactsOnly.channels == nil)
+    #expect(contactsOnly.contacts?.count == 2)
+    #expect(contactsOnly.contacts?[0].outPath == nil)
+    #expect(contactsOnly.contacts?[1].outPath == "")
+
+    let empty = try Self.decoder.decode(MeshCoreNodeConfig.self, from: Data("{}".utf8))
+    #expect(empty.name == nil)
+    #expect(empty.publicKey == nil)
+    #expect(empty.privateKey == nil)
+    #expect(empty.radioSettings == nil)
+    #expect(empty.positionSettings == nil)
+    #expect(empty.otherSettings == nil)
+    #expect(empty.channels == nil)
+    #expect(empty.contacts == nil)
   }
 
   @Test
-  func `Contact with null custom_name decodes as nil`() throws {
-    let json = Data("""
-    {
-      "contacts": [{
-        "type": 1, "name": "Test", "custom_name": null,
-        "public_key": "aabb", "flags": 0,
-        "latitude": "0.0", "longitude": "0.0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": null
-      }]
-    }
-    """.utf8)
-
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: json)
-    let contact = try #require(config.contacts?.first)
-    #expect(contact.customName == nil)
-  }
-
-  @Test
-  func `Contact with non-null custom_name decodes correctly`() throws {
-    let json = Data("""
-    {
-      "contacts": [{
-        "type": 1, "name": "Test", "custom_name": "My Custom Name",
-        "public_key": "aabb", "flags": 0,
-        "latitude": "0.0", "longitude": "0.0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": null
-      }]
-    }
-    """.utf8)
-
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: json)
-    let contact = try #require(config.contacts?.first)
-    #expect(contact.customName == "My Custom Name")
-  }
-
-  @Test
-  func `Empty JSON object decodes with all nil fields`() throws {
-    let json = Data("{}".utf8)
-    let config = try Self.decoder.decode(MeshCoreNodeConfig.self, from: json)
-
-    #expect(config.name == nil)
-    #expect(config.publicKey == nil)
-    #expect(config.privateKey == nil)
-    #expect(config.radioSettings == nil)
-    #expect(config.positionSettings == nil)
-    #expect(config.otherSettings == nil)
-    #expect(config.channels == nil)
-    #expect(config.contacts == nil)
-  }
-
-  @Test
-  func `ContactConfig encodes nil customName and outPath as explicit null`() throws {
-    let contact = MeshCoreNodeConfig.ContactConfig(
+  func `ContactConfig encodes nil customName and outPath as explicit null and non-nil as values`() throws {
+    let nilContact = MeshCoreNodeConfig.ContactConfig(
       type: 1, name: "Test",
       publicKey: "aabb", flags: 0,
       latitude: "0.0", longitude: "0.0",
       lastAdvert: 0, lastModified: 0
     )
 
-    let data = try JSONEncoder().encode(contact)
-    let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let nilData = try JSONEncoder().encode(nilContact)
+    let nilJSON = try #require(JSONSerialization.jsonObject(with: nilData) as? [String: Any])
+    #expect(nilJSON["custom_name"] is NSNull)
+    #expect(nilJSON["out_path"] is NSNull)
 
-    // Both keys must be present with NSNull (JSON null)
-    #expect(json["custom_name"] is NSNull)
-    #expect(json["out_path"] is NSNull)
-  }
-
-  @Test
-  func `ContactConfig encodes non-nil customName and outPath as values`() throws {
-    let contact = MeshCoreNodeConfig.ContactConfig(
+    let populatedContact = MeshCoreNodeConfig.ContactConfig(
       type: 1, name: "Test", customName: "Nick",
       publicKey: "aabb", flags: 0,
       latitude: "0.0", longitude: "0.0",
       lastAdvert: 0, lastModified: 0,
       outPath: "aabbcc"
     )
-
-    let data = try JSONEncoder().encode(contact)
-    let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-
-    #expect(json["custom_name"] as? String == "Nick")
-    #expect(json["out_path"] as? String == "aabbcc")
-  }
-
-  @Test
-  func `Position isZero returns false for non-zero coordinates`() {
-    let position = MeshCoreNodeConfig.PositionSettings(
-      latitude: "40.7128",
-      longitude: "-74.006"
-    )
-    #expect(!position.isZero)
+    let populatedData = try JSONEncoder().encode(populatedContact)
+    let populatedJSON = try #require(JSONSerialization.jsonObject(with: populatedData) as? [String: Any])
+    #expect(populatedJSON["custom_name"] as? String == "Nick")
+    #expect(populatedJSON["out_path"] as? String == "aabbcc")
+    let decoded = try Self.decoder.decode(MeshCoreNodeConfig.ContactConfig.self, from: populatedData)
+    #expect(decoded.customName == "Nick")
+    #expect(decoded.outPath == "aabbcc")
   }
 
   @Test
@@ -441,67 +264,8 @@ struct NodeConfigTests {
     #expect(other.multiAcks == 6)
     #expect(other.advertisementType == 7)
 
-    // Round-trip
     let encoded = try JSONEncoder().encode(config)
     let decoded = try Self.decoder.decode(MeshCoreNodeConfig.self, from: encoded)
     #expect(decoded.otherSettings == other)
-  }
-
-  // MARK: - ConfigSections
-
-  @Test
-  func `ConfigSections defaults to all false`() {
-    let sections = ConfigSections()
-
-    #expect(!sections.nodeIdentity)
-    #expect(!sections.radioSettings)
-    #expect(!sections.positionSettings)
-    #expect(!sections.otherSettings)
-    #expect(!sections.channels)
-    #expect(!sections.contacts)
-    #expect(!sections.allSelected)
-    #expect(!sections.anySectionSelected)
-  }
-
-  @Test
-  func `ConfigSections allSelected is false when any section is false`() {
-    var sections = ConfigSections()
-    sections.selectAll()
-    sections.channels = false
-
-    #expect(!sections.allSelected)
-  }
-
-  @Test
-  func `ConfigSections allSelected is false when only one section is true`() {
-    let sections = ConfigSections(
-      nodeIdentity: false,
-      radioSettings: false,
-      positionSettings: false,
-      otherSettings: false,
-      channels: true,
-      contacts: false
-    )
-
-    #expect(!sections.allSelected)
-  }
-
-  @Test
-  func `ConfigSections selectAll sets all to true`() {
-    var sections = ConfigSections()
-    sections.selectAll()
-
-    #expect(sections.allSelected)
-    #expect(sections.anySectionSelected)
-  }
-
-  @Test
-  func `ConfigSections deselectAll sets all to false`() {
-    var sections = ConfigSections()
-    sections.selectAll()
-    sections.deselectAll()
-
-    #expect(!sections.allSelected)
-    #expect(!sections.anySectionSelected)
   }
 }

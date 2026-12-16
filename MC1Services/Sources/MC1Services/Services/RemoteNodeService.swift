@@ -62,6 +62,17 @@ public actor RemoteNodeService {
   /// Reentrancy guard for Link reconnection handling
   var isReauthenticating = false
 
+  /// Monotonic per-session generation bumped on interactive login, logout, disconnect, and removal
+  /// so background link recovery never revives or overwrites a newer user action.
+  var sessionAuthGenerations: [UUID: UInt64] = [:]
+
+  @discardableResult
+  func advanceSessionAuthGeneration(for sessionID: UUID) -> UInt64 {
+    let next = (sessionAuthGenerations[sessionID] ?? 0) &+ 1
+    sessionAuthGenerations[sessionID] = next
+    return next
+  }
+
   /// Event monitoring task
   private var eventMonitorTask: Task<Void, Never>?
 
@@ -236,11 +247,15 @@ public actor RemoteNodeService {
     if let sensorAttemptID, sensorConnectAttempts[contactID] != sensorAttemptID { throw RemoteNodeError.cancelled }
   }
 
-  /// Remove a session and its associated data
+  /// Remove a session and its associated data. Deletes the stored Keychain
+  /// password only when no other radio still holds a session for `publicKey`.
   public func removeSession(id: UUID, publicKey: Data) async throws {
+    advanceSessionAuthGeneration(for: id)
     stopKeepAlive(sessionID: id)
-    try await keychainService.deletePassword(forNodeKey: publicKey)
     try await dataStore.deleteRemoteNodeSession(id: id)
+    if try await dataStore.fetchRemoteNodeSession(publicKey: publicKey) == nil {
+      try await keychainService.deletePassword(forNodeKey: publicKey)
+    }
     for (key, schedule) in roomKeepAliveSchedules where schedule.sessionID == id {
       schedule.lifetime.retire()
       schedule.recovery?.cancel()
@@ -274,6 +289,7 @@ public actor RemoteNodeService {
 
   /// Mark session as disconnected without sending logout.
   public func disconnect(sessionID: UUID) async {
+    advanceSessionAuthGeneration(for: sessionID)
     stopKeepAlive(sessionID: sessionID)
     do {
       try await dataStore.markSessionDisconnected(sessionID)

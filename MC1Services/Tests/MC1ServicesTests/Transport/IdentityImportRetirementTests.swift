@@ -9,7 +9,7 @@ struct IdentityImportRetirementTests {
   @Test
   func `pre key reservation releases only its first unsent pipeline`() async throws {
     let fixture = try await RetirementBLEManagerHarness.make()
-    let gate = Gate()
+    let gate = TestAsyncGate()
     var importing: Task<Void, Error>?
     var pipeline: Task<ChannelSyncResult, Error>?
     do {
@@ -44,7 +44,7 @@ struct IdentityImportRetirementTests {
         )
       }
       try await fixture.ble.awaitCondition { await fixture.ble.machine.isAwaitingWriteWithoutResponseReady }
-      await gate.release()
+      await gate.open()
       let prompt = await fixture.ble.observedBeforeDeadline { await receipt.importFinished }
       #expect(prompt, "Pre-key retirement cannot wait for an unsent ordinary write's readiness watchdog")
       guard prompt else { throw BLESetupRetirementHarness.WaitError.expired }
@@ -58,7 +58,7 @@ struct IdentityImportRetirementTests {
       #expect(await !fixture.ble.machine.isAwaitingWriteWithoutResponseReady)
       #expect(try await fixture.manager.session?.getTime() != nil)
     } catch {
-      await gate.release()
+      await gate.open()
       fixture.ble.native.isReadyToWrite = true
       await fixture.ble.machine.shutdown()
       _ = await pipeline?.result
@@ -72,7 +72,7 @@ struct IdentityImportRetirementTests {
   @Test(arguments: [false, true])
   func `aborted pipeline prefix must be answered before identity`(answered: Bool) async throws {
     let fixture = try await RetirementBLEManagerHarness.make(maxChannels: 2)
-    let gate = Gate()
+    let gate = TestAsyncGate()
     var importing: Task<Void, Error>?
     var pipeline: Task<ChannelSyncResult, Error>?
     do {
@@ -113,7 +113,7 @@ struct IdentityImportRetirementTests {
       let submitted = fixture.ble.native.writePayloads.dropFirst(before)
       let firstOnly = submitted.filter { $0.first == CommandCode.getChannel.rawValue }.map { $0[1] } == [0]
       #expect(firstOnly)
-      await gate.release()
+      await gate.open()
       try await fixture.ble.awaitCondition { await !fixture.ble.machine.isAwaitingWriteWithoutResponseReady }
       let noKeyWhilePrefixHeld = !fixture.ble.native.writePayloads.contains {
         $0.first == CommandCode.importPrivateKey.rawValue
@@ -147,12 +147,13 @@ struct IdentityImportRetirementTests {
         let ghostPreserved = canonical?.radioID == canonicalRadioID && canonical?.connectionMethods.isEmpty == true
         #expect(originalPreserved)
         #expect(ghostPreserved)
+        fixture.ble.native.isReadyToWrite = true
         try await fixture.connect()
       }
       let laterIOWorks = try await fixture.manager.session?.getTime() != nil
       #expect(laterIOWorks)
     } catch {
-      await gate.release()
+      await gate.open()
       await fixture.wire.releaseAllGates()
       fixture.ble.native.isReadyToWrite = true
       await fixture.ble.machine.shutdown()
@@ -205,22 +206,4 @@ struct IdentityImportRetirementTests {
 
   @MainActor
   private final class Receipt { var importFinished = false }
-
-  private actor Gate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var released = false
-    private(set) var isWaiting = false
-    func wait() async {
-      guard !released else { return }
-      isWaiting = true
-      await withCheckedContinuation { continuation = $0 }
-      isWaiting = false
-    }
-
-    func release() {
-      released = true
-      continuation?.resume()
-      continuation = nil
-    }
-  }
 }

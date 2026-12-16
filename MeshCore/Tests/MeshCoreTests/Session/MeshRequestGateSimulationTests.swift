@@ -193,7 +193,7 @@ struct MeshRequestGateSimulationTests {
           idleIterations = 0
         } else {
           idleIterations += 1
-          try? await Task.sleep(for: .milliseconds(1))
+          try? await Task.sleep(for: .microseconds(500))
         }
         await Task.yield()
       }

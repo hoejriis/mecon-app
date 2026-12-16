@@ -4,7 +4,7 @@ import Foundation
 /// since the constants are immutable and require no actor hop to read.
 enum ThemeRegistry {
   static let allThemes: [Theme] = [
-    .default, .meshContinuum, .ember, .fern, .marine, .olive, .lavender, .sakura,
+    .default, .meshContinuum, .ember, .fern, .marine, .olive, .lavender, .spruce, .sakura,
     .solarized, .nord, .catppuccin
   ]
 

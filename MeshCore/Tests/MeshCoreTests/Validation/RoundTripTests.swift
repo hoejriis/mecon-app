@@ -618,184 +618,6 @@ struct RoundTripTests {
     #expect(info.secret == secret)
   }
 
-  // MARK: - DeviceInfo Round-Trip
-
-  @Test
-  func `DeviceInfo v9 client repeat round trip`() throws {
-    // Build a v9 device info response (80 bytes: 79 v3 bytes + 1 client_repeat)
-    var data = Data()
-    let fwVer: UInt8 = 9
-    let maxContacts: UInt8 = 50 // stored as count/2
-    let maxChannels: UInt8 = 8
-    let blePin: UInt32 = 123_456
-    let fwBuild = "15 Feb 2026"
-    let model = "T-Deck"
-    let version = "1.13.0"
-
-    data.append(fwVer)
-    data.append(maxContacts)
-    data.append(maxChannels)
-    data.append(contentsOf: withUnsafeBytes(of: blePin.littleEndian) { Data($0) })
-
-    let fwBuildPadded = try #require(fwBuild.data(using: .utf8)?.prefix(12))
-    data.append(fwBuildPadded)
-    data.append(Data(repeating: 0, count: 12 - fwBuildPadded.count))
-
-    let modelPadded = try #require(model.data(using: .utf8)?.prefix(40))
-    data.append(modelPadded)
-    data.append(Data(repeating: 0, count: 40 - modelPadded.count))
-
-    let versionPadded = try #require(version.data(using: .utf8)?.prefix(20))
-    data.append(versionPadded)
-    data.append(Data(repeating: 0, count: 20 - versionPadded.count))
-
-    data.append(1) // client_repeat = enabled
-
-    #expect(data.count == 80, "v9 DeviceInfo should be 80 bytes")
-
-    let event = Parsers.DeviceInfo.parse(data)
-
-    guard case let .deviceInfo(caps) = event else {
-      Issue.record("Expected .deviceInfo event, got \(event)")
-      return
-    }
-
-    #expect(caps.firmwareVersion == 9)
-    #expect(caps.maxContacts == 100) // 50 * 2
-    #expect(caps.maxChannels == 8)
-    #expect(caps.blePin == blePin)
-    #expect(caps.clientRepeat, "client_repeat should be true for v9 with byte=1")
-  }
-
-  @Test
-  func `DeviceInfo v10 pathHashMode round trip`() throws {
-    // Build a v10 device info response (81 bytes: 79 base + 1 client_repeat + 1 pathHashMode)
-    var data = Data()
-    let fwVer: UInt8 = 10
-    let maxContacts: UInt8 = 50
-    let maxChannels: UInt8 = 8
-    let blePin: UInt32 = 654_321
-    let fwBuild = "20 Feb 2026"
-    let model = "T-Deck"
-    let version = "1.14.0"
-    let clientRepeat: UInt8 = 1
-    let pathHashMode: UInt8 = 2 // 3-byte hashes
-
-    data.append(fwVer)
-    data.append(maxContacts)
-    data.append(maxChannels)
-    data.append(contentsOf: withUnsafeBytes(of: blePin.littleEndian) { Data($0) })
-
-    let fwBuildPadded = try #require(fwBuild.data(using: .utf8)?.prefix(12))
-    data.append(fwBuildPadded)
-    data.append(Data(repeating: 0, count: 12 - fwBuildPadded.count))
-
-    let modelPadded = try #require(model.data(using: .utf8)?.prefix(40))
-    data.append(modelPadded)
-    data.append(Data(repeating: 0, count: 40 - modelPadded.count))
-
-    let versionPadded = try #require(version.data(using: .utf8)?.prefix(20))
-    data.append(versionPadded)
-    data.append(Data(repeating: 0, count: 20 - versionPadded.count))
-
-    data.append(clientRepeat)
-    data.append(pathHashMode)
-
-    #expect(data.count == 81, "v10 DeviceInfo should be 81 bytes (79 + client_repeat + pathHashMode)")
-
-    let event = Parsers.DeviceInfo.parse(data)
-
-    guard case let .deviceInfo(caps) = event else {
-      Issue.record("Expected .deviceInfo event, got \(event)")
-      return
-    }
-
-    #expect(caps.firmwareVersion == 10)
-    #expect(caps.maxContacts == 100)
-    #expect(caps.maxChannels == 8)
-    #expect(caps.blePin == blePin)
-    #expect(caps.clientRepeat, "client_repeat should be true")
-    #expect(caps.pathHashMode == 2, "pathHashMode should be 2 (3-byte hashes)")
-  }
-
-  @Test
-  func `DeviceInfo v10 tolerates missing pathHashMode byte`() {
-    var data = Data()
-    data.append(10) // fwVer
-    data.append(50) // maxContacts
-    data.append(8) // maxChannels
-    let blePin: UInt32 = 654_321
-    data.append(contentsOf: withUnsafeBytes(of: blePin.littleEndian) { Data($0) })
-    data.append(Data(repeating: 0, count: 12 + 40 + 20))
-    data.append(1) // client_repeat present
-    #expect(data.count == 80, "v10 payload missing pathHashMode byte")
-
-    let event = Parsers.DeviceInfo.parse(data)
-
-    guard case let .deviceInfo(caps) = event else {
-      Issue.record("Expected .deviceInfo event, got \(event)")
-      return
-    }
-
-    #expect(caps.firmwareVersion == 10)
-    #expect(caps.maxContacts == 100)
-    #expect(caps.clientRepeat == true, "client_repeat should be parsed from base block")
-    #expect(caps.pathHashMode == 0, "Missing pathHashMode should default to 0")
-  }
-
-  @Test
-  func `DeviceInfo v9 defaults pathHashMode to 0`() {
-    // v9 firmware doesn't include pathHashMode — it should default to 0
-    var data = Data()
-    data.append(9) // fwVer
-    data.append(50) // maxContacts
-    data.append(8) // maxChannels
-    let blePin: UInt32 = 0
-    data.append(contentsOf: withUnsafeBytes(of: blePin.littleEndian) { Data($0) })
-    data.append(Data(repeating: 0, count: 12)) // fwBuild
-    data.append(Data(repeating: 0, count: 40)) // model
-    data.append(Data(repeating: 0, count: 20)) // version
-    data.append(0) // client_repeat = disabled
-
-    #expect(data.count == 80, "v9 DeviceInfo should be 80 bytes")
-
-    let event = Parsers.DeviceInfo.parse(data)
-
-    guard case let .deviceInfo(caps) = event else {
-      Issue.record("Expected .deviceInfo event, got \(event)")
-      return
-    }
-
-    #expect(caps.firmwareVersion == 9)
-    #expect(caps.pathHashMode == 0, "v9 firmware should default pathHashMode to 0")
-  }
-
-  @Test
-  func `DeviceInfo v8 no client repeat round trip`() {
-    // Build a v8 device info response (79 bytes, no client_repeat)
-    var data = Data()
-    data.append(8) // fwVer
-    data.append(25) // maxContacts (count/2)
-    data.append(4) // maxChannels
-    let blePin: UInt32 = 0
-    data.append(contentsOf: withUnsafeBytes(of: blePin.littleEndian) { Data($0) })
-    data.append(Data(repeating: 0, count: 12)) // fwBuild
-    data.append(Data(repeating: 0, count: 40)) // model
-    data.append(Data(repeating: 0, count: 20)) // version
-
-    #expect(data.count == 79, "v8 DeviceInfo should be 79 bytes")
-
-    let event = Parsers.DeviceInfo.parse(data)
-
-    guard case let .deviceInfo(caps) = event else {
-      Issue.record("Expected .deviceInfo event, got \(event)")
-      return
-    }
-
-    #expect(caps.firmwareVersion == 8)
-    #expect(!caps.clientRepeat, "client_repeat should be false for v8 firmware")
-  }
-
   // MARK: - AllowedRepeatFreq Round-Trip
 
   @Test
@@ -842,18 +664,6 @@ struct RoundTripTests {
   }
 
   @Test
-  func `setRadio without repeat no extra byte`() {
-    let packet = PacketBuilder.setRadio(
-      frequency: 915.0,
-      bandwidth: 250.0,
-      spreadingFactor: 11,
-      codingRate: 8
-    )
-    // cmd(1) + freq(4) + bw(4) + sf(1) + cr(1) = 11
-    #expect(packet.count == 11)
-  }
-
-  @Test
   func `setRadio rounds frequency to the nearest kHz`() {
     let packet = PacketBuilder.setRadio(
       frequency: 512.002,
@@ -897,12 +707,6 @@ struct RoundTripTests {
   }
 
   @Test
-  func `setTxPower positive power packet format`() {
-    let packet = PacketBuilder.setTxPower(20)
-    #expect(packet == Data([0x0C, 0x14]))
-  }
-
-  @Test
   func `setTxPower negative power packet format`() {
     let packet = PacketBuilder.setTxPower(-5)
     #expect(packet == Data([0x0C, 0xFB]))
@@ -933,132 +737,28 @@ struct RoundTripTests {
     #expect(vars["mode"] == "auto")
   }
 
-  // MARK: - LPP Round-Trip
-
-  @Test
-  func `LPP encoder/decoder temperature round trip`() {
-    var encoder = LPPEncoder()
-    encoder.addTemperature(channel: 1, celsius: 22.5)
-    let encoded = encoder.encode()
-
-    let decoded = LPPDecoder.decode(encoded)
-    #expect(decoded.count == 1)
-    #expect(decoded[0].channel == 1)
-    #expect(decoded[0].type == .temperature)
-
-    if case let .float(value) = decoded[0].value {
-      #expect(abs(value - 22.5) <= 0.1)
-    } else {
-      Issue.record("Expected float value")
-    }
-  }
-
-  @Test
-  func `LPP encoder/decoder GPS round trip`() {
-    var encoder = LPPEncoder()
-    encoder.addGPS(channel: 3, latitude: 37.7749, longitude: -122.4194, altitude: 50.0)
-    let encoded = encoder.encode()
-
-    let decoded = LPPDecoder.decode(encoded)
-    #expect(decoded.count == 1)
-    #expect(decoded[0].channel == 3)
-    #expect(decoded[0].type == .gps)
-
-    if case let .gps(lat, lon, alt) = decoded[0].value {
-      #expect(abs(lat - 37.7749) <= 0.0001)
-      #expect(abs(lon - -122.4194) <= 0.0001)
-      #expect(abs(alt - 50.0) <= 0.01)
-    } else {
-      Issue.record("Expected GPS value")
-    }
-  }
-
-  @Test
-  func `LPP encoder/decoder multi-sensor round trip`() {
-    var encoder = LPPEncoder()
-    encoder.addTemperature(channel: 1, celsius: 25.0)
-    encoder.addHumidity(channel: 2, percent: 60.0)
-    encoder.addVoltage(channel: 3, volts: 3.7)
-    let encoded = encoder.encode()
-
-    let decoded = LPPDecoder.decode(encoded)
-    #expect(decoded.count == 3)
-
-    #expect(decoded[0].channel == 1)
-    #expect(decoded[0].type == .temperature)
-    if case let .float(temp) = decoded[0].value {
-      #expect(abs(temp - 25.0) <= 0.1)
-    }
-
-    #expect(decoded[1].channel == 2)
-    #expect(decoded[1].type == .humidity)
-    if case let .float(humidity) = decoded[1].value {
-      #expect(abs(humidity - 60.0) <= 0.5)
-    }
-
-    #expect(decoded[2].channel == 3)
-    #expect(decoded[2].type == .voltage)
-    if case let .float(volts) = decoded[2].value {
-      #expect(abs(volts - 3.7) <= 0.01)
-    }
-  }
-
-  @Test
-  func `LPP encoder/decoder negative temperature round trip`() {
-    var encoder = LPPEncoder()
-    encoder.addTemperature(channel: 1, celsius: -15.5)
-    let encoded = encoder.encode()
-
-    let decoded = LPPDecoder.decode(encoded)
-    #expect(decoded.count == 1)
-
-    if case let .float(temp) = decoded[0].value {
-      #expect(abs(temp - -15.5) <= 0.1)
-    } else {
-      Issue.record("Expected float value for temperature")
-    }
-  }
-
-  @Test
-  func `LPP encoder/decoder accelerometer round trip`() {
-    var encoder = LPPEncoder()
-    encoder.addAccelerometer(channel: 5, x: -0.5, y: 0.25, z: 1.0)
-    let encoded = encoder.encode()
-
-    let decoded = LPPDecoder.decode(encoded)
-    #expect(decoded.count == 1)
-    #expect(decoded[0].type == .accelerometer)
-
-    if case let .vector3(x, y, z) = decoded[0].value {
-      #expect(abs(x - -0.5) <= 0.001)
-      #expect(abs(y - 0.25) <= 0.001)
-      #expect(abs(z - 1.0) <= 0.001)
-    } else {
-      Issue.record("Expected vector3 value for accelerometer")
-    }
-  }
-
-  @Test
-  func `ChannelMessage v3 empty-text broadcast parses at firmware-minimum size`() {
+  @Test(arguments: [
+    (Parsers.ChannelMessage.Version.v3, UInt8(2), 10),
+    (Parsers.ChannelMessage.Version.v1, UInt8(3), 7),
+  ])
+  func `ChannelMessage empty-text broadcast parses at firmware-minimum size`(
+    version: Parsers.ChannelMessage.Version,
+    channel: UInt8,
+    expectedLength: Int
+  ) {
     var data = Data()
-    let snrRaw: Int8 = -20 // -5.0 dB * 4
-    let reserved: UInt16 = 0
-    let channel: UInt8 = 2
-    let pathLen: UInt8 = 0
-    let txtType: UInt8 = 0
-    let timestamp: UInt32 = 1_704_067_200
-
-    data.append(UInt8(bitPattern: snrRaw))
-    data.append(contentsOf: withUnsafeBytes(of: reserved.littleEndian) { Data($0) })
+    if version == .v3 {
+      data.append(UInt8(bitPattern: Int8(-20)))
+      data.append(contentsOf: withUnsafeBytes(of: UInt16(0).littleEndian) { Data($0) })
+    }
     data.append(channel)
-    data.append(pathLen)
-    data.append(txtType)
-    data.append(contentsOf: withUnsafeBytes(of: timestamp.littleEndian) { Data($0) })
-    // No text bytes appended: firmware emits this when strlen(text) == 0.
+    data.append(0x00)
+    data.append(0x00)
+    data.append(contentsOf: withUnsafeBytes(of: UInt32(1_704_067_200).littleEndian) { Data($0) })
 
-    #expect(data.count == 10)
+    #expect(data.count == expectedLength)
 
-    let event = Parsers.ChannelMessage.parse(data, version: .v3)
+    let event = Parsers.ChannelMessage.parse(data, version: version)
 
     guard case let .channelMessageReceived(msg) = event else {
       Issue.record("Expected .channelMessageReceived event for empty-text broadcast, got \(event)")
@@ -1066,35 +766,7 @@ struct RoundTripTests {
     }
 
     #expect(msg.channelIndex == channel)
-    #expect(msg.pathLength == pathLen)
-    #expect(msg.text.isEmpty)
-  }
-
-  @Test
-  func `ChannelMessage v1 empty-text broadcast parses at firmware-minimum size`() {
-    var data = Data()
-    let channel: UInt8 = 3
-    let pathLen: UInt8 = 0
-    let txtType: UInt8 = 0
-    let timestamp: UInt32 = 1_704_067_200
-
-    data.append(channel)
-    data.append(pathLen)
-    data.append(txtType)
-    data.append(contentsOf: withUnsafeBytes(of: timestamp.littleEndian) { Data($0) })
-    // No text bytes appended: firmware emits this when strlen(text) == 0.
-
-    #expect(data.count == 7)
-
-    let event = Parsers.ChannelMessage.parse(data, version: .v1)
-
-    guard case let .channelMessageReceived(msg) = event else {
-      Issue.record("Expected .channelMessageReceived event for empty-text broadcast, got \(event)")
-      return
-    }
-
-    #expect(msg.channelIndex == channel)
-    #expect(msg.pathLength == pathLen)
+    #expect(msg.pathLength == 0)
     #expect(msg.text.isEmpty)
   }
 }

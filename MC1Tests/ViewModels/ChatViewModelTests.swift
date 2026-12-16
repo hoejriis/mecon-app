@@ -1,6 +1,7 @@
 import Foundation
 @testable import MC1
 @testable import MC1Services
+import SwiftData
 import Testing
 
 // MARK: - Test Helpers
@@ -1116,6 +1117,38 @@ struct ChatViewModelImageGatingTests {
     await viewModel.retryImageFetch(for: message.id)
 
     #expect(viewModel.imageFetchTasks[message.id] == nil)
+    #expect(viewModel.bake.previewStates[message.id] == .malwareWarning)
+  }
+
+  @Test
+  func `manualFetchPreview sets malwareWarning on normalized blocked host`() async throws {
+    let tempFile = FileManager.default.temporaryDirectory
+      .appendingPathComponent("malware-hosts-\(UUID().uuidString).txt")
+    try "0.0.0.0 malware-test.example\n".write(to: tempFile, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
+    let filter = MalwareDomainFilter(cacheFileURL: tempFile, refreshesFromNetwork: false)
+    let url = try #require(URL(string: "https://MALWARE-TEST.EXAMPLE./bad"))
+    let message = createTestMessage(timestamp: 1000, text: "see \(url.absoluteString)")
+    let viewModel = ChatViewModel(isMalwareHost: { await filter.isBlocked($0) })
+    let coordinator = ChatCoordinator.makeForTesting()
+    viewModel.bindCoordinatorForTesting(coordinator)
+    viewModel.appendMessageIfNew(message)
+    viewModel.bake.cachedURLs[message.id] = url
+    viewModel.envInputs = makeEnv(previewsEnabled: false)
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let dataStore = PersistenceStore(modelContainer: container)
+    viewModel.configure(
+      dependencies: .testDefaults(dataStore: { dataStore }),
+      onNavigateToMap: nil,
+      linkPreviewCache: LinkPreviewCache(),
+      chatCoordinatorRegistry: nil,
+      conversation: nil
+    )
+    viewModel.linkPreviewPreferences = scratchPreferences(enabled: false, autoResolveDM: false)
+
+    await viewModel.manualFetchPreview(for: message.id)
+
     #expect(viewModel.bake.previewStates[message.id] == .malwareWarning)
   }
 }

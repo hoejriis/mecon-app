@@ -38,22 +38,5 @@ enum IdentityRecoveryFixture {
     return bluetooth + wifi
   }
 
-  @MainActor
-  final class Gate {
-    var arrived = false
-    private var opened = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    func wait() async {
-      arrived = true
-      guard !opened else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-      opened = true
-      continuation?.resume()
-      continuation = nil
-    }
-  }
+  typealias Gate = MainActorTestGate
 }

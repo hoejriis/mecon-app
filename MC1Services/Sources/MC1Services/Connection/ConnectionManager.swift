@@ -196,7 +196,7 @@ public final class ConnectionManager {
   var pendingRouteRestores: [UUID: [Data: PendingRouteRestore]] = [:]
   var pendingIdentityReconciliations: [UUID: IdentityImportReceipt] = [:]
   #if DEBUG
-    var sessionClockForTesting: (any Clock<Duration>)?
+    var sessionClockProviderForTesting: (() -> (any Clock<Duration>)?)?
     var testIdentityBeforeAdmission: (@MainActor @Sendable () async -> Void)?
     var testIdentityBeforeSourceValidation: (@MainActor @Sendable () async -> Void)?
     var testIdentityBeforeCommit: (@MainActor @Sendable () async -> Void)?
@@ -876,7 +876,7 @@ public final class ConnectionManager {
   func makeBoundSession(transport: any MeshTransport, scope: RadioCLICorrelationScope) -> MeshCoreSession {
     let clock: (any Clock<Duration>)?
     #if DEBUG
-      clock = sessionClockForTesting
+      clock = sessionClockProviderForTesting?()
     #else
       clock = nil
     #endif
@@ -888,6 +888,15 @@ public final class ConnectionManager {
   // MARK: - Test Helpers
 
   #if DEBUG
+    func enqueueSessionClockForTesting(_ clock: any Clock<Duration>, count: Int = 1) {
+      var remaining = count
+      sessionClockProviderForTesting = {
+        guard remaining > 0 else { return nil }
+        remaining -= 1
+        return clock
+      }
+    }
+
     /// Sets the circuit breaker to `.open` with a chosen timestamp so tests can
     /// cross the cooldown boundary without waiting out the real cooldown.
     func setCircuitBreakerOpenForTesting(since: Date) {

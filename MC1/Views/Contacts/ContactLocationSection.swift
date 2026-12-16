@@ -68,6 +68,10 @@ struct ContactLocationSection: View {
           .fill(theme.surfaces?.card ?? Color(.secondarySystemGroupedBackground))
       )
 
+      if let square = currentContact.coordinate.maidenheadSubsquare {
+        MaidenheadGridSquareRow(square: square)
+      }
+
       Button {
         openInMaps()
       } label: {

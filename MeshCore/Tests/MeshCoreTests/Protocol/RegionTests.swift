@@ -39,6 +39,14 @@ struct FloodScopeRegionTests {
     #expect(key == Data(repeating: 0, count: 16))
     #expect(key.count == 16)
   }
+
+  @Test
+  func `setFloodScopeUnscoped emits sub-command 1 with no scope key`() {
+    let data = PacketBuilder.setFloodScopeUnscoped()
+
+    #expect(data == Data([CommandCode.setFloodScope.rawValue, 0x01]))
+    #expect(data == Data([0x36, 0x01]))
+  }
 }
 
 // MARK: - PacketBuilder.sendAnonReq
@@ -120,76 +128,30 @@ struct RegionsParserTests {
     return data
   }
 
-  @Test
-  func `parses comma-separated regions`() throws {
-    let result = try RegionsParser.parse(makeResponse("Europe,UK,France"))
+  @Test(arguments: [
+    ("Europe,UK,France", ["Europe", "UK", "France"]),
+    ("Europe", ["Europe"]),
+    ("", []),
+    ("Europe,UK\0\0", ["Europe", "UK"]),
+    ("*,Europe,UK", ["Europe", "UK"]),
+    ("*", []),
+    ("Europe, ,UK", ["Europe", "UK"]),
+    (" Europe , UK ", ["Europe", "UK"]),
+  ])
+  func `parses and normalizes region lists`(raw: String, expected: [String]) throws {
+    let result = try RegionsParser.parse(makeResponse(raw))
 
-    #expect(result == ["Europe", "UK", "France"])
+    #expect(result == expected)
   }
 
-  @Test
-  func `parses single region`() throws {
-    let result = try RegionsParser.parse(makeResponse("Europe"))
-
-    #expect(result == ["Europe"])
-  }
-
-  @Test
-  func `parses empty string to empty array`() throws {
-    let result = try RegionsParser.parse(makeResponse(""))
-
-    #expect(result == [])
-  }
-
-  @Test
-  func `strips null terminators`() throws {
-    let result = try RegionsParser.parse(makeResponse("Europe,UK\0\0"))
-
-    #expect(result == ["Europe", "UK"])
-  }
-
-  @Test
-  func `throws on response shorter than 4 bytes`() {
+  @Test(arguments: [
+    Data([0x01, 0x02]),
+    Data([0x00, 0x00, 0x00, 0x00, 0xFF, 0xFE]),
+  ])
+  func `throws on short or invalid UTF-8 response`(payload: Data) {
     #expect(throws: MeshCoreError.self) {
-      _ = try RegionsParser.parse(Data([0x01, 0x02]))
+      _ = try RegionsParser.parse(payload)
     }
-  }
-
-  @Test
-  func `throws on invalid UTF-8`() {
-    var data = Data(repeating: 0, count: 4) // timestamp
-    data.append(contentsOf: [0xFF, 0xFE]) // invalid UTF-8
-    #expect(throws: MeshCoreError.self) {
-      _ = try RegionsParser.parse(data)
-    }
-  }
-
-  @Test
-  func `filters out wildcard region`() throws {
-    let result = try RegionsParser.parse(makeResponse("*,Europe,UK"))
-
-    #expect(result == ["Europe", "UK"])
-  }
-
-  @Test
-  func `filters out wildcard-only response to empty array`() throws {
-    let result = try RegionsParser.parse(makeResponse("*"))
-
-    #expect(result == [])
-  }
-
-  @Test
-  func `filters out whitespace-only entries`() throws {
-    let result = try RegionsParser.parse(makeResponse("Europe, ,UK"))
-
-    #expect(result == ["Europe", "UK"])
-  }
-
-  @Test
-  func `trims whitespace around region names`() throws {
-    let result = try RegionsParser.parse(makeResponse(" Europe , UK "))
-
-    #expect(result == ["Europe", "UK"])
   }
 }
 

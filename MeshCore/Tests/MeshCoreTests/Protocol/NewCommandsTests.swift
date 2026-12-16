@@ -160,4 +160,12 @@ struct NewCommandsTests {
     #expect(packet.count == 3)
     #expect(packet[2] == 2, "Reserved path hash modes should clamp to the max supported mode")
   }
+
+  @Test
+  func `factoryReset exact bytes`() {
+    let packet = PacketBuilder.factoryReset()
+
+    let expected = Data([0x33, 0x72, 0x65, 0x73, 0x65, 0x74])
+    #expect(packet == expected)
+  }
 }

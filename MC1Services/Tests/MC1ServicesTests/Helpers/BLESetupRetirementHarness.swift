@@ -20,7 +20,7 @@ struct BLESetupRetirementHarness {
   static func make() async -> Self {
     let native = BLETransportHarness(supportsWriteWithoutResponse: true)
     native.isReadyToWrite = true
-    let machine = BLEStateMachine(centralManager: native.central)
+    let machine = BLEStateMachine(centralManager: native.central, operationClock: .instantPacing)
     return Self(machine: machine, adapter: iOSBLETransport(stateMachine: machine), native: native)
   }
 

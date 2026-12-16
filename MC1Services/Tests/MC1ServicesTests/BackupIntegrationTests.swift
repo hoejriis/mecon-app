@@ -1114,6 +1114,53 @@ struct BackupIntegrationTests {
     #expect(mergedCarol.avatarImageData == Data(repeating: 0x33, count: 8))
   }
 
+  @Test
+  func `shared avatar survives two-radio backup export import and preserves local avatar`() async throws {
+    let radioA = UUID()
+    let radioB = UUID()
+    let sharedKey = Data(repeating: 0xE5, count: 32)
+    let photoA = Data(repeating: 0x44, count: 8)
+    let localPhoto = Data(repeating: 0x55, count: 8)
+
+    let sourceStore = try await PersistenceStore.createTestDataStore(radioID: radioA)
+    try await sourceStore.saveDevice(DeviceDTO.testDevice(id: radioB, radioID: radioB, publicKey: Data(repeating: 0x22, count: 32)))
+    let contactA = ContactDTO.testContact(radioID: radioA, publicKey: sharedKey, name: "Alice", avatarImageData: photoA)
+    let contactB = ContactDTO.testContact(radioID: radioB, publicKey: sharedKey, name: "Alice", avatarImageData: nil)
+    try await sourceStore.saveContact(contactA)
+    try await sourceStore.saveContact(contactB)
+
+    let service = AppBackupService()
+    let exported = try await service.export(persistenceStore: sourceStore)
+    let envelope = try parseBackup(data: exported.data)
+
+    let freshStore = try PersistenceStore(modelContainer: PersistenceStore.createContainer(inMemory: true))
+    _ = try await service.importBackup(envelope: envelope, into: freshStore)
+    #expect(try await freshStore.fetchContactAvatarRecordCount() == 1)
+    #expect(try await freshStore.fetchContact(radioID: radioA, publicKey: sharedKey)?.avatarImageData == photoA)
+    #expect(try await freshStore.fetchContact(radioID: radioB, publicKey: sharedKey)?.avatarImageData == photoA)
+
+    let deviceA = DeviceDTO.testDevice(id: radioA, radioID: radioA, publicKey: Data(repeating: 0x01, count: 32))
+    let deviceB = DeviceDTO.testDevice(id: radioB, radioID: radioB, publicKey: Data(repeating: 0x22, count: 32))
+    let legacyEnvelope = AppBackupEnvelope.test(
+      devices: [deviceA, deviceB],
+      contacts: [contactA, contactB]
+    )
+    let legacyDest = try PersistenceStore(modelContainer: PersistenceStore.createContainer(inMemory: true))
+    _ = try await service.importBackup(envelope: legacyEnvelope, into: legacyDest)
+    #expect(try await legacyDest.fetchContactAvatarRecordCount() == 1)
+    #expect(try await legacyDest.fetchContact(radioID: radioA, publicKey: sharedKey)?.avatarImageData == photoA)
+    #expect(try await legacyDest.fetchContact(radioID: radioB, publicKey: sharedKey)?.avatarImageData == photoA)
+
+    let existingStore = try PersistenceStore(modelContainer: PersistenceStore.createContainer(inMemory: true))
+    try await existingStore.saveDevice(deviceB)
+    try await existingStore.saveContact(
+      ContactDTO.testContact(radioID: radioB, publicKey: sharedKey, name: "Alice", avatarImageData: localPhoto)
+    )
+    _ = try await service.importBackup(envelope: envelope, into: existingStore)
+    #expect(try await existingStore.fetchContact(radioID: radioA, publicKey: sharedKey)?.avatarImageData == localPhoto)
+    #expect(try await existingStore.fetchContact(radioID: radioB, publicKey: sharedKey)?.avatarImageData == localPhoto)
+  }
+
   // MARK: - Watchlist backup
 
   @Test
@@ -1247,6 +1294,88 @@ struct BackupIntegrationTests {
     #expect(held.myNodeFirmwareVersion == "kept")
     #expect(try await destination.fetchContacts(radioID: sourceRadioA).isEmpty)
     #expect(try await destination.fetchContacts(radioID: sourceRadioB).isEmpty)
+  }
+
+  @Test
+  func `companion Watchlist membership survives backup while older backups skip updated snapshots and strip V-contacts`() async throws {
+    let radioID = UUID()
+    let source = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    let device = try #require(try await source.fetchDevice(radioID: radioID))
+    let companionKey = Data(repeating: 0x48, count: 32)
+    let companion = ContactDTO.testContact(
+      radioID: radioID,
+      publicKey: companionKey,
+      name: "Peer",
+      typeRawValue: ContactType.chat.rawValue,
+      isMyNode: true
+    )
+    try await source.saveContact(companion)
+    let initialSnapshot = try await source.recordWatchlistTelemetry(
+      nodePublicKey: companionKey,
+      telemetry: [TelemetrySnapshotEntry(channel: 1, type: LPPSensorType.voltage.name, value: 3.65)],
+      location: nil
+    )
+
+    let service = AppBackupService()
+    let exported = try await service.export(persistenceStore: source)
+    let envelope = try parseBackup(data: exported.data)
+
+    try await Task.sleep(for: .milliseconds(20))
+    let updatedSnapshot = try await source.recordWatchlistTelemetry(
+      nodePublicKey: companionKey,
+      telemetry: [TelemetrySnapshotEntry(channel: 1, type: LPPSensorType.voltage.name, value: 4.05)],
+      location: nil
+    )
+    #expect(updatedSnapshot.id == initialSnapshot.id)
+
+    _ = try await service.importBackup(envelope: envelope, into: source)
+    let snapshotsAfterMerge = try await source.fetchNodeStatusSnapshots(nodePublicKey: companionKey, since: nil)
+    #expect(snapshotsAfterMerge.count == 1)
+    #expect(snapshotsAfterMerge[0].telemetryBatteryMillivolts == 4050)
+
+    let vKey = try #require(VContactIdentity.publicKey(forSelfPublicKey: device.publicKey))
+    let destination = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    try await destination.saveDevice(device)
+    let tamperedVContact = ContactDTO.testContact(
+      radioID: radioID,
+      publicKey: vKey,
+      name: "CLI",
+      typeRawValue: ContactType.chat.rawValue,
+      isMyNode: true
+    )
+    let vBackup = AppBackupEnvelope(
+      appVersion: envelope.appVersion,
+      appBuild: envelope.appBuild,
+      manifest: BackupManifest(
+        deviceCount: 1,
+        contactCount: 2,
+        nodeStatusSnapshotCount: envelope.nodeStatusSnapshots.count
+      ),
+      devices: [device],
+      contacts: [companion, tamperedVContact],
+      nodeStatusSnapshots: envelope.nodeStatusSnapshots
+    )
+    _ = try await service.importBackup(envelope: vBackup, into: destination)
+    let importedCompanion = try #require(try await destination.fetchContact(radioID: radioID, publicKey: companionKey))
+    #expect(importedCompanion.isMyNode)
+    let importedVContact = try #require(try await destination.fetchContact(radioID: radioID, publicKey: vKey))
+    #expect(!importedVContact.isMyNode)
+
+    _ = try await service.importBackup(envelope: vBackup, into: destination)
+    let mergedFalseVContact = try #require(try await destination.fetchContact(radioID: radioID, publicKey: vKey))
+    #expect(!mergedFalseVContact.isMyNode)
+
+    let staleStore = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    try await staleStore.saveDevice(device)
+    try await staleStore.saveContact(tamperedVContact)
+    _ = try await service.importBackup(envelope: vBackup, into: staleStore)
+    let clearedVContact = try #require(try await staleStore.fetchContact(radioID: radioID, publicKey: vKey))
+    #expect(!clearedVContact.isMyNode)
+
+    let importedDevice = try #require(try await destination.fetchDevice(radioID: radioID))
+    try await destination.deleteDeviceData(id: importedDevice.id)
+    let snapshotsAfterDelete = try await destination.fetchNodeStatusSnapshots(nodePublicKey: companionKey, since: nil)
+    #expect(snapshotsAfterDelete.isEmpty)
   }
 
   // MARK: - Test 11c: lastHeardTimestamp backup round-trip
@@ -4344,6 +4473,37 @@ struct BackupIntegrationTests {
     #expect(preferences.dmFloodAttempts == nil)
   }
 
+  @Test
+  func `low battery threshold survives a full backup envelope`() throws {
+    var preferences = BackupUserDefaults()
+    preferences.lowBatteryThreshold = 15
+    let original = AppBackupEnvelope.test(version: AppBackupEnvelope.legacyVersion, userDefaults: preferences)
+    let encoded = try makeBackupJSONEncoder().encode(original)
+    let envelope = try parseBackup(data: encoded.zlibCompressed())
+    let decoded = try #require(envelope.userDefaults)
+    #expect(decoded.lowBatteryThreshold == 15)
+
+    let suiteName = "test.lowBattery.envelope.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    decoded.restore(to: defaults)
+    #expect(LowBatteryAlertPolicy.current(defaults: defaults).threshold == 15)
+  }
+
+  @Test
+  func `legacy backup envelope preserves a missing low battery threshold`() throws {
+    let original = AppBackupEnvelope.test(version: AppBackupEnvelope.legacyVersion)
+    let encoded = try makeBackupJSONEncoder().encode(original)
+    var json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    json["userDefaults"] = ["hasCompletedOnboarding": true]
+    let legacy = try JSONSerialization.data(withJSONObject: json).zlibCompressed()
+
+    let decoded = try parseBackup(data: legacy)
+    let preferences = try #require(decoded.userDefaults)
+    #expect(preferences.hasCompletedOnboarding == true)
+    #expect(preferences.lowBatteryThreshold == nil)
+  }
+
   // MARK: - Message.regionScope round-trip
 
   @Test
@@ -4473,6 +4633,304 @@ struct BackupIntegrationTests {
     dto.regionScopeMatches = ["de-by", "de-hh"]
     let model = Message(dto: dto)
     #expect(model.regionScopeMatches == ["de-by", "de-hh"])
+  }
+
+  // MARK: - Message.rssi round-trip and merge
+
+  @Test
+  func `Message.rssi round-trips through full export/import`() async throws {
+    let radioID = UUID()
+    let sourceStore = try await PersistenceStore.createTestDataStore(radioID: radioID)
+
+    let contact = ContactDTO.testContact(
+      radioID: radioID,
+      publicKey: Data(repeating: 0xAC, count: 32),
+      name: "Bob"
+    )
+    try await sourceStore.saveContact(contact)
+
+    var msg = MessageDTO.testDirectMessage(radioID: radioID, contactID: contact.id, text: "Signal check")
+    msg.rssi = -89
+    msg.deduplicationKey = "rssi-roundtrip-\(UUID())"
+    try await sourceStore.saveMessage(msg)
+
+    let service = AppBackupService()
+    let exportResult = try await service.export(persistenceStore: sourceStore)
+    let envelope = try parseBackup(data: exportResult.data)
+
+    let destContainer = try PersistenceStore.createContainer(inMemory: true)
+    let destStore = PersistenceStore(modelContainer: destContainer)
+    _ = try await service.importBackup(envelope: envelope, into: destStore)
+
+    let restored = try await destStore.fetchAllMessages(radioID: radioID)
+    #expect(restored.count == 1)
+    #expect(restored.first?.rssi == -89)
+  }
+
+  @Test
+  func `MessageDTO Codable round-trips rssi and legacy envelope without rssi decodes as nil`() throws {
+    var dto = MessageDTO.testDirectMessage(radioID: UUID(), contactID: UUID(), text: "Test")
+    dto.rssi = -102
+
+    let encoded = try JSONEncoder().encode(dto)
+    let decoded = try JSONDecoder().decode(MessageDTO.self, from: encoded)
+    #expect(decoded.rssi == -102)
+
+    let model = Message(dto: decoded)
+    #expect(model.rssi == -102)
+
+    var json = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    json.removeValue(forKey: "rssi")
+    let stripped = try JSONSerialization.data(withJSONObject: json)
+    let legacyDecoded = try JSONDecoder().decode(MessageDTO.self, from: stripped)
+    #expect(legacyDecoded.rssi == nil)
+  }
+
+  @Test
+  func `Backup merge backfills missing parent rssi without overwriting non-nil rssi and forwards rssi to promoted repeat`() async throws {
+    let radioID = UUID()
+    let secret = Data(repeating: 0x33, count: 16)
+    let slot: UInt8 = 1
+    let destStore = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    try await destStore.saveChannel(ChannelDTO.testChannel(radioID: radioID, index: slot, name: "#mesh", secret: secret))
+
+    let dedupSameBackfill = "rssi-same-backfill-\(UUID())"
+    let localSameBackfill = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Same path ping",
+      timestamp: 1_700_000_010,
+      rssi: nil,
+      pathNodes: Data([0x11]),
+      dedupKey: dedupSameBackfill
+    )
+    let dedupSamePreserve = "rssi-same-preserve-\(UUID())"
+    let localSamePreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Same path preserve",
+      timestamp: 1_700_000_015,
+      rssi: -73,
+      pathNodes: Data([0x11]),
+      dedupKey: dedupSamePreserve
+    )
+    let dedupPreserve = "rssi-preserve-\(UUID())"
+    let localPreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Preserve rssi",
+      timestamp: 1_700_000_020,
+      rssi: -77,
+      pathNodes: Data([0x11]),
+      dedupKey: dedupPreserve
+    )
+
+    for msg in [localSameBackfill, localSamePreserve, localPreserve] {
+      try await destStore.saveMessage(msg)
+    }
+
+    let foreignSameBackfill = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Same path ping",
+      timestamp: 1_700_000_010,
+      createdOffset: 1,
+      snr: 6.5,
+      rssi: -88,
+      pathNodes: Data([0x11]),
+      dedupKey: dedupSameBackfill
+    )
+    let foreignSamePreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Same path preserve",
+      timestamp: 1_700_000_015,
+      createdOffset: 1,
+      snr: 6.5,
+      rssi: -99,
+      pathNodes: Data([0x11]),
+      dedupKey: dedupSamePreserve
+    )
+    let foreignDistinctAndPreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Preserve rssi",
+      timestamp: 1_700_000_020,
+      createdOffset: 1,
+      snr: 4.0,
+      rssi: -95,
+      pathNodes: Data([0x22]),
+      dedupKey: dedupPreserve
+    )
+
+    let result = try await AppBackupService().importBackup(
+      envelope: .test(
+        devices: [DeviceDTO.testDevice(id: radioID, radioID: radioID)],
+        channels: [ChannelDTO.testChannel(radioID: radioID, index: slot, name: "#mesh", secret: secret)],
+        messages: [foreignSameBackfill, foreignSamePreserve, foreignDistinctAndPreserve]
+      ),
+      into: destStore
+    )
+
+    #expect(result.messagesSkipped == 3)
+    let updatedSameBackfill = try #require(await destStore.fetchMessage(id: localSameBackfill.id))
+    #expect(updatedSameBackfill.rssi == -88)
+
+    let updatedSamePreserve = try #require(await destStore.fetchMessage(id: localSamePreserve.id))
+    #expect(updatedSamePreserve.rssi == -73)
+
+    let updatedPreserve = try #require(await destStore.fetchMessage(id: localPreserve.id))
+    #expect(updatedPreserve.rssi == -77)
+    let repeats = try await destStore.fetchMessageRepeats(messageID: localPreserve.id)
+    #expect(repeats.count == 1)
+    #expect(repeats.first?.rssi == -95)
+  }
+
+  @Test
+  func `Backup merge handles nil-path rssi adoption and canonical repeat rssi backfill`() async throws {
+    let radioID = UUID()
+    let secret = Data(repeating: 0x33, count: 16)
+    let slot: UInt8 = 1
+    let destStore = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    try await destStore.saveChannel(ChannelDTO.testChannel(radioID: radioID, index: slot, name: "#mesh", secret: secret))
+
+    let dedupNilAdopt = "rssi-nil-adopt-\(UUID())"
+    let localNilAdopt = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Nil path adopt",
+      timestamp: 1_700_000_025,
+      rssi: nil,
+      pathNodes: nil,
+      dedupKey: dedupNilAdopt
+    )
+    let dedupNilPreserve = "rssi-nil-preserve-\(UUID())"
+    let localNilPreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Nil path preserve",
+      timestamp: 1_700_000_030,
+      rssi: -72,
+      pathNodes: nil,
+      dedupKey: dedupNilPreserve
+    )
+    let dedupCanonicalRepeat = "rssi-canonical-repeat-\(UUID())"
+    let localCanonicalRepeat = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Canonical repeat backfill",
+      timestamp: 1_700_000_035,
+      rssi: nil,
+      pathNodes: Data([0x44]),
+      dedupKey: dedupCanonicalRepeat
+    )
+    let dedupCanonicalPreserve = "rssi-canonical-preserve-\(UUID())"
+    let localCanonicalPreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Canonical repeat preserve",
+      timestamp: 1_700_000_040,
+      rssi: -73,
+      pathNodes: Data([0x11]),
+      dedupKey: dedupCanonicalPreserve
+    )
+
+    for msg in [localNilAdopt, localNilPreserve, localCanonicalRepeat, localCanonicalPreserve] {
+      try await destStore.saveMessage(msg)
+    }
+
+    let foreignNilAdopt = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Nil path adopt",
+      timestamp: 1_700_000_025,
+      createdOffset: 1,
+      snr: 5.0,
+      rssi: -84,
+      pathNodes: Data([0x33]),
+      dedupKey: dedupNilAdopt
+    )
+    let foreignNilPreserve = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Nil path preserve",
+      timestamp: 1_700_000_030,
+      createdOffset: 1,
+      snr: 5.0,
+      rssi: -96,
+      pathNodes: Data([0x34]),
+      dedupKey: dedupNilPreserve
+    )
+    let foreignCanonicalParent = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Canonical repeat backfill",
+      timestamp: 1_700_000_035,
+      createdOffset: 1,
+      snr: 4.5,
+      rssi: -92,
+      pathNodes: Data([0x55]),
+      dedupKey: dedupCanonicalRepeat
+    )
+    let foreignCanonicalMatchingRepeat = MessageRepeatDTO(
+      messageID: foreignCanonicalParent.id,
+      receivedAt: Date(timeIntervalSince1970: 1_700_000_036),
+      pathNodes: Data([0x44]),
+      pathLength: 1,
+      snr: 7.0,
+      rssi: -81,
+      rxLogEntryID: nil
+    )
+    let foreignCanonicalPreserveParent = rssiChannelMessage(
+      radioID: radioID,
+      channelIndex: slot,
+      text: "Canonical repeat preserve",
+      timestamp: 1_700_000_040,
+      createdOffset: 1,
+      snr: 5.0,
+      rssi: -98,
+      pathNodes: Data([0x66]),
+      dedupKey: dedupCanonicalPreserve
+    )
+    let foreignCanonicalPreserveRepeat = MessageRepeatDTO(
+      messageID: foreignCanonicalPreserveParent.id,
+      receivedAt: Date(timeIntervalSince1970: 1_700_000_041),
+      pathNodes: Data([0x11]),
+      pathLength: 1,
+      snr: 6.5,
+      rssi: -101,
+      rxLogEntryID: nil
+    )
+
+    let result = try await AppBackupService().importBackup(
+      envelope: .test(
+        devices: [DeviceDTO.testDevice(id: radioID, radioID: radioID)],
+        channels: [ChannelDTO.testChannel(radioID: radioID, index: slot, name: "#mesh", secret: secret)],
+        messages: [foreignNilAdopt, foreignNilPreserve, foreignCanonicalParent, foreignCanonicalPreserveParent],
+        messageRepeats: [foreignCanonicalMatchingRepeat, foreignCanonicalPreserveRepeat]
+      ),
+      into: destStore
+    )
+
+    #expect(result.messagesSkipped == 4)
+
+    let updatedNilAdopt = try #require(await destStore.fetchMessage(id: localNilAdopt.id))
+    #expect(updatedNilAdopt.pathNodes == Data([0x33]))
+    #expect(updatedNilAdopt.rssi == -84)
+
+    let updatedNilPreserve = try #require(await destStore.fetchMessage(id: localNilPreserve.id))
+    #expect(updatedNilPreserve.pathNodes == Data([0x34]))
+    #expect(updatedNilPreserve.rssi == -72)
+
+    let updatedCanonical = try #require(await destStore.fetchMessage(id: localCanonicalRepeat.id))
+    #expect(updatedCanonical.rssi == -81)
+    let canonicalRepeats = try await destStore.fetchMessageRepeats(messageID: localCanonicalRepeat.id)
+    #expect(canonicalRepeats.count == 1)
+    #expect(canonicalRepeats.first?.pathNodes == Data([0x55]))
+    #expect(canonicalRepeats.first?.rssi == -92)
+
+    let updatedCanonicalPreserve = try #require(await destStore.fetchMessage(id: localCanonicalPreserve.id))
+    #expect(updatedCanonicalPreserve.rssi == -73)
   }
 
   // MARK: - failureSeen round-trip
@@ -6021,6 +6479,215 @@ struct BackupIntegrationTests {
     #expect(try await destStore.fetchReactions(for: firstID).isEmpty)
   }
 
+  @Test
+  func `Importing pre-rotation or post-rotation backup reconciles onto existing radioID without duplicate Device rows`() async throws {
+    let radioID = UUID()
+    let preKey = Data(repeating: 0x31, count: 32)
+    let postKey = Data(repeating: 0x32, count: 32)
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let store = PersistenceStore(modelContainer: container)
+
+    let rotatedLocal = DeviceDTO.testDevice(radioID: radioID, publicKey: postKey, isActive: true)
+    try await store.saveDevice(rotatedLocal)
+    let contact = ContactDTO.testContact(radioID: radioID, publicKey: Data(repeating: 0x41, count: 32), name: "Alice")
+    try await store.saveContact(contact)
+    let existingMsg = MessageDTO.testDirectMessage(radioID: radioID, contactID: contact.id, text: "After", timestamp: 200)
+    try await store.saveMessage(existingMsg)
+
+    let backupMsg = MessageDTO.testDirectMessage(radioID: radioID, contactID: contact.id, text: "Before", timestamp: 100)
+    let preRotationEnvelope = AppBackupEnvelope.test(
+      devices: [DeviceDTO.testDevice(id: UUID(), radioID: radioID, publicKey: preKey)],
+      contacts: [contact],
+      messages: [backupMsg]
+    )
+
+    let service = AppBackupService()
+    let firstImport = try await service.importBackup(envelope: preRotationEnvelope, into: store)
+    #expect(firstImport.devicesInserted == 0)
+    #expect(firstImport.messagesInserted == 1)
+    let devicesAfterFirst = try await store.fetchAllDevices()
+    #expect(devicesAfterFirst.count == 1)
+    #expect(devicesAfterFirst.first?.publicKey == postKey)
+    #expect(devicesAfterFirst.first?.radioID == radioID)
+    #expect(try await store.fetchAllMessages(radioID: radioID).count == 2)
+
+    let secondImport = try await service.importBackup(envelope: preRotationEnvelope, into: store)
+    #expect(secondImport.devicesInserted == 0)
+    #expect(secondImport.messagesInserted == 0)
+    #expect(try await store.fetchAllDevices().count == 1)
+
+    let ghostRadioID = UUID()
+    let ghost = DeviceDTO.testDevice(radioID: ghostRadioID, publicKey: preKey, isActive: false).copy {
+      $0.connectionMethods = []
+    }
+    try await store.saveDevice(ghost)
+    let postRotationEnvelope = AppBackupEnvelope.test(
+      devices: [DeviceDTO.testDevice(id: UUID(), radioID: ghostRadioID, publicKey: postKey)]
+    )
+    let ghostImport = try await service.importBackup(envelope: postRotationEnvelope, into: store)
+    #expect(ghostImport.devicesInserted == 0)
+    #expect(try await store.fetchAllDevices().count == 2)
+  }
+
+  @Test
+  func `Pass 1 matched remap is not clobbered by Pass 2 colliding unmatched radioID and duplicate envelope keys stay mapped`() async throws {
+    let radioA = UUID()
+    let radioB = UUID()
+    let keyA = Data(repeating: 0x51, count: 32)
+    let keyB = Data(repeating: 0x52, count: 32)
+    let keyC = Data(repeating: 0x53, count: 32)
+    let dupKey = Data(repeating: 0x54, count: 32)
+
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let store = PersistenceStore(modelContainer: container)
+    try await store.saveDevice(DeviceDTO.testDevice(radioID: radioA, publicKey: keyA))
+    try await store.saveDevice(DeviceDTO.testDevice(radioID: radioB, publicKey: keyB))
+
+    let dupPrimaryRadio = UUID()
+    let dupSecondaryRadio = UUID()
+    let envelope = AppBackupEnvelope.test(
+      devices: [
+        DeviceDTO.testDevice(id: UUID(), radioID: radioB, publicKey: keyA),
+        DeviceDTO.testDevice(id: UUID(), radioID: radioB, publicKey: keyC),
+        DeviceDTO.testDevice(id: UUID(), radioID: dupPrimaryRadio, publicKey: dupKey),
+        DeviceDTO.testDevice(id: UUID(), radioID: dupSecondaryRadio, publicKey: dupKey)
+      ],
+      contacts: [
+        ContactDTO.testContact(radioID: radioB, publicKey: Data(repeating: 0x61, count: 32), name: "BelongsToA"),
+        ContactDTO.testContact(radioID: dupSecondaryRadio, publicKey: Data(repeating: 0x62, count: 32), name: "OnDupKey")
+      ]
+    )
+
+    let result = try await AppBackupService().importBackup(envelope: envelope, into: store)
+    #expect(result.devicesInserted == 1)
+    #expect(result.devicesSkipped == 2)
+    #expect(try await store.fetchAllDevices().count == 3)
+    let contactsOnA = try await store.fetchAllContacts(radioID: radioA)
+    let contactsOnB = try await store.fetchAllContacts(radioID: radioB)
+    let contactsOnDup = try await store.fetchAllContacts(radioID: dupPrimaryRadio)
+    #expect(contactsOnA.map(\.name) == ["BelongsToA"])
+    #expect(contactsOnB.isEmpty)
+    #expect(contactsOnDup.map(\.name) == ["OnDupKey"])
+  }
+
+  // MARK: - Quick Replies preferences backup compatibility
+
+  @Test
+  func `BackupUserDefaults encodes and decodes quickRepliesPreferences`() throws {
+    let custom = QuickRepliesPreferences(
+      templates: [
+        QuickReplyTemplate(kind: .messageReply, segments: [.text("ack "), .token(.path), .text(" "), .token(.rssi), .text(" "), .token(.lastHopName)]),
+        QuickReplyTemplate(kind: .messageReply, segments: [.text("roger")]),
+        QuickReplyTemplate(kind: .quickMessage, segments: [.text("ping "), .token(.time), .text(" "), .token(.battery), .text(" "), .token(.grid)])
+      ],
+      pathFormat: QuickReplyPathFormat(separator: .arrow, uppercaseHex: false, zeroHopStyle: .zeroHop)
+    )
+    var prefs = BackupUserDefaults()
+    prefs.quickRepliesPreferences = custom
+
+    let data = try makeBackupJSONEncoder().encode(prefs)
+    let decoded = try makeBackupJSONDecoder().decode(BackupUserDefaults.self, from: data)
+    #expect(decoded.quickRepliesPreferences == custom)
+  }
+
+  @Test
+  func `Legacy backup without quickRepliesPreferences decodes as nil`() throws {
+    let legacyJSON = try #require("""
+    { "hasCompletedOnboarding": true }
+    """.data(using: .utf8))
+    let decoded = try makeBackupJSONDecoder().decode(BackupUserDefaults.self, from: legacyJSON)
+    #expect(decoded.quickRepliesPreferences == nil)
+  }
+
+  @Test
+  func `parseBackup handles unknown future QuickReplies enum and token values without rejecting archive`() throws {
+    let custom = QuickRepliesPreferences(
+      templates: [QuickReplyTemplate(segments: [.text("ack, "), .token(.path)])],
+      pathFormat: .default
+    )
+    var prefs = BackupUserDefaults()
+    prefs.quickRepliesPreferences = custom
+    let envelope = AppBackupEnvelope.test(userDefaults: prefs)
+    let encoded = try makeBackupJSONEncoder().encode(envelope)
+    var json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    var userDefaultsJSON = try #require(json["userDefaults"] as? [String: Any])
+    userDefaultsJSON["quickRepliesPreferences"] = [
+      "templates": [
+        [
+          "id": "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA",
+          "segments": [
+            ["type": "text", "value": "ack, "],
+            ["type": "token", "value": "path"]
+          ]
+        ],
+        [
+          "id": "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB",
+          "segments": [
+            ["type": "token", "value": "futureVariable"]
+          ]
+        ],
+        [
+          "id": "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC",
+          "kind": "futureKind",
+          "segments": [
+            ["type": "text", "value": "future"]
+          ]
+        ]
+      ],
+      "pathFormat": [
+        "separator": "slash",
+        "uppercaseHex": false,
+        "zeroHopStyle": "futureStyle"
+      ]
+    ]
+    json["userDefaults"] = userDefaultsJSON
+
+    let parsed = try parseBackup(data: JSONSerialization.data(withJSONObject: json).zlibCompressed())
+    let quickReplies = try #require(parsed.userDefaults?.quickRepliesPreferences)
+    #expect(quickReplies.templates.count == 1)
+    #expect(quickReplies.templates[0].id == UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"))
+    #expect(quickReplies.templates[0].kind == .messageReply)
+    #expect(quickReplies.pathFormat.separator == .comma)
+    #expect(!quickReplies.pathFormat.uppercaseHex)
+    #expect(quickReplies.pathFormat.zeroHopStyle == .direct)
+  }
+
+  @Test
+  func `restore writes quickRepliesPreferences only when local key is unset`() throws {
+    let defaults = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
+    let local = QuickRepliesPreferences(
+      templates: [QuickReplyTemplate(segments: [.text("local")])],
+      pathFormat: .default
+    )
+    BackupUserDefaults.persistQuickRepliesPreferences(local, to: defaults)
+    #expect(BackupUserDefaults.snapshot(from: defaults).quickRepliesPreferences == local)
+
+    var foreign = BackupUserDefaults()
+    foreign.quickRepliesPreferences = QuickRepliesPreferences(
+      templates: [QuickReplyTemplate(segments: [.text("foreign")])],
+      pathFormat: QuickReplyPathFormat(separator: .space, uppercaseHex: false, zeroHopStyle: .zeroHop)
+    )
+    let skippedKeys = foreign.restore(to: defaults)
+    #expect(!skippedKeys.contains(AppStorageKey.quickRepliesPreferences.rawValue))
+    #expect(BackupUserDefaults.loadQuickRepliesPreferences(from: defaults) == local)
+
+    let emptyDefaults = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
+    #expect(BackupUserDefaults.snapshot(from: emptyDefaults).quickRepliesPreferences == nil)
+    let writtenKeys = foreign.restore(to: emptyDefaults)
+    #expect(writtenKeys.contains(AppStorageKey.quickRepliesPreferences.rawValue))
+    #expect(BackupUserDefaults.loadQuickRepliesPreferences(from: emptyDefaults) == foreign.quickRepliesPreferences)
+
+    let emptyTemplatesDefaults = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
+    let emptyTemplatesPrefs = QuickRepliesPreferences(templates: [], pathFormat: .default)
+    BackupUserDefaults.persistQuickRepliesPreferences(emptyTemplatesPrefs, to: emptyTemplatesDefaults)
+    let snapshotData = try JSONEncoder().encode(BackupUserDefaults.snapshot(from: emptyTemplatesDefaults))
+    let decodedSnapshot = try JSONDecoder().decode(BackupUserDefaults.self, from: snapshotData)
+    let restoredEmptyDefaults = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
+    _ = decodedSnapshot.restore(to: restoredEmptyDefaults)
+    let loadedEmpty = try #require(BackupUserDefaults.loadQuickRepliesPreferences(from: restoredEmptyDefaults))
+    #expect(loadedEmpty.templates.isEmpty)
+  }
+
   private func adaMCOImage() throws -> (text: String, field: Data) {
     let payload = try #require(Data(base64Encoded: "E3oBjQBCvgE="))
     let text = try MCOImageCodec.text(fromAppPayload: payload)
@@ -6062,6 +6729,125 @@ struct BackupIntegrationTests {
     message.deduplicationKey = deduplicationKey
     message.pathNodes = pathNodes
     return message
+  }
+
+  private func rssiChannelMessage(
+    radioID: UUID,
+    channelIndex: UInt8,
+    text: String,
+    timestamp: UInt32,
+    createdOffset: TimeInterval = 0,
+    snr: Double = 6.0,
+    rssi: Int?,
+    pathNodes: Data?,
+    dedupKey: String
+  ) -> MessageDTO {
+    var message = MessageDTO.testChannelMessage(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      text: text,
+      timestamp: timestamp,
+      direction: .incoming,
+      pathLength: UInt8(pathNodes?.count ?? 0),
+      senderNodeName: "Alice"
+    )
+    message.createdAt = Date(timeIntervalSince1970: TimeInterval(timestamp) + createdOffset)
+    message.snr = snr
+    message.rssi = rssi
+    message.pathNodes = pathNodes
+    message.deduplicationKey = dedupKey
+    return message
+  }
+
+  @Test
+  func `ACK ownership stays local while the existing envelope round trips message history`() async throws {
+    let radioID = UUID()
+    let source = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    let contact = ContactDTO.testContact(radioID: radioID)
+    try await source.saveContact(contact)
+    let message = MessageDTO.testDirectMessage(radioID: radioID, contactID: contact.id, ackCode: 123)
+    try await source.saveMessage(message)
+    let sentAt = Date()
+    let owner = PendingSendDTO(
+      envelope: DirectMessageEnvelope(messageID: message.id, contactID: contact.id, isSingleAttempt: true), radioID: radioID,
+      ackCodes: [Data([1, 2, 3, 4])], ackSentAt: sentAt, ackDeadline: sentAt.addingTimeInterval(60)
+    )
+    #expect(try await source.savePendingAcknowledgement(owner, replacingPendingSendID: nil))
+    let service = AppBackupService()
+    let exported = try await service.export(persistenceStore: source)
+    let envelope = try parseBackup(data: exported.data)
+    let json = try String(decoding: makeBackupJSONEncoder().encode(envelope), as: UTF8.self)
+    #expect(!json.contains("ackCodes"))
+    #expect(!json.contains("ackSentAt"))
+    #expect(!json.contains("ackDeadline"))
+    #expect(!json.contains("pendingSends"))
+    #expect(!json.contains("isSingleAttempt"))
+    #expect(envelope.messages.first?.id == message.id)
+    #expect(envelope.messages.first?.ackCode == 123)
+    let destination = try PersistenceStore(modelContainer: PersistenceStore.createContainer(inMemory: true))
+    _ = try await service.importBackup(envelope: envelope, into: destination)
+    #expect(try await destination.fetchMessage(id: message.id)?.ackCode == 123)
+    #expect(try await destination.fetchPendingSends(radioID: radioID).isEmpty)
+    #expect(try await source.fetchPendingSends(radioID: radioID).first?.ackCodes == owner.ackCodes)
+    #expect(try await source.fetchPendingSends(radioID: radioID).first?.isSingleAttempt == true)
+  }
+
+  @Test
+  func `metadata-only outgoing reaction import reports restored changes once`() async throws {
+    let radioID = UUID()
+    let destination = try await PersistenceStore.createTestDataStore(radioID: radioID)
+    let channel = ChannelDTO.testChannel(radioID: radioID)
+    try await destination.saveChannel(channel)
+    let target = MessageDTO.testChannelMessage(radioID: radioID, channelIndex: channel.index, text: "Target")
+    let reaction = MessageDTO.testChannelMessage(radioID: radioID, channelIndex: channel.index, text: "Reaction")
+    try await destination.saveMessage(target)
+    try await destination.saveMessage(reaction)
+    var backupReaction = reaction
+    backupReaction.reactionTargetMessageID = target.id
+    backupReaction.reactionSenderName = "Nate"
+
+    let suiteName = "test.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { UserDefaults().removePersistentDomain(forName: suiteName) }
+    var preferences = BackupUserDefaults()
+    preferences.hasCompletedOnboarding = true
+    preferences.selectedThemeID = "marine"
+    preferences.restore(to: defaults)
+    let envelope = AppBackupEnvelope.test(
+      devices: [.testDevice(id: radioID, radioID: radioID)],
+      channels: [channel], messages: [target, backupReaction], userDefaults: preferences
+    )
+    let service = AppBackupService()
+
+    let firstImportDefaults = try #require(UserDefaults(suiteName: suiteName))
+    let firstResult = try await service.importBackup(
+      envelope: envelope, into: destination, defaults: firstImportDefaults
+    )
+
+    #expect(firstResult.totalInserted == 0)
+    #expect(firstResult.messagesSkipped == 2)
+    #expect(firstResult.counts[.messages]?.merged == 1)
+    #expect(firstResult.totalMerged == 1)
+    #expect(firstResult.userDefaultsRestored == false)
+    #expect(firstResult.hasRestoredChanges)
+    let restored = try #require(try await destination.fetchMessage(id: reaction.id))
+    #expect(restored.reactionTargetMessageID == target.id)
+    #expect(restored.reactionSenderName == "Nate")
+
+    let secondImportDefaults = try #require(UserDefaults(suiteName: suiteName))
+    let secondResult = try await service.importBackup(
+      envelope: envelope, into: destination, defaults: secondImportDefaults
+    )
+
+    #expect(secondResult.totalInserted == 0)
+    #expect(secondResult.messagesSkipped == 2)
+    #expect(secondResult.counts[.messages]?.merged == 0)
+    #expect(secondResult.totalMerged == 0)
+    #expect(secondResult.userDefaultsRestored == false)
+    #expect(secondResult.hasRestoredChanges == false)
+    let unchanged = try #require(try await destination.fetchMessage(id: reaction.id))
+    #expect(unchanged.reactionTargetMessageID == target.id)
+    #expect(unchanged.reactionSenderName == "Nate")
   }
 }
 

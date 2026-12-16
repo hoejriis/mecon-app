@@ -7,24 +7,7 @@ import Testing
 
 @MainActor
 final class PlatformRemovalTestHarness {
-  @MainActor
-  final class Gate {
-    private(set) var entered = false
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-
-    func wait() async {
-      entered = true
-      guard !isOpen else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-      isOpen = true
-      continuation?.resume()
-      continuation = nil
-    }
-  }
+  typealias Gate = MainActorTestGate
 
   static let publicKey = Data(repeating: 0x73, count: 32)
   static let wifi = ConnectionMethod.wifi(host: "radio.test", port: 5123, displayName: nil)

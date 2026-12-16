@@ -83,39 +83,6 @@ struct ContactServiceFavoriteTests {
   }
 
   @Test(arguments: [true, false])
-  func `mismatched favorite readback leaves local state unchanged`(requestedFavorite: Bool) async throws {
-    let (service, store, session, contact) = try await makeService(isFavorite: !requestedFavorite)
-    await session.setStubbedContact(radioContact(contact, isFavorite: !requestedFavorite), for: contact.publicKey)
-
-    await #expect {
-      try await service.setContactFavorite(contact.id, isFavorite: requestedFavorite)
-    } throws: { error in
-      guard case ContactServiceError.invalidResponse = error else { return false }
-      return true
-    }
-
-    let saved = try #require(await store.contacts[contact.id])
-    #expect(saved.isFavorite == contact.isFavorite)
-    #expect(saved.flags == contact.flags)
-  }
-
-  @Test
-  func `missing radio readback leaves local favorite unchanged`() async throws {
-    let (service, store, session, contact) = try await makeService()
-
-    await #expect {
-      try await service.setContactFavorite(contact.id, isFavorite: true)
-    } throws: { error in
-      guard case ContactServiceError.contactNotFound = error else { return false }
-      return true
-    }
-
-    #expect(await session.getContactPublicKeys == [contact.publicKey])
-    #expect(await store.contacts[contact.id]?.isFavorite == false)
-    #expect(await store.contacts[contact.id]?.flags == contact.flags)
-  }
-
-  @Test(arguments: [true, false])
   func `committed favorite publishes one contact invalidation`(requestedFavorite: Bool) async throws {
     let coordinator = SyncCoordinator()
     let (service, store, session, contact) = try await makeService(
@@ -159,44 +126,56 @@ struct ContactServiceFavoriteTests {
     #expect(await store.contacts[contact.id]?.isFavorite == false)
   }
 
-  @Test
-  func `mismatched and missing readback publish no contact invalidation`() async throws {
+  @Test(arguments: [true, false])
+  func `mismatched and missing readback leave state unchanged and publish no invalidation`(
+    requestedFavorite: Bool
+  ) async throws {
     let mismatched = SyncCoordinator()
     let (mismatchService, mismatchStore, mismatchSession, mismatchContact) = try await makeService(
+      isFavorite: !requestedFavorite,
       coordinator: mismatched
     )
-    await mismatchSession.setStubbedContact(radioContact(mismatchContact, isFavorite: false), for: mismatchContact.publicKey)
+    await mismatchSession.setStubbedContact(
+      radioContact(mismatchContact, isFavorite: !requestedFavorite),
+      for: mismatchContact.publicKey
+    )
     let mismatchedEvents = try await storedFavoritesOnContactChange(
       coordinator: mismatched,
       store: mismatchStore,
       contactID: mismatchContact.id
     ) {
       await #expect {
-        try await mismatchService.setContactFavorite(mismatchContact.id, isFavorite: true)
+        try await mismatchService.setContactFavorite(mismatchContact.id, isFavorite: requestedFavorite)
       } throws: { error in
         guard case ContactServiceError.invalidResponse = error else { return false }
         return true
       }
     }
     #expect(mismatchedEvents.isEmpty)
-    #expect(await mismatchStore.contacts[mismatchContact.id]?.isFavorite == false)
+    #expect(await mismatchStore.contacts[mismatchContact.id]?.isFavorite == mismatchContact.isFavorite)
+    #expect(await mismatchStore.contacts[mismatchContact.id]?.flags == mismatchContact.flags)
 
     let missing = SyncCoordinator()
-    let (missingService, missingStore, _, missingContact) = try await makeService(coordinator: missing)
+    let (missingService, missingStore, missingSession, missingContact) = try await makeService(
+      isFavorite: !requestedFavorite,
+      coordinator: missing
+    )
     let missingEvents = try await storedFavoritesOnContactChange(
       coordinator: missing,
       store: missingStore,
       contactID: missingContact.id
     ) {
       await #expect {
-        try await missingService.setContactFavorite(missingContact.id, isFavorite: true)
+        try await missingService.setContactFavorite(missingContact.id, isFavorite: requestedFavorite)
       } throws: { error in
         guard case ContactServiceError.contactNotFound = error else { return false }
         return true
       }
     }
     #expect(missingEvents.isEmpty)
-    #expect(await missingStore.contacts[missingContact.id]?.isFavorite == false)
+    #expect(await missingSession.getContactPublicKeys == [missingContact.publicKey])
+    #expect(await missingStore.contacts[missingContact.id]?.isFavorite == missingContact.isFavorite)
+    #expect(await missingStore.contacts[missingContact.id]?.flags == missingContact.flags)
   }
 
   @Test

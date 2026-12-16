@@ -52,7 +52,7 @@ public actor AdvertisementService {
   let session: any AdvertisingSessionOps & SessionEventStreaming
   let dataStore: any PersistenceStoreProtocol
   let contactService: ContactService
-  let notificationService: NotificationService?
+  let cleanupCoordinator: (any ContactCleanupHandling)?
 
   private var eventMonitorTask: Task<Void, Never>?
   /// In-flight `flushPendingDeletedKeys`. Callers wait through
@@ -106,7 +106,7 @@ public actor AdvertisementService {
   var pendingNewAdverts: [Data: (frame: ContactFrame, receivedAt: Date)] = [:]
   private var backgroundNewAdvertPersistTask: Task<Void, Never>?
   private var newAdvertFlushTask: Task<Void, Never>?
-  private var activeNewAdvertFlushMode: NewAdvertFlushMode?
+  var activeNewAdvertFlushMode: NewAdvertFlushMode?
   private var hasPendingForegroundContactUpdate = false
 
   /// Keys revived while `flushPendingDeletedKeys` is off-actor in `deleteContacts`.
@@ -129,13 +129,29 @@ public actor AdvertisementService {
   /// cap, a handler that never succeeds repeats a full contact exchange forever.
   static let maxConsecutiveDeltaSyncFailures = 5
 
+  /// Trailing-edge debounce clearing firmware's `LAZY_CONTACTS_WRITE_DELAY` (5 s) plus `saveContacts()`.
+  public static let defaultAdvertSyncDebounce: Duration = .seconds(12)
+  /// Hard cap on trailing-edge advert deferral during continuous advert storms.
+  public static let defaultAdvertSyncMaxDebounce: Duration = .seconds(30)
+  public static let defaultAdvertSyncMinInterval: Duration = .seconds(30)
+  public static let defaultAdvertSyncBusyBackoff: Duration = .seconds(5)
+
   let advertSyncDebounce: Duration
+  let advertSyncMaxDebounce: Duration
   let advertSyncMinInterval: Duration
   /// Backoff before re-arming after a `.busy` outcome. Shorter than
   /// `advertSyncMinInterval` so claim collisions poll cheaply without spinning.
   let advertSyncBusyBackoff: Duration
   let backgroundNewAdvertCoalesceInterval: Duration
+  let clock: any Clock<Duration>
   let appStateProvider: AppStateProvider?
+
+  var advertQuietRemaining: (@Sendable () -> Duration)?
+  var batchMaxWaitRemaining: (@Sendable () -> Duration)?
+  var explicitMutationQuietRemaining: (@Sendable () -> Duration)?
+  var minIntervalRemaining: (@Sendable () -> Duration)?
+  var busyBackoffRemaining: (@Sendable () -> Duration)?
+  var bulkContactMutationDepth = 0
 
   /// Last overwrite-oldest deletion, used to correlate the replacement advert (0x8F then new contact).
   private var lastOverwriteDeletion: (name: String, pubKeyHex: String, time: Date)?
@@ -146,26 +162,30 @@ public actor AdvertisementService {
 
   // MARK: - Initialization
 
-  public init(
+  init(
     session: any AdvertisingSessionOps & SessionEventStreaming,
     dataStore: any PersistenceStoreProtocol,
     contactService: ContactService,
-    advertSyncDebounce: Duration = .seconds(5),
-    advertSyncMinInterval: Duration = .seconds(30),
-    advertSyncBusyBackoff: Duration = .seconds(5),
+    advertSyncDebounce: Duration = AdvertisementService.defaultAdvertSyncDebounce,
+    advertSyncMaxDebounce: Duration = AdvertisementService.defaultAdvertSyncMaxDebounce,
+    advertSyncMinInterval: Duration = AdvertisementService.defaultAdvertSyncMinInterval,
+    advertSyncBusyBackoff: Duration = AdvertisementService.defaultAdvertSyncBusyBackoff,
     backgroundNewAdvertCoalesceInterval: Duration = .seconds(5),
     appStateProvider: AppStateProvider? = nil,
-    notificationService: NotificationService? = nil
+    cleanupCoordinator: (any ContactCleanupHandling)? = nil,
+    clock: any Clock<Duration> = ContinuousClock()
   ) {
     self.session = session
     self.dataStore = dataStore
     self.contactService = contactService
     self.advertSyncDebounce = advertSyncDebounce
+    self.advertSyncMaxDebounce = advertSyncMaxDebounce
     self.advertSyncMinInterval = advertSyncMinInterval
     self.advertSyncBusyBackoff = advertSyncBusyBackoff
     self.backgroundNewAdvertCoalesceInterval = backgroundNewAdvertCoalesceInterval
     self.appStateProvider = appStateProvider
-    self.notificationService = notificationService
+    self.cleanupCoordinator = cleanupCoordinator
+    self.clock = clock
   }
 
   func isInForeground() async -> Bool {
@@ -247,6 +267,11 @@ public actor AdvertisementService {
     // Await `flushPendingDeletedKeys` and `flushPendingNewAdverts` before clearing
     // `currentRadioID` so queued work cannot outlive `stopEventMonitoring`.
     await monitor?.value
+    if let spawnedDelta = deltaSyncTask {
+      spawnedDelta.cancel()
+      deltaSyncGeneration &+= 1
+      await spawnedDelta.value
+    }
     await delta?.value
     await flushPendingDeletedKeys()
     await flushPendingNewAdverts(mode: .teardown)
@@ -256,6 +281,12 @@ public actor AdvertisementService {
     activeNewAdvertFlushMode = nil
     currentRadioID = nil
     deltaSyncTask = nil
+    advertQuietRemaining = nil
+    batchMaxWaitRemaining = nil
+    explicitMutationQuietRemaining = nil
+    minIntervalRemaining = nil
+    busyBackoffRemaining = nil
+    bulkContactMutationDepth = 0
     pendingAdvertKeys.removeAll()
     pendingPathKeys.removeAll()
     pendingAdvertReceiveTimes.removeAll()
@@ -314,14 +345,17 @@ public actor AdvertisementService {
             skippingPublicKeys: { revivedDuringDeleteFlush.withLock { $0 } }
           )
           guard !deletedIDs.isEmpty else { continue }
+          var deletedPublicKeys: Set<Data> = []
           for contact in contacts where deletedIDs.contains(contact.id) {
+            deletedPublicKeys.insert(contact.publicKey)
             lastOverwriteDeletion = (
               name: contact.name.isEmpty ? "(unnamed)" : contact.name,
               pubKeyHex: contact.publicKey.prefix(6).uppercaseHexString(), time: Date()
             )
           }
           logger.notice("Overwrite oldest: applying \(deletedIDs.count) deletion(s)")
-          await notificationService?.removeDeliveredNotifications(forContactIDs: Set(deletedIDs))
+          await cleanupCoordinator?.handleDeletions(publicKeys: deletedPublicKeys)
+          await cleanupCoordinator?.flushDeletionUpdates(contactIDs: Set(deletedIDs), updateBadge: false)
           eventBroadcaster.yield(.contactDeletedCleanup(contactIDs: deletedIDs))
           eventBroadcaster.yield(.nodeStorageFullChanged(isFull: false))
           eventBroadcaster.yield(.contactUpdated())
@@ -456,6 +490,30 @@ public actor AdvertisementService {
     }
   }
 
+  func makeCountdown(_ duration: Duration) -> @Sendable () -> Duration {
+    clock.countdown(from: duration)
+  }
+
+  /// Records that a radio command or inbound room message may have armed firmware's
+  /// lazy contact save timer so any sleeping delta sync waits out the flash write.
+  public func noteRadioContactMutation() {
+    explicitMutationQuietRemaining = makeCountdown(advertSyncDebounce)
+  }
+
+  public func beginBulkContactMutation() {
+    bulkContactMutationDepth += 1
+  }
+
+  public func endBulkContactMutation(didMutateRadio: Bool) async {
+    bulkContactMutationDepth = max(0, bulkContactMutationDepth - 1)
+    if didMutateRadio {
+      noteRadioContactMutation()
+    }
+    if bulkContactMutationDepth == 0, hasPendingDeltaSyncWork, deltaSyncTask == nil, await isInForeground() {
+      scheduleDeltaSync()
+    }
+  }
+
   /// Handle incoming MeshCore event
   private func handleEvent(_ event: MeshEvent, radioID: UUID) async {
     switch event {
@@ -534,6 +592,7 @@ public actor AdvertisementService {
 
   /// 0x80 change notification: the radio already updated a contact row.
   private func handleAdvertEvent(publicKey: Data, radioID: UUID) async {
+    advertQuietRemaining = makeCountdown(advertSyncDebounce)
     let pubKeyHex = publicKey.uppercaseHexString()
     logger.debug("Advert event for \(pubKeyHex)")
     discoverTrace.debug("B1 0x80 ADVERT received key=\(pubKeyHex)")
@@ -734,6 +793,7 @@ public actor AdvertisementService {
   /// below the stored watermark the incremental round returns nothing and the
   /// post-round path check escalates once to a prune-free full refetch.
   private func handlePathUpdatedEvent(publicKey: Data, radioID: UUID) async {
+    advertQuietRemaining = makeCountdown(advertSyncDebounce)
     let pubKeyHex = publicKey.uppercaseHexString()
     logger.debug("Path updated event for \(pubKeyHex)")
     pendingPathKeys.insert(publicKey)
@@ -798,5 +858,12 @@ public actor AdvertisementService {
   private func handleContactsFullEvent() async {
     logger.warning("Device node storage is full - if overwrite oldest is enabled, the next new node will trigger auto-deletion of the oldest non-favorite contact")
     eventBroadcaster.yield(.nodeStorageFullChanged(isFull: true))
+  }
+}
+
+private extension Clock where Duration == Swift.Duration {
+  func countdown(from duration: Duration) -> @Sendable () -> Duration {
+    let start = now
+    return { duration - start.duration(to: self.now) }
   }
 }

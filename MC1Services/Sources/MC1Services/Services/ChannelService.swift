@@ -120,6 +120,7 @@ public actor ChannelService {
   /// channel list so `RxLogService` can decode captured packets.
   /// Injected by `ServiceContainer` at construction.
   private let rxLogService: RxLogService?
+  private let retryFailedChannelsDelay: Duration
 
   /// Fired when a slot's occupant changes so the main actor can drop per-slot
   /// drafts, cached timelines, and an open chat.
@@ -141,11 +142,13 @@ public actor ChannelService {
   init(
     session: any MeshCoreSessionProtocol,
     dataStore: any ChannelPersisting,
-    rxLogService: RxLogService?
+    rxLogService: RxLogService?,
+    retryFailedChannelsDelay: Duration = .milliseconds(500)
   ) {
     self.session = session
     self.dataStore = dataStore
     self.rxLogService = rxLogService
+    self.retryFailedChannelsDelay = retryFailedChannelsDelay
   }
 
   /// Whether an RX log service was injected at construction.
@@ -488,8 +491,9 @@ public actor ChannelService {
 
     logger.info("Retrying \(indices.count) failed channels: \(indices)")
 
-    // Brief delay before retry to allow transient issues to resolve
-    try await Task.sleep(for: .milliseconds(500))
+    if retryFailedChannelsDelay > .zero {
+      try await pauseBeforeChannelRetry(duration: retryFailedChannelsDelay)
+    }
 
     var observation = ChannelSyncObservation()
 
@@ -545,11 +549,14 @@ public actor ChannelService {
 
   /// Sleeps on `MeshCoreSession.clock` when the session has one, so a test clock can elapse the retry.
   private func pauseBeforeChannelRetry(milliseconds: Int) async throws {
-    let delay = Duration.milliseconds(milliseconds)
+    try await pauseBeforeChannelRetry(duration: .milliseconds(milliseconds))
+  }
+
+  private func pauseBeforeChannelRetry(duration: Duration) async throws {
     if let meshSession = session as? MeshCoreSession {
-      try await meshSession.clock.sleep(for: delay)
+      try await meshSession.clock.sleep(for: duration)
     } else {
-      try await Task.sleep(for: delay)
+      try await Task.sleep(for: duration)
     }
   }
 

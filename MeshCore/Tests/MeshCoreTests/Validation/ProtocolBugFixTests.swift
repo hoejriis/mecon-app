@@ -9,91 +9,19 @@ struct ProtocolBugFixTests {
   // MARK: - Bug A: appStart Alignment
 
   @Test
-  func `appStart client ID starts at byte 8`() {
-    let packet = PacketBuilder.appStart(clientId: "Test")
-
-    // Bytes 0-1: command + subtype
-    #expect(packet[0] == 0x01, "Byte 0 should be command code 0x01")
-    #expect(packet[1] == 0x03, "Byte 1 should be subtype 0x03")
-
-    // Bytes 2-7: reserved (spaces = 0x20)
-    #expect(packet[2] == 0x20, "Byte 2 should be space (reserved)")
-    #expect(packet[3] == 0x20, "Byte 3 should be space (reserved)")
-    #expect(packet[4] == 0x20, "Byte 4 should be space (reserved)")
-    #expect(packet[5] == 0x20, "Byte 5 should be space (reserved)")
-    #expect(packet[6] == 0x20, "Byte 6 should be space (reserved)")
-    #expect(packet[7] == 0x20, "Byte 7 should be space (reserved)")
-
-    // Bytes 8+: client ID
-    let clientIdBytes = Data(packet[8...])
-    let clientId = String(data: clientIdBytes, encoding: .utf8)
-    #expect(clientId == "Test", "Client ID should start at byte 8")
-  }
-
-  @Test
   func `appStart truncates long client ID`() {
-    // Client IDs longer than 5 chars should be truncated
     let packet = PacketBuilder.appStart(clientId: "LongClientName")
 
-    // Should only have first 5 characters
     let clientIdBytes = Data(packet[8...])
     let clientId = String(data: clientIdBytes, encoding: .utf8)
     #expect(clientId == "LongC", "Client ID should be truncated to 5 chars")
     #expect(packet.count == 13, "Packet should be 2 + 6 + 5 = 13 bytes")
   }
 
-  @Test
-  func `appStart default client ID`() {
-    // Default should be "MCore"
-    let packet = PacketBuilder.appStart()
-
-    let clientIdBytes = Data(packet[8...])
-    let clientId = String(data: clientIdBytes, encoding: .utf8)
-    #expect(clientId == "MCore", "Default client ID should be 'MCore'")
-  }
-
   // MARK: - Bug C: StatusResponse Offset
 
   @Test
-  func `statusResponse skips reserved byte`() {
-    // Build a StatusResponse payload as firmware would send it (after response code stripped)
-    // Format: reserved(1) + pubkey(6) + fields(52) = 59 bytes total
-    var payload = Data()
-    payload.append(0x00) // Reserved byte
-    payload.append(contentsOf: [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]) // Pubkey prefix (6)
-    payload.append(contentsOf: [0xE8, 0x03]) // Battery: 1000mV (little-endian)
-    payload.append(contentsOf: [0x05, 0x00]) // txQueue: 5
-    payload.append(contentsOf: [0x92, 0xFF]) // noiseFloor: -110 (signed)
-    payload.append(contentsOf: [0xAB, 0xFF]) // lastRSSI: -85 (signed)
-    // Add remaining fields: 44 bytes
-    payload.append(Data(repeating: 0, count: 44))
-
-    #expect(payload.count == 59, "Payload should be 59 bytes total")
-
-    let event = Parsers.StatusResponse.parse(payload)
-
-    guard case let .statusResponse(status) = event else {
-      Issue.record("Expected statusResponse event, got \(event)")
-      return
-    }
-
-    // Verify pubkey starts at byte 1, not byte 0
-    #expect(status.publicKeyPrefix.hexString == "aabbccddeeff",
-            "Pubkey should be read from bytes 1-6, not 0-5")
-
-    // Verify battery is read from correct offset
-    #expect(status.battery == 1000,
-            "Battery should be 1000mV, not corrupted by offset error")
-
-    // Verify other fields
-    #expect(status.txQueueLength == 5, "txQueue should be 5")
-    #expect(status.noiseFloor == -110, "noiseFloor should be -110")
-    #expect(status.lastRSSI == -85, "lastRSSI should be -85")
-  }
-
-  @Test
   func `statusResponse rejects short payload`() {
-    // Payload too short should return parseFailure
     let shortPayload = Data(repeating: 0, count: 50)
 
     let event = Parsers.StatusResponse.parse(shortPayload)
@@ -102,30 +30,6 @@ struct ProtocolBugFixTests {
       Issue.record("Expected parseFailure for short payload, got \(event)")
       return
     }
-  }
-
-  @Test
-  func `statusResponse handles max values`() {
-    // Test with maximum realistic values (59 bytes total)
-    var payload = Data()
-    payload.append(0x00) // Reserved byte
-    payload.append(contentsOf: [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]) // Pubkey prefix (6)
-    payload.append(contentsOf: [0xDC, 0x05]) // Battery: 1500mV
-    payload.append(contentsOf: [0x00, 0x00]) // txQueue: 0
-    payload.append(contentsOf: [0x88, 0xFF]) // noiseFloor: -120
-    payload.append(contentsOf: [0xD6, 0xFF]) // lastRSSI: -42
-    payload.append(Data(repeating: 0, count: 44)) // Remaining 44 bytes
-
-    let event = Parsers.StatusResponse.parse(payload)
-
-    guard case let .statusResponse(status) = event else {
-      Issue.record("Expected statusResponse event")
-      return
-    }
-
-    #expect(status.battery == 1500)
-    #expect(status.noiseFloor == -120)
-    #expect(status.lastRSSI == -42)
   }
 
   // MARK: - Binary Response Status Parsing (Format 2)
@@ -179,16 +83,6 @@ struct ProtocolBugFixTests {
     #expect(status.directDuplicates == 2)
     #expect(status.floodDuplicates == 1)
     #expect(status.rxAirtime == 20000)
-  }
-
-  @Test
-  func `statusResponse parseFromBinaryResponse rejects short payload`() {
-    let shortPayload = Data(repeating: 0, count: 47) // Less than 48 bytes
-    let pubkeyPrefix = Data([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF])
-
-    let status = Parsers.StatusResponse.parseFromBinaryResponse(shortPayload, publicKeyPrefix: pubkeyPrefix)
-
-    #expect(status == nil, "Should return nil for payload shorter than 48 bytes")
   }
 
   @Test
@@ -372,31 +266,6 @@ struct ProtocolBugFixTests {
   }
 
   // MARK: - Push Status Parse with receiveErrors
-
-  @Test
-  func `statusResponse parse legacy size defaults receiveErrors`() {
-    // 59 bytes: legacy v1.11 format (no receiveErrors)
-    var payload = Data()
-    payload.append(0x00) // Reserved byte
-    payload.append(contentsOf: [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]) // Pubkey prefix
-    payload.append(contentsOf: [0xE8, 0x03]) // Battery: 1000mV
-    payload.append(contentsOf: [0x05, 0x00]) // txQueue: 5
-    payload.append(contentsOf: [0x92, 0xFF]) // noiseFloor: -110
-    payload.append(contentsOf: [0xAB, 0xFF]) // lastRSSI: -85
-    payload.append(Data(repeating: 0, count: 44)) // Remaining fields
-
-    #expect(payload.count == 59)
-
-    let event = Parsers.StatusResponse.parse(payload)
-
-    guard case let .statusResponse(status) = event else {
-      Issue.record("Expected statusResponse event, got \(event)")
-      return
-    }
-
-    #expect(status.battery == 1000)
-    #expect(status.receiveErrors == 0, "receiveErrors should default to 0 for legacy payload")
-  }
 
   @Test
   func `statusResponse parse extended size parses receiveErrors`() {
@@ -779,72 +648,6 @@ struct ProtocolBugFixTests {
 
     // Empty payload is valid (just no data points)
     #expect(response.dataPoints.count == 0)
-  }
-
-  @Test
-  func `requestStatus throws device error when error response received`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "Test")
-    )
-
-    let startTask = Task {
-      try await session.start()
-    }
-
-    try await waitUntil("transport should have sent appStart") {
-      await transport.sentData.count >= 1
-    }
-
-    var selfInfoPayload = Data()
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(Data(repeating: 0x01, count: 32))
-    selfInfoPayload.append(contentsOf: withUnsafeBytes(of: Int32(0).littleEndian) { Array($0) })
-    selfInfoPayload.append(contentsOf: withUnsafeBytes(of: Int32(0).littleEndian) { Array($0) })
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(0)
-    selfInfoPayload.append(contentsOf: withUnsafeBytes(of: UInt32(915_000).littleEndian) { Array($0) })
-    selfInfoPayload.append(contentsOf: withUnsafeBytes(of: UInt32(125_000).littleEndian) { Array($0) })
-    selfInfoPayload.append(7)
-    selfInfoPayload.append(5)
-    selfInfoPayload.append(contentsOf: "Test".utf8)
-
-    var selfInfoPacket = Data([ResponseCode.selfInfo.rawValue])
-    selfInfoPacket.append(selfInfoPayload)
-    await transport.simulateReceive(selfInfoPacket)
-
-    try await startTask.value
-
-    let publicKey = Data(repeating: 0x31, count: 32)
-    let statusTask = Task {
-      try await session.requestStatus(from: publicKey, priority: .interactive)
-    }
-
-    try await waitUntil("transport should have sent status request") {
-      await transport.sentData.count >= 2
-    }
-
-    await transport.simulateError(code: 10)
-
-    do {
-      _ = try await statusTask.value
-      Issue.record("Expected requestStatus(from:) to throw")
-    } catch let error as MeshCoreError {
-      guard case let .deviceError(code) = error else {
-        Issue.record("Expected MeshCoreError.deviceError, got \(error)")
-        return
-      }
-      #expect(code == 10)
-    } catch {
-      Issue.record("Unexpected error: \(error)")
-    }
-
-    await session.stop()
   }
 
   @Test

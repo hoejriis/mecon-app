@@ -8,8 +8,14 @@ import Testing
 
 @Suite("MeshCoreSession connection state", .timeLimit(.minutes(1)))
 struct ConnectionStateTests {
-  @Test
-  func `initial start emits connecting then connected`() async throws {
+  @Test(arguments: [
+    (nil as Int?, ConnectionState.connecting),
+    (1 as Int?, ConnectionState.reconnecting(attempt: 1)),
+  ])
+  func `start emits connecting or reconnecting then connected`(
+    reconnectingAttempt: Int?,
+    expectedIntermediate: ConnectionState
+  ) async throws {
     let transport = MockTransport()
     let session = MeshCoreSession(
       transport: transport,
@@ -20,7 +26,7 @@ struct ConnectionStateTests {
     #expect(await iterator.next() == .disconnected)
 
     let startTask = Task {
-      try await session.start()
+      try await session.start(reconnectingAttempt: reconnectingAttempt)
     }
 
     try await waitUntil("transport should have sent appStart") {
@@ -30,35 +36,7 @@ struct ConnectionStateTests {
     await transport.simulateReceive(makeSelfInfoPacket())
     try await startTask.value
 
-    #expect(await iterator.next() == .connecting)
-    #expect(await iterator.next() == .connected)
-
-    await session.stop()
-  }
-
-  @Test
-  func `reconnect start emits reconnecting then connected`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "Test")
-    )
-
-    var iterator = await session.connectionState.makeAsyncIterator()
-    #expect(await iterator.next() == .disconnected)
-
-    let startTask = Task {
-      try await session.start(reconnectingAttempt: 1)
-    }
-
-    try await waitUntil("transport should have sent appStart") {
-      await transport.sentData.count >= 1
-    }
-
-    await transport.simulateReceive(makeSelfInfoPacket())
-    try await startTask.value
-
-    #expect(await iterator.next() == .reconnecting(attempt: 1))
+    #expect(await iterator.next() == expectedIntermediate)
     #expect(await iterator.next() == .connected)
 
     await session.stop()

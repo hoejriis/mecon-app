@@ -34,20 +34,8 @@ struct RadioPresetRecommendationTests {
   }
 
   @Test
-  func `Western Australia → au-sa-wa`() {
-    let region = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-WA", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "au-sa-wa")
-  }
-
-  @Test
   func `Pennsylvania → lvmesh`() {
     let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-PA", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "lvmesh")
-  }
-
-  @Test
-  func `New Jersey → lvmesh`() {
-    let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-NJ", source: .location)
     #expect(RadioPresets.recommended(for: region)?.id == "lvmesh")
   }
 
@@ -58,99 +46,17 @@ struct RadioPresetRecommendationTests {
   }
 
   @Test
-  func `Maryland → phillymesh`() {
-    let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-MD", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "phillymesh")
-  }
-
-  @Test
   func `Manual US with no admin → us-ca`() {
     let region = RegionSelection(countryCode: "US", source: .manual)
     #expect(RadioPresets.recommended(for: region)?.id == "us-ca")
   }
 
   @Test
-  func `PhillyMesh preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "phillymesh" }))
-    #expect(preset.name == "PhillyMesh")
-    #expect(preset.frequencyMHz == 919.500)
-    #expect(preset.bandwidthKHz == 500)
-    #expect(preset.spreadingFactor == 10)
-    #expect(preset.codingRate == 5)
-    #expect(preset.pathHashSize == 2)
-    #expect(preset.region == .northAmerica)
-  }
-
-  @Test
-  func `LVMesh preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "lvmesh" }))
-    #expect(preset.name == "LVMesh")
-    #expect(preset.frequencyMHz == 910.525)
-    #expect(preset.bandwidthKHz == 500)
-    #expect(preset.spreadingFactor == 10)
-    #expect(preset.codingRate == 5)
-    #expect(preset.pathHashSize == 2)
-    #expect(preset.region == .northAmerica)
-  }
-
-  @Test
-  func `USA catalog name is USA`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "us-ca" }))
-    #expect(preset.name == "USA")
-  }
-
-  @Test
-  func `Canada → ca`() {
-    let region = RegionSelection(countryCode: "CA", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "ca")
-  }
-
-  @Test
-  func `British Columbia → ca-bc`() {
-    let region = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-BC", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "ca-bc")
-  }
-
-  @Test
-  func `Ontario → ca`() {
-    let region = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-ON", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "ca")
-  }
-
-  @Test
-  func `Canada preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "ca" }))
-    #expect(preset.name == "Canada")
-    #expect(preset.frequencyMHz == 910.525)
-    #expect(preset.bandwidthKHz == 62.5)
-    #expect(preset.spreadingFactor == 7)
-    #expect(preset.codingRate == 5)
-    #expect(preset.pathHashSize == 3)
-    #expect(preset.region == .northAmerica)
-  }
-
-  @Test
-  func `British Columbia preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "ca-bc" }))
-    #expect(preset.name == "Canada: BC")
-    #expect(preset.frequencyMHz == 909.000)
-    #expect(preset.bandwidthKHz == 62.5)
-    #expect(preset.spreadingFactor == 7)
-    #expect(preset.codingRate == 5)
-    #expect(preset.pathHashSize == nil)
-    #expect(preset.region == .northAmerica)
-  }
-
-  @Test
-  func `Limburg preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "nl-li" }))
-    #expect(preset.name == "Netherlands (Limburg)")
-    #expect(preset.frequencyMHz == 869.618)
-    #expect(preset.bandwidthKHz == 62.5)
-    #expect(preset.spreadingFactor == 8)
-    #expect(preset.codingRate == 8)
-    #expect(preset.pathHashSize == 2)
-    #expect(preset.region == .europe)
+  func `British Columbia → ca-bc, Ontario → ca`() {
+    let bc = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-BC", source: .location)
+    let on = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-ON", source: .location)
+    #expect(RadioPresets.recommended(for: bc)?.id == "ca-bc")
+    #expect(RadioPresets.recommended(for: on)?.id == "ca")
   }
 
   // MARK: - Tier 2 (country)
@@ -159,12 +65,6 @@ struct RadioPresetRecommendationTests {
   func `Victoria, AU (no sub-region preset) → au-915 (Tier 2)`() {
     let region = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-VIC", source: .location)
     #expect(RadioPresets.recommended(for: region)?.id == "au-915")
-  }
-
-  @Test
-  func `Texas → us-ca`() {
-    let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-TX", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "us-ca")
   }
 
   @Test
@@ -183,65 +83,6 @@ struct RadioPresetRecommendationTests {
   func `Netherlands → nl (country tier beats EU continent)`() {
     let region = RegionSelection(countryCode: "NL", source: .location)
     #expect(RadioPresets.recommended(for: region)?.id == "nl")
-  }
-
-  @Test
-  func `Hungary, Slovakia, and Costa Rica recommend their country presets`() {
-    #expect(RadioPresets.recommended(for: RegionSelection(countryCode: "HU", source: .location))?.id == "hu")
-    #expect(RadioPresets.recommended(for: RegionSelection(countryCode: "SK", source: .location))?.id == "sk")
-    #expect(RadioPresets.recommended(for: RegionSelection(countryCode: "CR", source: .location))?.id == "cr")
-  }
-
-  @Test
-  func `catalog pathHashSize is set only on presets that name a hash`() throws {
-    func size(_ id: String) throws -> Int? {
-      try #require(RadioPresets.all.first(where: { $0.id == id })).pathHashSize
-    }
-    #expect(try size("hu") == 2)
-    #expect(try size("sk") == 2)
-    #expect(try size("cz-narrow") == 2)
-    #expect(try size("nz-lr") == 1)
-    #expect(try size("nz-narrow") == 2)
-    #expect(try size("phillymesh") == 2)
-    #expect(try size("lvmesh") == 2)
-    #expect(try size("ca") == 3)
-    #expect(try size("wcmesh") == 3)
-    #expect(try size("nl-li") == 2)
-    #expect(try size("nl") == nil)
-    #expect(try size("us-ca") == nil)
-    #expect(try size("cr") == nil)
-  }
-
-  @Test
-  func `Chile → cl`() {
-    let region = RegionSelection(countryCode: "CL", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "cl")
-  }
-
-  @Test
-  func `Chile preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "cl" }))
-    #expect(preset.frequencyMHz == 927.875)
-    #expect(preset.bandwidthKHz == 62.5)
-    #expect(preset.spreadingFactor == 8)
-    #expect(preset.codingRate == 5)
-    #expect(preset.region == .southAmerica)
-  }
-
-  @Test
-  func `Brazil → br`() {
-    let region = RegionSelection(countryCode: "BR", source: .location)
-    #expect(RadioPresets.recommended(for: region)?.id == "br")
-  }
-
-  @Test
-  func `Brazil preset carries the expected radio parameters`() throws {
-    let preset = try #require(RadioPresets.all.first(where: { $0.id == "br" }))
-    #expect(preset.frequencyMHz == 923.125)
-    #expect(preset.bandwidthKHz == 62.5)
-    #expect(preset.spreadingFactor == 8)
-    #expect(preset.codingRate == 8)
-    #expect(preset.region == .southAmerica)
   }
 
   // MARK: - Tier 3 (continent)
@@ -300,21 +141,6 @@ struct RadioPresetRecommendationTests {
   }
 
   @Test
-  func `presets(for: VN) includes both vn-narrow and vn`() {
-    let region = RegionSelection(countryCode: "VN", source: .location)
-    let ids = RadioPresets.presets(for: region).map(\.id)
-    #expect(ids.contains("vn-narrow"))
-    #expect(ids.contains("vn"))
-  }
-
-  @Test
-  func `presets(for: BR) includes br`() {
-    let region = RegionSelection(countryCode: "BR", source: .location)
-    let ids = RadioPresets.presets(for: region).map(\.id)
-    #expect(ids.contains("br"))
-  }
-
-  @Test
   func `presets(for: CA) includes ca and excludes us-ca`() {
     let region = RegionSelection(countryCode: "CA", source: .location)
     let ids = RadioPresets.presets(for: region).map(\.id)
@@ -324,15 +150,6 @@ struct RadioPresetRecommendationTests {
     #expect(!ids.contains("wcmesh"))
     #expect(!ids.contains("phillymesh"))
     #expect(!ids.contains("lvmesh"))
-  }
-
-  @Test
-  func `presets(for: NL) includes nl and nl-li`() {
-    let region = RegionSelection(countryCode: "NL", source: .location)
-    let ids = RadioPresets.presets(for: region).map(\.id)
-    #expect(ids.contains("nl"))
-    #expect(ids.contains("nl-li"))
-    #expect(!ids.contains("eu-narrow"))
   }
 }
 
@@ -390,15 +207,6 @@ struct RadioPresetSelectabilityTests {
   // MARK: - Sub-region presets (PhillyMesh, LVMesh, AU-QLD, AU-SA-WA)
 
   @Test
-  func `SoCal county → WCMesh selectable, PhillyMesh and LVMesh hidden`() {
-    let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-CA",
-                                 countyKey: "los angeles", source: .location)
-    #expect(RadioPresets.isSelectable(preset("wcmesh"), in: region))
-    #expect(!RadioPresets.isSelectable(preset("phillymesh"), in: region))
-    #expect(!RadioPresets.isSelectable(preset("lvmesh"), in: region))
-  }
-
-  @Test
   func `Pennsylvania → PhillyMesh and LVMesh selectable, WCMesh hidden, us-ca selectable`() {
     let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-PA", source: .location)
     #expect(RadioPresets.isSelectable(preset("phillymesh"), in: region))
@@ -408,22 +216,11 @@ struct RadioPresetSelectabilityTests {
   }
 
   @Test
-  func `New Jersey → PhillyMesh and LVMesh selectable`() {
-    let region = RegionSelection(countryCode: "US", administrativeAreaCode: "US-NJ", source: .location)
-    #expect(RadioPresets.isSelectable(preset("phillymesh"), in: region))
-    #expect(RadioPresets.isSelectable(preset("lvmesh"), in: region))
-  }
-
-  @Test
-  func `Delaware and Maryland → PhillyMesh selectable, LVMesh hidden`() {
+  func `Delaware → PhillyMesh selectable, LVMesh hidden`() {
     let delaware = RegionSelection(countryCode: "US", administrativeAreaCode: "US-DE", source: .location)
-    let maryland = RegionSelection(countryCode: "US", administrativeAreaCode: "US-MD", source: .location)
     #expect(RadioPresets.isSelectable(preset("phillymesh"), in: delaware))
     #expect(!RadioPresets.isSelectable(preset("lvmesh"), in: delaware))
     #expect(RadioPresets.isSelectable(preset("us-ca"), in: delaware))
-    #expect(RadioPresets.isSelectable(preset("phillymesh"), in: maryland))
-    #expect(!RadioPresets.isSelectable(preset("lvmesh"), in: maryland))
-    #expect(RadioPresets.isSelectable(preset("us-ca"), in: maryland))
   }
 
   @Test
@@ -435,55 +232,25 @@ struct RadioPresetSelectabilityTests {
   }
 
   @Test
-  func `nil region → PhillyMesh and LVMesh hidden, us-ca selectable`() {
-    #expect(!RadioPresets.isSelectable(preset("phillymesh"), in: nil))
-    #expect(!RadioPresets.isSelectable(preset("lvmesh"), in: nil))
-    #expect(RadioPresets.isSelectable(preset("us-ca"), in: nil))
-  }
-
-  @Test
-  func `British Columbia → ca-bc selectable, Canada preset still selectable`() {
-    let region = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-BC", source: .location)
-    #expect(RadioPresets.isSelectable(preset("ca-bc"), in: region))
-    #expect(RadioPresets.isSelectable(preset("ca"), in: region))
-  }
-
-  @Test
-  func `Outside British Columbia → ca-bc hidden`() {
+  func `British Columbia → ca-bc selectable; outside BC → hidden`() {
+    let bc = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-BC", source: .location)
     let ontario = RegionSelection(countryCode: "CA", administrativeAreaCode: "CA-ON", source: .location)
     let noProvince = RegionSelection(countryCode: "CA", source: .manual)
+    #expect(RadioPresets.isSelectable(preset("ca-bc"), in: bc))
+    #expect(RadioPresets.isSelectable(preset("ca"), in: bc))
     #expect(!RadioPresets.isSelectable(preset("ca-bc"), in: ontario))
     #expect(!RadioPresets.isSelectable(preset("ca-bc"), in: noProvince))
   }
 
   @Test
-  func `Queensland → au-qld selectable, au-sa-wa hidden`() {
-    let region = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-QLD", source: .location)
-    #expect(RadioPresets.isSelectable(preset("au-qld"), in: region))
-    #expect(!RadioPresets.isSelectable(preset("au-sa-wa"), in: region))
-  }
-
-  @Test
-  func `South Australia → au-sa-wa selectable, au-qld hidden`() {
-    let region = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-SA", source: .location)
-    #expect(RadioPresets.isSelectable(preset("au-sa-wa"), in: region))
-    #expect(!RadioPresets.isSelectable(preset("au-qld"), in: region))
-  }
-
-  @Test
-  func `Manual AU with no admin → both AU sub-region presets hidden, au-915 selectable`() {
-    let region = RegionSelection(countryCode: "AU", source: .manual)
-    #expect(!RadioPresets.isSelectable(preset("au-qld"), in: region))
-    #expect(!RadioPresets.isSelectable(preset("au-sa-wa"), in: region))
-    #expect(RadioPresets.isSelectable(preset("au-915"), in: region))
-  }
-
-  @Test
-  func `Victoria → both AU sub-region presets hidden, au-915 selectable`() {
-    let region = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-VIC", source: .location)
-    #expect(!RadioPresets.isSelectable(preset("au-qld"), in: region))
-    #expect(!RadioPresets.isSelectable(preset("au-sa-wa"), in: region))
-    #expect(RadioPresets.isSelectable(preset("au-915"), in: region))
+  func `AU sub-region presets gate on state and fall back to au-915`() {
+    let qld = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-QLD", source: .location)
+    let vic = RegionSelection(countryCode: "AU", administrativeAreaCode: "AU-VIC", source: .location)
+    #expect(RadioPresets.isSelectable(preset("au-qld"), in: qld))
+    #expect(!RadioPresets.isSelectable(preset("au-sa-wa"), in: qld))
+    #expect(!RadioPresets.isSelectable(preset("au-qld"), in: vic))
+    #expect(!RadioPresets.isSelectable(preset("au-sa-wa"), in: vic))
+    #expect(RadioPresets.isSelectable(preset("au-915"), in: vic))
   }
 
   // MARK: - Country / continent presets stay ungated

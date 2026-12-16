@@ -230,6 +230,9 @@ struct DebugLogBufferTests {
     #expect(await store.pendingSaveCount == 2)
 
     await store.releaseWaiters()
+    try await waitUntil("both failing flushes should settle and record dropped entries") {
+      await buffer.droppedEntryCount > 0
+    }
     await store.setShouldFail(false)
   }
 

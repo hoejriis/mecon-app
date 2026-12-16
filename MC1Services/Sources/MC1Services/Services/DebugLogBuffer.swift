@@ -116,7 +116,7 @@ public actor DebugLogBuffer {
   private var lastPrune = Date()
 
   /// Entries lost since the last successful save. The next successful save reports them, because that window is otherwise invisible.
-  private var droppedEntryCount = 0
+  private(set) var droppedEntryCount = 0
 
   /// `flushBuffer` can overlap itself through `flushNow`. Two successes must not persist two drop summaries.
   private var isPersistingDropSummary = false

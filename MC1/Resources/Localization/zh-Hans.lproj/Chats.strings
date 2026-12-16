@@ -14,6 +14,25 @@
 /* Location: ChatsView.swift - Search placeholder */
 "chats.search.placeholder" = "搜索对话";
 
+// TODO(translate)
+"chats.search.action" = "Search";
+"chats.search.inConversation" = "Search in %@";
+"chats.search.matchPosition" = "%d of %d";
+"chats.search.matchPositionCompact" = "%d/%d";
+"chats.search.noMatches" = "No matches";
+"chats.search.previousMatch" = "Older match";
+"chats.search.nextMatch" = "Newer match";
+"chats.search.showResultsList" = "Show results list";
+"chats.search.resultsTitle" = "Search Results";
+"chats.search.savedMessagesNotice" = "Searching saved messages";
+"chats.search.messageUnavailable" = "Message is no longer available";
+"chats.search.error" = "Search failed";
+"chats.search.clear" = "Clear search";
+"chats.search.section.conversations" = "对话";
+"chats.search.section.messages" = "消息";
+"chats.search.seeAllConversations" = "查看全部（%d）";
+"chats.search.showFewerConversations" = "显示更少";
+
 /* Location: ChatsView.swift - Filter option for all conversations */
 "chats.filter.all" = "全部";
 
@@ -52,7 +71,7 @@
 "chats.emptyState.noConversations.title" = "无对话";
 
 /* Location: ChatsView.swift - Description when no conversations exist */
-"chats.emptyState.noConversations.description" = "从联系人开始对话";
+"chats.emptyState.noConversations.description" = "从节点标签页开始对话";
 
 /* Location: ChatsView.swift - Title when no unread messages */
 "chats.emptyState.noUnread.title" = "无未读消息";
@@ -64,7 +83,7 @@
 "chats.emptyState.noDirectMessages.title" = "无私信";
 
 /* Location: ChatsView.swift - Description when no direct messages */
-"chats.emptyState.noDirectMessages.description" = "从联系人开始聊天";
+"chats.emptyState.noDirectMessages.description" = "从节点标签页开始聊天";
 
 /* Location: ChatsView.swift - Title when no channels */
 "chats.emptyState.noChannels.title" = "无频道";
@@ -76,7 +95,7 @@
 "chats.emptyState.noRooms.title" = "无房间";
 
 /* Location: ChatsView.swift - Description when no rooms exist */
-"chats.emptyState.noRooms.description" = "从联系人加入房间";
+"chats.emptyState.noRooms.description" = "从节点标签页加入房间";
 
 /* Location: ChatsView.swift - Split view placeholder when no conversation selected */
 "chats.emptyState.selectConversation" = "选择对话";
@@ -632,26 +651,83 @@
 /* Location: UnifiedMessageBubble.swift - Context menu action to send again */
 "chats.message.action.sendAgain" = "再次发送";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing heard repeats - %d is count, second %@ is "repeat" or "repeats" */
-"chats.message.info.heardRepeats" = "已听到：%d %@";
-
 /* Location: UnifiedMessageBubble.swift - Singular form of repeat */
 "chats.message.repeat.singular" = "跳";
 
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "跳";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing sent time - %@ is formatted date */
-"chats.message.info.sent" = "已发送：%@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing round trip time - %d is milliseconds */
-"chats.message.info.roundTrip" = "往返时间：%d毫秒";
-
 /* Location: UnifiedMessageBubble.swift - Context menu action to view path */
 "chats.message.action.viewPath" = "查看链路";
 
-/* Location: MessagePathDetailBlock.swift - Disclosure row in the message actions sheet */
-"chats.message.action.pathDetails" = "链路详情";
+/* Disclosure row in the message actions sheet for path and details */
+"chats.message.action.pathAndDetails" = "路径和详情";
+
+/* Disclosure row in the message actions sheet for message details */
+"chats.message.action.messageDetails" = "消息详情";
+
+/* Detail label for hop count */
+"chats.message.detail.label.hops" = "跳数";
+
+/* Detail label for path hash byte size */
+"chats.message.detail.label.pathHash" = "路径哈希";
+
+/* Detail label when multiple known regions match the packet transport code */
+"chats.message.detail.label.regionAmbiguous" = "区域（有歧义）";
+
+/* Detail label for send timestamp */
+"chats.message.detail.label.sent" = "已发送";
+
+/* Detail label for raw uncorrected wire send time */
+"chats.message.detail.label.originalSendTime" = "原始发送时间";
+
+/* Detail label for receive timestamp */
+"chats.message.detail.label.received" = "已接收";
+
+/* Detail label for SNR */
+"chats.message.detail.label.snr" = "SNR";
+
+/* Detail label for round-trip latency */
+"chats.message.detail.label.roundTrip" = "往返";
+
+/* Detail label for heard repeat count */
+"chats.message.detail.label.heardRepeats" = "已听到";
+
+/* Detail label for delivery status */
+"chats.message.detail.label.status" = "状态";
+
+/* Detail label for stored MECP wire text */
+"chats.message.detail.label.mecp" = "MECP";
+
+/* Detail value showing path hash size in bytes - %d is 1, 2, or 3 */
+"chats.message.detail.value.pathHashBytes" = "%d 字节";
+
+/* Detail value showing round trip time in milliseconds - %d is milliseconds */
+"chats.message.detail.value.roundTripMs" = "%d 毫秒";
+
+/* Badge shown when sender timestamp was clock-adjusted */
+"chats.message.detail.value.adjusted" = "已调整";
+
+/* Detail value when region could not be resolved */
+"chats.message.detail.value.regionUnknown" = "未知";
+
+/* Singular hop count in summary subtitle */
+"chats.message.detail.summary.hopSingular" = "1 跳";
+
+/* Plural hop count in summary subtitle - %d is hop count */
+"chats.message.detail.summary.hopPlural" = "%d 跳";
+
+/* Plural arrival count in summary subtitle - %d is arrival count */
+"chats.message.detail.summary.arrivalsPlural" = "%d 次到达";
+
+/* Selected non-first arrival in summary subtitle - %d is 1-based arrival number */
+"chats.message.detail.summary.arrivalIndex" = "第 %d 次到达";
+
+/* Singular heard repeat count in summary subtitle */
+"chats.message.detail.summary.heardRepeatsSingular" = "已听到 1 次";
+
+/* Plural heard repeat count in summary subtitle - %d is repeat count */
+"chats.message.detail.summary.heardRepeatsPlural" = "已听到 %d 次";
 
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for a single extra path, not drawn */
 "chats.message.action.heardTimes.singular" = "已听到 1 次";
@@ -659,46 +735,8 @@
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for extra path count - %d is the count, not drawn */
 "chats.message.action.heardTimes.plural" = "已听到 %d 次";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing hop count - %@ is count or "Direct" */
-"chats.message.info.hops" = "跳数：%@";
-
-/* Location: ActionsDetailsSection.swift - Info row showing the path hash size in bytes - %d is 1, 2, or 3 */
-"chats.message.info.pathHash" = "路径哈希：%d 字节";
-
-/* Location: UnifiedMessageBubble.swift - Indicator that timestamp was adjusted */
-"chats.message.info.adjusted" = "（已调整）";
-
-/* Location: UnifiedMessageBubble.swift - Accessibility label for adjusted timestamp */
-/* Location: UnifiedMessageBubble.swift - Accessibility hint for adjusted timestamp */
-/* Location: ActionsDetailsSection.swift - Info row showing the raw uncorrected wire send time when the timestamp was corrected - %@ is formatted date */
-"chats.message.info.originalSendTime" = "原始发送时间：%@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing received time - %@ is formatted date */
-"chats.message.info.received" = "已接收：%@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing SNR - %@ is formatted value */
-"chats.message.info.snr" = "信噪比：%@";
-
-/* Location: ActionsDetailsSection.swift - Stored MECP wire string under SNR. %@ is the original text */
-"chats.message.info.mecp" = "MECP：%@";
-
-/* Location: MessageActionsSheet.swift - Context menu text showing the radio region the message was flooded under - %@ is region name. "Flooded" is a domain term for mesh-broadcast across all nodes in a radio region. */
-"chats.message.info.floodedUnder" = "区域：%@";
-
-/* Location: MessageActionsSheet.swift - Details row shown when region could not be resolved */
-"chats.message.info.regionUnresolved" = "区域：未知";
-
-/* Location: ActionsDetailsSection.swift - Details row when multiple known regions match the packet transport code - %@ is localized list of names */
-"chats.message.info.regionAmbiguous" = "区域（有歧义）：%@";
-
 /* Location: UnifiedMessageBubble.swift - Context menu submenu label */
 "chats.message.action.details" = "详情";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is expanded */
-"chats.message.action.expanded" = "已展开";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is collapsed */
-"chats.message.action.collapsed" = "已折叠";
 
 /* Location: UnifiedMessageBubble.swift - Context menu action to delete */
 "chats.message.action.delete" = "删除";
@@ -1236,6 +1274,48 @@
 /* VoiceOver action that moves the canvas cursor right one cell */
 "chats.mcoimg.moveRight" = "向右移动";
 
+/* Title shown in the channel composer preview strip for an MCOimg */
+"chats.mcoimg.composerTitle" = "图片";
+
+/* VoiceOver label for the channel composer image size preview; arguments are byte count and byte limit */
+"chats.mcoimg.composerBudget" = "图片大小为 %1$d 字节，上限为 %2$d 字节";
+
+/* Accessibility label for the button that clears an MCOimg from the channel composer */
+"chats.mcoimg.clearComposer" = "清除图片";
+
+"chats.meshseq.sequence" = "乐曲";
+"chats.meshseq.unsupported" = "不支持的乐曲格式";
+"chats.meshseq.damaged" = "乐曲已损坏";
+"chats.meshseq.play" = "播放乐曲";
+"chats.meshseq.stop" = "停止乐曲";
+"chats.meshseq.togglePlayback" = "播放或停止乐曲";
+"chats.meshseq.toggleLoop" = "切换循环";
+"chats.meshseq.loopOn" = "循环已开启";
+"chats.meshseq.loopOff" = "循环已关闭";
+"chats.meshseq.composerTitle" = "meshseq 曲子";
+"chats.meshseq.composerBudget" = "乐曲大小为 %1$d 字节，上限为 %2$d 字节";
+"chats.meshseq.clearComposer" = "清除乐曲";
+"chats.meshseq.tooLargeInline" = "过大，无法发送";
+"chats.meshseq.playbackFailed" = "无法播放乐曲。";
+"chats.meshseq.timelineLabel" = "乐曲时间线";
+"chats.meshseq.timelineValue" = "%1$@，%2$d BPM";
+"chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
+"chats.meshseq.detail.type" = "乐曲";
+"chats.meshseq.detail.duration" = "时长";
+"chats.meshseq.detail.tempo" = "速度";
+"chats.meshseq.detail.tempoValue" = "%1$d BPM，%2$@";
+"chats.meshseq.detail.parts" = "声部";
+"chats.meshseq.detail.partsWithDrums" = "%1$d 个音色，鼓";
+"chats.meshseq.detail.partsVoicesOnly" = "%1$d 个音色";
+"chats.meshseq.detail.transport" = "发送方式";
+"chats.meshseq.detail.transportDatagram" = "频道数据";
+"chats.meshseq.detail.transportText" = "文本消息";
+"chats.meshseq.detail.payloadSize" = "载荷大小";
+"chats.meshseq.detail.payloadBytes" = "%d 字节";
+"chats.meshseq.detail.titleMessage" = "标题";
+"chats.meshseq.voiceOverSummary" = "乐曲，%1$@，%2$d BPM";
+"chats.meshseq.voiceOverSummaryTitled" = "乐曲 %1$@，%2$@，%3$d BPM";
+
 /* Location: InlineImageView.swift - Accessibility label for static image */
 "chats.inlineImage.imageAccessibility" = "图片";
 
@@ -1426,3 +1506,68 @@
 
 /* Location: UnifiedMessageBubble.swift - Format string for unverified nickname display - %@ is the nickname */
 "chats.message.sender.unverifiedNicknameFormat" = "（%@）";
+
+// MARK: - Quick Replies
+
+/* Caption above Quick Reply pills when a non-first Arrival is selected; %d is the 1-based arrival number */
+"chats.quickReply.usingArrival" = "正在使用第 %d 次到达";
+
+/* Pill button at the end of the Quick Reply strip opening Quick Replies settings */
+"chats.quickReply.customize" = "自定义";
+
+/* Accessibility label for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityLabel" = "自定义快速回复";
+
+/* Accessibility hint for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityHint" = "打开快速回复设置";
+
+/* Accessibility label for a Quick Reply pill; %@ is the resolved reply text */
+"chats.quickReply.pillAccessibilityLabel" = "快速回复：%@";
+
+/* Accessibility hint for a Quick Reply pill */
+"chats.quickReply.pillAccessibilityHint" = "将此回复插入消息输入框";
+
+/* VoiceOver announcement after tapping a Quick Reply pill */
+"chats.quickReply.insertedAnnouncement" = "已将快速回复插入消息输入框";
+
+/* Leaf action in the chat share menu opening the Quick Messages picker */
+"chats.quickReply.quickMessagesMenu" = "快速消息";
+
+/* Navigation title of the Quick Messages picker sheet */
+"chats.quickReply.quickMessagesTitle" = "快速消息";
+
+/* Toolbar button in Quick Messages sheet to open Quick Replies settings */
+"chats.quickReply.manageAction" = "管理";
+
+/* Search bar placeholder inside the Quick Messages picker sheet */
+"chats.quickReply.searchPrompt" = "搜索快速消息";
+
+/* Empty-state title when no standalone Quick Messages exist */
+"chats.quickReply.emptyTitle" = "无快速消息";
+
+/* Empty-state description explaining which templates appear in Quick Messages */
+"chats.quickReply.emptyDescription" = "为签到、测试 Ping 和状态更新创建模板。";
+
+/* Empty-state CTA button to create a new standalone Quick Message */
+"chats.quickReply.newQuickMessageButton" = "新建快速消息";
+
+/* Subtitle when a Quick Message requires a connected radio */
+"chats.quickReply.unavailable.radioNotConnected" = "连接无线电以使用此消息";
+
+/* Subtitle when radio battery level is unavailable */
+"chats.quickReply.unavailable.battery" = "电池电量不可用";
+
+/* Subtitle when no active flood region is available */
+"chats.quickReply.unavailable.region" = "无活动区域";
+
+/* Subtitle when location coordinates are unavailable */
+"chats.quickReply.unavailable.location" = "位置不可用";
+
+/* Subtitle while waiting for an updated location fix */
+"chats.quickReply.unavailable.waitingForLocation" = "正在等待位置…";
+
+/* Subtitle when altitude is unavailable */
+"chats.quickReply.unavailable.altitude" = "海拔不可用";
+
+/* Subtitle when a message-only variable is used in a Quick Message */
+"chats.quickReply.unavailable.repliesOnly" = "仅在回复消息时可用";

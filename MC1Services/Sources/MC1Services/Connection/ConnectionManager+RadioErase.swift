@@ -223,6 +223,6 @@ extension ConnectionManager {
     #if DEBUG
       if let grace = testFactoryResetRebootGrace { try await grace(); return }
     #endif
-    try await Task.sleep(for: Self.factoryResetRebootGracePeriod)
+    try await reconnectionClock.sleep(for: Self.factoryResetRebootGracePeriod)
   }
 }

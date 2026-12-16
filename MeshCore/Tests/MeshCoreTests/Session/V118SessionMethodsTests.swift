@@ -1,5 +1,6 @@
 import Foundation
 @testable import MeshCore
+import MeshCoreTestSupport
 import Testing
 
 @Suite("v1.18 session methods")
@@ -86,8 +87,8 @@ struct V118SessionMethodsTests {
     await session.stop()
   }
 
-  @Test
-  func `runCliCommand rejects a one-byte command without sending`() async throws {
+  @Test(arguments: ["x", "   ", String(repeating: "a", count: PacketBuilder.runCliCommandMaxUTF8Bytes + 1)])
+  func `runCliCommand rejects invalid commands without sending`(command: String) async throws {
     let transport = MockTransport()
     let session = MeshCoreSession(
       transport: transport,
@@ -97,54 +98,7 @@ struct V118SessionMethodsTests {
     let sentAfterStart = await transport.sentData.count
 
     let err = await #expect(throws: MeshCoreError.self) {
-      try await session.runCliCommand("x")
-    }
-    guard case .invalidInput? = err else {
-      Issue.record("Expected invalidInput, got \(String(describing: err))")
-      await session.stop()
-      return
-    }
-    let sentCount = await transport.sentData.count
-    #expect(sentCount == sentAfterStart)
-    await session.stop()
-  }
-
-  @Test
-  func `runCliCommand rejects empty command without sending`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-    let sentAfterStart = await transport.sentData.count
-
-    let err = await #expect(throws: MeshCoreError.self) {
-      try await session.runCliCommand("   ")
-    }
-    guard case .invalidInput? = err else {
-      Issue.record("Expected invalidInput, got \(String(describing: err))")
-      await session.stop()
-      return
-    }
-    let sentCount = await transport.sentData.count
-    #expect(sentCount == sentAfterStart)
-    await session.stop()
-  }
-
-  @Test
-  func `runCliCommand rejects oversized command without sending`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-    let sentAfterStart = await transport.sentData.count
-    let oversized = String(repeating: "a", count: PacketBuilder.runCliCommandMaxUTF8Bytes + 1)
-
-    let err = await #expect(throws: MeshCoreError.self) {
-      try await session.runCliCommand(oversized)
+      try await session.runCliCommand(command)
     }
     guard case .invalidInput? = err else {
       Issue.record("Expected invalidInput, got \(String(describing: err))")
@@ -242,13 +196,20 @@ struct V118SessionMethodsTests {
   @Test
   func `powerOff returns true when the reply window expires`() async throws {
     let transport = MockTransport()
+    let clock = TestClock()
     let session = MeshCoreSession(
       transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
+      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst"),
+      clock: clock
     )
     try await startSession(session, transport: transport)
 
-    let poweredOff = try await session.powerOff()
+    let task = Task { try await session.powerOff() }
+    try await waitUntil("poweroff should be sent and waiting on reply window") {
+      await transport.sentData.count == 2 && clock.sleeperCount >= 1
+    }
+    clock.advance(by: .seconds(MeshCoreSession.powerOffReplyWindow + 0.1))
+    let poweredOff = try await task.value
     let sent = await transport.sentData[1]
     #expect(sent.first == 0x42)
     #expect(Data(sent.dropFirst()) == Data(PacketBuilder.powerOffCommand.utf8))
@@ -360,7 +321,9 @@ struct V118SessionMethodsTests {
 
     let gate = PowerOffSubmissionGate()
     let powerOff = Task { await session.exchangePowerOff(gate: gate) }
-    try await Task.sleep(for: .milliseconds(50))
+    try await waitUntil("powerOff should queue behind blocker") {
+      await session.requestResponseSerializer.waiterCountForTest == 1
+    }
     #expect(gate.cancelIfUnsubmitted())
 
     await transport.releaseHeldSend()

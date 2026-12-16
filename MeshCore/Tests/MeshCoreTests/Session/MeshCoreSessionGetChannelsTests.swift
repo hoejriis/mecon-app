@@ -1,5 +1,6 @@
 import Foundation
 @testable import MeshCore
+import MeshCoreTestSupport
 import Testing
 
 /// Session-layer validation gates for the windowed channel-read pipeline:
@@ -47,9 +48,11 @@ struct MeshCoreSessionGetChannelsTests {
   func `dropped writes surface as missing indexes after the idle timeout`() async throws {
     let transport = MockTransport()
     await transport.setSupportsWriteWithoutResponse(true)
+    let clock = TestClock()
     let session = MeshCoreSession(
       transport: transport,
-      configuration: pipelineConfig(idleTimeout: 0.1)
+      configuration: pipelineConfig(idleTimeout: 1.5),
+      clock: clock
     )
     try await startSession(session, transport: transport)
 
@@ -63,6 +66,13 @@ struct MeshCoreSessionGetChannelsTests {
     await transport.simulateReceive(makeChannelInfoPacket(index: 0, name: "zero", secret: Data(repeating: 0, count: 16)))
     await transport.simulateReceive(makeChannelInfoPacket(index: 1, name: "one", secret: Data(repeating: 0, count: 16)))
     await transport.simulateReceive(makeChannelInfoPacket(index: 3, name: "three", secret: Data(repeating: 0, count: 16)))
+
+    try await waitUntil("all three responses should dispatch before advancing idle clock") {
+      await session.dispatchedChannelInfoCountForTest >= 3 && clock.sleeperCount >= 1
+    }
+    clock.advance(by: .seconds(1.5))
+    try await waitUntil("watchdog should re-park for idle period") { clock.sleeperCount >= 1 }
+    clock.advance(by: .seconds(1.5))
 
     let result = try await task.value
     #expect(result.received.map(\.index) == [0, 1, 3])
@@ -88,7 +98,7 @@ struct MeshCoreSessionGetChannelsTests {
     try await waitUntil("window should prime exactly 2 reads") {
       await transport.sentData.count == 3 // appStart + 2
     }
-    try? await Task.sleep(for: .milliseconds(50))
+    try? await Task.sleep(for: .milliseconds(10))
     #expect(await transport.sentData.count == 3, "must not exceed the window before a response")
 
     // Each response refills one more request.
@@ -116,9 +126,11 @@ struct MeshCoreSessionGetChannelsTests {
   func `a cancelled getChannels does not leak a late channelInfo into a same-type successor`() async throws {
     let transport = MockTransport()
     await transport.setSupportsWriteWithoutResponse(true)
+    let clock = TestClock()
     let session = MeshCoreSession(
       transport: transport,
-      configuration: pipelineConfig(idleTimeout: 0.1)
+      configuration: pipelineConfig(idleTimeout: 1.5),
+      clock: clock
     )
     try await startSession(session, transport: transport)
 
@@ -130,20 +142,25 @@ struct MeshCoreSessionGetChannelsTests {
     channelsTask.cancel()
     _ = try? await channelsTask.value
 
-    // Orphan frame for the cancelled pipeline. The successor is getChannel(index: 0), whose
-    // matcher accepts any channelInfo(index: 0) — the same response type the pipeline reads —
-    // so a leaked orphan would surface as the successor's result. getBattery (the weaker prior
-    // successor) ignores channelInfo and so could never observe such a leak.
     await transport.simulateReceive(makeChannelInfoPacket(index: 0, name: "late", secret: Data(repeating: 0xAA, count: 16)))
+    try await waitUntil("late channelInfo should be drained before post-drain grace elapses") {
+      await session.dispatchedChannelInfoCountForTest >= 1
+    }
 
     let nextTask = Task { try await session.getChannel(index: 0) }
-    try await waitUntil("getChannel should send only after the pipeline releases the slot") {
-      await transport.sentData.count == 4
+    try await waitUntil("post-drain grace or next request should progress") {
+      if clock.sleeperCount >= 1 { return true }
+      return await transport.sentData.count == 4
+    }
+    while await transport.sentData.count < 4 {
+      if clock.sleeperCount > 0 {
+        clock.advanceToNextSleep()
+      } else {
+        await Task.yield()
+      }
     }
     await transport.simulateReceive(makeChannelInfoPacket(index: 0, name: "fresh", secret: Data(repeating: 0xBB, count: 16)))
 
-    // The successor must see its own fresh response — the orphaned "late" frame was drained
-    // under the pipeline's held serializer slot, not handed to the next command.
     let next = try await nextTask.value
     #expect(next.index == 0)
     #expect(next.name == "fresh")

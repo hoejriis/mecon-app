@@ -14,6 +14,25 @@
 /* Location: ChatsView.swift - Search placeholder */
 "chats.search.placeholder" = "대화 검색";
 
+// TODO(translate)
+"chats.search.action" = "Search";
+"chats.search.inConversation" = "Search in %@";
+"chats.search.matchPosition" = "%d of %d";
+"chats.search.matchPositionCompact" = "%d/%d";
+"chats.search.noMatches" = "No matches";
+"chats.search.previousMatch" = "Older match";
+"chats.search.nextMatch" = "Newer match";
+"chats.search.showResultsList" = "Show results list";
+"chats.search.resultsTitle" = "Search Results";
+"chats.search.savedMessagesNotice" = "Searching saved messages";
+"chats.search.messageUnavailable" = "Message is no longer available";
+"chats.search.error" = "Search failed";
+"chats.search.clear" = "Clear search";
+"chats.search.section.conversations" = "대화";
+"chats.search.section.messages" = "메시지";
+"chats.search.seeAllConversations" = "모두 보기(%d)";
+"chats.search.showFewerConversations" = "적게 보기";
+
 /* Location: ChatsView.swift - Filter option for all conversations */
 "chats.filter.all" = "전체";
 
@@ -52,7 +71,7 @@
 "chats.emptyState.noConversations.title" = "대화 없음";
 
 /* Location: ChatsView.swift - Description when no conversations exist */
-"chats.emptyState.noConversations.description" = "연락처에서 대화를 시작하십시오";
+"chats.emptyState.noConversations.description" = "노드 탭에서 대화를 시작하십시오";
 
 /* Location: ChatsView.swift - Title when no unread messages */
 "chats.emptyState.noUnread.title" = "읽지 않은 메시지 없음";
@@ -64,7 +83,7 @@
 "chats.emptyState.noDirectMessages.title" = "다이렉트 메시지 없음";
 
 /* Location: ChatsView.swift - Description when no direct messages */
-"chats.emptyState.noDirectMessages.description" = "연락처에서 채팅을 시작하십시오";
+"chats.emptyState.noDirectMessages.description" = "노드 탭에서 채팅을 시작하십시오";
 
 /* Location: ChatsView.swift - Title when no channels */
 "chats.emptyState.noChannels.title" = "채널 없음";
@@ -76,7 +95,7 @@
 "chats.emptyState.noRooms.title" = "룸 없음";
 
 /* Location: ChatsView.swift - Description when no rooms exist */
-"chats.emptyState.noRooms.description" = "연락처에서 룸에 참여하십시오";
+"chats.emptyState.noRooms.description" = "노드 탭에서 룸에 참여하십시오";
 
 /* Location: ChatsView.swift - Split view placeholder when no conversation selected */
 "chats.emptyState.selectConversation" = "대화 선택";
@@ -632,26 +651,83 @@
 /* Location: UnifiedMessageBubble.swift - Context menu action to send again */
 "chats.message.action.sendAgain" = "다시 보내기";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing heard repeats - %d is count, second %@ is "repeat" or "repeats" */
-"chats.message.info.heardRepeats" = "수신한 리피트: %d%@";
-
 /* Location: UnifiedMessageBubble.swift - Singular form of repeat */
 "chats.message.repeat.singular" = "회";
 
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "회";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing sent time - %@ is formatted date */
-"chats.message.info.sent" = "보냄: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing round trip time - %d is milliseconds */
-"chats.message.info.roundTrip" = "왕복 시간: %dms";
-
 /* Location: UnifiedMessageBubble.swift - Context menu action to view path */
 "chats.message.action.viewPath" = "경로 보기";
 
-/* Location: MessagePathDetailBlock.swift - Disclosure row in the message actions sheet */
-"chats.message.action.pathDetails" = "경로 세부 정보";
+/* Disclosure row in the message actions sheet for path and details */
+"chats.message.action.pathAndDetails" = "경로 및 세부 정보";
+
+/* Disclosure row in the message actions sheet for message details */
+"chats.message.action.messageDetails" = "메시지 세부 정보";
+
+/* Detail label for hop count */
+"chats.message.detail.label.hops" = "홉";
+
+/* Detail label for path hash byte size */
+"chats.message.detail.label.pathHash" = "경로 해시";
+
+/* Detail label when multiple known regions match the packet transport code */
+"chats.message.detail.label.regionAmbiguous" = "지역(불확실)";
+
+/* Detail label for send timestamp */
+"chats.message.detail.label.sent" = "보냄";
+
+/* Detail label for raw uncorrected wire send time */
+"chats.message.detail.label.originalSendTime" = "원래 보낸 시간";
+
+/* Detail label for receive timestamp */
+"chats.message.detail.label.received" = "수신";
+
+/* Detail label for SNR */
+"chats.message.detail.label.snr" = "SNR";
+
+/* Detail label for round-trip latency */
+"chats.message.detail.label.roundTrip" = "왕복 시간";
+
+/* Detail label for heard repeat count */
+"chats.message.detail.label.heardRepeats" = "수신 횟수";
+
+/* Detail label for delivery status */
+"chats.message.detail.label.status" = "상태";
+
+/* Detail label for stored MECP wire text */
+"chats.message.detail.label.mecp" = "MECP";
+
+/* Detail value showing path hash size in bytes - %d is 1, 2, or 3 */
+"chats.message.detail.value.pathHashBytes" = "%d바이트";
+
+/* Detail value showing round trip time in milliseconds - %d is milliseconds */
+"chats.message.detail.value.roundTripMs" = "%dms";
+
+/* Badge shown when sender timestamp was clock-adjusted */
+"chats.message.detail.value.adjusted" = "조정됨";
+
+/* Detail value when region could not be resolved */
+"chats.message.detail.value.regionUnknown" = "알 수 없음";
+
+/* Singular hop count in summary subtitle */
+"chats.message.detail.summary.hopSingular" = "1홉";
+
+/* Plural hop count in summary subtitle - %d is hop count */
+"chats.message.detail.summary.hopPlural" = "%d홉";
+
+/* Plural arrival count in summary subtitle - %d is arrival count */
+"chats.message.detail.summary.arrivalsPlural" = "%d회 도착";
+
+/* Selected non-first arrival in summary subtitle - %d is 1-based arrival number */
+"chats.message.detail.summary.arrivalIndex" = "도착 %d";
+
+/* Singular heard repeat count in summary subtitle */
+"chats.message.detail.summary.heardRepeatsSingular" = "리피트 1회";
+
+/* Plural heard repeat count in summary subtitle - %d is repeat count */
+"chats.message.detail.summary.heardRepeatsPlural" = "리피트 %d회";
 
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for a single extra path, not drawn */
 "chats.message.action.heardTimes.singular" = "1회 수신됨";
@@ -659,46 +735,8 @@
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for extra path count - %d is the count, not drawn */
 "chats.message.action.heardTimes.plural" = "%d회 수신됨";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing hop count - %@ is count or "Direct" */
-"chats.message.info.hops" = "홉: %@";
-
-/* Location: ActionsDetailsSection.swift - Info row showing the path hash size in bytes - %d is 1, 2, or 3 */
-"chats.message.info.pathHash" = "경로 해시: %d바이트";
-
-/* Location: UnifiedMessageBubble.swift - Indicator that timestamp was adjusted */
-"chats.message.info.adjusted" = "(조정됨)";
-
-/* Location: UnifiedMessageBubble.swift - Accessibility label for adjusted timestamp */
-/* Location: UnifiedMessageBubble.swift - Accessibility hint for adjusted timestamp */
-/* Location: ActionsDetailsSection.swift - Info row showing the raw uncorrected wire send time when the timestamp was corrected - %@ is formatted date */
-"chats.message.info.originalSendTime" = "원래 보낸 시간: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing received time - %@ is formatted date */
-"chats.message.info.received" = "받음: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing SNR - %@ is formatted value */
-"chats.message.info.snr" = "SNR: %@";
-
-/* Location: ActionsDetailsSection.swift - Stored MECP wire string under SNR. %@ is the original text */
-"chats.message.info.mecp" = "MECP: %@";
-
-/* Location: MessageActionsSheet.swift - Details row showing the radio region a flood-routed message was broadcast under - %@ is region name */
-"chats.message.info.floodedUnder" = "지역: %@";
-
-/* Location: MessageActionsSheet.swift - Details row shown when region could not be resolved */
-"chats.message.info.regionUnresolved" = "지역: 알 수 없음";
-
-/* Location: ActionsDetailsSection.swift - Details row when multiple known regions match the packet transport code - %@ is localized list of names */
-"chats.message.info.regionAmbiguous" = "지역(불확실): %@";
-
 /* Location: UnifiedMessageBubble.swift - Context menu submenu label */
 "chats.message.action.details" = "세부 정보";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is expanded */
-"chats.message.action.expanded" = "펼쳐짐";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is collapsed */
-"chats.message.action.collapsed" = "접힘";
 
 /* Location: UnifiedMessageBubble.swift - Context menu action to delete */
 "chats.message.action.delete" = "삭제";
@@ -1172,6 +1210,48 @@
 /* VoiceOver action that moves the canvas cursor right one cell */
 "chats.mcoimg.moveRight" = "오른쪽으로 이동";
 
+/* Title shown in the channel composer preview strip for an MCOimg */
+"chats.mcoimg.composerTitle" = "이미지";
+
+/* VoiceOver label for the channel composer image size preview; arguments are byte count and byte limit */
+"chats.mcoimg.composerBudget" = "이미지 크기 %2$d바이트 중 %1$d바이트";
+
+/* Accessibility label for the button that clears an MCOimg from the channel composer */
+"chats.mcoimg.clearComposer" = "이미지 지우기";
+
+"chats.meshseq.sequence" = "음악 시퀀스";
+"chats.meshseq.unsupported" = "지원되지 않는 시퀀스 형식";
+"chats.meshseq.damaged" = "손상된 음악 시퀀스";
+"chats.meshseq.play" = "시퀀스 재생";
+"chats.meshseq.stop" = "시퀀스 중지";
+"chats.meshseq.togglePlayback" = "시퀀스 재생 또는 중지";
+"chats.meshseq.toggleLoop" = "반복 켜기 또는 끄기";
+"chats.meshseq.loopOn" = "반복 켜짐";
+"chats.meshseq.loopOff" = "반복 꺼짐";
+"chats.meshseq.composerTitle" = "meshseq 곡";
+"chats.meshseq.composerBudget" = "시퀀스 크기 %2$d바이트 중 %1$d바이트";
+"chats.meshseq.clearComposer" = "시퀀스 지우기";
+"chats.meshseq.tooLargeInline" = "보내기에 너무 큼";
+"chats.meshseq.playbackFailed" = "시퀀스를 재생할 수 없습니다.";
+"chats.meshseq.timelineLabel" = "시퀀스 타임라인";
+"chats.meshseq.timelineValue" = "%1$@, %2$d BPM";
+"chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
+"chats.meshseq.detail.type" = "시퀀스";
+"chats.meshseq.detail.duration" = "재생 시간";
+"chats.meshseq.detail.tempo" = "템포";
+"chats.meshseq.detail.tempoValue" = "%1$d BPM, %2$@";
+"chats.meshseq.detail.parts" = "파트";
+"chats.meshseq.detail.partsWithDrums" = "보이스 %1$d개, 드럼";
+"chats.meshseq.detail.partsVoicesOnly" = "보이스 %1$d개";
+"chats.meshseq.detail.transport" = "전송 방식";
+"chats.meshseq.detail.transportDatagram" = "채널 데이터";
+"chats.meshseq.detail.transportText" = "텍스트 메시지";
+"chats.meshseq.detail.payloadSize" = "페이로드 크기";
+"chats.meshseq.detail.payloadBytes" = "%d바이트";
+"chats.meshseq.detail.titleMessage" = "제목";
+"chats.meshseq.voiceOverSummary" = "음악 시퀀스, %1$@, %2$d BPM";
+"chats.meshseq.voiceOverSummaryTitled" = "음악 시퀀스 %1$@, %2$@, %3$d BPM";
+
 /* Location: InlineImageView.swift - Accessibility label for static image */
 "chats.inlineImage.imageAccessibility" = "이미지";
 
@@ -1434,3 +1514,68 @@
 
 /* Location: UnifiedMessageBubble.swift - Format string for unverified nickname display - %@ is the nickname */
 "chats.message.sender.unverifiedNicknameFormat" = "(%@)";
+
+// MARK: - Quick Replies
+
+/* Caption above Quick Reply pills when a non-first Arrival is selected; %d is the 1-based arrival number */
+"chats.quickReply.usingArrival" = "도착 %d 사용 중";
+
+/* Pill button at the end of the Quick Reply strip opening Quick Replies settings */
+"chats.quickReply.customize" = "사용자화";
+
+/* Accessibility label for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityLabel" = "빠른 답장 사용자화";
+
+/* Accessibility hint for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityHint" = "빠른 답장 설정을 엽니다";
+
+/* Accessibility label for a Quick Reply pill; %@ is the resolved reply text */
+"chats.quickReply.pillAccessibilityLabel" = "빠른 답장: %@";
+
+/* Accessibility hint for a Quick Reply pill */
+"chats.quickReply.pillAccessibilityHint" = "이 답장을 메시지 입력에 넣습니다";
+
+/* VoiceOver announcement after tapping a Quick Reply pill */
+"chats.quickReply.insertedAnnouncement" = "빠른 답장을 메시지 입력에 넣었습니다";
+
+/* Leaf action in the chat share menu opening the Quick Messages picker */
+"chats.quickReply.quickMessagesMenu" = "빠른 메시지";
+
+/* Navigation title of the Quick Messages picker sheet */
+"chats.quickReply.quickMessagesTitle" = "빠른 메시지";
+
+/* Toolbar button in Quick Messages sheet to open Quick Replies settings */
+"chats.quickReply.manageAction" = "관리";
+
+/* Search bar placeholder inside the Quick Messages picker sheet */
+"chats.quickReply.searchPrompt" = "빠른 메시지 검색";
+
+/* Empty-state title when no standalone Quick Messages exist */
+"chats.quickReply.emptyTitle" = "빠른 메시지 없음";
+
+/* Empty-state description explaining which templates appear in Quick Messages */
+"chats.quickReply.emptyDescription" = "체크인, 테스트 핑, 상태 업데이트용 템플릿을 만드십시오.";
+
+/* Empty-state CTA button to create a new standalone Quick Message */
+"chats.quickReply.newQuickMessageButton" = "새 빠른 메시지";
+
+/* Subtitle when a Quick Message requires a connected radio */
+"chats.quickReply.unavailable.radioNotConnected" = "이 메시지를 사용하려면 무선 기기를 연결하십시오";
+
+/* Subtitle when radio battery level is unavailable */
+"chats.quickReply.unavailable.battery" = "배터리 잔량을 사용할 수 없음";
+
+/* Subtitle when no active flood region is available */
+"chats.quickReply.unavailable.region" = "활성 지역 없음";
+
+/* Subtitle when location coordinates are unavailable */
+"chats.quickReply.unavailable.location" = "위치를 사용할 수 없음";
+
+/* Subtitle while waiting for an updated location fix */
+"chats.quickReply.unavailable.waitingForLocation" = "위치를 기다리는 중…";
+
+/* Subtitle when altitude is unavailable */
+"chats.quickReply.unavailable.altitude" = "고도를 사용할 수 없음";
+
+/* Subtitle when a message-only variable is used in a Quick Message */
+"chats.quickReply.unavailable.repliesOnly" = "메시지에 답장할 때만 사용할 수 있습니다";

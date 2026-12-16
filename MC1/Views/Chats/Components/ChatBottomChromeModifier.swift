@@ -90,6 +90,7 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
     func updateUIViewController(_ controller: Controller, context: Context) {
       controller.onLiftChange = onLiftChange
       controller.onHomeInsetChange = onHomeInsetChange
+      let wasCompact = controller.isCompact
       controller.isCompact = context.environment.horizontalSizeClass == .compact
       controller.isSceneActive = isActive
       withTransaction(context.transaction) {
@@ -101,6 +102,9 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
         )
       }
       controller.refreshActivity()
+      if wasCompact != controller.isCompact {
+        controller.viewIfLoaded?.setNeedsLayout()
+      }
     }
 
     static func dismantleUIViewController(_ controller: Controller, coordinator: Void) {
@@ -108,7 +112,16 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
     }
 
     final class Controller: UIViewController {
-      let timelineHost: UIHostingController<TimelineRoot>
+      final class TimelineHostingController: UIHostingController<TimelineRoot> {
+        var onLayout: (@MainActor () -> Void)?
+
+        override func viewDidLayoutSubviews() {
+          super.viewDidLayoutSubviews()
+          onLayout?()
+        }
+      }
+
+      let timelineHost: TimelineHostingController
       let hosted: UIHostingController<Root>
       var onLiftChange: @MainActor (CGFloat) -> Void = { _ in }
       var onHomeInsetChange: @MainActor (CGFloat) -> Void = { _ in }
@@ -123,7 +136,6 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
       private var popGestures: [UIGestureRecognizer] = []
       private(set) var chromeHeight: CGFloat = 0
       private(set) var topInset: CGFloat = 0
-      /// Home-indicator height requested from the window and written into the chrome.
       private(set) var homeInset: CGFloat = 0
       /// Spacer height already laid out in the chrome.
       /// The keyboard offset follows it so the pill stays above the keyboard while that spacer is still short.
@@ -131,10 +143,13 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
       private var lift: CGFloat = 0
       private var hasQueuedLiftReport = false
       private var hasQueuedHomeInsetReport = false
+      private var isAppearingOrVisible = false
       private var isVisible = false
+      private weak var boundEdgeScrollView: UIScrollView?
+      private var bottomEdgeInteraction: (any UIInteraction)?
 
       init(timeline: TimelineRoot, root: Root) {
-        timelineHost = UIHostingController(rootView: timeline)
+        timelineHost = TimelineHostingController(rootView: timeline)
         hosted = UIHostingController(rootView: root)
         super.init(nibName: nil, bundle: nil)
       }
@@ -178,6 +193,9 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
         timelineHost.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(timelineHost.view)
         timelineHost.didMove(toParent: self)
+        timelineHost.onLayout = { [weak self] in
+          self?.updateBottomEdgeEffectBinding()
+        }
 
         addChild(hosted)
         hosted.safeAreaRegions = []
@@ -186,6 +204,12 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
         hosted.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hosted.view)
         hosted.didMove(toParent: self)
+        if #available(iOS 26.0, *) {
+          let interaction = UIScrollEdgeElementContainerInteraction()
+          interaction.edge = .bottom
+          hosted.view.addInteraction(interaction)
+          bottomEdgeInteraction = interaction
+        }
         keyboardLimit = hosted.view.bottomAnchor.constraint(lessThanOrEqualTo: view.topAnchor)
         restingLimit = hosted.view.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor)
         restingPreference = hosted.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -210,8 +234,15 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
         }
       }
 
+      override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        isAppearingOrVisible = true
+        updateBottomEdgeEffectBinding()
+      }
+
       override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        isAppearingOrVisible = true
         isVisible = true
         popGestures = [navigationController?.interactivePopGestureRecognizer].compactMap(\.self)
         if #available(iOS 26, *), let gesture = navigationController?.interactiveContentPopGestureRecognizer {
@@ -231,10 +262,8 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
       override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         syncHomeInset()
-        let restingInset = isCompact ? 0 : view.safeAreaInsets.bottom
         updateKeyboardLimit()
-        restingLimit.constant = -restingInset
-        restingPreference.constant = -restingInset
+        updateBottomEdgeEffectBinding()
         let height = hosted.view.bounds.height
         let nextTopInset = view.safeAreaInsets.top
         guard height != chromeHeight || nextTopInset != topInset else { return }
@@ -269,6 +298,7 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
           lift = 0
           queueLiftReport()
         }
+        updateBottomEdgeEffectBinding()
       }
 
       private func updateKeyboardLimit() {
@@ -284,14 +314,22 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
         appliedHomeInset
       }
 
-      /// Home-indicator inset from the window. The view inset can include the tab bar while it hides.
-      private func windowHomeInset() -> CGFloat {
-        guard isCompact, let window = view.window else { return 0 }
-        return window.safeAreaInsets.bottom
+      /// Clearance under the composer. Compact and full-screen or overlaid splits use the
+      /// window inset so a hiding or overlaying tab bar does not move the composer.
+      private var restingBottomInset: CGFloat {
+        if isCompact {
+          return view.window?.safeAreaInsets.bottom ?? 0
+        }
+        if let split = splitViewController, !split.isCollapsed,
+           split.displayMode == .oneOverSecondary || split.displayMode == .secondaryOnly,
+           let window = view.window {
+          return window.safeAreaInsets.bottom
+        }
+        return view.safeAreaInsets.bottom
       }
 
       private func syncHomeInset() {
-        let live = windowHomeInset()
+        let live = restingBottomInset
         if live != homeInset {
           homeInset = live
           var root = hosted.rootView
@@ -327,6 +365,7 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
       }
 
       func deactivate() {
+        isAppearingOrVisible = false
         isVisible = false
         refreshActivity()
         for gesture in popGestures {
@@ -335,6 +374,53 @@ private struct ChatBottomChromeModifier<Chrome: View>: ViewModifier {
         popGestures.removeAll()
         frozenBottom?.isActive = false
         frozenBottom = nil
+      }
+
+      /// Binds UIKit's bottom `.soft` scroll-edge blur pocket to `hosted.view` so the
+      /// progressive blur spans the entire find/input chrome (field, buttons, captions).
+      func updateBottomEdgeEffectBinding() {
+        guard #available(iOS 26.0, *), isViewLoaded,
+              let interaction = bottomEdgeInteraction as? UIScrollEdgeElementContainerInteraction else { return }
+        guard isAppearingOrVisible, let window = view.window else {
+          clearBottomEdgeEffectBinding(interaction)
+          return
+        }
+        if let bound = boundEdgeScrollView,
+           bound.window === window,
+           bound.isDescendant(of: timelineHost.view),
+           interaction.scrollView === bound {
+          return
+        }
+        guard let scrollView = findTimelineCollectionView(in: timelineHost.view),
+              scrollView.window === window else {
+          clearBottomEdgeEffectBinding(interaction)
+          return
+        }
+        UIView.performWithoutAnimation {
+          interaction.scrollView = scrollView
+          boundEdgeScrollView = scrollView
+          hosted.view.setNeedsLayout()
+          scrollView.setNeedsLayout()
+        }
+      }
+
+      @available(iOS 26.0, *)
+      private func clearBottomEdgeEffectBinding(_ interaction: UIScrollEdgeElementContainerInteraction) {
+        guard interaction.scrollView != nil || boundEdgeScrollView != nil else { return }
+        interaction.scrollView = nil
+        boundEdgeScrollView = nil
+      }
+
+      private func findTimelineCollectionView(in root: UIView) -> UICollectionView? {
+        if let collectionView = root as? UICollectionView {
+          return collectionView
+        }
+        for subview in root.subviews {
+          if let found = findTimelineCollectionView(in: subview) {
+            return found
+          }
+        }
+        return nil
       }
 
       private var isPopActive: Bool {

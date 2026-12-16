@@ -20,8 +20,11 @@ struct ChatConversationMessagesContent: View {
   @Binding var isAtBottom: Bool
   @Binding var unreadCount: Int
   let scrollToBottomRequest: Int
+  let userScrollToBottomRequest: Int
   let scrollToTargetRequest: Int
   let scrollToTargetID: UUID?
+  let suppressAutoScrollOnAppend: Bool
+  let searchHighlight: ChatSearchHighlightState
 
   /// Whether the timeline is ready to show and, if so, the "New Messages"
   /// divider id it opens scrolled to (nil opens at the bottom).
@@ -83,16 +86,22 @@ struct ChatConversationMessagesContent: View {
       cellContent: { item in
         cellFactory.makeContent(for: item)
           .environment(\.incomingAvatarFlight, incomingAvatarFlight)
+          .environment(\.chatSearchHighlight, searchHighlight)
       },
       contentBackground: theme.surfaces?.canvas,
       isAtBottom: $isAtBottom,
       unreadCount: $unreadCount,
       scrollToBottomRequest: scrollToBottomRequest,
+      userScrollToBottomRequest: userScrollToBottomRequest,
       countsTowardUnread: { !$0.envelope.isOutgoing },
       scrollToTargetRequest: scrollToTargetRequest,
       scrollTargetID: scrollToTargetID,
+      suppressAutoScrollOnAppend: suppressAutoScrollOnAppend,
       initialScrollTargetID: initialScrollTargetID,
       onLoadOlder: { await viewModel.loadOlderMessages() },
+      hasNewerMessages: viewModel.renderState.hasNewerMessages,
+      onLoadNewer: { await viewModel.loadNewerMessages() },
+      onJumpToLatest: { await viewModel.returnToLiveTail() },
       onInitialTargetConsumed: onDividerTargetConsumed,
       sizeCache: appState.chatSizeCache,
       accessibilityHeadingIDs: viewModel.items.filter(\.grouping.showDayDivider).map(\.id)
@@ -163,8 +172,34 @@ struct ChatConversationMessagesContent: View {
         retrySnapshot: { MapSnapshotStore.shared.retry($0) },
         onTranslationAction: { messageID in
           onTranslationAction(messageID)
+        },
+        onToggleMeshSeqPlayback: { messageID, index, canonicalText, defaultLoop in
+          let target = MeshSeqPlaybackTarget.message(
+            id: messageID,
+            index: index,
+            scope: .chat(conversationType.coordinatorID)
+          )
+          appState.meshSeqPlaybackController.togglePlay(
+            target: target,
+            canonicalText: canonicalText,
+            defaultLoop: defaultLoop
+          )
+        },
+        onToggleMeshSeqLoop: { messageID, index, canonicalText, defaultLoop in
+          let target = MeshSeqPlaybackTarget.message(
+            id: messageID,
+            index: index,
+            scope: .chat(conversationType.coordinatorID)
+          )
+          appState.meshSeqPlaybackController.toggleLoop(
+            target: target,
+            canonicalText: canonicalText,
+            defaultLoop: defaultLoop
+          )
         }
-      )
+      ),
+      playbackController: appState.meshSeqPlaybackController,
+      playbackScope: .chat(conversationType.coordinatorID)
     )
   }
 
@@ -270,8 +305,11 @@ private struct ChannelEmptyMessagesView: View {
       isAtBottom: .constant(true),
       unreadCount: .constant(0),
       scrollToBottomRequest: 0,
+      userScrollToBottomRequest: 0,
       scrollToTargetRequest: 0,
       scrollToTargetID: nil,
+      suppressAutoScrollOnAppend: false,
+      searchHighlight: ChatSearchHighlightState(),
       firstSnapshotDecision: .present(target: nil),
       onDividerTargetConsumed: {},
       selectedMessageForActions: .constant(nil),
@@ -298,8 +336,11 @@ private struct ChannelEmptyMessagesView: View {
       isAtBottom: .constant(true),
       unreadCount: .constant(0),
       scrollToBottomRequest: 0,
+      userScrollToBottomRequest: 0,
       scrollToTargetRequest: 0,
       scrollToTargetID: nil,
+      suppressAutoScrollOnAppend: false,
+      searchHighlight: ChatSearchHighlightState(),
       firstSnapshotDecision: .present(target: nil),
       onDividerTargetConsumed: {},
       selectedMessageForActions: .constant(nil),

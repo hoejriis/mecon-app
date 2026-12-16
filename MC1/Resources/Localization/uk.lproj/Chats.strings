@@ -13,6 +13,25 @@
 /* Location: ChatsView.swift - Search placeholder */
 "chats.search.placeholder" = "Пошук розмов";
 
+// TODO(translate)
+"chats.search.action" = "Search";
+"chats.search.inConversation" = "Search in %@";
+"chats.search.matchPosition" = "%d of %d";
+"chats.search.matchPositionCompact" = "%d/%d";
+"chats.search.noMatches" = "No matches";
+"chats.search.previousMatch" = "Older match";
+"chats.search.nextMatch" = "Newer match";
+"chats.search.showResultsList" = "Show results list";
+"chats.search.resultsTitle" = "Search Results";
+"chats.search.savedMessagesNotice" = "Searching saved messages";
+"chats.search.messageUnavailable" = "Message is no longer available";
+"chats.search.error" = "Search failed";
+"chats.search.clear" = "Clear search";
+"chats.search.section.conversations" = "Розмови";
+"chats.search.section.messages" = "Повідомлення";
+"chats.search.seeAllConversations" = "Переглянути всі (%d)";
+"chats.search.showFewerConversations" = "Показати менше";
+
 /* Location: ChatsView.swift - Filter option for all conversations */
 "chats.filter.all" = "Усі";
 
@@ -51,7 +70,7 @@
 "chats.emptyState.noConversations.title" = "Немає розмов";
 
 /* Location: ChatsView.swift - Description when no conversations exist */
-"chats.emptyState.noConversations.description" = "Почни розмову з розділу «Контакти»";
+"chats.emptyState.noConversations.description" = "Почни розмову з вкладки «Вузли»";
 
 /* Location: ChatsView.swift - Title when no unread messages */
 "chats.emptyState.noUnread.title" = "Немає непрочитаних";
@@ -63,7 +82,7 @@
 "chats.emptyState.noDirectMessages.title" = "Немає особистих повідомлень";
 
 /* Location: ChatsView.swift - Description when no direct messages */
-"chats.emptyState.noDirectMessages.description" = "Почни чат з розділу «Контакти»";
+"chats.emptyState.noDirectMessages.description" = "Почни чат з вкладки «Вузли»";
 
 /* Location: ChatsView.swift - Title when no channels */
 "chats.emptyState.noChannels.title" = "Немає каналів";
@@ -75,7 +94,7 @@
 "chats.emptyState.noRooms.title" = "Немає кімнат";
 
 /* Location: ChatsView.swift - Description when no rooms exist */
-"chats.emptyState.noRooms.description" = "Приєднайся до кімнати з розділу «Контакти»";
+"chats.emptyState.noRooms.description" = "Приєднайся до кімнати з вкладки «Вузли»";
 
 /* Location: ChatsView.swift - Split view placeholder when no conversation selected */
 "chats.emptyState.selectConversation" = "Вибери розмову";
@@ -594,26 +613,83 @@
 /* Location: UnifiedMessageBubble.swift - Context menu action to send again */
 "chats.message.action.sendAgain" = "Надіслати знову";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing heard repeats - %d is count, second %@ is "repeat" or "repeats" */
-"chats.message.info.heardRepeats" = "Почуто: %d %@";
-
 /* Location: UnifiedMessageBubble.swift - Singular form of repeat */
 "chats.message.repeat.singular" = "повтор";
 
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "повторів";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing sent time - %@ is formatted date */
-"chats.message.info.sent" = "Надіслано: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing round trip time - %d is milliseconds */
-"chats.message.info.roundTrip" = "Час відгуку: %d мс";
-
 /* Location: UnifiedMessageBubble.swift - Context menu action to view path */
 "chats.message.action.viewPath" = "Переглянути шлях";
 
-/* Location: MessagePathDetailBlock.swift - Disclosure row in the message actions sheet */
-"chats.message.action.pathDetails" = "Деталі шляху";
+/* Disclosure row in the message actions sheet for path and details */
+"chats.message.action.pathAndDetails" = "Шлях і деталі";
+
+/* Disclosure row in the message actions sheet for message details */
+"chats.message.action.messageDetails" = "Деталі повідомлення";
+
+/* Detail label for hop count */
+"chats.message.detail.label.hops" = "Переходи";
+
+/* Detail label for path hash byte size */
+"chats.message.detail.label.pathHash" = "Хеш шляху";
+
+/* Detail label when multiple known regions match the packet transport code */
+"chats.message.detail.label.regionAmbiguous" = "Регіон (неоднозначний)";
+
+/* Detail label for send timestamp */
+"chats.message.detail.label.sent" = "Надіслано";
+
+/* Detail label for raw uncorrected wire send time */
+"chats.message.detail.label.originalSendTime" = "Початковий час надсилання";
+
+/* Detail label for receive timestamp */
+"chats.message.detail.label.received" = "Отримано";
+
+/* Detail label for SNR */
+"chats.message.detail.label.snr" = "SNR";
+
+/* Detail label for round-trip latency */
+"chats.message.detail.label.roundTrip" = "Повний цикл";
+
+/* Detail label for heard repeat count */
+"chats.message.detail.label.heardRepeats" = "Почуто";
+
+/* Detail label for delivery status */
+"chats.message.detail.label.status" = "Статус";
+
+/* Detail label for stored MECP wire text */
+"chats.message.detail.label.mecp" = "MECP";
+
+/* Detail value showing path hash size in bytes - %d is 1, 2, or 3 */
+"chats.message.detail.value.pathHashBytes" = "%d байт";
+
+/* Detail value showing round trip time in milliseconds - %d is milliseconds */
+"chats.message.detail.value.roundTripMs" = "%d мс";
+
+/* Badge shown when sender timestamp was clock-adjusted */
+"chats.message.detail.value.adjusted" = "Скориговано";
+
+/* Detail value when region could not be resolved */
+"chats.message.detail.value.regionUnknown" = "Невідомо";
+
+/* Singular hop count in summary subtitle */
+"chats.message.detail.summary.hopSingular" = "1 перехід";
+
+/* Plural hop count in summary subtitle - %d is hop count */
+"chats.message.detail.summary.hopPlural" = "%d переходів";
+
+/* Plural arrival count in summary subtitle - %d is arrival count */
+"chats.message.detail.summary.arrivalsPlural" = "%d прибуттів";
+
+/* Selected non-first arrival in summary subtitle - %d is 1-based arrival number */
+"chats.message.detail.summary.arrivalIndex" = "Прибуття %d";
+
+/* Singular heard repeat count in summary subtitle */
+"chats.message.detail.summary.heardRepeatsSingular" = "1 повтор";
+
+/* Plural heard repeat count in summary subtitle - %d is repeat count */
+"chats.message.detail.summary.heardRepeatsPlural" = "%d повторів";
 
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for a single extra path, not drawn */
 "chats.message.action.heardTimes.singular" = "Почуто 1 раз";
@@ -621,46 +697,8 @@
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for extra path count - %d is the count, not drawn */
 "chats.message.action.heardTimes.plural" = "Почуто %d разів";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing hop count - %@ is count or "Direct" */
-"chats.message.info.hops" = "Переходів: %@";
-
-/* Location: ActionsDetailsSection.swift - Info row showing the path hash size in bytes - %d is 1, 2, or 3 */
-"chats.message.info.pathHash" = "Хеш шляху: %d Б";
-
-/* Location: UnifiedMessageBubble.swift - Indicator that timestamp was adjusted */
-"chats.message.info.adjusted" = "(скориговано)";
-
-/* Location: UnifiedMessageBubble.swift - Accessibility label for adjusted timestamp */
-/* Location: UnifiedMessageBubble.swift - Accessibility hint for adjusted timestamp */
-/* Location: ActionsDetailsSection.swift - Info row showing the raw uncorrected wire send time when the timestamp was corrected - %@ is formatted date */
-"chats.message.info.originalSendTime" = "Початковий час надсилання: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing received time - %@ is formatted date */
-"chats.message.info.received" = "Отримано: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing SNR - %@ is formatted value */
-"chats.message.info.snr" = "SNR: %@";
-
-/* Location: ActionsDetailsSection.swift - Stored MECP wire string under SNR. %@ is the original text */
-"chats.message.info.mecp" = "MECP: %@";
-
-/* Location: MessageActionsSheet.swift - Context menu text showing the radio region the message was flooded under - %@ is region name. "Flooded" is a domain term for mesh-broadcast across all nodes in a radio region. */
-"chats.message.info.floodedUnder" = "Регіон: %@";
-
-/* Location: MessageActionsSheet.swift - Details row shown when region could not be resolved */
-"chats.message.info.regionUnresolved" = "Регіон: Невідомо";
-
-/* Location: ActionsDetailsSection.swift - Details row when multiple known regions match the packet transport code - %@ is localized list of names */
-"chats.message.info.regionAmbiguous" = "Регіон (неоднозначний): %@";
-
 /* Location: UnifiedMessageBubble.swift - Context menu submenu label */
 "chats.message.action.details" = "Докладніше";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is expanded */
-"chats.message.action.expanded" = "Розгорнуто";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is collapsed */
-"chats.message.action.collapsed" = "Згорнуто";
 
 /* Location: UnifiedMessageBubble.swift - Context menu action to delete */
 "chats.message.action.delete" = "Видалити";
@@ -1170,6 +1208,48 @@
 /* VoiceOver action that moves the canvas cursor right one cell */
 "chats.mcoimg.moveRight" = "Перемістити праворуч";
 
+/* Title shown in the channel composer preview strip for an MCOimg */
+"chats.mcoimg.composerTitle" = "Зображення";
+
+/* VoiceOver label for the channel composer image size preview; arguments are byte count and byte limit */
+"chats.mcoimg.composerBudget" = "Розмір зображення %1$d із %2$d байт";
+
+/* Accessibility label for the button that clears an MCOimg from the channel composer */
+"chats.mcoimg.clearComposer" = "Очистити зображення";
+
+"chats.meshseq.sequence" = "Музична послідовність";
+"chats.meshseq.unsupported" = "Непідтримуваний формат послідовності";
+"chats.meshseq.damaged" = "Пошкоджена музична послідовність";
+"chats.meshseq.play" = "Відтворити послідовність";
+"chats.meshseq.stop" = "Зупинити послідовність";
+"chats.meshseq.togglePlayback" = "Відтворити або зупинити послідовність";
+"chats.meshseq.toggleLoop" = "Перемкнути зациклення";
+"chats.meshseq.loopOn" = "Зациклення увімкнено";
+"chats.meshseq.loopOff" = "Зациклення вимкнено";
+"chats.meshseq.composerTitle" = "meshseq мелодія";
+"chats.meshseq.composerBudget" = "Розмір послідовності %1$d із %2$d байт";
+"chats.meshseq.clearComposer" = "Очистити послідовність";
+"chats.meshseq.tooLargeInline" = "Занадто великий для надсилання";
+"chats.meshseq.playbackFailed" = "Не вдалося відтворити послідовність.";
+"chats.meshseq.timelineLabel" = "Часова шкала послідовності";
+"chats.meshseq.timelineValue" = "%1$@, %2$d BPM";
+"chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
+"chats.meshseq.detail.type" = "Послідовність";
+"chats.meshseq.detail.duration" = "Тривалість";
+"chats.meshseq.detail.tempo" = "Темп";
+"chats.meshseq.detail.tempoValue" = "%1$d BPM, %2$@";
+"chats.meshseq.detail.parts" = "Партії";
+"chats.meshseq.detail.partsWithDrums" = "%1$d голосів, ударні";
+"chats.meshseq.detail.partsVoicesOnly" = "%1$d голосів";
+"chats.meshseq.detail.transport" = "Транспорт";
+"chats.meshseq.detail.transportDatagram" = "Дані каналу";
+"chats.meshseq.detail.transportText" = "Текстове повідомлення";
+"chats.meshseq.detail.payloadSize" = "Розмір даних";
+"chats.meshseq.detail.payloadBytes" = "%d байт";
+"chats.meshseq.detail.titleMessage" = "Назва";
+"chats.meshseq.voiceOverSummary" = "Музична послідовність, %1$@, %2$d BPM";
+"chats.meshseq.voiceOverSummaryTitled" = "Музична послідовність %1$@, %2$@, %3$d BPM";
+
 /* Location: InlineImageView.swift - Accessibility label for static image */
 "chats.inlineImage.imageAccessibility" = "Зображення";
 
@@ -1417,3 +1497,68 @@
 
 /* Location: UnifiedMessageBubble.swift - Format string for unverified nickname display - %@ is the nickname */
 "chats.message.sender.unverifiedNicknameFormat" = "(%@)";
+
+// MARK: - Quick Replies
+
+/* Caption above Quick Reply pills when a non-first Arrival is selected; %d is the 1-based arrival number */
+"chats.quickReply.usingArrival" = "Використовується прибуття %d";
+
+/* Pill button at the end of the Quick Reply strip opening Quick Replies settings */
+"chats.quickReply.customize" = "Налаштувати";
+
+/* Accessibility label for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityLabel" = "Налаштувати швидкі відповіді";
+
+/* Accessibility hint for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityHint" = "Відкриває налаштування швидких відповідей";
+
+/* Accessibility label for a Quick Reply pill; %@ is the resolved reply text */
+"chats.quickReply.pillAccessibilityLabel" = "Швидка відповідь: %@";
+
+/* Accessibility hint for a Quick Reply pill */
+"chats.quickReply.pillAccessibilityHint" = "Вставляє цю відповідь у поле введення повідомлення";
+
+/* VoiceOver announcement after tapping a Quick Reply pill */
+"chats.quickReply.insertedAnnouncement" = "Швидку відповідь вставлено в поле введення повідомлення";
+
+/* Leaf action in the chat share menu opening the Quick Messages picker */
+"chats.quickReply.quickMessagesMenu" = "Швидкі повідомлення";
+
+/* Navigation title of the Quick Messages picker sheet */
+"chats.quickReply.quickMessagesTitle" = "Швидкі повідомлення";
+
+/* Toolbar button in Quick Messages sheet to open Quick Replies settings */
+"chats.quickReply.manageAction" = "Керувати";
+
+/* Search bar placeholder inside the Quick Messages picker sheet */
+"chats.quickReply.searchPrompt" = "Пошук швидких повідомлень";
+
+/* Empty-state title when no standalone Quick Messages exist */
+"chats.quickReply.emptyTitle" = "Немає швидких повідомлень";
+
+/* Empty-state description explaining which templates appear in Quick Messages */
+"chats.quickReply.emptyDescription" = "Створи шаблони для перевірок зв'язку, тестових пінгів і оновлень статусу.";
+
+/* Empty-state CTA button to create a new standalone Quick Message */
+"chats.quickReply.newQuickMessageButton" = "Нове швидке повідомлення";
+
+/* Subtitle when a Quick Message requires a connected radio */
+"chats.quickReply.unavailable.radioNotConnected" = "Підключи радіо, щоб використати це повідомлення";
+
+/* Subtitle when radio battery level is unavailable */
+"chats.quickReply.unavailable.battery" = "Заряд батареї недоступний";
+
+/* Subtitle when no active flood region is available */
+"chats.quickReply.unavailable.region" = "Немає активного регіону";
+
+/* Subtitle when location coordinates are unavailable */
+"chats.quickReply.unavailable.location" = "Місцезнаходження недоступне";
+
+/* Subtitle while waiting for an updated location fix */
+"chats.quickReply.unavailable.waitingForLocation" = "Очікування місцезнаходження…";
+
+/* Subtitle when altitude is unavailable */
+"chats.quickReply.unavailable.altitude" = "Висота недоступна";
+
+/* Subtitle when a message-only variable is used in a Quick Message */
+"chats.quickReply.unavailable.repliesOnly" = "Доступно лише, коли відповідаєш на повідомлення";

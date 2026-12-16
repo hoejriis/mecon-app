@@ -19,15 +19,15 @@ struct LiveMapMapCanvas: View {
   let radioLocation: CLLocationCoordinate2D?
   let fitPadding: UIEdgeInsets
   let legalOrnamentBottomMargin: CGFloat?
-  let mapOverlayBottomPadding: CGFloat
+  let toolboxAnchor: MapToolboxColumn.Anchor
   let onRecenter: () -> Void
 
   @AppStorage(AppStorageKey.mapStyleSelection.rawValue) private var mapStyleSelection: MapStyleSelection = .standard
+  @AppStorage(AppStorageKey.mapShowGrid.rawValue) private var showsGrid = AppStorageKey.defaultMapShowGrid
   @AppStorage(AppStorageKey.mapNorthLocked.rawValue) private var isNorthLocked = AppStorageKey.defaultMapNorthLocked
   @State private var radioPinID = UUID()
   /// Read by the body so the map updates once its style loads and applies a held camera command.
   @State private var isStyleLoaded = false
-  @State private var topInset: CGFloat = 0
 
   var body: some View {
     let hasActiveAnimations = !viewModel.scheduler.animations.isEmpty
@@ -38,6 +38,7 @@ struct LiveMapMapCanvas: View {
         mapStyle: mapStyleSelection,
         isOffline: !appState.offlineMapService.isNetworkAvailable,
         showLabels: false,
+        showsGrid: showsGrid,
         clusteringEnabled: false,
         showsUserLocation: false,
         isInteractive: true,
@@ -55,7 +56,7 @@ struct LiveMapMapCanvas: View {
             viewModel.selectedPacketHash = hash
           }
         },
-        onMapTap: nil,
+        onMapTap: { _ in viewModel.selectedPacketHash = nil },
         onCameraRegionChange: { viewModel.acceptUserCameraRegion($0) },
         geometryObserver: hasActiveAnimations
           ? .everyFrame { [projector] in projector.update(from: $0) }
@@ -69,16 +70,11 @@ struct LiveMapMapCanvas: View {
           .ignoresSafeArea()
       }
 
-      if viewModel.mode.isReplay {
-        ReplayTimePlacement(topInset: topInset) {
-          replayTimeLabel
-        }
-      }
-
-      MapToolboxPlacement(anchor: .bottom(padding: mapOverlayBottomPadding)) {
+      MapToolboxPlacement(anchor: toolboxAnchor) {
         MapControlsToolbar(
           onLocationTap: onRecenter,
           isNorthLocked: $isNorthLocked,
+          showsGrid: $showsGrid,
           mapStyleSelection: $mapStyleSelection,
           viewportBounds: { [viewModel] in viewModel.cameraRegion?.toMLNCoordinateBounds() }
         ) {
@@ -87,7 +83,6 @@ struct LiveMapMapCanvas: View {
         }
       }
     }
-    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
   }
 
   /// Known repeaters as dots, then this radio's dot on top.
@@ -217,67 +212,5 @@ struct LiveMapMapCanvas: View {
       get: { !viewModel.isHidden(type) },
       set: { viewModel.setHidden(!$0, for: type) }
     )
-  }
-
-  private var replayTimeLabel: some View {
-    TimelineView(.periodic(from: .now, by: LiveMapSummary.refreshInterval)) { timeline in
-      if let time = viewModel.replayTime(at: timeline.date) {
-        Text(time, format: .dateTime.month(.abbreviated).day().hour().minute().second())
-          .font(.subheadline.monospacedDigit().weight(.semibold))
-          .padding(.horizontal, 12)
-          .padding(.vertical, 6)
-          .liquidGlass(in: .capsule)
-          .accessibilityLabel(L10n.Tools.Tools.LiveMap.Accessibility.replayTime(
-            time.formatted(date: .abbreviated, time: .standard)
-          ))
-      }
-    }
-  }
-}
-
-/// Centers the replay time on the full width. Beside a vertical bar the title sits at the leading
-/// edge, so the time rises into the top bar; elsewhere it sits just below the centered title.
-private struct ReplayTimePlacement<Label: View>: View {
-  private static var belowBarPadding: CGFloat {
-    8
-  }
-
-  let topInset: CGFloat
-  @ViewBuilder var label: () -> Label
-
-  var body: some View {
-    if #available(iOS 27.1, *) {
-      VerticalBarAware(topInset: topInset, label: label)
-    } else {
-      placed(inTopBar: false)
-    }
-  }
-
-  fileprivate func placed(inTopBar: Bool) -> some View {
-    VStack(spacing: 0) {
-      if inTopBar {
-        label()
-          .frame(height: topInset)
-      } else {
-        label()
-          .padding(.top, Self.belowBarPadding)
-      }
-      Spacer()
-    }
-    .frame(maxWidth: .infinity)
-    .ignoresSafeArea(.container, edges: inTopBar ? [.top, .horizontal] : .horizontal)
-  }
-
-  @available(iOS 27.1, *)
-  private struct VerticalBarAware: View {
-    @Environment(\.toolbarVerticalEdge) private var toolbarVerticalEdge
-
-    let topInset: CGFloat
-    @ViewBuilder var label: () -> Label
-
-    var body: some View {
-      ReplayTimePlacement(topInset: topInset, label: label)
-        .placed(inTopBar: toolbarVerticalEdge != nil)
-    }
   }
 }

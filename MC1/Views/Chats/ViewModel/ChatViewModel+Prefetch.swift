@@ -27,14 +27,14 @@ extension ChatViewModel {
   func schedulePrefetchForMessage(_ message: MessageDTO, isChannelMessage: Bool) {
     guard let prefetcher else { return }
     // Master off: nothing to prefetch.
-    guard envInputs.previewsEnabled,
-          !LinkPreviewService.extractAllURLs(in: message.text).isEmpty else { return }
+    guard envInputs.previewsEnabled else { return }
+    let urls = LinkPreviewService.extractAllURLs(in: message.text)
+    guard !urls.isEmpty else { return }
     let messageID = message.id
-    let text = message.text
     let allowImageProbes = linkPreviewPreferences.shouldAutoResolve(isChannelMessage: isChannelMessage)
     Task { [weak self] in
       await prefetcher.prefetch(
-        urlsIn: text,
+        urls: urls,
         isChannelMessage: isChannelMessage,
         allowImageProbes: allowImageProbes
       )
@@ -43,6 +43,40 @@ extension ChatViewModel {
   }
 
   // MARK: - Preview State Management
+
+  /// Resolves the message URL from per-VM `bake.cachedURLs`, falling back to
+  /// the rendered item's fragment URL so warm opens don't drop Frame-1 fetches.
+  private func resolvedURL(for messageID: UUID) -> URL? {
+    if let cached = bake.cachedURLs[messageID] {
+      return cached
+    }
+    guard let index = itemIndexByID[messageID], items.indices.contains(index) else {
+      return nil
+    }
+    for fragment in items[index].content {
+      switch fragment {
+      case let .inlineImage(inline):
+        switch inline.state {
+        case let .idle(url), let .loading(url), let .disabled(url):
+          return url
+        case let .loaded(ref, _):
+          return ref.url
+        case .failed:
+          continue
+        }
+      case let .linkPreview(preview):
+        switch preview.mode {
+        case let .loading(url), let .disabled(url):
+          return url
+        case .idle, .loaded, .noPreview, .legacy:
+          continue
+        }
+      case .text, .mcoImage, .meshSeq, .mapPreview, .malwareWarning, .reactionSummary:
+        continue
+      }
+    }
+    return nil
+  }
 
   /// Request preview fetch for a message (called when cell becomes visible)
   func requestPreviewFetch(for messageID: UUID) {
@@ -55,7 +89,7 @@ extension ChatViewModel {
       rebuildDisplayItem(for: messageID)
       return
     }
-    guard let url = bake.cachedURLs[messageID].flatMap(\.self) else { return }
+    guard let url = resolvedURL(for: messageID) else { return }
 
     let isChannel = currentChannel != nil
 
@@ -69,7 +103,7 @@ extension ChatViewModel {
     guard let dataStore, let linkPreviewCache else { return }
 
     // Check malware domain blocklist before fetching
-    if let host = url.host(), await MalwareDomainFilter.shared.isBlocked(host) {
+    if let host = url.host(percentEncoded: false), await isMalwareHost(host) {
       timeline.apply(.previewState(messageID: messageID, state: .malwareWarning))
       return
     }
@@ -112,9 +146,14 @@ extension ChatViewModel {
 
   /// Manually fetch preview (for tap-to-load when previews disabled)
   func manualFetchPreview(for messageID: UUID) async {
-    guard let url = bake.cachedURLs[messageID].flatMap(\.self),
+    guard let url = resolvedURL(for: messageID),
           let dataStore,
           let linkPreviewCache else { return }
+
+    if let host = url.host(percentEncoded: false), await isMalwareHost(host) {
+      timeline.apply(.previewState(messageID: messageID, state: .malwareWarning))
+      return
+    }
 
     timeline.apply(.previewState(messageID: messageID, state: .loading))
 
@@ -207,6 +246,18 @@ extension ChatViewModel {
     imageFetchTasks.values.forEach { $0.cancel() }
     imageFetchTasks.removeAll()
     timeline.clearBakeState()
+  }
+
+  /// Cancels preview and image fetches for messages dropped by a disjoint window swap.
+  func cancelOffWindowFetchTasks(retaining liveIDs: Set<UUID>) {
+    for (messageID, task) in previewFetchTasks where !liveIDs.contains(messageID) {
+      task.cancel()
+      previewFetchTasks.removeValue(forKey: messageID)
+    }
+    for (messageID, task) in imageFetchTasks where !liveIDs.contains(messageID) {
+      task.cancel()
+      imageFetchTasks.removeValue(forKey: messageID)
+    }
   }
 
   /// Clean up preview and image state for a specific message (called on
@@ -313,7 +364,7 @@ extension ChatViewModel {
   /// card for an image URL.
   func shouldRequestImageFetch(for messageID: UUID) -> Bool {
     guard envInputs.previewsEnabled,
-          let url = bake.cachedURLs[messageID].flatMap(\.self) else {
+          let url = resolvedURL(for: messageID) else {
       return false
     }
     return routesToInlineImage(url)
@@ -329,7 +380,7 @@ extension ChatViewModel {
       rebuildDisplayItem(for: messageID)
       return
     }
-    guard let url = bake.cachedURLs[messageID].flatMap(\.self),
+    guard let url = resolvedURL(for: messageID),
           ImageURLClassifier.isImageURL(url) else {
       return
     }
@@ -355,7 +406,7 @@ extension ChatViewModel {
   func manualFetchImage(for messageID: UUID) {
     guard envInputs.previewsEnabled,
           bake.previewStates[messageID] == .disabled,
-          let url = bake.cachedURLs[messageID].flatMap(\.self),
+          let url = resolvedURL(for: messageID),
           ImageURLClassifier.isImageURL(url) else { return }
     imageFetchTasks[messageID] = Task {
       await fetchInlineImage(for: messageID, url: url)
@@ -365,9 +416,15 @@ extension ChatViewModel {
   /// Fetch inline image data and report the result into the timeline
   private func fetchInlineImage(for messageID: UUID, url: URL) async {
     let directURL = ImageURLClassifier.directImageURL(for: url)
+    let originalHost = url.host(percentEncoded: false)
+    let directHost = directURL.host(percentEncoded: false)
 
     // Check malware domain blocklist before fetching
-    if let host = directURL.host(), await MalwareDomainFilter.shared.isBlocked(host) {
+    if let originalHost, await isMalwareHost(originalHost) {
+      timeline.apply(.previewState(messageID: messageID, state: .malwareWarning))
+      return
+    }
+    if let directHost, directHost != originalHost, await isMalwareHost(directHost) {
       timeline.apply(.previewState(messageID: messageID, state: .malwareWarning))
       return
     }

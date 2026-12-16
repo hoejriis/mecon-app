@@ -15,7 +15,7 @@ final class NativeConnectionPortHarness {
 
   init() async throws {
     let defaults = try #require(UserDefaults(suiteName: suite))
-    machine = BLEStateMachine(centralManager: native.central)
+    machine = BLEStateMachine(centralManager: native.central, operationClock: .instantPacing)
     adapter = iOSBLETransport(stateMachine: machine)
     manager = try ConnectionManager(
       modelContainer: PersistenceStore.createContainer(inMemory: true), defaults: defaults,

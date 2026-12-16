@@ -8,9 +8,15 @@ func waitUntil(
   condition: @escaping @Sendable () async -> Bool
 ) async throws {
   let deadline = ContinuousClock.now + timeout
+  for _ in 0..<3 {
+    if await condition() { return }
+    await Task.yield()
+  }
+  var currentInterval = min(pollingInterval, .microseconds(500))
   while ContinuousClock.now < deadline {
     if await condition() { return }
-    try await Task.sleep(for: pollingInterval)
+    try await Task.sleep(for: currentInterval)
+    currentInterval = min(currentInterval * 2, pollingInterval)
   }
   if await condition() { return }
   struct WaitTimeoutError: Error, CustomStringConvertible {

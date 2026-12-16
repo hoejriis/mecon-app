@@ -6,6 +6,7 @@ struct MapPanelLayoutPolicy {
   enum Mode: String, Equatable {
     case paired
     case mapWithSheet
+    case mapOnly
   }
 
   /// Width for map markers, the path, and overlay controls.
@@ -33,7 +34,8 @@ struct MapPanelLayoutPolicy {
       minimumPanelWidth: liveMapMinimumPanelWidth,
       preferredPanelWidth: liveMapPreferredPanelWidth,
       minimumPanelHeight: liveMapMinimumPanelHeight,
-      prefersSheet: prefersSheet
+      prefersSheet: prefersSheet,
+      hidesPanelInCompactHeight: true
     )
   }
 
@@ -41,23 +43,27 @@ struct MapPanelLayoutPolicy {
   let preferredPanelWidth: CGFloat
   let minimumPanelHeight: CGFloat
   var prefersSheet: Bool = false
+  var hidesPanelInCompactHeight: Bool = false
 
-  /// Pair only when the tool allows pairing and both the panel and the map meet their minimums.
-  func pairs(in size: CGSize) -> Bool {
+  func pairs(in size: CGSize, isCompactHeight: Bool = false) -> Bool {
+    guard !(hidesPanelInCompactHeight && isCompactHeight) else { return false }
     guard !prefersSheet else { return false }
     let canPairHorizontally = size.width >= minimumPanelWidth + Self.minimumMapWidth
     let canPairVertically = size.height >= minimumPanelHeight && size.height >= Self.minimumMapHeight
     return canPairHorizontally && canPairVertically
   }
 
-  func mode(in size: CGSize) -> Mode {
-    pairs(in: size) ? .paired : .mapWithSheet
+  func mode(in size: CGSize, isCompactHeight: Bool = false) -> Mode {
+    if hidesPanelInCompactHeight, isCompactHeight {
+      return .mapOnly
+    }
+    return pairs(in: size, isCompactHeight: isCompactHeight) ? .paired : .mapWithSheet
   }
 
   /// A zero size keeps the tab bar visible because the workspace has not been measured.
-  func hidesTabBar(in size: CGSize) -> Bool {
+  func hidesTabBar(in size: CGSize, isCompactHeight: Bool = false) -> Bool {
     guard size.width > 0, size.height > 0 else { return false }
-    return !pairs(in: size)
+    return !pairs(in: size, isCompactHeight: isCompactHeight)
   }
 
   /// Preferred width, clamped so the map always keeps `minimumMapWidth`.

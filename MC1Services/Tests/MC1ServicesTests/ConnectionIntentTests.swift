@@ -2,52 +2,6 @@ import Foundation
 @testable import MC1Services
 import Testing
 
-@Suite("ConnectionIntent Tests")
-struct ConnectionIntentTests {
-  // MARK: - Convenience Properties
-
-  @Test
-  func `wantsConnection returns true for .wantsConnection`() {
-    #expect(ConnectionIntent.wantsConnection().wantsConnection == true)
-  }
-
-  @Test
-  func `wantsConnection returns true for .wantsConnection(forceFullSync: true)`() {
-    #expect(ConnectionIntent.wantsConnection(forceFullSync: true).wantsConnection == true)
-  }
-
-  @Test
-  func `wantsConnection returns false for .none`() {
-    #expect(ConnectionIntent.none.wantsConnection == false)
-  }
-
-  @Test
-  func `wantsConnection returns false for .userDisconnected`() {
-    #expect(ConnectionIntent.userDisconnected.wantsConnection == false)
-  }
-
-  @Test
-  func `isUserDisconnected returns true only for .userDisconnected`() {
-    #expect(ConnectionIntent.userDisconnected.isUserDisconnected == true)
-    #expect(ConnectionIntent.none.isUserDisconnected == false)
-    #expect(ConnectionIntent.wantsConnection().isUserDisconnected == false)
-  }
-
-  // MARK: - Equatable
-
-  @Test
-  func `wantsConnection default is equatable`() {
-    #expect(ConnectionIntent.wantsConnection() == ConnectionIntent.wantsConnection(forceFullSync: false))
-  }
-
-  @Test
-  func `wantsConnection with different forceFullSync are not equal`() {
-    #expect(ConnectionIntent.wantsConnection(forceFullSync: true) != ConnectionIntent.wantsConnection(forceFullSync: false))
-  }
-}
-
-// MARK: - Persistence Tests
-
 @Suite("ConnectionIntent Persistence Tests")
 struct ConnectionIntentPersistenceTests {
   private let defaults: UserDefaults

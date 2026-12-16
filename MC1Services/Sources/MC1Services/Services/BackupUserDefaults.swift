@@ -11,6 +11,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
   public var selectedThemeID: String?
   public var appColorSchemePreference: String?
   public var mapShowLabels: Bool?
+  public var mapShowGrid: Bool?
   public var mapClusteringEnabled: Bool?
   public var mapNorthLocked: Bool?
   public var showDiscoveredNodesOnMap: Bool?
@@ -45,6 +46,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
   public var useDefaultTranslationApp: Bool?
   public var translationOffersEnabled: Bool?
   public var regionSelection: RegionSelection?
+  public var quickRepliesPreferences: QuickRepliesPreferences?
 
   // MARK: - Notification preferences
 
@@ -59,6 +61,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
   public var notificationSoundEnabled: Bool?
   public var notificationBadgeEnabled: Bool?
   public var notifyLowBattery: Bool?
+  public var lowBatteryThreshold: Int?
 
   public init() {}
 
@@ -68,6 +71,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
   private static let recentReactionEmojisKey = AppStorageKey.recentReactionEmojis.rawValue
   /// Public so `AppState` (and tests) can persist via the same key without a duplicated literal.
   public static let regionSelectionKey = "userPrefs.region"
+  private static let quickRepliesPreferencesKey = AppStorageKey.quickRepliesPreferences.rawValue
 
   /// Property names handled by hand-rolled branches in `snapshot`/`restore`
   /// rather than the scalar mappings. Internal solely for testability —
@@ -75,7 +79,8 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
   static let specialCasedPropertyNames: Set<String> = [
     "frequentEmojis",
     "recentEmojis",
-    "regionSelection"
+    "regionSelection",
+    "quickRepliesPreferences"
   ]
 
   // MARK: - Region selection persistence
@@ -99,6 +104,29 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
     }
   }
 
+  // MARK: - Quick Replies persistence
+
+  public static func loadQuickRepliesPreferences(
+    from defaults: UserDefaults = .standard
+  ) -> QuickRepliesPreferences? {
+    guard let data = defaults.data(forKey: quickRepliesPreferencesKey) else { return nil }
+    return try? JSONDecoder().decode(QuickRepliesPreferences.self, from: data)
+  }
+
+  @discardableResult
+  public static func persistQuickRepliesPreferences(
+    _ preferences: QuickRepliesPreferences?,
+    to defaults: UserDefaults = .standard
+  ) -> Bool {
+    if let preferences, let data = try? JSONEncoder().encode(preferences) {
+      defaults.set(data, forKey: quickRepliesPreferencesKey)
+      return true
+    } else {
+      defaults.removeObject(forKey: quickRepliesPreferencesKey)
+      return false
+    }
+  }
+
   // MARK: - UserDefaults key mapping
 
   /// Mapping from struct keyPaths to their UserDefaults key strings.
@@ -112,6 +140,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
     (\.hasCompletedOnboarding, AppStorageKey.hasCompletedOnboarding.rawValue),
     (\.liveActivityEnabled, AppStorageKey.liveActivityEnabled.rawValue),
     (\.mapShowLabels, AppStorageKey.mapShowLabels.rawValue),
+    (\.mapShowGrid, AppStorageKey.mapShowGrid.rawValue),
     (\.mapClusteringEnabled, AppStorageKey.mapClusteringEnabled.rawValue),
     (\.mapNorthLocked, AppStorageKey.mapNorthLocked.rawValue),
     (\.showDiscoveredNodesOnMap, AppStorageKey.showDiscoveredNodesOnMap.rawValue),
@@ -177,6 +206,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
     (\.autoDeleteStaleNodesDays, AppStorageKey.autoDeleteStaleNodesDays.rawValue),
     (\.dmDirectAttempts, AppStorageKey.dmDirectAttempts.rawValue),
     (\.dmFloodAttempts, AppStorageKey.dmFloodAttempts.rawValue),
+    (\.lowBatteryThreshold, AppStorageKey.lowBatteryThreshold.rawValue),
   ]
 
   /// Key strings used by `intMappings`. Internal solely for testability.
@@ -218,6 +248,7 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
     result.recentEmojis = defaults.stringArray(forKey: Self.recentReactionEmojisKey)
 
     result.regionSelection = Self.loadRegionSelection(from: defaults)
+    result.quickRepliesPreferences = Self.loadQuickRepliesPreferences(from: defaults)
 
     return result
   }
@@ -267,6 +298,12 @@ public struct BackupUserDefaults: Codable, Sendable, Equatable {
        defaults.object(forKey: Self.regionSelectionKey) == nil {
       Self.persistRegionSelection(region, to: defaults)
       setKeys.append(Self.regionSelectionKey)
+    }
+
+    if let quickReplies = quickRepliesPreferences,
+       defaults.object(forKey: Self.quickRepliesPreferencesKey) == nil,
+       Self.persistQuickRepliesPreferences(quickReplies, to: defaults) {
+      setKeys.append(Self.quickRepliesPreferencesKey)
     }
 
     return setKeys

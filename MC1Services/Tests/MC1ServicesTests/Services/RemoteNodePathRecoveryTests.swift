@@ -151,24 +151,7 @@ struct RemoteNodePathRecoveryTests {
   }
 
   @Test
-  func `status timeout does not reset the path`() async throws {
-    let harness = try await makeHarness(outPathLength: 3, outPath: Self.directPath)
-    await harness.session.setRequestStatusResult(.failure(MeshCoreError.timeout))
-
-    await #expect(throws: RemoteNodeError.self) {
-      _ = try await harness.service.requestStatus(sessionID: harness.sessionID, priority: .interactive)
-    }
-    #expect(await harness.session.resetPathPublicKeys.isEmpty)
-
-    let contact = try await harness.dataStore.fetchContact(
-      radioID: harness.radioID,
-      publicKey: Self.publicKey
-    )
-    #expect(contact?.isFloodRouted == false)
-  }
-
-  @Test
-  func `repeated status timeouts still do not reset the path`() async throws {
+  func `repeated status timeouts map to RemoteNodeError timeout and do not reset the path`() async throws {
     let harness = try await makeHarness(outPathLength: 3, outPath: Self.directPath)
     await harness.session.setRequestStatusResults([
       .failure(MeshCoreError.timeout),
@@ -177,11 +160,21 @@ struct RemoteNodePathRecoveryTests {
     ])
 
     for _ in 0..<3 {
-      await #expect(throws: RemoteNodeError.self) {
+      let error = await #expect(throws: RemoteNodeError.self) {
         _ = try await harness.service.requestStatus(sessionID: harness.sessionID, priority: .interactive)
+      }
+      guard case .timeout? = error else {
+        Issue.record("Expected RemoteNodeError.timeout, got \(String(describing: error))")
+        return
       }
     }
     #expect(await harness.session.resetPathPublicKeys.isEmpty)
+
+    let contact = try await harness.dataStore.fetchContact(
+      radioID: harness.radioID,
+      publicKey: Self.publicKey
+    )
+    #expect(contact?.isFloodRouted == false)
   }
 
   @Test
@@ -194,24 +187,6 @@ struct RemoteNodePathRecoveryTests {
       priority: .interactive
     )
     #expect(response.battery == 4100)
-    #expect(await harness.session.resetPathPublicKeys.isEmpty)
-  }
-
-  @Test
-  func `status timeout maps to RemoteNodeError timeout`() async throws {
-    let harness = try await makeHarness(outPathLength: 2, outPath: Self.directPath)
-    await harness.session.setRequestStatusResult(.failure(MeshCoreError.timeout))
-
-    let error = await #expect(throws: RemoteNodeError.self) {
-      _ = try await harness.service.requestStatus(
-        sessionID: harness.sessionID,
-        priority: .interactive
-      )
-    }
-    guard case .timeout? = error else {
-      Issue.record("Expected RemoteNodeError.timeout, got \(String(describing: error))")
-      return
-    }
     #expect(await harness.session.resetPathPublicKeys.isEmpty)
   }
 
@@ -230,12 +205,20 @@ struct RemoteNodePathRecoveryTests {
   func `a no-reply command that times out is sent once and keeps the path`(command: String) async throws {
     let harness = try await makeHarness(outPathLength: 3, outPath: Self.directPath)
 
-    let error = await #expect(throws: RemoteNodeError.self) {
-      _ = try await harness.service.sendRawCLICommand(
+    let task = Task {
+      try await harness.service.sendRawCLICommand(
         sessionID: harness.sessionID,
         command: command,
         timeout: .milliseconds(1)
       )
+    }
+    try await waitUntil("CLI poll sleeps for timeout") {
+      harness.clock.sleeperCount == 1
+    }
+    harness.clock.advance(by: .milliseconds(1))
+
+    let error = await #expect(throws: RemoteNodeError.self) {
+      _ = try await task.value
     }
     guard case .timeout? = error else {
       Issue.record("Expected RemoteNodeError.timeout, got \(String(describing: error))")
@@ -264,6 +247,11 @@ struct RemoteNodePathRecoveryTests {
         timeout: .milliseconds(1)
       )
     }
+
+    try await waitUntil("initial CLI poll sleeps for timeout") {
+      harness.clock.sleeperCount == 1 && harness.clock.nextSleepDuration == .milliseconds(200)
+    }
+    harness.clock.advance(by: .milliseconds(200))
 
     try await waitUntil("service pauses for reciprocalPathSettle") {
       harness.clock.sleeperCount == 1 && harness.clock.nextSleepDuration == RemoteOperationTimeoutPolicy.reciprocalPathSettle
@@ -299,12 +287,20 @@ struct RemoteNodePathRecoveryTests {
       fallbackEnabled: false
     )
 
-    await #expect(throws: RemoteNodeError.self) {
-      _ = try await harness.service.sendRawCLICommand(
+    let task = Task {
+      try await harness.service.sendRawCLICommand(
         sessionID: harness.sessionID,
         command: "get name",
         timeout: .milliseconds(1)
       )
+    }
+    try await waitUntil("CLI poll sleeps for timeout") {
+      harness.clock.sleeperCount == 1
+    }
+    harness.clock.advance(by: .milliseconds(200))
+
+    await #expect(throws: RemoteNodeError.self) {
+      _ = try await task.value
     }
     #expect(await harness.session.sendCommandInvocations.count == 1)
     #expect(await harness.session.resetPathPublicKeys.isEmpty)

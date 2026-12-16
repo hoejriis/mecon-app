@@ -301,4 +301,159 @@ struct ChatScrollRequestDeliveryTests {
     #expect(navigation.pendingScrollTarget == request)
     #expect(replacement.writer?.isCurrent == true)
   }
+
+  @Test
+  func `centeredWindow request uses single-fetch loader without paging older and returns highlightTokens`() async throws {
+    let fixture = try await makeFixture(isChannel: false)
+    let target = try #require(fixture.messages.first)
+    try #require(fixture.timeline.itemIndexByID[target.id] == nil)
+
+    let navigation = NavigationCoordinator()
+    guard case let .dm(contact) = fixture.conversation else {
+      Issue.record("Expected DM fixture")
+      return
+    }
+    navigation.navigateToChat(
+      with: contact,
+      scrollToMessageID: target.id,
+      deliveryMode: .centeredWindow,
+      highlightTokens: ["Message"]
+    )
+
+    var targetLoads = 0
+    var olderPageCalls = 0
+    let delivered = await ChatScrollRequestDelivery.takeRequestIfHonorable(
+      from: navigation,
+      kind: .direct,
+      conversationID: contact.id,
+      canHonor: true,
+      timeline: fixture.timeline,
+      loadTargetByID: { id in
+        targetLoads += 1
+        return await fixture.timeline.jumpToMessageForSearch(id: id)
+      },
+      loadOlder: { olderPageCalls += 1 }
+    )
+
+    #expect(targetLoads == 1)
+    #expect(olderPageCalls == 0)
+    #expect(delivered?.messageID == target.id)
+    #expect(delivered?.highlightTokens == ["Message"])
+    #expect(navigation.pendingScrollTarget == nil)
+  }
+
+  @Test
+  func `pageOlder reaction notification on detached timeline uses centered loader instead of paging older`() async throws {
+    let fixture = try await makeFixture(isChannel: false, messageCount: 180)
+    let oldTarget = fixture.messages[10]
+    let newerTarget = fixture.messages[170]
+    #expect(await fixture.timeline.jumpToMessageForSearch(id: oldTarget.id) == .loaded)
+    #expect(fixture.timeline.renderState.hasNewerMessages)
+    try #require(fixture.timeline.messagesByID[newerTarget.id] == nil)
+
+    let navigation = NavigationCoordinator()
+    guard case let .dm(contact) = fixture.conversation else {
+      Issue.record("Expected DM fixture")
+      return
+    }
+    navigation.navigateToChat(
+      with: contact,
+      scrollToMessageID: newerTarget.id,
+      deliveryMode: .pageOlder
+    )
+
+    var targetLoads = 0
+    var olderPageCalls = 0
+    let delivered = await ChatScrollRequestDelivery.takeRequestIfHonorable(
+      from: navigation,
+      kind: .direct,
+      conversationID: contact.id,
+      canHonor: true,
+      timeline: fixture.timeline,
+      loadTargetByID: { id in
+        targetLoads += 1
+        return await fixture.timeline.jumpToMessageForSearch(id: id)
+      },
+      loadOlder: { olderPageCalls += 1 }
+    )
+
+    #expect(targetLoads == 1)
+    #expect(olderPageCalls == 0)
+    #expect(delivered?.messageID == newerTarget.id)
+    #expect(navigation.pendingScrollTarget == nil)
+  }
+
+  @Test
+  func `missing target retires without falling back to loadOlder`() async throws {
+    let fixture = try await makeFixture(isChannel: false)
+    let navigation = NavigationCoordinator()
+    guard case let .dm(contact) = fixture.conversation else {
+      Issue.record("Expected DM fixture")
+      return
+    }
+    navigation.navigateToChat(
+      with: contact,
+      scrollToMessageID: UUID(),
+      deliveryMode: .centeredWindow,
+      highlightTokens: ["missing"]
+    )
+
+    var olderPageCalls = 0
+    let delivered = await ChatScrollRequestDelivery.takeRequestIfHonorable(
+      from: navigation,
+      kind: .direct,
+      conversationID: contact.id,
+      canHonor: true,
+      timeline: fixture.timeline,
+      loadTargetByID: { id in
+        await fixture.timeline.jumpToMessageForSearch(id: id)
+      },
+      loadOlder: { olderPageCalls += 1 }
+    )
+
+    #expect(delivered == nil)
+    #expect(olderPageCalls == 0)
+    #expect(navigation.pendingScrollTarget == nil)
+  }
+
+  @Test
+  func `cancelled target load retains pendingScrollTarget while failed retires it`() async throws {
+    let fixture = try await makeFixture(isChannel: false)
+    let navigation = NavigationCoordinator()
+    guard case let .dm(contact) = fixture.conversation else {
+      Issue.record("Expected DM fixture")
+      return
+    }
+    let targetID = UUID()
+    navigation.navigateToChat(
+      with: contact,
+      scrollToMessageID: targetID,
+      deliveryMode: .centeredWindow,
+      highlightTokens: ["beacon"]
+    )
+
+    let cancelledResult = await ChatScrollRequestDelivery.takeRequestIfHonorable(
+      from: navigation,
+      kind: .direct,
+      conversationID: contact.id,
+      canHonor: true,
+      timeline: fixture.timeline,
+      loadTargetByID: { _ in .cancelled },
+      loadOlder: {}
+    )
+    #expect(cancelledResult == nil)
+    #expect(navigation.pendingScrollTarget?.messageID == targetID)
+
+    let failedResult = await ChatScrollRequestDelivery.takeRequestIfHonorable(
+      from: navigation,
+      kind: .direct,
+      conversationID: contact.id,
+      canHonor: true,
+      timeline: fixture.timeline,
+      loadTargetByID: { _ in .failed },
+      loadOlder: {}
+    )
+    #expect(failedResult == nil)
+    #expect(navigation.pendingScrollTarget == nil)
+  }
 }

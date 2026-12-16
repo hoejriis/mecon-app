@@ -16,18 +16,44 @@ struct ChatShareMenu: View {
     static let paint = Actions(rawValue: 1 << 2)
     static let contact = Actions(rawValue: 1 << 3)
     static let myInfo = Actions(rawValue: 1 << 4)
-    static let all: Actions = [.location, .nodeLocation, .paint, .contact, .myInfo]
+    static let quickMessages = Actions(rawValue: 1 << 5)
+    static let all: Actions = [.location, .nodeLocation, .paint, .contact, .myInfo, .quickMessages]
     static let backendConversation: Actions = [.location]
   }
 
+  private enum ActiveSheet: Identifiable {
+    case contactPicker
+    case quickMessages
+
+    var id: Self {
+      self
+    }
+  }
+
+  let effectiveRegionName: String?
   let onInsert: (String) -> Void
+  let onInsertQuickMessage: (String) -> Void
   let onPaint: () -> Void
-  var actions: Actions = .all
+  let actions: Actions
 
   @Environment(\.appState) private var appState
 
-  @State private var isShowingContactPicker = false
+  @State private var activeSheet: ActiveSheet?
   @State private var locationTask: Task<Void, Never>?
+
+  init(
+    effectiveRegionName: String? = nil,
+    onInsert: @escaping (String) -> Void,
+    onInsertQuickMessage: @escaping (String) -> Void = { _ in },
+    onPaint: @escaping () -> Void,
+    actions: Actions = .all
+  ) {
+    self.effectiveRegionName = effectiveRegionName
+    self.onInsert = onInsert
+    self.onInsertQuickMessage = onInsertQuickMessage
+    self.onPaint = onPaint
+    self.actions = actions
+  }
 
   /// Decimal-degree format for shared coordinates. Six fractional digits give
   /// roughly 0.1 m resolution, enough to round-trip a phone or node fix.
@@ -65,11 +91,7 @@ struct ChatShareMenu: View {
   }
 
   private var canShareLocation: Bool {
-    Self.canShareLocation(
-      phoneCoordinate: publishedPhoneCoordinate,
-      nodeCoordinate: nodeCoordinate,
-      locationAuthorized: appState.locationService.isAuthorized
-    )
+    appState.locationService.isAuthorized || nodeCoordinate != nil
   }
 
   /// Own info is shareable only with a full-length key and a name that is not blank, so the
@@ -109,7 +131,7 @@ struct ChatShareMenu: View {
 
       if actions.contains(.contact) {
         Button {
-          isShowingContactPicker = true
+          activeSheet = .contactPicker
         } label: {
           Label(L10n.Chats.Chats.Share.contact, systemImage: "person.crop.circle")
         }
@@ -123,6 +145,15 @@ struct ChatShareMenu: View {
         }
         .disabled(!canShareMyInfo)
       }
+
+      if actions.contains(.quickMessages) {
+        if actions != .quickMessages { Divider() }
+        Button {
+          activeSheet = .quickMessages
+        } label: {
+          Label(L10n.Chats.Chats.QuickReply.quickMessagesMenu, systemImage: "text.bubble")
+        }
+      }
     } label: {
       Image(systemName: "plus")
         .font(.system(size: 18, weight: .semibold))
@@ -132,8 +163,16 @@ struct ChatShareMenu: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(L10n.Chats.Chats.Input.ShareButton.accessibilityLabel)
-    .sheet(isPresented: $isShowingContactPicker) {
-      ShareContactPickerSheet(onInsert: onInsert)
+    .sheet(item: $activeSheet) { sheet in
+      switch sheet {
+      case .contactPicker:
+        ShareContactPickerSheet(onInsert: onInsert)
+      case .quickMessages:
+        QuickMessagesPickerSheet(
+          effectiveRegionName: effectiveRegionName,
+          onInsert: onInsertQuickMessage
+        )
+      }
     }
     .onDisappear { locationTask?.cancel() }
   }
@@ -188,6 +227,6 @@ private extension View {
 }
 
 #Preview {
-  ChatShareMenu(onInsert: { _ in }, onPaint: {})
+  ChatShareMenu(onInsert: { _ in }, onInsertQuickMessage: { _ in }, onPaint: {})
     .padding()
 }

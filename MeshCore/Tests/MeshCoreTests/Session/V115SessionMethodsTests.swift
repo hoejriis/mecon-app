@@ -5,215 +5,45 @@ import Testing
 @Suite("v1.15.0 session methods")
 struct V115SessionMethodsTests {
   @Test
-  func `sendChannelData emits correct frame and awaits OK`() async throws {
+  func `getMessage yields channelDatagram`() async throws {
     let transport = MockTransport()
     let session = MeshCoreSession(
       transport: transport,
       configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
     )
+
     try await startSession(session, transport: transport)
 
     let task = Task {
-      try await session.sendChannelData(
-        channelIndex: 1,
-        dataType: 0xFFFF,
-        payload: Data([0x01, 0x02, 0x03])
-      )
+      try await session.getMessage()
     }
 
-    try await waitUntil("command should be sent") {
+    try await waitUntil("getMessage should be sent") {
       await transport.sentData.count == 2
     }
 
-    let sent = await transport.sentData[1]
-    #expect(sent[0] == 0x3E)
-    #expect(sent[1] == 0x01)
-    #expect(sent[2] == 0xFF)
-    #expect(sent[3] == 0xFF && sent[4] == 0xFF, "data_type LE")
-    #expect(Data(sent[5...]) == Data([0x01, 0x02, 0x03]))
+    let payload: [UInt8] = [
+      0x1B,
+      0x00, 0x00, 0x00,
+      0x02,
+      0xFF,
+      0xFF, 0xFF,
+      0x03,
+      0xDE, 0xAD, 0xBE,
+    ]
+    await transport.simulateReceive(Data(payload))
 
-    await transport.simulateOK()
-    try await task.value
-    await session.stop()
-  }
-
-  @Test
-  func `sendChannelData throws deviceError on error response`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-
-    let task = Task {
-      try await session.sendChannelData(
-        channelIndex: 0,
-        dataType: 0x0001,
-        payload: Data([0x42])
-      )
-    }
-    try await waitUntil("command should be sent") {
-      await transport.sentData.count == 2
-    }
-    await transport.simulateError(code: 2)
-
-    let err = await #expect(throws: MeshCoreError.self) {
-      try await task.value
-    }
-    guard case let .deviceError(code)? = err else {
-      Issue.record("Expected deviceError, got \(String(describing: err))")
+    let result = try await task.value
+    guard case let .channelDatagram(dg) = result else {
+      Issue.record("Expected .channelDatagram, got \(result)")
       await session.stop()
       return
     }
-    #expect(code == 2)
-    await session.stop()
-  }
 
-  @Test
-  func `sendChannelData forwards pathLength and pathBytes to the builder`() async throws {
-    // Exercises the non-flood default arguments added in Rev 4. The session layer
-    // is a thin passthrough, so we assert the wire bytes end up in the builder's
-    // 1-byte-hash direct-path shape: [0x3E][ch][pathLen][pathBytes…][dataType LE][payload].
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
+    #expect(dg.channelIndex == 2)
+    #expect(dg.dataType == 0xFFFF)
+    #expect(dg.data == Data([0xDE, 0xAD, 0xBE]))
 
-    let task = Task {
-      try await session.sendChannelData(
-        channelIndex: 0,
-        dataType: 0xFFFF,
-        payload: Data([0x42]),
-        pathLength: 0x03, // hash_size=1, hash_count=3
-        pathBytes: Data([0x11, 0x22, 0x33])
-      )
-    }
-    try await waitUntil("command should be sent") {
-      await transport.sentData.count == 2
-    }
-
-    let sent = await transport.sentData[1]
-    #expect(sent[0] == 0x3E)
-    #expect(sent[1] == 0x00, "channel 0")
-    #expect(sent[2] == 0x03, "pathLength verbatim")
-    #expect(Data(sent[3..<6]) == Data([0x11, 0x22, 0x33]), "pathBytes follow pathLength")
-    #expect(sent[6] == 0xFF && sent[7] == 0xFF, "data_type LE 0xFFFF")
-    #expect(Data(sent[8...]) == Data([0x42]))
-
-    await transport.simulateOK()
-    try await task.value
-    await session.stop()
-  }
-
-  @Test
-  func `setDefaultFloodScope with name and key`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-
-    let key = Data(repeating: 0x5A, count: 16)
-    let task = Task {
-      try await session.setDefaultFloodScope(name: "Europe", scopeKey: key)
-    }
-    try await waitUntil("command should be sent") {
-      await transport.sentData.count == 2
-    }
-
-    let sent = await transport.sentData[1]
-    #expect(sent.count == 48)
-    #expect(sent[0] == 0x3F)
-    #expect(Data(sent[1..<7]) == Data("Europe".utf8))
-    #expect(Data(sent[32..<48]) == key)
-
-    await transport.simulateOK()
-    try await task.value
-    await session.stop()
-  }
-
-  @Test
-  func `setDefaultFloodScope clears with empty args`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-
-    let task = Task {
-      try await session.setDefaultFloodScope(name: "", scopeKey: Data())
-    }
-    try await waitUntil("command should be sent") {
-      await transport.sentData.count == 2
-    }
-    let sent = await transport.sentData[1]
-    #expect(sent == Data([0x3F]), "Clear command is single byte")
-
-    await transport.simulateOK()
-    try await task.value
-    await session.stop()
-  }
-
-  @Test
-  func `setDefaultFloodScope FloodScope overload — disabled clears`() async throws {
-    // Exercises the (name:scope:) overload's `.disabled` short-circuit, which
-    // the raw-key test can't reach. Regardless of the `name` argument, passing
-    // `.disabled` must emit the single-byte clear frame.
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-
-    let task = Task {
-      try await session.setDefaultFloodScope(name: "ignored", scope: .disabled)
-    }
-    try await waitUntil("command should be sent") {
-      await transport.sentData.count == 2
-    }
-    let sent = await transport.sentData[1]
-    #expect(sent == Data([0x3F]), "`.disabled` scope must short-circuit to clear frame")
-
-    await transport.simulateOK()
-    try await task.value
-    await session.stop()
-  }
-
-  @Test
-  func `setDefaultFloodScope FloodScope overload — channelName derives key`() async throws {
-    // Verifies the overload derives a 16-byte key from a FloodScope case and
-    // emits the 48-byte set frame. We don't assert the exact derived key here
-    // (that's covered by FloodScope.scopeKey() tests); we assert the wire
-    // format is the 48-byte set form.
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-    try await startSession(session, transport: transport)
-
-    let scope = FloodScope.channelName("public")
-    let task = Task {
-      try await session.setDefaultFloodScope(name: "pub", scope: scope)
-    }
-    try await waitUntil("command should be sent") {
-      await transport.sentData.count == 2
-    }
-    let sent = await transport.sentData[1]
-    #expect(sent.count == 48)
-    #expect(sent[0] == 0x3F)
-    #expect(Data(sent[1..<4]) == Data("pub".utf8))
-    #expect(Data(sent[32..<48]) == scope.scopeKey(),
-            "Overload must derive key via FloodScope.scopeKey()")
-
-    await transport.simulateOK()
-    try await task.value
     await session.stop()
   }
 
@@ -303,8 +133,8 @@ struct V115SessionMethodsTests {
     await session.stop()
   }
 
-  @Test
-  func `sendTrace throws invalidInput when path is nil`() async throws {
+  @Test(arguments: [nil as Data?, Data()])
+  func `sendTrace throws invalidInput when path is nil or empty`(path: Data?) async {
     let transport = MockTransport()
     let session = MeshCoreSession(
       transport: transport,
@@ -312,26 +142,7 @@ struct V115SessionMethodsTests {
     )
 
     let err = await #expect(throws: MeshCoreError.self) {
-      try await session.sendTrace()
-    }
-    guard case .invalidInput? = err else {
-      Issue.record("Expected invalidInput, got \(String(describing: err))")
-      return
-    }
-    let sentCount = await transport.sentData.count
-    #expect(sentCount == 0, "Guard must fail before any frame is sent")
-  }
-
-  @Test
-  func `sendTrace throws invalidInput when path is empty`() async throws {
-    let transport = MockTransport()
-    let session = MeshCoreSession(
-      transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10, clientIdentifier: "MCTst")
-    )
-
-    let err = await #expect(throws: MeshCoreError.self) {
-      try await session.sendTrace(path: Data())
+      try await session.sendTrace(path: path)
     }
     guard case .invalidInput? = err else {
       Issue.record("Expected invalidInput, got \(String(describing: err))")

@@ -97,6 +97,12 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
     MessageSentInfo(route: 0, expectedAck: Data([0x01, 0x02, 0x03, 0x04]), suggestedTimeoutMs: 5000)
   )
 
+  public var stubbedSendMessageWithRetryResult: Result<MessageSentInfo?, Error> = .failure(NotStubbed.method("sendMessageWithRetry"))
+
+  public func setSendMessageWithRetryResult(_ result: Result<MessageSentInfo?, Error>) {
+    stubbedSendMessageWithRetryResult = result
+  }
+
   private var sendMessageObserver: (@Sendable () async -> Void)?
 
   /// Result to return from sendChannelMessage
@@ -234,6 +240,10 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
   public var stubbedGetMessageResult: Result<MessageResult, Error> = .success(.noMoreMessages)
   private var queuedMessageResults: [MessageResult] = []
 
+  public func setGetMessageResult(_ result: Result<MessageResult, Error>) {
+    stubbedGetMessageResult = result
+  }
+
   func setQueuedMessageResults(_ results: [MessageResult]) {
     queuedMessageResults = results
   }
@@ -347,7 +357,18 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
     public let timeout: TimeInterval?
   }
 
+  public struct SendMessageWithRetryInvocation: Sendable, Equatable {
+    public let destination: Data
+    public let text: String
+    public let timestamp: Date
+    public let maxAttempts: Int
+    public let floodAfter: Int
+    public let maxFloodAttempts: Int
+    public let timeout: TimeInterval?
+  }
+
   public private(set) var sendMessageInvocations: [SendMessageInvocation] = []
+  public private(set) var sendMessageWithRetryInvocations: [SendMessageWithRetryInvocation] = []
   public private(set) var sendChannelMessageInvocations: [SendChannelMessageInvocation] = []
   public private(set) var sendChannelDataInvocations: [SendChannelDataInvocation] = []
   public private(set) var getContactsInvocations: [Date?] = []
@@ -369,6 +390,7 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
   public private(set) var waitForEventInvocations: [WaitForEventInvocation] = []
   public private(set) var getMessageTimeouts: [TimeInterval?] = []
   public private(set) var startAutoMessageFetchingCallCount = 0
+  public private(set) var startAutoMessageFetchingDrainPendingArguments: [Bool] = []
   public private(set) var stopAutoMessageFetchingCallCount = 0
 
   // MARK: - Initialization
@@ -926,8 +948,9 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
     }
   }
 
-  public func startAutoMessageFetching() async {
+  public func startAutoMessageFetching(drainPending: Bool = false) async {
     startAutoMessageFetchingCallCount += 1
+    startAutoMessageFetchingDrainPendingArguments.append(drainPending)
   }
 
   public func suspendMessageFetching() async throws {}
@@ -946,6 +969,7 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
   /// Resets all recorded invocations
   public func reset() {
     sendMessageInvocations = []
+    sendMessageWithRetryInvocations = []
     sendChannelMessageInvocations = []
     sendChannelDataInvocations = []
     getContactsInvocations = []
@@ -967,6 +991,7 @@ public actor MockMeshCoreSession: MeshCoreSessionProtocol, AdvertisingSessionOps
     waitForEventInvocations = []
     getMessageTimeouts = []
     startAutoMessageFetchingCallCount = 0
+    startAutoMessageFetchingDrainPendingArguments = []
     stopAutoMessageFetchingCallCount = 0
   }
 }
@@ -1088,6 +1113,14 @@ extension MockMeshCoreSession: RemoteAccessSessionOps {
   }
 
   public func requestTelemetry(from publicKey: Data, priority: MeshRequestPriority) async throws -> TelemetryResponse {
+    try await requestTelemetry(from: publicKey, priority: priority, onTimeoutKnown: nil)
+  }
+
+  public func requestTelemetry(
+    from publicKey: Data,
+    priority: MeshRequestPriority,
+    onTimeoutKnown: (@Sendable (TimeInterval) async -> Void)?
+  ) async throws -> TelemetryResponse {
     requestTelemetryPriorities.append(priority)
     if !stubbedRequestTelemetryResults.isEmpty {
       switch stubbedRequestTelemetryResults.removeFirst() {
@@ -1156,6 +1189,20 @@ extension MockMeshCoreSession: RemoteAccessSessionOps {
     maxFloodAttempts: Int,
     timeout: TimeInterval?
   ) async throws -> MessageSentInfo? {
-    throw NotStubbed.method("sendMessageWithRetry")
+    sendMessageWithRetryInvocations.append(SendMessageWithRetryInvocation(
+      destination: destination,
+      text: text,
+      timestamp: timestamp,
+      maxAttempts: maxAttempts,
+      floodAfter: floodAfter,
+      maxFloodAttempts: maxFloodAttempts,
+      timeout: timeout
+    ))
+    switch stubbedSendMessageWithRetryResult {
+    case let .success(info):
+      return info
+    case let .failure(error):
+      throw error
+    }
   }
 }

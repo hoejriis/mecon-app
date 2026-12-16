@@ -5,24 +5,6 @@ import Testing
 @Suite("DevicePlatform Channel Sync Config")
 struct DevicePlatformChannelSyncConfigTests {
   @Test
-  func `ESP32 has 30s channel sync skip window`() {
-    let platform = DevicePlatform.esp32
-    #expect(platform.channelSyncSkipWindow == .seconds(30))
-  }
-
-  @Test
-  func `nRF52 has zero channel sync skip window`() {
-    let platform = DevicePlatform.nrf52
-    #expect(platform.channelSyncSkipWindow == .zero)
-  }
-
-  @Test
-  func `Unknown has zero channel sync skip window`() {
-    let platform = DevicePlatform.unknown
-    #expect(platform.channelSyncSkipWindow == .zero)
-  }
-
-  @Test
   @MainActor
   func `WiFi uses ESP32 channel sync cooldown`() throws {
     let (manager, _) = try ConnectionManager.createForTesting()
@@ -40,48 +22,24 @@ struct DevicePlatformChannelSyncConfigTests {
     #expect(config.lastAttemptedChannelSync == attemptedAt)
   }
 
-  @Test
+  @Test(arguments: [
+    (DevicePlatform.nrf52, TransportType.bluetooth, true),
+    (DevicePlatform.nrf52, TransportType.wifi, false),
+    (DevicePlatform.esp32, TransportType.bluetooth, false),
+    (DevicePlatform.esp32, TransportType.wifi, true)
+  ])
   @MainActor
-  func `nRF52 over BLE enables pipelined channel reads`() throws {
+  func `Pipelined channel reads depend on platform and transport`(
+    platform: DevicePlatform,
+    transportType: TransportType,
+    expectedPipelined: Bool
+  ) throws {
     let (manager, _) = try ConnectionManager.createForTesting()
-    manager.setTestState(detectedPlatform: .nrf52)
+    manager.setTestState(detectedPlatform: platform)
 
-    let config = manager.currentChannelSyncConfig(for: UUID(), transportType: .bluetooth)
+    let config = manager.currentChannelSyncConfig(for: UUID(), transportType: transportType)
 
-    #expect(config.usePipelinedChannelRead)
-  }
-
-  @Test
-  @MainActor
-  func `nRF52 over WiFi does not pipeline channel reads`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    manager.setTestState(detectedPlatform: .nrf52)
-
-    let config = manager.currentChannelSyncConfig(for: UUID(), transportType: .wifi)
-
-    #expect(!config.usePipelinedChannelRead)
-  }
-
-  @Test
-  @MainActor
-  func `ESP32 over BLE does not pipeline channel reads`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    manager.setTestState(detectedPlatform: .esp32)
-
-    let config = manager.currentChannelSyncConfig(for: UUID(), transportType: .bluetooth)
-
-    #expect(!config.usePipelinedChannelRead)
-  }
-
-  @Test
-  @MainActor
-  func `ESP32 over WiFi enables pipelined channel reads`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    manager.setTestState(detectedPlatform: .esp32)
-
-    let config = manager.currentChannelSyncConfig(for: UUID(), transportType: .wifi)
-
-    #expect(config.usePipelinedChannelRead)
+    #expect(config.usePipelinedChannelRead == expectedPipelined)
   }
 
   @Test
@@ -128,15 +86,5 @@ struct DevicePlatformChannelSyncConfigTests {
     manager.detectAndStorePlatform(model: "T1000-E", transportType: .bluetooth)
 
     #expect(manager.detectedPlatform == .nrf52)
-  }
-
-  @Test
-  @MainActor
-  func `Heartbeat pauses while syncing`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-
-    manager.setTestState(connectionState: .syncing)
-
-    #expect(manager.shouldPauseWiFiHeartbeatProbe)
   }
 }

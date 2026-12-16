@@ -11,8 +11,30 @@ enum ChatScrollRequestDelivery {
     conversationID: UUID,
     canHonor: Bool,
     timeline: ChatTimeline,
+    loadTargetByID: (@MainActor (UUID) async -> TimelineJumpOutcome)? = nil,
     loadOlder: @MainActor () async -> Void
   ) async -> UUID? {
+    await takeRequestIfHonorable(
+      from: navigation,
+      kind: kind,
+      conversationID: conversationID,
+      canHonor: canHonor,
+      timeline: timeline,
+      loadTargetByID: loadTargetByID,
+      loadOlder: loadOlder
+    )?.messageID
+  }
+
+  @MainActor
+  static func takeRequestIfHonorable(
+    from navigation: NavigationCoordinator,
+    kind: ChatRoute.Kind,
+    conversationID: UUID,
+    canHonor: Bool,
+    timeline: ChatTimeline,
+    loadTargetByID: (@MainActor (UUID) async -> TimelineJumpOutcome)? = nil,
+    loadOlder: @MainActor () async -> Void
+  ) async -> PendingScrollTarget? {
     guard canHonor,
           let request = navigation.pendingScrollTarget,
           request.matches(kind: kind, conversationID: conversationID),
@@ -27,26 +49,61 @@ enum ChatScrollRequestDelivery {
         && writer.isCurrent
     }
 
+    var attemptedCenteredLoad = false
+
     while isCurrent() {
       if timeline.itemIndexByID[request.messageID] != nil {
-        return navigation.takePendingScrollTarget(
+        return navigation.takePendingScrollTargetRequest(
           matchingKind: kind,
           conversationID: conversationID
         )
       }
 
       if timeline.messagesByID[request.messageID] != nil {
-        let generation = coordinator.renderStateID
-        await coordinator.buildItemsTask?.value
+        let baked = await timeline.awaitBakedItem(
+          id: request.messageID,
+          coordinator: coordinator,
+          writer: writer,
+          canContinue: isCurrent
+        )
         guard isCurrent() else { return nil }
-        if timeline.itemIndexByID[request.messageID] != nil { continue }
-        // A concurrent row update can replace the bake we just awaited.
-        guard coordinator.renderStateID != generation else { return nil }
-        continue
+        if baked || timeline.messagesByID[request.messageID] == nil {
+          continue
+        }
+        return nil
+      }
+
+      let shouldUseCenteredLoad = request.deliveryMode == .centeredWindow || timeline.renderState.hasNewerMessages
+      if !attemptedCenteredLoad,
+         shouldUseCenteredLoad,
+         let loadTargetByID {
+        attemptedCenteredLoad = true
+        let outcome = await loadTargetByID(request.messageID)
+        guard isCurrent() else { return nil }
+        switch outcome {
+        case .loaded:
+          continue
+        case .messageNotFound, .failed:
+          _ = navigation.takePendingScrollTargetRequest(
+            matchingKind: kind,
+            conversationID: conversationID
+          )
+          return nil
+        case .cancelled:
+          return nil
+        }
+      }
+
+      if attemptedCenteredLoad {
+        _ = navigation.takePendingScrollTargetRequest(
+          matchingKind: kind,
+          conversationID: conversationID
+        )
+        return nil
       }
 
       guard timeline.renderState.hasMoreMessages else {
-        _ = navigation.takePendingScrollTarget(
+        _ = navigation.takePendingScrollTargetRequest(
           matchingKind: kind,
           conversationID: conversationID
         )

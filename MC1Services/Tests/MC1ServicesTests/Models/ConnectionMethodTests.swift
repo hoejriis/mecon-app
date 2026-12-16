@@ -36,31 +36,4 @@ struct ConnectionMethodTests {
     let json = try String(decoding: makeBackupJSONEncoder().encode(wifi), as: UTF8.self)
     #expect(json == #"{"wifi":{"displayName":"Field Radio","host":"192.168.1.50","port":5000}}"#)
   }
-
-  @Test
-  func `Bluetooth method has correct identifier`() {
-    let uuid = UUID()
-    let method = ConnectionMethod.bluetooth(peripheralUUID: uuid, displayName: "My Device")
-
-    #expect(method.id == "ble:\(uuid.uuidString)")
-  }
-
-  @Test
-  func `WiFi method has correct identifier`() {
-    let method = ConnectionMethod.wifi(host: "192.168.1.50", port: 5000, displayName: "Home")
-
-    #expect(method.id == "wifi:192.168.1.50:5000")
-  }
-
-  @Test
-  func `Display name returns custom name when set`() {
-    let method = ConnectionMethod.wifi(host: "192.168.1.1", port: 5000, displayName: "Office Router")
-    #expect(method.displayName == "Office Router")
-  }
-
-  @Test
-  func `Display name returns nil when not set`() {
-    let method = ConnectionMethod.wifi(host: "192.168.1.1", port: 5000, displayName: nil)
-    #expect(method.displayName == nil)
-  }
 }

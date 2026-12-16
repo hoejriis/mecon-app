@@ -1,6 +1,7 @@
 import Foundation
 @testable import MC1Services
 import MeshCore
+import SwiftData
 import Testing
 
 @Suite("Queued reaction lifecycle", .timeLimit(.minutes(1)))
@@ -8,8 +9,15 @@ import Testing
 struct ChatSendQueueReactionTests {
   private static let channelSecret = Data(repeating: 0xA1, count: 16)
   private static let replacementSecret = Data(repeating: 0xB2, count: 16)
+  private static let recoveryChannelSecret = Data(repeating: 0xC3, count: 16)
   private static let senderName = "Local Radio"
+  private static let recoverySenderName = "Original Reactor"
   private static let acknowledgementTimeoutMilliseconds: UInt32 = 30000
+  private static let timestampAdvance: UInt32 = 10
+  private static let fixtureDirectory = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appendingPathComponent("../../../../tmp", isDirectory: true)
+    .standardizedFileURL
 
   @Test
   func `channel acceptance persists its target badge without an open conversation`() async throws {
@@ -232,6 +240,103 @@ struct ChatSendQueueReactionTests {
       throw error
     }
     await env.close()
+  }
+
+  @Test
+  func `a cold store replays the original reaction intent onto its exact target`() async throws {
+    let directory = Self.fixtureDirectory.appendingPathComponent("reaction-recovery-\(UUID())", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent("messages.store")
+    let originalStore = try makeColdStore(at: url)
+    let original = try await openColdConnection(store: originalStore)
+    let target = MessageDTO.testChannelMessage(
+      radioID: original.radioID, text: "Persisted target", direction: .incoming, senderNodeName: "Ada"
+    )
+    let outgoing: MessageDTO
+    do {
+      try await originalStore.saveMessage(target)
+      await original.radio.setSendError(MeshCoreError.notConnected, for: .sendChannelMessage)
+      outgoing = try #require(try await original.services.chatSendQueueService.enqueueReaction(
+        to: target, emoji: "👍", senderName: Self.recoverySenderName
+      ))
+      try await waitUntil("the persisted reaction must park before replacing its services") {
+        await original.services.chatSendQueueService.parkedDrainCountForTesting > 0
+      }
+      #expect(try await originalStore.fetchMessage(id: target.id)?.reactionSummary == nil)
+      #expect(try await originalStore.hasPendingSend(messageID: outgoing.id))
+      try await originalStore.updateMessageTimestamp(id: target.id, timestamp: target.timestamp + Self.timestampAdvance)
+    } catch {
+      await original.close()
+      throw error
+    }
+    await original.close()
+
+    let restoredStore = try makeColdStore(at: url)
+    let restored = try await openColdConnection(store: restoredStore, radioID: original.radioID)
+    do {
+      await restored.services.chatSendQueueService.awaitDrainCompletion()
+      let saved = try #require(try await restoredStore.fetchMessage(id: outgoing.id))
+      #expect(saved.status == .sent)
+      #expect(saved.text == outgoing.text, "Replay must preserve the hash chosen when the reaction was admitted")
+      #expect(saved.reactionTargetMessageID == target.id)
+      #expect(saved.reactionSenderName == Self.recoverySenderName)
+      let reactions = try await restoredStore.fetchReactions(for: target.id)
+      #expect(reactions.count == 1)
+      #expect(reactions.first?.senderName == Self.recoverySenderName)
+      #expect(reactions.first?.rawText == outgoing.text)
+      #expect(try await restoredStore.fetchMessage(id: target.id)?.reactionSummary == "👍:1")
+      #expect(try await !restoredStore.hasPendingSend(messageID: outgoing.id))
+      #expect(await restored.sendCount == 1)
+      let duplicate = try await restored.services.chatSendQueueService.enqueueReaction(
+        to: target, emoji: "👍", senderName: Self.recoverySenderName
+      )
+      #expect(duplicate == nil)
+      #expect(await restored.sendCount == 1)
+    } catch {
+      await restored.close()
+      throw error
+    }
+    await restored.close()
+  }
+
+  private func makeColdStore(at url: URL) throws -> PersistenceStore {
+    let configuration = ModelConfiguration(schema: PersistenceStore.schema, url: url)
+    return try PersistenceStore(
+      modelContainer: ModelContainer(for: PersistenceStore.schema, configurations: [configuration])
+    )
+  }
+
+  private func openColdConnection(store: PersistenceStore, radioID: UUID = UUID()) async throws -> ColdConnection {
+    let radio = ConnectionTestRadioTransport()
+    await radio.setChannel(index: 0, name: "Original", secret: Self.recoveryChannelSecret)
+    try await radio.connect()
+    let session = MeshCoreSession(transport: radio)
+    try await session.start()
+    try await store.saveDevice(.testDevice(id: radioID, radioID: radioID, publicKey: radio.publicKey))
+    if try await store.fetchChannel(radioID: radioID, index: 0) == nil {
+      try await store.saveChannel(.testChannel(radioID: radioID, secret: Self.recoveryChannelSecret))
+    }
+    let services = ServiceContainer(session: session, dataStore: store, radioID: radioID)
+    try await services.warmUp()
+    await services.chatSendQueueService.hydrate()
+    return ColdConnection(radioID: radioID, radio: radio, session: session, services: services)
+  }
+
+  private struct ColdConnection {
+    let radioID: UUID
+    let radio: ConnectionTestRadioTransport
+    let session: MeshCoreSession
+    let services: ServiceContainer
+
+    var sendCount: Int {
+      get async { await radio.sentData.filter { $0.first == CommandCode.sendChannelMessage.rawValue }.count }
+    }
+
+    func close() async {
+      await radio.releaseAllGates()
+      await services.tearDown()
+      await session.stop()
+    }
   }
 
   private func makeChannelEnvironment() async throws -> (ConnectionManagerRadioTestHarness, MessageDTO) {

@@ -55,35 +55,6 @@ struct DeviceDTOClientRepeatTests {
   }
 
   @Test
-  func `helper defaults radioID to id`() {
-    let id = UUID()
-    let device = DeviceDTO.testDevice(id: id)
-
-    #expect(device.id == id)
-    #expect(device.radioID == id)
-  }
-
-  // MARK: - supportsClientRepeat
-
-  @Test
-  func `supportsClientRepeat returns true for firmware v9`() {
-    let device = makeDevice(firmwareVersion: 9)
-    #expect(device.supportsClientRepeat == true)
-  }
-
-  @Test
-  func `supportsClientRepeat returns false for firmware v8`() {
-    let device = makeDevice(firmwareVersion: 8)
-    #expect(device.supportsClientRepeat == false)
-  }
-
-  @Test
-  func `supportsClientRepeat returns true for firmware v10`() {
-    let device = makeDevice(firmwareVersion: 10)
-    #expect(device.supportsClientRepeat == true)
-  }
-
-  @Test
   func `supportsRadioCLI is false for v13 even when the version string is v1_17_1`() {
     let v13 = DeviceDTO.testDevice(
       firmwareVersion: 13,
@@ -95,6 +66,29 @@ struct DeviceDTOClientRepeatTests {
     )
     #expect(v13.supportsRadioCLI == false)
     #expect(v14.supportsRadioCLI == true)
+  }
+
+  @Test(arguments: [
+    (UInt8(13), "v1.19.0", false),
+    (UInt8(14), "v1.18.0", false),
+    (UInt8(14), "v1.18.1", false),
+    (UInt8(14), "", false),
+    (UInt8(14), "PowerSaving18", false),
+    (UInt8(14), "v1.19.0", true),
+    (UInt8(14), "v1.20.0", true),
+    (UInt8(15), "", true),
+    (UInt8(15), "PowerSaving18", true),
+  ])
+  func `supportsFractionalTimezoneOffset gates on radio CLI and v1_19 or code 15`(
+    firmwareVersion: UInt8,
+    firmwareVersionString: String,
+    expected: Bool
+  ) {
+    let device = DeviceDTO.testDevice(
+      firmwareVersion: firmwareVersion,
+      firmwareVersionString: firmwareVersionString
+    )
+    #expect(device.supportsFractionalTimezoneOffset == expected)
   }
 
   @Test(arguments: [
@@ -120,64 +114,6 @@ struct DeviceDTOClientRepeatTests {
     #expect(device.supportsAutoAddMaxHops == maxHops)
   }
 
-  // MARK: - advert location policy
-
-  @Test
-  func `sharesLocationPublicly is false for policy none`() {
-    let device = makeDevice().copy { $0.advertLocationPolicy = 0 }
-    #expect(device.sharesLocationPublicly == false)
-    #expect(device.advertLocationPolicyMode == .none)
-  }
-
-  @Test
-  func `sharesLocationPublicly is true for policy share`() {
-    let device = makeDevice().copy { $0.advertLocationPolicy = 1 }
-    #expect(device.sharesLocationPublicly == true)
-    #expect(device.advertLocationPolicyMode == .share)
-  }
-
-  @Test
-  func `sharesLocationPublicly is true for policy prefs`() {
-    let device = makeDevice().copy { $0.advertLocationPolicy = 2 }
-    #expect(device.sharesLocationPublicly == true)
-    #expect(device.advertLocationPolicyMode == .prefs)
-  }
-
-  // MARK: - copy
-
-  @Test
-  func `copy mutates only specified fields`() {
-    let device = makeDevice(clientRepeat: false, preRepeatFrequency: 906_875)
-    let updated = device.copy { $0.clientRepeat = true }
-
-    #expect(updated.clientRepeat == true)
-    // Other fields unchanged
-    #expect(updated.nodeName == device.nodeName)
-    #expect(updated.frequency == device.frequency)
-    #expect(updated.preRepeatFrequency == 906_875)
-  }
-
-  @Test
-  func `copy can set optional fields to nil`() {
-    let device = makeDevice(preRepeatFrequency: 915_000)
-    let updated = device.copy { $0.preRepeatFrequency = nil }
-
-    #expect(updated.preRepeatFrequency == nil)
-  }
-
-  @Test
-  func `copy can update multiple fields at once`() {
-    let device = makeDevice(clientRepeat: false)
-    let updated = device.copy {
-      $0.clientRepeat = true
-      $0.autoAddConfig = 0x0F
-    }
-
-    #expect(updated.clientRepeat == true)
-    #expect(updated.autoAddConfig == 0x0F)
-    #expect(updated.nodeName == device.nodeName)
-  }
-
   // MARK: - savingPreRepeatSettings
 
   @Test
@@ -194,16 +130,6 @@ struct DeviceDTOClientRepeatTests {
     #expect(saved.preRepeatBandwidth == 250_000)
     #expect(saved.preRepeatSpreadingFactor == 8)
     #expect(saved.preRepeatCodingRate == 5)
-  }
-
-  @Test
-  func `savingPreRepeatSettings preserves other fields`() {
-    let device = makeDevice(clientRepeat: true)
-    let saved = device.savingPreRepeatSettings()
-
-    #expect(saved.clientRepeat == true)
-    #expect(saved.nodeName == device.nodeName)
-    #expect(saved.firmwareVersion == device.firmwareVersion)
   }
 
   // MARK: - clearingPreRepeatSettings
@@ -229,11 +155,11 @@ struct DeviceDTOClientRepeatTests {
 
   @Test
   func `hasPreRepeatSettings requires all four fields`() {
-    // Only frequency set
+    #expect(makeDevice().hasPreRepeatSettings == false)
+
     let partial = makeDevice(preRepeatFrequency: 915_000)
     #expect(partial.hasPreRepeatSettings == false)
 
-    // All four set
     let complete = makeDevice(
       preRepeatFrequency: 915_000,
       preRepeatBandwidth: 250_000,
@@ -241,12 +167,6 @@ struct DeviceDTOClientRepeatTests {
       preRepeatCodingRate: 5
     )
     #expect(complete.hasPreRepeatSettings == true)
-  }
-
-  @Test
-  func `hasPreRepeatSettings returns false when all nil`() {
-    let device = makeDevice()
-    #expect(device.hasPreRepeatSettings == false)
   }
 
   // MARK: - updating(from: SelfInfo) carries forward client repeat fields

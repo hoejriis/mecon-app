@@ -179,15 +179,7 @@ public actor HeardRepeatsService {
             ) else {
         return nil
       }
-      return await recordDistinctPathIfNeeded(
-        message: message,
-        pathNodes: entry.pathNodes,
-        pathLength: entry.pathLength,
-        snr: entry.snr,
-        rssi: entry.rssi,
-        receivedAt: entry.receivedAt,
-        rxLogEntryID: entry.id
-      )
+      return await recordDistinctPathIfNeeded(from: entry, on: message)
     } catch {
       logger.error("Failed to process repeat: \(error.localizedDescription)")
       return nil
@@ -211,9 +203,25 @@ public actor HeardRepeatsService {
     return newCount
   }
 
+  private func recordDistinctPathIfNeeded(
+    from entry: RxLogEntryDTO,
+    on message: MessageDTO
+  ) async -> Int? {
+    await recordDistinctPathIfNeeded(
+      message: message,
+      pathNodes: entry.pathNodes,
+      pathLength: entry.pathLength,
+      snr: entry.snr,
+      rssi: entry.rssi,
+      receivedAt: entry.receivedAt,
+      rxLogEntryID: entry.id,
+      adoptingContextOf: entry
+    )
+  }
+
   /// Records a distinct extra incoming path. The store reads the current canonical:
   /// nil adopts the path, and a stale nil DTO still records a later distinct path.
-  /// An adopted path also takes the route and region of `contextSource`, when given.
+  /// An adopted path fills an unknown route and region from `contextSource`, when given.
   @discardableResult
   func recordDistinctPathIfNeeded(
     message: MessageDTO,
@@ -231,6 +239,13 @@ public actor HeardRepeatsService {
       }
     #endif
     do {
+      let canonicalContext = contextSource.map {
+        IncomingCanonicalContext(
+          routeType: $0.routeType,
+          regionScope: $0.regionScope,
+          regionScopeMatches: $0.regionScopeMatches
+        )
+      }
       let admission = try await dataStore.admitIncomingPath(
         messageID: message.id,
         pathNodes: pathNodes,
@@ -238,16 +253,9 @@ public actor HeardRepeatsService {
         snr: snr,
         rssi: rssi,
         receivedAt: receivedAt,
-        rxLogEntryID: rxLogEntryID
+        rxLogEntryID: rxLogEntryID,
+        canonicalContext: canonicalContext
       )
-      if case .adoptedCanonical = admission, let contextSource {
-        try await dataStore.applyDatagramCanonicalContext(
-          messageID: message.id,
-          routeType: contextSource.routeType,
-          regionScope: contextSource.regionScope,
-          regionScopeMatches: contextSource.regionScopeMatches
-        )
-      }
       guard case let .recordedExtra(count) = admission else { return nil }
       logger.info("Recorded extra path #\(count) for message \(message.id)")
       eventBroadcaster.yield(HeardRepeatEvent(messageID: message.id, count: count))
@@ -265,10 +273,12 @@ public actor HeardRepeatsService {
     decodedCandidates: [RxLogEntryDTO]
   ) async {
     if message.isOutgoing, message.radioID != radioID { return }
-    guard let blob = message.datagramDataField,
+    guard let blob = message.channelDatagramDataField,
+          let dataType = message.channelDatagramDataType,
           let channelIndex = message.channelIndex else { return }
     let matching = ChannelRXCorrelation.matchingDatagrams(
       decodedCandidates,
+      dataType: dataType,
       blob: blob,
       radioID: message.radioID,
       channelIndex: channelIndex
@@ -278,30 +288,32 @@ public actor HeardRepeatsService {
     }
   }
 
-  /// Copies a later region from the earliest matching datagram RX row onto each path MCOimg.
+  /// Copies a later region from the earliest matching datagram RX row onto each path datagram.
   func copyDatagramRegionIfCanonical(
     entry: RxLogEntryDTO,
     regionScope: String?,
     regionScopeMatches: [String],
     channelEntries: [RxLogEntryDTO]
   ) async {
-    guard entry.datagramDataType == MCOImageTransport.applicationDataType,
+    guard let entryType = entry.datagramDataType,
+          ChannelDatagramRegistry.supportedDataTypes.contains(entryType),
           let blob = entry.datagramData,
           let channelIndex = entry.channelIndex else { return }
     let sameField = channelEntries.filter {
       $0.channelIndex == channelIndex &&
-        $0.datagramDataType == entry.datagramDataType &&
+        $0.datagramDataType == entryType &&
         $0.datagramData == blob
     }
     guard let earliest = sameField.min(by: { $0.receivedAt < $1.receivedAt }),
           earliest.id == entry.id else { return }
     do {
-      let messages = try await dataStore.fetchChannelMessages(
+      let messages = try await dataStore.fetchChannelMessagesForDatagramCorrelation(
         radioID: entry.radioID,
         channelIndex: channelIndex,
-        timestampWindow: MCOImageTransport.datagramMatchWindow(around: earliest.receivedAt)
+        around: earliest.receivedAt
       )
-      for message in messages where message.datagramDataField == blob {
+      for message in messages
+        where message.channelDatagramDataType == entryType && message.channelDatagramDataField == blob {
         try await dataStore.updateMessageRegion(
           id: message.id,
           regionScope: regionScope,
@@ -326,15 +338,7 @@ public actor HeardRepeatsService {
       deduplicationKey: message.deduplicationKey
     )
     for entry in matching {
-      _ = await recordDistinctPathIfNeeded(
-        message: message,
-        pathNodes: entry.pathNodes,
-        pathLength: entry.pathLength,
-        snr: entry.snr,
-        rssi: entry.rssi,
-        receivedAt: entry.receivedAt,
-        rxLogEntryID: entry.id
-      )
+      _ = await recordDistinctPathIfNeeded(from: entry, on: message)
     }
   }
 
@@ -357,19 +361,21 @@ public actor HeardRepeatsService {
   }
 
   private func processDatagramRepeat(_ entry: RxLogEntryDTO) async -> Int? {
-    guard entry.datagramDataType == MCOImageTransport.applicationDataType,
+    guard let entryType = entry.datagramDataType,
+          ChannelDatagramRegistry.supportedDataTypes.contains(entryType),
           let blob = entry.datagramData,
           let channelIndex = entry.channelIndex,
           let radioID,
           entry.radioID == radioID else { return nil }
     do {
-      let messages = try await dataStore.fetchChannelMessages(
+      let messages = try await dataStore.fetchChannelMessagesForDatagramCorrelation(
         radioID: radioID,
         channelIndex: channelIndex,
-        timestampWindow: MCOImageTransport.datagramMatchWindow(around: entry.receivedAt)
+        around: entry.receivedAt
       )
       var lastCount: Int?
-      for message in messages where message.datagramDataField == blob {
+      for message in messages
+        where message.channelDatagramDataType == entryType && message.channelDatagramDataField == blob {
         lastCount = await recordDatagramObservation(entry, on: message) ?? lastCount
       }
       return lastCount
@@ -390,15 +396,6 @@ public actor HeardRepeatsService {
         return nil
       }
     }
-    return await recordDistinctPathIfNeeded(
-      message: message,
-      pathNodes: entry.pathNodes,
-      pathLength: entry.pathLength,
-      snr: entry.snr,
-      rssi: entry.rssi,
-      receivedAt: entry.receivedAt,
-      rxLogEntryID: entry.id,
-      adoptingContextOf: entry
-    )
+    return await recordDistinctPathIfNeeded(from: entry, on: message)
   }
 }

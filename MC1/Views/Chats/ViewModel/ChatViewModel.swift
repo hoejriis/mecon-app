@@ -239,6 +239,9 @@ final class ChatViewModel {
   /// Last message previews cache
   var lastMessageCache: [UUID: MessageDTO] = [:]
 
+  /// Cached MeshSeq list-row preview labels (including `nil` misses) keyed by message id and raw text.
+  @ObservationIgnored var meshSeqPreviewCache: [UUID: (text: String, preview: String?)] = [:]
+
   /// Conversation ids (contact, channel, or room session) with at least one
   /// unseen outgoing `.failed` send. Observed so list rows invalidate like previews.
   var failedSendConversationIDs: Set<UUID> = []
@@ -264,6 +267,12 @@ final class ChatViewModel {
   var bake: ChatMessageBakeState {
     timeline.bake
   }
+
+  /// Monotonic signal bumped when an incoming message arrives while viewing a detached historical window.
+  var detachedUnreadArrivalSignal = 0
+
+  /// Monotonic signal bumped when a detached outgoing send finishes re-attaching to the live tail.
+  var liveTailScrollSignal = 0
 
   /// In-flight preview fetch tasks (prevents duplicate fetches)
   var previewFetchTasks: [UUID: Task<Void, Never>] = [:]
@@ -408,13 +417,16 @@ final class ChatViewModel {
 
   @ObservationIgnored let notificationDefaults: UserDefaults
   @ObservationIgnored let notificationSystemOperations: NotificationService.SystemOperations
+  @ObservationIgnored let isMalwareHost: @Sendable (String) async -> Bool
 
   init(
     notificationDefaults: UserDefaults = .standard,
-    notificationSystemOperations: NotificationService.SystemOperations = .live
+    notificationSystemOperations: NotificationService.SystemOperations = .live,
+    isMalwareHost: @escaping @Sendable (String) async -> Bool = { await MalwareDomainFilter.shared.isBlocked($0) }
   ) {
     self.notificationDefaults = notificationDefaults
     self.notificationSystemOperations = notificationSystemOperations
+    self.isMalwareHost = isMalwareHost
   }
 
   /// Forwards a map-thumbnail tap to the same navigation sink the coordinate
@@ -481,6 +493,9 @@ final class ChatViewModel {
     // no-op at the coordinator). With two observers on the same conversation
     // the rendered state stays consistent because both read the shared
     // coordinator's `renderState`; only the current writer bakes items.
+    timeline.onWindowReplaced = { [weak self] liveIDs in
+      self?.cancelOffWindowFetchTasks(retaining: liveIDs)
+    }
     timeline.bind(
       resolved,
       dataStore: { [weak self] in self?.dataStore },

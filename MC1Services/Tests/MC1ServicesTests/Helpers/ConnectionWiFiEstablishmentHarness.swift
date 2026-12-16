@@ -11,7 +11,7 @@ final class ConnectionWiFiEstablishmentHarness {
   let peer: ConnectionLoopbackRadioPeer?
   let saved: DeviceDTO
   private let suite: String
-  private let selection = Gate()
+  private let selection = MainActorTestGate()
   private var cancellations: [() -> Void] = []
   private var joins: [() async -> Void] = []
   private var candidates: [ConnectionResource] = []
@@ -171,24 +171,5 @@ final class ConnectionWiFiEstablishmentHarness {
     let harness = try await make(realSocket: realSocket, wifiLast: wifiLast)
     do { try await body(harness) } catch { await harness.close(); throw error }
     await harness.close()
-  }
-
-  @MainActor
-  private final class Gate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var openState = false
-    private(set) var arrived = false
-
-    func wait() async {
-      arrived = true
-      guard !openState else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-      openState = true
-      continuation?.resume()
-      continuation = nil
-    }
   }
 }

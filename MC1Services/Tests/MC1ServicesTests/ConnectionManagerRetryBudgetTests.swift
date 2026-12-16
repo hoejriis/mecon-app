@@ -1,5 +1,6 @@
 import Foundation
 @testable import MC1Services
+import MeshCoreTestSupport
 import Testing
 
 /// Covers the platform-aware BLE connect retry budget in `connect(to:forceReconnect:)`.
@@ -90,6 +91,7 @@ struct ConnectionManagerRetryBudgetTests {
 
     let stateMachine = MockBLEStateMachine()
     let transport = MockMeshTransport()
+    let clock = TestClock()
     await transport.setConnectError(ConnectionError.connectionFailed("simulated unreachable radio"))
 
     let manager = ConnectionManager(
@@ -97,13 +99,22 @@ struct ConnectionManagerRetryBudgetTests {
       defaults: defaults,
       stateMachine: stateMachine,
       transport: transport,
-      pairing: StubPairingService(hasSystemPairingRegistry: testCase.hasSystemPairingRegistry)
+      pairing: StubPairingService(hasSystemPairingRegistry: testCase.hasSystemPairingRegistry),
+      reconnectionClock: clock
     )
 
     let deviceID = UUID()
-    await #expect(throws: Error.self) {
-      try await manager.connect(to: deviceID, forceReconnect: testCase.forceReconnect)
+    var failed = false
+    let connectTask = Task { @MainActor in
+      do {
+        _ = try await manager.connect(to: deviceID, forceReconnect: testCase.forceReconnect)
+      } catch {
+        failed = true
+      }
     }
+    try await waitUntilClockAdvances(clock, "retry budget should exhaust") { failed }
+    await connectTask.value
+    #expect(failed)
 
     let expectedAttempts = testCase.expectsBoundedBudget
       ? ConnectionManager.unverifiedConnectAttempts

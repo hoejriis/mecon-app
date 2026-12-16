@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import MC1Services
+import SwiftUI
 import UIKit
 
 /// Per-message bake state that feeds `MessageBuildInputs`: preview/image
@@ -44,10 +45,18 @@ final class ChatMessageBakeState {
   /// until the environment changes (which clears it). This turns a
   /// pagination rebuild from O(timeline) attributed-string work into
   /// O(new page); every already-loaded row is a cache hit.
-  var formattedTextCache: [UUID: (text: AttributedString, mapCoordinate: CLLocationCoordinate2D?)] = [:]
+  var formattedTextCache: [UUID: (text: AttributedString, mapCoordinate: CLLocationCoordinate2D?, firstURL: URL?)] = [:]
+
+  /// Cached chat-message MeshSeq parses keyed by message ID and text so
+  /// hits and `nil` misses avoid re-decoding on scroll, pagination, and rebakes.
+  var meshSeqParseCache: [UUID: (text: String, parsed: ParsedMeshSeqMessage?)] = [:]
 
   /// Cached URL detection results to avoid re-running NSDataDetector on rebuilds
   var cachedURLs: [UUID: URL?] = [:]
+
+  /// Monotonic token bumped on cache clear or text-formatting env invalidation
+  /// so an in-flight off-main precompute cannot commit stale entries.
+  private(set) var bakeGeneration: UInt64 = 0
 
   /// Detected language keyed by message id. Missing key = not yet run;
   /// `.undetermined` = ran, no code.
@@ -94,5 +103,30 @@ final class ChatMessageBakeState {
     _ provider: @escaping @MainActor () -> InlineImageDimensionsStore?
   ) {
     inlineImageDimensionsStoreProvider = provider
+  }
+
+  func bumpGeneration() {
+    bakeGeneration &+= 1
+  }
+
+  func invalidateFormattedTextCache() {
+    formattedTextCache.removeAll()
+    bakeGeneration &+= 1
+  }
+
+  /// Drops cached per-message bake entries outside `liveIDs` after a disjoint window replacement.
+  func pruneToLiveIDs(_ liveIDs: Set<UUID>) {
+    formattedTextCache = formattedTextCache.filter { liveIDs.contains($0.key) }
+    meshSeqParseCache = meshSeqParseCache.filter { liveIDs.contains($0.key) }
+    previewStates = previewStates.filter { liveIDs.contains($0.key) }
+    loadedPreviews = loadedPreviews.filter { liveIDs.contains($0.key) }
+    decodedImages = decodedImages.filter { liveIDs.contains($0.key) }
+    decodedPreviewAssets = decodedPreviewAssets.filter { liveIDs.contains($0.key) }
+    imageIsGIF = imageIsGIF.filter { liveIDs.contains($0.key) }
+    cachedURLs = cachedURLs.filter { liveIDs.contains($0.key) }
+    detectedLanguages = detectedLanguages.filter { liveIDs.contains($0.key) }
+    translationPhases = translationPhases.filter { liveIDs.contains($0.key) }
+    translationCache = translationCache.filter { liveIDs.contains($0.key) }
+    legacyPreviewDecodeInFlight = legacyPreviewDecodeInFlight.intersection(liveIDs)
   }
 }

@@ -62,7 +62,7 @@ struct ChatSendQueueHydrationOccupancyTests {
 
       if scenario == .unchangedWithPartialSync {
         let clock = TestClock()
-        env.manager.sessionClockForTesting = clock
+        env.manager.enqueueSessionClockForTesting(clock)
         _ = try await resultAdvancingMatchedSessionClock(clock, observation: {
           await sessionClockObservation(radio: radio, session: env.manager.session)
         }) {

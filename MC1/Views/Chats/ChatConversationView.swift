@@ -25,6 +25,7 @@ struct ChatConversationView: View {
   @State private var isAtBottom = true
   @State private var unreadCount = 0
   @State private var scrollToBottomRequest = 0
+  @State private var userScrollToBottomRequest = 0
   /// Request an item-ID scroll to scrollToTargetID for a deeplink or new-messages divider.
   @State private var scrollToTargetRequest = 0
   @State private var scrollToTargetID: UUID?
@@ -35,6 +36,7 @@ struct ChatConversationView: View {
   /// False until the first load finishes so a reaction-scroll request stays
   /// pending until the timeline can honor it.
   @State private var didCompleteInitialLoad = false
+  @State private var hasCompletedLoadInThisView = false
 
   // MARK: - Sheet State
 
@@ -55,6 +57,7 @@ struct ChatConversationView: View {
   /// Focus-request token: each increment asks the composer to raise the
   /// keyboard once. See `ChatComposerTextView` for why a token, not `@FocusState`.
   @State private var inputFocusRequest = 0
+  @State private var searchState = ChatSearchState()
 
   // MARK: - AppStorage
 
@@ -164,9 +167,15 @@ struct ChatConversationView: View {
       isAtBottom: $isAtBottom,
       unreadCount: $unreadCount,
       scrollToBottomRequest: scrollToBottomRequest,
+      userScrollToBottomRequest: userScrollToBottomRequest,
       scrollToTargetRequest: scrollToTargetRequest,
       scrollToTargetID: scrollToTargetID,
-      firstSnapshotDecision: chatViewModel.timeline.firstSnapshot,
+      suppressAutoScrollOnAppend: searchState.isActive,
+      searchHighlight: searchState.highlight,
+      firstSnapshotDecision: chatViewModel.timeline.firstSnapshot(
+        hasPendingScrollTarget: hasMatchingPendingScrollTarget,
+        resolvedScrollTargetID: scrollToTargetID
+      ),
       onDividerTargetConsumed: { chatViewModel.timeline.consumeAnchor() },
       selectedMessageForActions: $selectedMessageForActions,
       imageViewerData: $imageViewerData,
@@ -174,37 +183,46 @@ struct ChatConversationView: View {
       onTranslationAction: { handleInBubbleTranslation(for: $0) }
     )
     .mentionTapHandling(
-      contacts: chatViewModel.allContacts,
+      contacts: { chatViewModel.allContacts },
       radioID: conversationType.radioID,
       shouldSuppressOpen: { selectedMessageForActions != nil }
     )
     // The banner stays above the input bar inside the shared native viewport.
     .chatErrorBanner(chatViewModel: chatViewModel)
     .overlay(alignment: .bottom) {
-      ChatConversationMentionOverlay(
-        suggestions: mentionSuggestions,
-        onSelectMention: { insertMention(for: $0) }
-      )
+      if !searchState.isActive {
+        ChatConversationMentionOverlay(
+          suggestions: mentionSuggestions,
+          onSelectMention: { insertMention(for: $0) }
+        )
+      }
     }
     .chatBottomChrome(canvas: theme.surfaces?.canvas ?? Color(.systemBackground)) {
-      ChatConversationInputBar(
-        conversationType: conversationType,
-        composingText: composingText,
-        focusRequest: $inputFocusRequest,
-        nodeNameByteCount: appState.connectedDevice?.nodeName.utf8.count ?? 0,
-        onSend: { text in
-          switch conversationType {
-          case .dm:
-            await chatViewModel.sendMessage(text: text)
-          case .channel:
-            await chatViewModel.sendChannelMessage(text: text)
+      if searchState.isActive {
+        ChatSearchFindBar(searchState: searchState)
+      } else {
+        ChatConversationInputBar(
+          conversationType: conversationType,
+          composingText: composingText,
+          focusRequest: $inputFocusRequest,
+          nodeNameByteCount: appState.connectedDevice?.nodeName.utf8.count ?? 0,
+          onSend: { text in
+            switch conversationType {
+            case .dm:
+              await chatViewModel.sendMessage(text: text)
+            case .channel:
+              await chatViewModel.sendChannelMessage(text: text)
+            }
+          },
+          onWillSend: {
+            searchState.clearTransientHighlight()
+            scrollToBottomRequest += 1
+          },
+          onNotAdmitted: {
+            chatViewModel.sendErrorMessage = L10n.Chats.Chats.Alert.UnableToSend.message
           }
-        },
-        onWillSend: { scrollToBottomRequest += 1 },
-        onNotAdmitted: {
-          chatViewModel.sendErrorMessage = L10n.Chats.Chats.Alert.UnableToSend.message
-        }
-      )
+        )
+      }
     }
     .navigationHeader(
       title: conversationType.navigationTitle,
@@ -216,6 +234,12 @@ struct ChatConversationView: View {
       onTitleTap: showInfo
     )
     .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button(L10n.Chats.Chats.Search.action, systemImage: "magnifyingglass") {
+          searchState.activate()
+        }
+        .keyboardShortcut("f", modifiers: .command)
+      }
       if #unavailable(iOS 26) {
         ToolbarItem(placement: .primaryAction) {
           Button(L10n.Chats.Chats.Common.info, systemImage: "info.circle") {
@@ -223,6 +247,9 @@ struct ChatConversationView: View {
           }
         }
       }
+    }
+    .sheet(isPresented: $searchState.isShowingResultsSheet) {
+      ChatSearchResultsSheet(searchState: searchState)
     }
     // Info sheet — type-specific
     .sheet(isPresented: $showingInfo, onDismiss: {
@@ -239,11 +266,13 @@ struct ChatConversationView: View {
         chatViewModel: chatViewModel,
         onClearChannelMessages: {
           guard case let .channel(channel) = conversationType else { return }
+          appState.meshSeqPlaybackController.stop(ifScopeMatches: .chat(conversationType.coordinatorID))
           await chatViewModel.loadChannelMessages(for: channel, populateMode: .replace)
           parentViewModel?.requestConversationReload()
         },
         onClearDirectMessages: {
           guard case let .dm(contact) = conversationType else { return }
+          appState.meshSeqPlaybackController.stop(ifScopeMatches: .chat(conversationType.coordinatorID))
           await chatViewModel.loadMessages(for: contact, populateMode: .replace)
           parentViewModel?.requestConversationReload()
         },
@@ -317,8 +346,10 @@ struct ChatConversationView: View {
     }
     .onDisappear {
       channelInfoTask?.cancel()
+      searchState.cancelTasks()
       // Disappearance can beat the debounce, so persist the latest dirty text now.
       draftEditor.flush()
+      appState.meshSeqPlaybackController.stop(ifScopeMatches: .chat(conversationType.coordinatorID))
       chatViewModel.cancelPendingTranslation()
       performCleanup()
     }
@@ -363,6 +394,16 @@ struct ChatConversationView: View {
       guard let mention = newMention else { return }
       handleIncomingMentionIfNeeded(mention.messageID)
     }
+    .onChange(of: chatViewModel.detachedUnreadArrivalSignal) { previous, current in
+      let delta = current &- previous
+      if delta > 0 {
+        unreadCount += delta
+      }
+    }
+    .onChange(of: chatViewModel.liveTailScrollSignal) { _, _ in
+      unreadCount = 0
+      userScrollToBottomRequest += 1
+    }
     .onChange(of: appState.contactsVersion) { _, _ in
       // Keep the mention-resolution snapshot fresh: a contact added after the
       // chat opened must be tappable without reopening the screen.
@@ -394,20 +435,60 @@ struct ChatConversationView: View {
       conversation: conversationType
     )
     chatViewModel.applyEnvInputs(currentEnvInputs)
+    configureSearch()
+
+    let pendingTarget = appState.navigation.pendingScrollTarget
+    let initialCenteredMessageID: UUID? = if let pendingTarget,
+                                             pendingTarget.deliveryMode == .centeredWindow,
+                                             pendingTarget.matches(
+                                               kind: conversationType.chatRouteKind,
+                                               conversationID: conversationType.conversationID
+                                             ) {
+      pendingTarget.messageID
+    } else {
+      nil
+    }
+
+    if initialCenteredMessageID == nil,
+       hasCompletedLoadInThisView,
+       chatViewModel.renderState.hasNewerMessages {
+      chatViewModel.reassertActiveConversationForReconnect(conversationType)
+      await chatViewModel.loadAllContacts(radioID: conversationType.radioID)
+      guard !Task.isCancelled else { return }
+      await chatViewModel.loadConversations(radioID: conversationType.radioID)
+      guard !Task.isCancelled else { return }
+      didCompleteInitialLoad = true
+      await clearDeliveredNotifications()
+      return
+    }
+
+    let populateMode: ChatPopulateMode = if let initialCenteredMessageID {
+      .centered(messageID: initialCenteredMessageID)
+    } else if chatViewModel.renderState.hasNewerMessages {
+      .replace
+    } else {
+      .refreshWindow
+    }
 
     switch conversationType {
     case let .dm(contact):
-      await chatViewModel.loadMessages(for: contact, populateMode: .refreshWindow)
-      guard !Task.isCancelled else { return }
-      await chatViewModel.loadConversations(radioID: contact.radioID)
+      await chatViewModel.loadMessages(
+        for: contact,
+        populateMode: populateMode
+      )
       guard !Task.isCancelled else { return }
       await chatViewModel.loadAllContacts(radioID: contact.radioID)
+      guard !Task.isCancelled else { return }
+      await chatViewModel.loadConversations(radioID: contact.radioID)
 
     case let .channel(channel):
       // Load contacts first so contactNameSet is populated before buildChannelSenders runs
       await chatViewModel.loadAllContacts(radioID: channel.radioID)
       guard !Task.isCancelled else { return }
-      await chatViewModel.loadChannelMessages(for: channel, populateMode: .refreshWindow)
+      await chatViewModel.loadChannelMessages(
+        for: channel,
+        populateMode: populateMode
+      )
       guard !Task.isCancelled else { return }
       await chatViewModel.loadConversations(radioID: channel.radioID)
     }
@@ -418,23 +499,37 @@ struct ChatConversationView: View {
     await markConversationMentionsSeen()
 
     guard !Task.isCancelled else { return }
+    hasCompletedLoadInThisView = true
     didCompleteInitialLoad = true
 
     // Clear delivered notifications after loading resets the unread count, keeping the badge current.
     await clearDeliveredNotifications()
   }
 
+  private var hasMatchingPendingScrollTarget: Bool {
+    appState.navigation.pendingScrollTarget?.matches(
+      kind: conversationType.chatRouteKind,
+      conversationID: conversationType.conversationID
+    ) ?? false
+  }
+
   private func deliverPendingScrollIfNeeded() async {
-    if let targetID = await ChatScrollRequestDelivery.takeIfHonorable(
+    if let target = await ChatScrollRequestDelivery.takeRequestIfHonorable(
       from: appState.navigation,
       kind: conversationType.chatRouteKind,
       conversationID: conversationType.conversationID,
       canHonor: didCompleteInitialLoad,
       timeline: chatViewModel.timeline,
+      loadTargetByID: { id in
+        await chatViewModel.jumpToMessageForSearch(id: id)
+      },
       loadOlder: { await chatViewModel.loadOlderMessages() }
     ) {
-      scrollToTargetID = targetID
+      scrollToTargetID = target.messageID
       scrollToTargetRequest += 1
+      if !target.highlightTokens.isEmpty {
+        searchState.applyTransientHighlight(messageID: target.messageID, tokens: target.highlightTokens)
+      }
     }
   }
 
@@ -470,10 +565,32 @@ struct ChatConversationView: View {
   /// already retired this editor, so this view's later flush cannot restore the old text.
   private func leaveIfSlotReassigned() {
     guard slotWasReassigned, case let .channel(channel) = conversationType else { return }
+    searchState.dismiss()
     if case let .channel(selected) = appState.navigation.chatsSelectedRoute, selected.id == channel.id {
       appState.navigation.setChatsRoute(nil)
     }
     dismiss()
+  }
+
+  private func configureSearch() {
+    let radioID = conversationType.radioID
+    let scope: ChatSearchState.Scope = switch conversationType {
+    case let .dm(contact):
+      .dm(radioID: contact.radioID, contactID: contact.id, title: contact.displayName)
+    case let .channel(channel):
+      .channel(radioID: channel.radioID, channelIndex: channel.index, title: channel.displayName)
+    }
+    searchState.configure(
+      dataStore: { appState.currentRadioID == radioID ? appState.offlineDataStore : nil },
+      scope: scope,
+      onLoadHit: { hit in
+        await chatViewModel.jumpToMessageForSearch(id: hit.id)
+      },
+      onScrollToHit: { id in
+        scrollToTargetID = id
+        scrollToTargetRequest += 1
+      }
+    )
   }
 
   // MARK: - Cleanup (.onDisappear)
@@ -516,6 +633,7 @@ struct ChatConversationView: View {
       conversationType = conversationType.replacingContact(updated)
       chatViewModel.currentContact = updated
       chatViewModel.timeline.conversation = .dm(updated)
+      searchState.updateScope(.dm(radioID: updated.radioID, contactID: updated.id, title: updated.displayName))
     }
   }
 
@@ -547,6 +665,7 @@ struct ChatConversationView: View {
     conversationType = conversationType.replacingChannel(updated)
     chatViewModel.currentChannel = updated
     chatViewModel.timeline.conversation = .channel(updated)
+    searchState.updateScope(.channel(radioID: updated.radioID, channelIndex: updated.index, title: updated.displayName))
   }
 
   // MARK: - Mention Tracking
@@ -641,31 +760,23 @@ struct ChatConversationView: View {
 
   /// Present actions for a captured message value so incoming messages cannot retarget the sheet.
   private func messageActionsSheet(for message: MessageDTO) -> MessageActionsSheet {
-    let resolution = senderResolution(for: message)
+    let wireSenderName: String? = switch conversationType {
+    case let .dm(contact):
+      contact.name
+    case .channel:
+      message.senderNodeName
+    }
     return MessageActionsSheet(
       message: message,
-      senderResolution: resolution,
+      wireSenderName: wireSenderName,
+      activeRegionName: conversationType.effectiveRegionName(
+        deviceDefaultFloodScopeName: appState.connectedDevice?.defaultFloodScopeName
+      ),
       recentEmojis: recentEmojisStore.recentEmojis,
       onAction: { action in
         dispatch(action, for: message)
       }
     )
-  }
-
-  private func senderResolution(for message: MessageDTO) -> NodeNameResolution {
-    if message.isOutgoing {
-      return NodeNameResolution(displayName: appState.localNodeName, matchKind: .exact)
-    }
-    switch conversationType {
-    case let .dm(contact):
-      return NodeNameResolution(displayName: contact.displayName, matchKind: .exact)
-    case .channel:
-      return MessageBubbleConfiguration.resolveSenderName(
-        for: message,
-        contacts: chatViewModel.allContacts,
-        nicknamesByLoweredName: chatViewModel.nicknamesByLoweredName
-      )
-    }
   }
 
   // MARK: - Message Action Handling
@@ -674,12 +785,17 @@ struct ChatConversationView: View {
     switch action {
     case let .react(emoji):
       handleReact(emoji: emoji, for: message)
+    case let .quickReply(text):
+      handleQuickReply(text)
     case .reply:
       handleReply(for: message)
     case .copy:
       handleCopy(for: message)
     case .translate:
-      presentSystemTranslation(text: MECPCatalog.displayText(message.text))
+      let stripped = MeshSeqCodec.proseExcludingSequences(from: message.text)
+      if !stripped.isEmpty {
+        presentSystemTranslation(text: MECPCatalog.displayText(stripped))
+      }
     case .sendAgain:
       handleSendAgain(for: message)
     case .blockSender:
@@ -694,6 +810,21 @@ struct ChatConversationView: View {
   private func handleReact(emoji: String, for message: MessageDTO) {
     recentEmojisStore.recordUsage(emoji)
     Task { await chatViewModel.sendReaction(emoji: emoji, to: message) }
+  }
+
+  private func handleQuickReply(_ text: String) {
+    let existing = draftEditor.text
+    if existing.isEmpty {
+      draftEditor.setText(text)
+    } else if existing.last?.isWhitespace == true {
+      draftEditor.setText(existing + text)
+    } else {
+      draftEditor.setText(existing + " " + text)
+    }
+    UIAccessibility.post(
+      notification: .announcement,
+      argument: L10n.Chats.Chats.QuickReply.insertedAnnouncement
+    )
   }
 
   private func handleReply(for message: MessageDTO) {
@@ -741,8 +872,10 @@ struct ChatConversationView: View {
       languageRawValue: translationTargetLanguage,
       useDefaultTranslationApp: useDefaultTranslationApp
     ) {
-      guard let text = chatViewModel.messagesByID[messageID]?.text else { return }
-      systemTranslationText = text
+      guard let rawText = chatViewModel.messagesByID[messageID]?.text else { return }
+      let stripped = MeshSeqCodec.proseExcludingSequences(from: rawText)
+      guard !stripped.isEmpty else { return }
+      systemTranslationText = MECPCatalog.displayText(stripped)
       showSystemTranslation = true
       return
     }
@@ -773,6 +906,7 @@ struct ChatConversationView: View {
   }
 
   private func handleDelete(for message: MessageDTO) {
+    appState.meshSeqPlaybackController.stop(ifMessageMatches: message.id)
     Task { await chatViewModel.deleteMessage(message) }
   }
 

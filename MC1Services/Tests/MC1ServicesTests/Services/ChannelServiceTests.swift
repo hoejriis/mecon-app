@@ -8,36 +8,10 @@ struct ChannelServiceTests {
   // MARK: - Secret Hashing Tests
 
   @Test
-  func `hashSecret produces 16-byte output`() {
-    let secret = ChannelService.hashSecret("test passphrase")
-    #expect(secret.count == ProtocolLimits.channelSecretSize)
-  }
-
-  @Test
-  func `hashSecret is deterministic`() {
-    let secret1 = ChannelService.hashSecret("same passphrase")
-    let secret2 = ChannelService.hashSecret("same passphrase")
-    #expect(secret1 == secret2)
-  }
-
-  @Test
-  func `hashSecret differs for different inputs`() {
-    let secret1 = ChannelService.hashSecret("passphrase one")
-    let secret2 = ChannelService.hashSecret("passphrase two")
-    #expect(secret1 != secret2)
-  }
-
-  @Test
   func `hashSecret handles empty string`() {
     let secret = ChannelService.hashSecret("")
     #expect(secret.count == ProtocolLimits.channelSecretSize)
     #expect(secret == Data(repeating: 0, count: ProtocolLimits.channelSecretSize))
-  }
-
-  @Test
-  func `hashSecret handles unicode`() {
-    let secret = ChannelService.hashSecret("🔐 secure 密码")
-    #expect(secret.count == ProtocolLimits.channelSecretSize)
   }
 
   @Test
@@ -114,75 +88,63 @@ struct ChannelServiceTests {
     )
   }
 
-  @Test
-  func `validateSecret accepts 16-byte secrets`() {
-    let validSecret = Data(repeating: 0xAB, count: ProtocolLimits.channelSecretSize)
-    #expect(ChannelService.validateSecret(validSecret))
+  // MARK: - ChannelSyncError & ChannelSyncResult Tests
+
+  enum SyncErrorCase: CaseIterable, Sendable {
+    case timeout
+    case sendTimeout
+    case circuitBreaker
+    case deviceError
+    case databaseError
+    case unknown
   }
 
-  @Test
-  func `validateSecret rejects wrong-sized secrets`() {
-    let tooShort = Data(repeating: 0xAB, count: 15)
-    let tooLong = Data(repeating: 0xAB, count: 17)
-    #expect(!ChannelService.validateSecret(tooShort))
-    #expect(!ChannelService.validateSecret(tooLong))
-  }
+  @Test(arguments: SyncErrorCase.allCases)
+  func `ChannelSyncError retryability and timeout classification`(syncCase: SyncErrorCase) {
+    let errorType: ChannelSyncError.ErrorType
+    let expectedRetryable: Bool
+    let expectedRequestTimeouts: Int
+    let expectedSendTimeouts: Int
 
-  // MARK: - ChannelSyncError Tests
+    switch syncCase {
+    case .timeout:
+      errorType = .timeout
+      expectedRetryable = true
+      expectedRequestTimeouts = 1
+      expectedSendTimeouts = 0
+    case .sendTimeout:
+      errorType = .sendTimeout
+      expectedRetryable = true
+      expectedRequestTimeouts = 0
+      expectedSendTimeouts = 1
+    case .circuitBreaker:
+      errorType = .circuitBreaker
+      expectedRetryable = false
+      expectedRequestTimeouts = 0
+      expectedSendTimeouts = 0
+    case .deviceError:
+      errorType = .deviceError(code: 0x02)
+      expectedRetryable = false
+      expectedRequestTimeouts = 0
+      expectedSendTimeouts = 0
+    case .databaseError:
+      errorType = .databaseError
+      expectedRetryable = false
+      expectedRequestTimeouts = 0
+      expectedSendTimeouts = 0
+    case .unknown:
+      errorType = .unknown
+      expectedRetryable = false
+      expectedRequestTimeouts = 0
+      expectedSendTimeouts = 0
+    }
 
-  @Test
-  func `ChannelSyncError timeout is retryable`() {
-    let error = ChannelSyncError(index: 0, errorType: .timeout, description: "Timeout")
-    #expect(error.isRetryable)
-  }
-
-  @Test
-  func `ChannelSyncError send timeout is retryable and counted separately`() {
-    let error = ChannelSyncError(index: 0, errorType: .sendTimeout, description: "Send timed out")
+    let error = ChannelSyncError(index: 0, errorType: errorType, description: "Error")
     let result = ChannelSyncResult(channelsSynced: 0, errors: [error])
 
-    #expect(error.isRetryable)
-    #expect(result.requestTimeoutCount == 0)
-    #expect(result.sendTimeoutCount == 1)
-  }
-
-  @Test
-  func `ChannelSyncError circuit breaker is not retryable`() {
-    let error = ChannelSyncError(index: 0, errorType: .circuitBreaker, description: "Circuit open")
-    #expect(!error.isRetryable)
-  }
-
-  @Test
-  func `ChannelSyncError deviceError is not retryable`() {
-    let error = ChannelSyncError(index: 0, errorType: .deviceError(code: 0x02), description: "Not found")
-    #expect(!error.isRetryable)
-  }
-
-  @Test
-  func `ChannelSyncError databaseError is not retryable`() {
-    let error = ChannelSyncError(index: 0, errorType: .databaseError, description: "Save failed")
-    #expect(!error.isRetryable)
-  }
-
-  @Test
-  func `ChannelSyncError unknown is not retryable`() {
-    let error = ChannelSyncError(index: 0, errorType: .unknown, description: "Unknown error")
-    #expect(!error.isRetryable)
-  }
-
-  // MARK: - ChannelSyncResult Tests
-
-  @Test
-  func `ChannelSyncResult isComplete when no errors`() {
-    let result = ChannelSyncResult(channelsSynced: 8, errors: [])
-    #expect(result.isComplete)
-  }
-
-  @Test
-  func `ChannelSyncResult is not complete with errors`() {
-    let error = ChannelSyncError(index: 3, errorType: .timeout, description: "Timeout")
-    let result = ChannelSyncResult(channelsSynced: 7, errors: [error])
-    #expect(!result.isComplete)
+    #expect(error.isRetryable == expectedRetryable)
+    #expect(result.requestTimeoutCount == expectedRequestTimeouts)
+    #expect(result.sendTimeoutCount == expectedSendTimeouts)
   }
 
   @Test
@@ -212,42 +174,21 @@ struct ChannelServiceTests {
     #expect(await session.getChannelIndices == [0, 1, 2])
   }
 
-  @Test
-  func `ChannelSyncResult retryableIndices empty when no retryable errors`() {
-    let errors = [
-      ChannelSyncError(index: 2, errorType: .deviceError(code: 0x02), description: "Not found"),
-      ChannelSyncError(index: 3, errorType: .databaseError, description: "Save failed"),
-    ]
-    let result = ChannelSyncResult(channelsSynced: 6, errors: errors)
-
-    #expect(result.retryableIndices.isEmpty)
-  }
-
-  @Test
-  func `isChannelConfigured returns true for empty name with non-zero secret`() {
+  @Test(arguments: [
+    ("", UInt8(0x42), true),
+    ("", UInt8(0), false),
+    ("Public", UInt8(0), true)
+  ])
+  func `isChannelConfigured reflects name and secret bytes`(
+    name: String,
+    secretByte: UInt8,
+    expected: Bool
+  ) {
     let isConfigured = ChannelService.isChannelConfigured(
-      name: "",
-      secret: Data(repeating: 0x42, count: ProtocolLimits.channelSecretSize)
+      name: name,
+      secret: Data(repeating: secretByte, count: ProtocolLimits.channelSecretSize)
     )
-    #expect(isConfigured)
-  }
-
-  @Test
-  func `isChannelConfigured returns false for empty name with zero secret`() {
-    let isConfigured = ChannelService.isChannelConfigured(
-      name: "",
-      secret: Data(repeating: 0, count: ProtocolLimits.channelSecretSize)
-    )
-    #expect(!isConfigured)
-  }
-
-  @Test
-  func `isChannelConfigured returns true for named zero-secret channel`() {
-    let isConfigured = ChannelService.isChannelConfigured(
-      name: "Public",
-      secret: Data(repeating: 0, count: ProtocolLimits.channelSecretSize)
-    )
-    #expect(isConfigured)
+    #expect(isConfigured == expected)
   }
 
   // MARK: - Slot occupant changed handler

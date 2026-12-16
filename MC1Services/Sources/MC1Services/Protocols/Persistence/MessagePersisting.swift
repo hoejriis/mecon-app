@@ -17,6 +17,7 @@ public protocol MessagePersisting: Actor {
   func shouldSuppressChannelMessage(
     _ message: MessageDTO,
     frame: ChannelMessage,
+    datagramFields: (sender: String, body: String)?,
     channel: ChannelDTO,
     scope: ReceiveScope,
     preference: TextRulesPreference?
@@ -79,6 +80,73 @@ public protocol MessagePersisting: Actor {
     floorLimit: Int
   ) async throws -> (messages: [MessageDTO], hasMore: Bool)
 
+  func fetchCenteredMessageWindow(
+    messageID: UUID,
+    radioID: UUID,
+    contactID: UUID,
+    olderCount: Int,
+    newerCount: Int
+  ) async throws -> CenteredMessageWindow?
+
+  func fetchCenteredMessageWindow(
+    messageID: UUID,
+    radioID: UUID,
+    channelIndex: UInt8,
+    olderCount: Int,
+    newerCount: Int
+  ) async throws -> CenteredMessageWindow?
+
+  func fetchMessagesOlderThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    contactID: UUID,
+    limit: Int
+  ) async throws -> MessageCursorPage
+
+  func fetchMessagesOlderThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    channelIndex: UInt8,
+    limit: Int
+  ) async throws -> MessageCursorPage
+
+  func fetchMessagesNewerThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    contactID: UUID,
+    limit: Int
+  ) async throws -> MessageCursorPage
+
+  func fetchMessagesNewerThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    channelIndex: UInt8,
+    limit: Int
+  ) async throws -> MessageCursorPage
+
+  func searchDirectMessages(
+    radioID: UUID,
+    contactID: UUID,
+    query: ChatSearchQuery,
+    limit: Int
+  ) async throws -> [ConversationSearchHit]
+
+  func searchChannelMessages(
+    radioID: UUID,
+    channelIndex: UInt8,
+    query: ChatSearchQuery,
+    limit: Int
+  ) async throws -> [ConversationSearchHit]
+
+  func searchAllMessages(
+    radioID: UUID,
+    query: ChatSearchQuery,
+    includeDirect: Bool,
+    includeChannels: Bool,
+    includeRooms: Bool,
+    limit: Int
+  ) async throws -> [GlobalMessageSearchHit]
+
   /// Batch fetch last messages for multiple contacts in a single actor call.
   /// Avoids N actor hops when loading message previews for the conversation list.
   func fetchLastMessages(contactIDs: [UUID], limit: Int) throws -> [UUID: [MessageDTO]]
@@ -87,13 +155,12 @@ public protocol MessagePersisting: Actor {
   /// Each tuple contains (radioID, channelIndex, id) where id is used as the dictionary key.
   func fetchLastChannelMessages(channels: [(radioID: UUID, channelIndex: UInt8, id: UUID)], limit: Int) throws -> [UUID: [MessageDTO]]
 
-  /// Finds a channel message matching a parsed reaction within a timestamp window
+  /// Finds a channel message matching a parsed reaction
   func findChannelMessageForReaction(
     radioID: UUID,
     channelIndex: UInt8,
     parsedReaction: ParsedReaction,
     localNodeName: String?,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> MessageDTO?
 
@@ -101,7 +168,6 @@ public protocol MessagePersisting: Actor {
   func fetchChannelMessageCandidates(
     radioID: UUID,
     channelIndex: UInt8,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> [MessageDTO]
 
@@ -109,16 +175,14 @@ public protocol MessagePersisting: Actor {
   func fetchDMMessageCandidates(
     radioID: UUID,
     contactID: UUID,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> [MessageDTO]
 
-  /// Finds a DM message matching a reaction by hash within a timestamp window
+  /// Finds a DM message matching a reaction by hash
   func findDMMessageForReaction(
     radioID: UUID,
     contactID: UUID,
     messageHash: String,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> MessageDTO?
 
@@ -316,10 +380,113 @@ public extension MessagePersisting {
   func shouldSuppressChannelMessage(
     _ message: MessageDTO,
     frame: ChannelMessage,
+    datagramFields: (sender: String, body: String)?,
     channel: ChannelDTO,
     scope: ReceiveScope,
     preference: TextRulesPreference?
   ) async throws -> Bool {
     false
+  }
+
+  func shouldSuppressChannelMessage(
+    _ message: MessageDTO,
+    frame: ChannelMessage,
+    channel: ChannelDTO,
+    scope: ReceiveScope,
+    preference: TextRulesPreference?
+  ) async throws -> Bool {
+    try await shouldSuppressChannelMessage(
+      message,
+      frame: frame,
+      datagramFields: nil,
+      channel: channel,
+      scope: scope,
+      preference: preference
+    )
+  }
+
+  func fetchCenteredMessageWindow(
+    messageID: UUID,
+    radioID: UUID,
+    contactID: UUID,
+    olderCount: Int,
+    newerCount: Int
+  ) async throws -> CenteredMessageWindow? {
+    nil
+  }
+
+  func fetchCenteredMessageWindow(
+    messageID: UUID,
+    radioID: UUID,
+    channelIndex: UInt8,
+    olderCount: Int,
+    newerCount: Int
+  ) async throws -> CenteredMessageWindow? {
+    nil
+  }
+
+  func fetchMessagesOlderThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    contactID: UUID,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    MessageCursorPage(messages: [], hasMore: false, boundaryCursor: nil)
+  }
+
+  func fetchMessagesOlderThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    channelIndex: UInt8,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    MessageCursorPage(messages: [], hasMore: false, boundaryCursor: nil)
+  }
+
+  func fetchMessagesNewerThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    contactID: UUID,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    MessageCursorPage(messages: [], hasMore: false, boundaryCursor: nil)
+  }
+
+  func fetchMessagesNewerThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    channelIndex: UInt8,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    MessageCursorPage(messages: [], hasMore: false, boundaryCursor: nil)
+  }
+
+  func searchDirectMessages(
+    radioID: UUID,
+    contactID: UUID,
+    query: ChatSearchQuery,
+    limit: Int
+  ) async throws -> [ConversationSearchHit] {
+    []
+  }
+
+  func searchChannelMessages(
+    radioID: UUID,
+    channelIndex: UInt8,
+    query: ChatSearchQuery,
+    limit: Int
+  ) async throws -> [ConversationSearchHit] {
+    []
+  }
+
+  func searchAllMessages(
+    radioID: UUID,
+    query: ChatSearchQuery,
+    includeDirect: Bool,
+    includeChannels: Bool,
+    includeRooms: Bool,
+    limit: Int
+  ) async throws -> [GlobalMessageSearchHit] {
+    []
   }
 }

@@ -8,7 +8,7 @@ import Testing
 struct ConnectionRemovalDrainTests {
   private static let sentinel = "admitted-forget-dm"
   /// Long enough for an unfenced delete to finish, short enough to stay a gate observation.
-  private static let deletionObservation: Duration = .seconds(1)
+  private static let deletionObservation: Duration = .milliseconds(50)
 
   @Test
   func `destructive forget waits for an admitted direct message`() async throws {
@@ -45,7 +45,7 @@ struct ConnectionRemovalDrainTests {
   @Test
   func `admitted successor cannot pass the reserved destructive removal`() async throws {
     let fixture = try await Fixture.make(sameRadio: false)
-    let retirement = Gate()
+    let retirement = MainActorTestGate()
     fixture.armRetirement(retirement)
     var removal: Task<ConnectionRemovalResult, Error>?
     var successor: Task<ConnectionResult, Error>?
@@ -56,7 +56,7 @@ struct ConnectionRemovalDrainTests {
       let removedRadioID = fixture.radioID
       removal = Task { try await fixture.env.manager.forgetDevice(context, deleteData: true) }
       try await waitUntil("forget must capture retirement before the successor is admitted") {
-        retirement.entered
+        retirement.arrived
       }
       #expect(try await fixture.env.manager.persistenceStore.isRadioErasePending(removedRadioID))
       let dialsBefore = await fixture.env.wifi.connectCount
@@ -68,7 +68,7 @@ struct ConnectionRemovalDrainTests {
       #expect(await fixture.env.wifi.connectCount == dialsBefore)
       #expect(fixture.env.manager.currentConnection == nil)
       let messageID = try #require(fixture.gate.messageID)
-      retirement.release()
+      retirement.open()
       _ = try await removal?.value
       let connected = try await #require(successor).value
       #expect(fixture.env.manager.isCurrent(connected))
@@ -80,7 +80,7 @@ struct ConnectionRemovalDrainTests {
       try await fixture.expectUnrelatedDataRemains()
       await fixture.finish()
     } catch {
-      retirement.release()
+      retirement.open()
       await fixture.stop(removal, successor)
       throw error
     }
@@ -89,8 +89,8 @@ struct ConnectionRemovalDrainTests {
   @Test
   func `accepted confirmation after supersession still drains the captured retirement`() async throws {
     let fixture = try await Fixture.make(sameRadio: false)
-    let confirmation = Gate()
-    let retirement = Gate()
+    let confirmation = MainActorTestGate()
+    let retirement = MainActorTestGate()
     fixture.armRetirement(retirement)
     var removal: Task<ConnectionRemovalResult, Error>?
     var successor: Task<ConnectionResult, Error>?
@@ -101,17 +101,17 @@ struct ConnectionRemovalDrainTests {
       fixture.armConfirmation(confirmation, accessoryID: device.id)
       let context = try #require(fixture.env.manager.captureCurrentRemoval())
       removal = Task { try await fixture.env.manager.forgetDevice(context, deleteData: true) }
-      try await waitUntil("system confirmation must be waiting") { confirmation.entered }
+      try await waitUntil("system confirmation must be waiting") { confirmation.arrived }
       let previousRequest = fixture.env.manager.connectionRequestID
       successor = Task { try await fixture.env.connect(.wifi) }
       try await waitUntil("successor must park on retirement") {
         let dials = await fixture.env.wifi.connectCount
-        return fixture.env.manager.connectionRequestID != previousRequest && retirement.entered
+        return fixture.env.manager.connectionRequestID != previousRequest && retirement.arrived
           && dials == 0
       }
       let successorRequest = fixture.env.manager.connectionRequestID
       let lossesBefore = fixture.losses.count
-      confirmation.release()
+      confirmation.open()
       try await waitUntil("accepted confirmation must reserve removal without retiring the successor") {
         fixture.env.pairing.accessory(for: device.id) == nil && fixture.env.manager.connectionRequestID == successorRequest
       }
@@ -121,7 +121,7 @@ struct ConnectionRemovalDrainTests {
       #expect(fixture.losses.count == lossesBefore)
       #expect(await fixture.env.wifi.connectCount == 0)
       let messageID = try #require(fixture.gate.messageID)
-      retirement.release()
+      retirement.open()
       let outcome = try await #require(removal).value
       if case .superseded = outcome {} else { Issue.record("A detached confirmation must not publish removal into the successor") }
       let connected = try await #require(successor).value
@@ -131,8 +131,8 @@ struct ConnectionRemovalDrainTests {
       try await fixture.expectPartitionAbsent(messageID: messageID)
       await fixture.finish()
     } catch {
-      confirmation.release()
-      retirement.release()
+      confirmation.open()
+      retirement.open()
       await fixture.stop(removal, successor)
       throw error
     }
@@ -141,8 +141,8 @@ struct ConnectionRemovalDrainTests {
   @Test
   func `new pairing during a held destructive removal keeps the fresh association`() async throws {
     let fixture = try await Fixture.make(sameRadio: false)
-    let confirmation = Gate()
-    let retirement = Gate()
+    let confirmation = MainActorTestGate()
+    let retirement = MainActorTestGate()
     fixture.armRetirement(retirement)
     var removal: Task<ConnectionRemovalResult, Error>?
     var successor: Task<ConnectionResult, Error>?
@@ -153,12 +153,12 @@ struct ConnectionRemovalDrainTests {
       fixture.armConfirmation(confirmation, accessoryID: device.id)
       let context = try #require(fixture.env.manager.captureCurrentRemoval())
       removal = Task { try await fixture.env.manager.forgetDevice(context, deleteData: true) }
-      try await waitUntil("system confirmation must be waiting") { confirmation.entered }
+      try await waitUntil("system confirmation must be waiting") { confirmation.arrived }
       successor = Task { try await fixture.env.connect(.wifi) }
       try await waitUntil("successor must supersede the removal source") {
-        fixture.env.manager.connectionRequestID != context.requestID && retirement.entered
+        fixture.env.manager.connectionRequestID != context.requestID && retirement.arrived
       }
-      confirmation.release()
+      confirmation.open()
       try await waitUntil("accepted confirmation must queue removal while retirement is held") {
         fixture.env.pairing.accessory(for: device.id) == nil && fixture.gate.messageID != nil
       }
@@ -167,7 +167,7 @@ struct ConnectionRemovalDrainTests {
         ASAccessory(bluetoothIdentifier: device.id, displayName: "Renewed association")
       ])
       #expect(fixture.env.manager.pairing.isDeviceConnectable(device.id))
-      retirement.release()
+      retirement.open()
       _ = try await removal?.value
       _ = try await successor?.value
       let preserved = try #require(try await fixture.env.manager.persistenceStore.fetchDevice(id: device.id))
@@ -176,8 +176,8 @@ struct ConnectionRemovalDrainTests {
       #expect(try await fixture.env.manager.session?.getTime() != nil)
       await fixture.finish()
     } catch {
-      confirmation.release()
-      retirement.release()
+      confirmation.open()
+      retirement.open()
       await fixture.stop(removal, successor)
       throw error
     }
@@ -330,13 +330,13 @@ struct ConnectionRemovalDrainTests {
       #expect(try await env.manager.persistenceStore.fetchDevice(radioID: radioID) != nil)
     }
 
-    func armConfirmation(_ confirmation: Gate, accessoryID: UUID) {
+    func armConfirmation(_ confirmation: MainActorTestGate, accessoryID: UUID) {
       env.pairing.isSessionActive = true
       env.pairing.setPairedAccessories([ASAccessory(bluetoothIdentifier: accessoryID, displayName: "Radio")])
       env.pairing.beforeRemovalResult = { await confirmation.wait() }
     }
 
-    func armRetirement(_ retirement: Gate) {
+    func armRetirement(_ retirement: MainActorTestGate) {
       env.manager.testConnectionTeardownHandler = { await retirement.wait() }
     }
 
@@ -430,24 +430,5 @@ struct ConnectionRemovalDrainTests {
   @MainActor
   private final class Probe {
     var started = false
-  }
-
-  @MainActor
-  private final class Gate {
-    private(set) var entered = false
-    private var released = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    func wait() async {
-      entered = true
-      guard !released else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func release() {
-      released = true
-      continuation?.resume()
-      continuation = nil
-    }
   }
 }

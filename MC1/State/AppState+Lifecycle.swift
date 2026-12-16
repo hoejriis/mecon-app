@@ -54,6 +54,7 @@ extension AppState {
   /// Called when app enters background
   func handleEnterBackground() {
     updateScenePhase(.background)
+    meshSeqPlaybackController.stop()
     flushChatDrafts()
     chatPrewarmRefresher?.handleEnterBackground()
     logToolbarResumeProbe(source: "enterBackground")
@@ -86,7 +87,7 @@ extension AppState {
     try? await connectionManager.persistenceStore.flushDeferredWrites()
 
     // Update badge count from database
-    await services?.notificationService.updateBadgeCount()
+    services?.notificationService.scheduleBadgeUpdate()
 
     // Room keepalives are managed by RoomConversationView lifecycle
     // (started on view appear, stopped on disappear, restarted via scenePhase)
@@ -121,6 +122,11 @@ extension AppState {
     if let services {
       await batteryMonitor.checkMissedBatteryThreshold(device: connectedDevice, services: services)
       batteryMonitor.startRefreshLoop(services: services, device: connectedDevice)
+    }
+
+    if connectionState == .ready, let currentServices = services {
+      let shouldPublish = cleanRecipientServiceID == ObjectIdentifier(currentServices)
+      performStaleNodeCleanup(publishRecipients: shouldPublish)
     }
 
     offlineMapService.resumePendingPacksIfNeeded()

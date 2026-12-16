@@ -267,32 +267,6 @@
 /* Label for longitude display */
 "locationPicker.longitude" = "Lengtegraad:";
 
-// MARK: - Trusted Contacts Picker
-
-/* Navigation title for trusted contacts picker */
-"trustedContacts.title" = "Vertrouwde contacten";
-
-/* Title for empty state when no contacts exist */
-"trustedContacts.noContacts" = "Geen contacten";
-
-/* Description for empty state */
-"trustedContacts.noContactsDescription" = "Voeg contacten toe om vertrouwde te selecteren";
-
-/* Title for empty state when search returns no results */
-"trustedContacts.noResults" = "Geen resultaten";
-
-/* Description for empty state when search returns no results */
-"trustedContacts.noResultsDescription" = "Geen contacten komen overeen met \"%@\"";
-
-/* Search prompt for trusted contacts list */
-"trustedContacts.searchPrompt" = "Zoek contacten";
-
-/* Toggle label for showing only favorite contacts */
-"trustedContacts.favoritesOnly" = "Alleen favorieten";
-
-/* Apply button label */
-"trustedContacts.apply" = "Toepassen";
-
 // MARK: - Remote CLI
 
 /* Section header for remote CLI permission */
@@ -850,6 +824,24 @@
 /* Toggle label for low battery warnings */
 "notifications.lowBattery" = "Waarschuwingen lage batterij";
 
+/* Section header for message notification toggles */
+"notifications.messages.header" = "Berichten";
+
+/* Section header for discovery notification toggles */
+"notifications.discovery.header" = "Ontdekken";
+
+/* Picker label for the low battery alert percentage */
+"notifications.lowBatteryThreshold" = "Waarschuwen bij";
+
+/* Footer when low battery alerts are off */
+"notifications.lowBatteryFooter.off" = "Je krijgt een melding wanneer de batterij van je radio laag is.";
+
+/* Footer when the alert percentage is the 5% floor. %@ is the formatted percentage. */
+"notifications.lowBatteryFooter.singleAlert" = "Je krijgt één keer een melding bij %@.";
+
+/* Footer when a higher alert percentage also warns at 5%. %1$@ is the chosen percentage, %2$@ is 5%. */
+"notifications.lowBatteryFooter.twoAlerts" = "Je krijgt één keer een melding bij %1$@ en nog een keer bij %2$@.";
+
 /* Toggle label for reaction notifications */
 "notifications.reactions" = "Reacties";
 
@@ -922,35 +914,164 @@
 /* Section header for telemetry settings */
 "telemetry.header" = "Telemetrie";
 
-/* Toggle label for allowing telemetry requests */
-"telemetry.allowRequests" = "Telemetrieverzoeken toestaan";
+/* Row label on Advanced settings opening telemetry sharing settings */
+"telemetry.open" = "Deeltoestemmingen";
 
-/* Description for telemetry requests toggle */
-"telemetry.allowRequestsDescription" = "Vereist voor andere gebruikers om handmatig een pad naar jou te traceren. Deelt batterijniveau.";
+/* Menu picker row label for selecting who can request a telemetry category */
+"telemetry.whoCanRequest" = "Wie kan opvragen";
 
-/* Toggle label for including location in telemetry */
-"telemetry.includeLocation" = "Locatie opnemen";
+/* Audience picker option: Off */
+"telemetry.audience.off" = "Uit";
 
-/* Description for include location toggle */
-"telemetry.includeLocationDescription" = "GPS-coördinaten delen in telemetrie";
+/* Audience picker option: Contacts */
+"telemetry.audience.contacts" = "Contacten";
 
-/* Toggle label for including environment sensors */
-"telemetry.includeEnvironment" = "Omgevingssensoren opnemen";
+/* Audience picker option: Everyone */
+"telemetry.audience.everyone" = "Iedereen";
 
-/* Description for include environment toggle */
-"telemetry.includeEnvironmentDescription" = "Temperatuur, luchtvochtigheid, enz. delen";
+/* Telemetry category noun: Battery */
+"telemetry.category.battery" = "Batterij";
 
-/* Toggle label for trusted contacts only */
-"telemetry.trustedOnly" = "Alleen delen met vertrouwde contacten";
+/* Telemetry category noun: Location */
+"telemetry.category.location" = "Locatie";
 
-/* Description for trusted contacts toggle */
-"telemetry.trustedOnlyDescription" = "Beperk telemetrie tot geselecteerde contacten";
+/* Telemetry category noun: Sensors */
+"telemetry.category.sensors" = "Sensoren";
 
-/* Link to manage trusted contacts */
-"telemetry.manageTrusted" = "Vertrouwde contacten beheren";
+/* Summary on Advanced settings when telemetry requests are off */
+"telemetry.summary.off" = "Uit";
 
-/* Footer explaining telemetry */
-"telemetry.footer" = "Wanneer ingeschakeld kunnen andere knooppunten de telemetriegegevens van je apparaat opvragen.";
+/* Summary segment when telemetry items are open to everyone */
+"telemetry.summary.forEveryone" = "Iedereen: %@";
+
+/* Summary segment when telemetry items are limited to selected contacts */
+"telemetry.summary.forSelectedContacts" = "Contacten: %@";
+
+/* Row label for battery requests */
+"telemetry.requests.header" = "Batterij";
+
+/* Footer when Requests is set to Off */
+"telemetry.requests.off" = "Niemand kan je batterijniveau opvragen of een pad naar je traceren.";
+
+/* Footer when Requests is set to Contacts */
+"telemetry.requests.contacts" = "Alleen geselecteerde contacten kunnen je batterijniveau opvragen of een pad naar je traceren.";
+
+/* Footer when Requests is set to Everyone */
+"telemetry.requests.everyone" = "Iedereen kan je batterijniveau opvragen of een pad naar je traceren.";
+
+/* Footer when Requests is Off in the Who Can Request section */
+"telemetry.settings.requestsRequired" = "Sta het delen van Batterij toe om locatie of sensormetingen mee te sturen.";
+
+/* Section header and Sharing row label for location */
+"telemetry.location.header" = "Locatie";
+
+/* Footer when Location is set to Off */
+"telemetry.location.off" = "Locatie openbaar delen blijft ongewijzigd.";
+
+/* Footer when Location is set to Contacts and Requests is Everyone */
+"telemetry.location.contacts" = "Geselecteerde contacten ontvangen je locatie. Alle anderen kunnen nog steeds telemetrie opvragen zonder je locatie.";
+
+/* Footer when Location is set to Contacts and Requests is Contacts */
+"telemetry.location.contactsLimited" = "Alleen contacten die je hieronder toestaat, ontvangen je locatie.";
+
+/* Footer when Location is set to Everyone */
+"telemetry.location.everyone" = "Iedereen die telemetrie opvraagt, krijgt ook je locatie.";
+
+/* Footer when Location is set to Everyone and Battery is Contacts */
+"telemetry.location.everyoneLimited" = "Je locatie wordt meegestuurd voor elk contact dat telemetrie mag opvragen.";
+
+/* Confirmation dialog title before sharing location with everyone */
+"telemetry.location.confirmTitle" = "Locatie met Iedereen delen?";
+
+/* Confirmation dialog message before sharing location with everyone */
+"telemetry.location.confirmMessage" = "Iedereen die telemetrie opvraagt, krijgt je locatie.";
+
+/* Confirmation dialog message before sharing location with everyone while Battery is Contacts */
+"telemetry.location.confirmMessageContacts" = "Toegestane contacten ontvangen je locatie nu. Als je Batterij later op Iedereen zet, ontvangt iedereen op het mesh die locatie.";
+
+/* Confirmation button to share location with everyone */
+"telemetry.location.confirmShare" = "Locatie delen";
+
+/* Section header and Sharing row label for sensors */
+"telemetry.sensors.header" = "Sensoren";
+
+/* Footer when Sensors is set to Contacts and Requests is Everyone */
+"telemetry.sensors.contacts" = "Geselecteerde contacten ontvangen temperatuur, luchtvochtigheid en andere sensormetingen.";
+
+/* Footer when Sensors is set to Contacts and Requests is Contacts */
+"telemetry.sensors.contactsLimited" = "Alleen contacten die je hieronder toestaat, ontvangen temperatuur, luchtvochtigheid en andere sensormetingen.";
+
+/* Footer when Sensors is set to Everyone */
+"telemetry.sensors.everyone" = "Iedereen die telemetrie opvraagt, krijgt ook sensormetingen.";
+
+/* Footer when Sensors is set to Everyone and Battery is Contacts */
+"telemetry.sensors.everyoneLimited" = "Sensormetingen worden meegestuurd voor elk contact dat telemetrie mag opvragen.";
+
+/* Section header for the telemetry contact list */
+"telemetry.contacts.header" = "Contacten";
+
+/* Search prompt for the telemetry contact list */
+"telemetry.contacts.searchPrompt" = "Zoek contacten";
+
+/* Toggle label for showing only favorite contacts */
+"telemetry.contacts.favoritesOnly" = "Alleen favorieten";
+
+/* Empty state title when there are no chat contacts */
+"telemetry.contacts.noContacts" = "Geen contacten";
+
+/* Empty state description when there are no chat contacts */
+"telemetry.contacts.noContactsDescription" = "Voeg contacten toe om te kiezen wie telemetrie kan opvragen.";
+
+/* Empty state title when search has no matching contacts */
+"telemetry.contacts.noResults" = "Geen resultaten";
+
+/* Empty state description when search has no matching contacts */
+"telemetry.contacts.noResultsDescription" = "Geen contacten komen overeen met \"%@\".";
+
+/* Empty state title when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavorites" = "Geen favorieten";
+
+/* Empty state description when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavoritesDescription" = "Markeer contacten als favorieten om ze hier te zien.";
+
+/* Footer under the telemetry contacts section */
+"telemetry.contacts.footer" = "Kies welke contacten de categorieën die op Contacten staan mogen opvragen. Repeaters, kamers en sensornodes worden apart beheerd.";
+
+/* Navigation title for the per-contact telemetry sharing screen */
+"telemetry.sharing.title" = "Telemetrie delen";
+
+/* Contact sharing status when base requests are required and not granted */
+"telemetry.sharing.noAccess" = "Niet gedeeld";
+
+/* Contact sharing status when telemetry requests are off */
+"telemetry.sharing.repliesOff" = "Uit";
+
+/* Contact sharing status when no matching radio is connected */
+"telemetry.sharing.unavailable" = "Niet beschikbaar";
+
+/* Contact sharing status when base is Contacts, category is Everyone, and contact has Requests */
+"telemetry.sharing.included" = "Inbegrepen";
+
+/* Contact sharing status when Battery is Contacts, category is Everyone, and contact lacks Battery */
+"telemetry.sharing.requiresBattery" = "Vereist Batterij";
+
+/* Sharing screen footer when no matching radio is connected */
+"telemetry.sharing.unavailableFooter" = "Verbind de radio van dit contact om het delen van telemetrie te wijzigen.";
+
+/* Sharing screen footer when telemetry requests are off */
+"telemetry.sharing.repliesOffFooter" = "Telemetrie delen staat uit in Deeltoestemmingen.";
+
+/* Sharing screen footer when contact lacks base request permission */
+"telemetry.sharing.needsRequests" = "Sta Batterij toe om telemetrie met dit contact te delen.";
+
+/* Sharing screen footer when contact lacks base request permission and dependent categories use Contacts */
+"telemetry.sharing.needsRequestsWithDependent" = "Sta Batterij toe om telemetrie met dit contact te delen. Als je %@ toestaat, sta je ook Batterij toe.";
+
+/* Sharing screen footer when disabling Requests also removes dependent categories */
+"telemetry.sharing.requestsStopsSharing" = "Als je het delen van Batterij uitzet, deel je %@ ook niet meer met dit contact.";
+
+/* Sharing screen footer when one or more items are controlled globally */
+"telemetry.sharing.managedInSettings" = "Wijzig in Deeltoestemmingen wie elke categorie kan opvragen.";
 
 // MARK: - Radio WiFi
 
@@ -1243,7 +1364,7 @@
 /* Accessibility label for BLE status indicator */
 "bleStatus.accessibilityLabel" = "Bluetooth-verbindingsstatus";
 
-/* TODO: translate - Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
+/* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
 /* Accessibility hint when disconnected */
@@ -2302,8 +2423,11 @@
 "Appearance.Accessibility.ThemeReverted" = "Thema teruggezet naar het standaardthema.";
 
 /* MARK: Support (purchase) screen */
-"Support.Title" = "Ontwikkeling steunen";
-"Support.Header.Body" = "Als je MC1 leuk vindt, zijn hier enkele manieren om de ontwikkeling te steunen! Alles hier is optioneel, gewoon een paar fooien en wat extra thema's.";
+"Support.Title" = "Steun MeshCore One";
+"Support.Header.Body" = "MeshCore One is gratis en open source. Ontgrendel extra thema's of geef een fooi om het werk te blijven steunen.";
+"Support.Row.Subtitle" = "Optionele thema's en fooien";
+"Support.Row.SupporterSubtitle" = "Bedankt voor je steun";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
 "Support.Themes.Title" = "Thema's";
 "Support.Themes.Owned" = "In bezit";
 "Support.Themes.PurchasedFooter" = "Pas je nieuwe thema toe in Instellingen → Weergave.";
@@ -2336,6 +2460,7 @@
 "Support.Theme.Marine" = "Marine";
 "Support.Theme.Olive" = "Olive";
 "Support.Theme.Lavender" = "Lavender";
+"Support.Theme.Spruce" = "Spruce";
 
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Producten konden niet worden geladen.";
@@ -2364,12 +2489,189 @@
 "Appearance.Scheme.Light" = "Licht";
 "Appearance.Scheme.Dark" = "Donker";
 "Appearance.Themes.Header" = "Kies een thema";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
 "Appearance.Themes.Selected" = "Geselecteerd";
-"Appearance.MoreThemes.Link" = "Meer thema's kopen";
+"Appearance.MoreThemes.Link" = "Alle thema's ontgrendelen";
+"Appearance.Themes.Footer" = "Inclusief alle huidige en later toegevoegde thema's. Steunt MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "Alle thema's ontgrendeld. Bedankt voor je steun.";
+"Appearance.Preview.DualMode" = "Licht en Donker";
+"Appearance.Preview.DarkOnly" = "Alleen donker";
+"Appearance.Preview.UnlockButton" = "Alle thema's ontgrendelen — %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Alle thema's ontgrendelen";
+"Appearance.Preview.Footnote" = "Eenmalige aankoop. Inclusief later toegevoegde thema's.";
+"Appearance.Preview.Badge" = "Voorbeeld";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Signaalcheck";
+"Appearance.Preview.SampleOutgoing" = "Ontvangen op 2 hops afstand";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Voorbeeldgesprek met het thema %@";
 
 /* MARK: Appearance accessibility */
 "Appearance.Accessibility.ThemeCard.OwnedLabel" = "Thema %@, in bezit";
 "Appearance.Accessibility.ThemeCard.OwnedHint" = "Past dit thema toe";
 "Appearance.Accessibility.ThemeCard.SelectedLabel" = "Thema %@, momenteel geselecteerd";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Opent een voorbeeld van dit thema";
 "Appearance.Accessibility.Swatch.DualMode" = "%@, licht- en donkervarianten";
 "Appearance.Accessibility.Swatch.DarkOnly" = "%@, alleen donker";
+
+// MARK: - Quick Replies
+
+/* Navigation title and Chat Settings row for Quick Replies */
+"quickReplies.title" = "Snelle antwoorden";
+
+/* Section header for incoming message replies */
+"quickReplies.messageReplies.header" = "Antwoorden";
+
+/* Section footer explaining automatic placement and DM path gating */
+"quickReplies.messageReplies.footer" = "Wordt getoond als je een inkomend bericht ingedrukt houdt. Sjablonen die een pad vereisen, worden verborgen in directe berichten.";
+
+/* Action button inside Replies section to add a new reply */
+"quickReplies.messageReplies.addButton" = "Antwoord toevoegen";
+
+/* Section header for standalone plain-text messages */
+"quickReplies.quickMessages.header" = "Snelle berichten";
+
+/* Section footer for standalone messages */
+"quickReplies.quickMessages.footer" = "Beschikbaar via het plusmenu in elk kanaal of direct bericht.";
+
+/* Action button inside Quick Messages section to add a new quick message */
+"quickReplies.quickMessages.addButton" = "Snel bericht toevoegen";
+
+/* Section header for global path formatting options */
+"quickReplies.pathFormat.header" = "Padopmaak";
+
+/* Section footer for global path formatting options */
+"quickReplies.pathFormat.footer" = "Geldt voor Pad, Eerste sprong en Laatste sprong.";
+
+/* Picker label for path hop separator */
+"quickReplies.pathFormat.separator.label" = "Scheidingsteken";
+
+/* Comma separator option */
+"quickReplies.pathFormat.separator.comma" = "A1,2B";
+
+/* Arrow separator option */
+"quickReplies.pathFormat.separator.arrow" = "A1 → 2B";
+
+/* Space separator option */
+"quickReplies.pathFormat.separator.space" = "A1 2B";
+
+/* Toggle label for uppercase hop hex bytes */
+"quickReplies.pathFormat.uppercaseHex" = "Hex in hoofdletters";
+
+/* Picker label for 0-hop arrival formatting */
+"quickReplies.pathFormat.zeroHop.label" = "Label voor 0-sprong";
+
+/* 0-hop label option: direct */
+"quickReplies.pathFormat.zeroHop.direct" = "Direct";
+
+/* 0-hop label option: 0-hop */
+"quickReplies.pathFormat.zeroHop.zeroHop" = "0-sprong";
+
+/* Button to reset Quick Replies to starter defaults */
+"quickReplies.restoreDefaults.button" = "Standaard herstellen";
+
+/* Confirmation title before restoring default Quick Replies */
+"quickReplies.restoreDefaults.title" = "Standaard herstellen?";
+
+/* Confirmation message before restoring default Quick Replies */
+"quickReplies.restoreDefaults.message" = "Je aangepaste Snelle antwoorden en padopmaak worden vervangen door de standaardwaarden.";
+
+/* Confirmation button to restore default Quick Replies */
+"quickReplies.restoreDefaults.confirm" = "Herstellen";
+
+/* Navigation title when creating a new Reply */
+"quickReplies.editor.newTitle" = "Nieuw antwoord";
+
+/* Navigation title when editing an existing Reply */
+"quickReplies.editor.editTitle" = "Antwoord bewerken";
+
+/* Navigation title when creating a new Quick Message */
+"quickReplies.editor.newQuickMessageTitle" = "Nieuw snel bericht";
+
+/* Navigation title when editing an existing Quick Message */
+"quickReplies.editor.editQuickMessageTitle" = "Snel bericht bewerken";
+
+/* Section header above the template text field */
+"quickReplies.editor.messageHeader" = "Bericht";
+
+/* Placeholder inside Reply editor text field */
+"quickReplies.editor.placeholder" = "Typ een antwoord of voeg hieronder variabelen in";
+
+/* Placeholder inside Quick Message editor text field */
+"quickReplies.editor.quickMessagePlaceholder" = "Typ een bericht of voeg hieronder variabelen in";
+
+/* Accessibility label for variable chip bar */
+"quickReplies.editor.insertVariable" = "Variabele invoegen";
+
+/* Preview text in editor footer; %@ is the resolved sample output */
+"quickReplies.editor.previewSample" = "Voorbeeld: %@";
+
+/* Destructive button inside editor when editing an existing Reply */
+"quickReplies.editor.deleteReplyButton" = "Antwoord verwijderen";
+
+/* Destructive button inside editor when editing an existing Quick Message */
+"quickReplies.editor.deleteQuickMessageButton" = "Snel bericht verwijderen";
+
+/* Variable chip label for packet path */
+"quickReplies.token.path" = "Pad";
+
+/* Variable chip label for message sender */
+"quickReplies.token.sender" = "Afzender";
+
+/* Variable chip label for hop count */
+"quickReplies.token.hops" = "Sprongen";
+
+/* Variable chip label for signal-to-noise ratio */
+"quickReplies.token.snr" = "SNR";
+
+/* Variable chip label for last repeater hop */
+"quickReplies.token.lastHop" = "Laatste sprong";
+
+/* Variable chip label for first repeater hop */
+"quickReplies.token.firstHop" = "Eerste sprong";
+
+/* Variable chip label for signal strength in dBm */
+"quickReplies.token.rssi" = "RSSI";
+
+/* Variable chip label for received message time */
+"quickReplies.token.msgTime" = "Berichttijd";
+
+/* Variable chip label for arrival count */
+"quickReplies.token.arrivals" = "Aankomsten";
+
+/* Variable chip label for last repeater name */
+"quickReplies.token.lastHopName" = "Naam laatste sprong";
+
+/* Variable chip label for first repeater name */
+"quickReplies.token.firstHopName" = "Naam eerste sprong";
+
+/* Variable chip label for current local time */
+"quickReplies.token.time" = "Tijd";
+
+/* Variable chip label for current UTC time */
+"quickReplies.token.utc" = "UTC";
+
+/* Variable chip label for current local date */
+"quickReplies.token.date" = "Datum";
+
+/* Variable chip label for connected radio battery percentage */
+"quickReplies.token.battery" = "Batterij";
+
+/* Variable chip label for connected radio battery voltage */
+"quickReplies.token.voltage" = "Spanning";
+
+/* Variable chip label for active region scope */
+"quickReplies.token.region" = "Regio";
+
+/* Variable chip label for Maidenhead grid square */
+"quickReplies.token.grid" = "Locator";
+
+/* Variable chip label for latitude and longitude coordinates */
+"quickReplies.token.coords" = "Coördinaten";
+
+/* Variable chip label for current altitude */
+"quickReplies.token.altitude" = "Hoogte";

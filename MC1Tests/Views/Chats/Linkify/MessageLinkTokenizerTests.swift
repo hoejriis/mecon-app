@@ -214,4 +214,48 @@ struct MessageLinkTokenizerTests {
     #expect(url.absoluteString.contains("lat=37.334900"))
     #expect(url.absoluteString.contains("lon=-122.009020"))
   }
+
+  @Test
+  func `Apple Maps cardinal coordinate tokenizes, drives mapCoordinate, and round-trips`() throws {
+    let text = "49.02530° N, 122.36100° W"
+    let result = tokenize(text)
+    let token = try #require(token(result, covering: text, in: text))
+    #expect(token.kind == .coordinate)
+    #expect(token.range == text.startIndex..<text.endIndex)
+    let url = try #require(token.url)
+    #expect(url.absoluteString == "meshcore://map?lat=49.025300&lon=-122.361000")
+    let parsed = try #require(MeshCoreURLParser.parseMapURL(url.absoluteString))
+    #expect(abs(parsed.latitude - 49.02530) < 0.000001)
+    #expect(abs(parsed.longitude - -122.36100) < 0.000001)
+    let mapCoord = try #require(result.mapCoordinate)
+    #expect(abs(mapCoord.latitude - 49.02530) < 0.000001)
+    #expect(abs(mapCoord.longitude - -122.36100) < 0.000001)
+  }
+
+  // MARK: - firstURL & pre-check
+
+  @Test
+  func `firstURL captures the first surviving HTTP(S) URL and excludes mentions, contact shares, and plain sentences`() throws {
+    #expect(tokenize("Hello. World! Plain LoRa traffic.").firstURL == nil)
+
+    let mentionRangeText = "Hey @WCMesh.com see https://meshcore.co.uk/guide"
+    let mentionRange = try #require(mentionRangeText.range(of: "@WCMesh.com"))
+    let mentionSpan = LinkToken(
+      range: mentionRange,
+      kind: .mention,
+      url: URL(string: "meshcoreone://mention/WCMesh.com"),
+      foregroundColor: .primary,
+      backgroundColor: nil,
+      underline: true,
+      bold: false
+    )
+    let withMentionAndURL = MessageLinkTokenizer.tokenize(
+      normalized: mentionRangeText,
+      preSpans: [mentionSpan],
+      context: context
+    )
+    #expect(withMentionAndURL.firstURL == URL(string: "https://meshcore.co.uk/guide"))
+    #expect(tokenize("check example.com/status").firstURL != nil)
+    #expect(LinkPreviewService.extractGiphyGIFURL(from: "g:abc123")?.absoluteString == "https://media.giphy.com/media/abc123/giphy.gif")
+  }
 }
