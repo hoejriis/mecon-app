@@ -243,7 +243,7 @@ struct MessageLinkTokenizerTests {
     let mentionSpan = LinkToken(
       range: mentionRange,
       kind: .mention,
-      url: URL(string: "meshcoreone://mention/WCMesh.com"),
+      url: URL(string: "mecon://mention/WCMesh.com"),
       foregroundColor: .primary,
       backgroundColor: nil,
       underline: true,

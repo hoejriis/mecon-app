@@ -231,6 +231,6 @@ struct MessageTextTests {
     #expect(!plain.contains("trap.example"))
     #expect(!plain.contains("#trap"))
     #expect(link(for: "https://docs.example.com", in: formatted)?.host == "docs.example.com")
-    #expect(link(for: "#real", in: formatted)?.scheme == "meshcoreone")
+    #expect(link(for: "#real", in: formatted)?.scheme == "mecon")
   }
 }

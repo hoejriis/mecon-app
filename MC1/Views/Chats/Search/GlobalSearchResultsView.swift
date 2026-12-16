@@ -27,6 +27,9 @@ struct GlobalSearchResultsView<ConversationRowView: View>: View {
   @ViewBuilder let conversationRow: (Conversation) -> ConversationRowView
   let onSelectMessageHit: (GlobalMessageSearchHit) -> Void
   let onRetry: () -> Void
+  /// True when rows outside this view (the MECON Backend's conversations) match the search, so
+  /// the full-screen "No Results" view must not cover them.
+  var hasMatchesElsewhere = false
 
   @State private var showAllConversations = false
 
@@ -65,6 +68,7 @@ struct GlobalSearchResultsView<ConversationRowView: View>: View {
 
   private var isCompletelyEmpty: Bool {
     matchingConversations.isEmpty
+      && !hasMatchesElsewhere
       && searchState.hits.isEmpty
       && !searchState.isSearching
       && searchState.errorMessage == nil

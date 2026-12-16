@@ -25,6 +25,7 @@ struct AppStateThemeWiringTests {
     let appState = AppState(defaults: defaults)
     defer { appState.shutdown() }
     #expect(appState.themeService.current.id == Theme.meshContinuum.id)
+    #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil, "the stale id is removed at launch")
   }
 
   @Test
@@ -35,5 +36,6 @@ struct AppStateThemeWiringTests {
     defaults.set("ember", forKey: PersistenceKeys.selectedThemeID)
     await appState.notifyDataRestored().value
     #expect(appState.themeService.current.id == Theme.meshContinuum.id)
+    #expect(defaults.object(forKey: PersistenceKeys.selectedThemeID) == nil, "the restored id is removed")
   }
 }

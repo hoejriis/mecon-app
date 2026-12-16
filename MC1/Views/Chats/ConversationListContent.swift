@@ -114,7 +114,8 @@ struct ConversationListContent: View {
             referenceDate: referenceDate,
             conversationRow: { rowView($0, referenceDate: referenceDate) },
             onSelectMessageHit: onSelectMessageHit,
-            onRetry: { globalSearchState.retry() }
+            onRetry: { globalSearchState.retry() },
+            hasMatchesElsewhere: !backendChats.isEmpty
           )
         } else if hasNoConversations {
           emptyState

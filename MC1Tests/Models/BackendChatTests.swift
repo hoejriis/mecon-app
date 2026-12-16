@@ -50,8 +50,14 @@ struct BackendChatTests {
     #expect(chats.filtered(by: .directMessages, searchText: "") == [direct])
     #expect(chats.filtered(by: .channels, searchText: "") == [channel])
     #expect(chats.filtered(by: .rooms, searchText: "").isEmpty)
-    // A search ignores the filter and matches the title.
-    #expect(chats.filtered(by: .rooms, searchText: "ops") == [channel])
+    // A search is scoped by the filter and matches the trimmed text against the title.
+    #expect(chats.filtered(by: .all, searchText: "ops") == [channel])
+    #expect(chats.filtered(by: .unread, searchText: "ops") == [channel])
+    #expect(chats.filtered(by: .channels, searchText: " ops ") == [channel])
+    #expect(chats.filtered(by: .directMessages, searchText: "ops").isEmpty)
+    #expect(chats.filtered(by: .rooms, searchText: "ops").isEmpty)
+    #expect(chats.filtered(by: .all, searchText: "synthetic") == chats)
+    #expect(chats.filtered(by: .all, searchText: "   ").isEmpty)
     #expect(chats.filtered(by: .all, searchText: "zzz").isEmpty)
   }
 

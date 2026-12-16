@@ -216,7 +216,7 @@ struct ResolveMentionTapTests {
     let added = makeContact(name: "Bob", radioID: radio)
     contactBox.contacts.append(added)
 
-    let mentionURL = try #require(URL(string: "meshcoreone://mention/Bob"))
+    let mentionURL = try #require(URL(string: "mecon://mention/Bob"))
     openURLBox.action?(mentionURL)
 
     try await waitUntil("mention tap navigates to contact added after mount") {
