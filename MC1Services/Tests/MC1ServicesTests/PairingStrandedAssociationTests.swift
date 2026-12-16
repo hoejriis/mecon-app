@@ -3,6 +3,7 @@
 #endif
 import Foundation
 @testable import MC1Services
+import MeshCoreTestSupport
 import Testing
 
 /// `pairNewDevice` never removes ASK associations. Unsaved accessories are
@@ -49,7 +50,8 @@ struct PairingStrandedAssociationTests {
 
   @Test
   func `transient connect failure during pairing removes no association`() async throws {
-    let env = try ConnectionManager.createForPairingTesting()
+    let clock = TestClock()
+    let env = try ConnectionManager.createForPairingTesting(reconnectionClock: clock)
     defer { env.cleanup() }
     let manager = env.manager
     let mockASK = env.accessorySetupKit
@@ -66,13 +68,20 @@ struct PairingStrandedAssociationTests {
     )
     manager.otherAppWaitStrategyOverride = { _ in false }
 
-    try await #expect {
-      try await manager.pairNewDevice()
-    } throws: { error in
-      guard let failure = error as? ConnectionRequestFailure,
-            manager.isCurrent(failure), let pairingError = failure.underlying as? PairingError else { return false }
-      return !pairingError.isAuthenticationFailure && pairingError.deviceID == deviceID
+    var caughtError: Error?
+    let pairTask = Task { @MainActor in
+      do {
+        try await manager.pairNewDevice()
+      } catch {
+        caughtError = error
+      }
     }
+    try await waitUntilClockAdvances(clock, "pairing retries should exhaust") { caughtError != nil }
+    await pairTask.value
+    let failure = try #require(caughtError as? ConnectionRequestFailure)
+    #expect(manager.isCurrent(failure))
+    let pairingError = try #require(failure.underlying as? PairingError)
+    #expect(!pairingError.isAuthenticationFailure && pairingError.deviceID == deviceID)
 
     #expect(mockASK.removeAccessoryCallCount == 0)
   }

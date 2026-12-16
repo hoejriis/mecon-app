@@ -55,7 +55,11 @@ final class ChatTimelinePrimer {
 
   /// Primes `conversation` into its registry coordinator. No-ops when a live
   /// interactive owner already holds the writer (bind denied).
-  func prime(_ conversation: ChatConversationType, envInputs: EnvInputs) async {
+  func prime(
+    _ conversation: ChatConversationType,
+    envInputs: EnvInputs,
+    includePreviewWarming: Bool = true
+  ) async {
     timeline.envInputs = envInputs
 
     guard let registry = dependencies.registry() else { return }
@@ -94,8 +98,11 @@ final class ChatTimelinePrimer {
 
     switch outcome {
     case .loaded:
-      await prewarmRecentPreviews()
-    case .cancelled, .unavailable:
+      await resolved.buildItemsTask?.value
+      if includePreviewWarming {
+        await prewarmRecentPreviews()
+      }
+    case .messageNotFound, .cancelled, .unavailable:
       break
     case let .failed(error):
       logger.error("Prime failed for \(String(describing: conversation.coordinatorID)): \(error)")
@@ -143,16 +150,12 @@ final class ChatTimelinePrimer {
     }
   }
 
-  /// Warm link-preview metadata (and inline-image dimensions) for the newest
-  /// page rows so a later open builds cards synchronously from the caches at
-  /// their final height. A no-op without a configured prefetcher or with
-  /// previews off. `LinkPreviewCache` dedups in-flight and cached URLs, so
-  /// repeat calls cost one dictionary hit per URL.
-  ///
-  /// This path reaches the network without a `MalwareDomainFilter` check; only
-  /// the per-cell fetch paths consult it.
-  private func prewarmRecentPreviews() async {
-    guard let prefetcher, timeline.envInputs.previewsEnabled else { return }
+  /// Warms link-preview metadata and inline-image dimensions for the newest primed tail rows.
+  func prewarmRecentPreviews() async {
+    guard !Task.isCancelled,
+          let prefetcher,
+          timeline.envInputs.previewsEnabled,
+          !timeline.envInputs.isOffline else { return }
     let messages = timeline.messages
     guard !messages.isEmpty else { return }
     let isChannel = switch timeline.conversation {
@@ -160,10 +163,12 @@ final class ChatTimelinePrimer {
     case .dm, nil: false
     }
     let allowImageProbes = linkPreviewPreferences.shouldAutoResolve(isChannelMessage: isChannel)
-    for message in messages.suffix(Self.previewWarmTailLimit)
-      where !LinkPreviewService.extractAllURLs(in: message.text).isEmpty {
+    for message in messages.suffix(Self.previewWarmTailLimit) {
+      guard !Task.isCancelled else { return }
+      let urls = LinkPreviewService.extractAllURLs(in: message.text)
+      guard !urls.isEmpty else { continue }
       await prefetcher.prefetch(
-        urlsIn: message.text,
+        urls: urls,
         isChannelMessage: isChannel,
         allowImageProbes: allowImageProbes
       )

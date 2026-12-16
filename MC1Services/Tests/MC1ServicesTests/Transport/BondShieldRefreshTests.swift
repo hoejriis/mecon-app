@@ -413,23 +413,6 @@ private final class BondRefreshCallbackBox: @unchecked Sendable {
   }
 }
 
-/// Records disconnected lifecycle events for the callback assertions.
-private final class FringeDisconnectionRecorder: @unchecked Sendable {
-  struct Event {
-    let deviceID: UUID
-    let error: Error?
-  }
-
-  private(set) var events: [Event] = []
-  private let lock = NSLock()
-
-  func append(deviceID: UUID, error: Error?) {
-    lock.lock()
-    events.append(Event(deviceID: deviceID, error: error))
-    lock.unlock()
-  }
-}
-
 /// Retains mock peripherals for the process lifetime (same pattern as fringe tests).
 private enum BondRefreshPeripheralStore {
   nonisolated(unsafe) static var retained: [AnyObject] = []

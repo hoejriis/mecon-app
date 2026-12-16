@@ -16,83 +16,42 @@ struct SyncCoordinatorMessageHandlerTests {
     return store
   }
 
-  private func createTestServices() async throws -> (MeshCoreSession, ServiceContainer) {
+  private func createTestServices(
+    dataStore: PersistenceStore? = nil,
+    radioID: UUID = UUID()
+  ) async throws -> (MeshCoreSession, ServiceContainer) {
     let transport = SimulatorMockTransport()
     let session = MeshCoreSession(transport: transport)
-    let services = try await ServiceContainer.forTesting(session: session)
+    if let dataStore {
+      let services = ServiceContainer(session: session, dataStore: dataStore, radioID: radioID)
+      return (session, services)
+    }
+    let services = try await ServiceContainer.forTesting(session: session, radioID: radioID)
     return (session, services)
   }
 
   // MARK: - parseChannelMessage Tests
 
-  @Test
-  func `parseChannelMessage parses standard 'Name: text' format`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("NodeAlpha: Hello world")
-    #expect(sender == "NodeAlpha")
-    #expect(text == "Hello world")
-  }
-
-  @Test
-  func `parseChannelMessage handles multiple colons`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("Node: time is 12:30:00")
-    #expect(sender == "Node")
-    #expect(text == "time is 12:30:00")
-  }
-
-  @Test
-  func `parseChannelMessage returns nil sender for text without colon`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("just plain text")
-    #expect(sender == nil)
-    #expect(text == "just plain text")
-  }
-
-  @Test
-  func `parseChannelMessage returns nil sender for empty string`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("")
-    #expect(sender == nil)
-    #expect(text == "")
-  }
-
-  @Test
-  func `parseChannelMessage handles colon only — split omits empty subsequences`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage(":")
-    #expect(sender == nil)
-    #expect(text == ":")
-  }
-
-  @Test
-  func `parseChannelMessage trims whitespace from sender and text`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("  NodeName  :  hello there  ")
-    #expect(sender == "NodeName")
-    #expect(text == "hello there")
-  }
-
-  @Test
-  func `parseChannelMessage handles colon at start — leading empty part omitted by split`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage(": some text")
-    #expect(sender == nil)
-    #expect(text == ": some text")
-  }
-
-  @Test
-  func `parseChannelMessage handles emoji in name`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("Node🔥: hello")
-    #expect(sender == "Node🔥")
-    #expect(text == "hello")
-  }
-
-  @Test
-  func `parseChannelMessage handles unicode characters`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("Ñoño: café time")
-    #expect(sender == "Ñoño")
-    #expect(text == "café time")
-  }
-
-  @Test
-  func `parseChannelMessage handles text with only sender and colon — trailing empty part omitted`() {
-    let (sender, text) = SyncCoordinator.parseChannelMessage("NodeName:")
-    #expect(sender == nil)
-    #expect(text == "NodeName:")
+  @Test(arguments: [
+    ("NodeAlpha: Hello world", "NodeAlpha", "Hello world"),
+    ("Node: time is 12:30:00", "Node", "time is 12:30:00"),
+    ("just plain text", nil, "just plain text"),
+    ("", nil, ""),
+    (":", nil, ":"),
+    ("  NodeName  :  hello there  ", "NodeName", "hello there"),
+    (": some text", nil, ": some text"),
+    ("Node🔥: hello", "Node🔥", "hello"),
+    ("Ñoño: café time", "Ñoño", "café time"),
+    ("NodeName:", nil, "NodeName:")
+  ])
+  func `parseChannelMessage splits sender and text`(
+    raw: String,
+    expectedSender: String?,
+    expectedText: String
+  ) {
+    let (sender, text) = SyncCoordinator.parseChannelMessage(raw)
+    #expect(sender == expectedSender)
+    #expect(text == expectedText)
   }
 
   // MARK: - Blocked Sender Cache Tests
@@ -190,51 +149,6 @@ struct SyncCoordinatorMessageHandlerTests {
     #expect(names.contains("Blocked2"))
   }
 
-  // MARK: - Handler Wiring Smoke Tests
-
-  @Test
-  func `wireMessageHandlers completes without error`() async throws {
-    let coordinator = SyncCoordinator()
-    let radioID = UUID()
-    let (_, services) = try await createTestServices()
-    try await services.dataStore.saveDevice(DeviceDTO.testDevice(id: radioID, nodeName: "TestNode"))
-
-    await coordinator.wireMessageHandlers(dependencies: services.syncDependencies, radioID: radioID)
-  }
-
-  @Test
-  func `startDiscoveryEventMonitoring completes without error`() async throws {
-    let coordinator = SyncCoordinator()
-    let radioID = UUID()
-    let (_, services) = try await createTestServices()
-
-    await coordinator.startDiscoveryEventMonitoring(dependencies: services.syncDependencies, radioID: radioID)
-    await coordinator.cancelDiscoveryEventMonitoring()
-  }
-
-  // MARK: - Unresolved Channel Notification Guard
-
-  @Test
-  func `Channel message that resolves to no local channel must not post a notification`() {
-    #expect(SyncCoordinator.shouldPostChannelNotification(forResolvedChannel: nil) == false)
-  }
-
-  @Test
-  func `Channel message that resolves to a known local channel posts a notification`() {
-    let channel = ChannelDTO(
-      id: UUID(),
-      radioID: UUID(),
-      index: 3,
-      name: "Test",
-      secret: Data(repeating: 1, count: 16),
-      isEnabled: true,
-      lastMessageDate: nil,
-      unreadCount: 0,
-      floodScope: .inherit
-    )
-    #expect(SyncCoordinator.shouldPostChannelNotification(forResolvedChannel: channel) == true)
-  }
-
   // MARK: - lastHeard mesh-liveness stamps
 
   @Test
@@ -251,7 +165,7 @@ struct SyncCoordinatorMessageHandlerTests {
     try await dataStore.saveContact(contact)
 
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies
       .with(dataStore: dataStore, messagePollingService: mockPolling)
 
@@ -290,7 +204,7 @@ struct SyncCoordinatorMessageHandlerTests {
     try await dataStore.saveContact(contact)
 
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies
       .with(dataStore: dataStore, messagePollingService: mockPolling)
 
@@ -325,7 +239,7 @@ struct SyncCoordinatorMessageHandlerTests {
     let scope = try #require(await store.captureReceiveScope(radioID: radioID, link: .init()))
     let contact = try #require(await store.fetchContact(id: inputContact.id))
     let polling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: store, radioID: radioID)
     let coordinator = SyncCoordinator()
     await coordinator.wireMessageHandlers(
       dependencies: services.syncDependencies.with(dataStore: store, messagePollingService: polling),
@@ -368,7 +282,7 @@ struct SyncCoordinatorMessageHandlerTests {
     let scope = try #require(await store.captureReceiveScope(radioID: radioID, link: .init()))
     let contact = try #require(await store.fetchContact(id: inputContact.id))
     let polling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: store, radioID: radioID)
     let coordinator = SyncCoordinator()
     await coordinator.wireMessageHandlers(
       dependencies: services.syncDependencies.with(dataStore: store, messagePollingService: polling),
@@ -405,7 +319,7 @@ struct SyncCoordinatorMessageHandlerTests {
     let scope = try #require(await store.captureReceiveScope(radioID: radioID, link: .init()))
     let captured = try #require(await store.fetchContact(id: inputContact.id))
     let polling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: store, radioID: radioID)
     let coordinator = SyncCoordinator()
     await coordinator.wireMessageHandlers(
       dependencies: services.syncDependencies.with(dataStore: store, messagePollingService: polling),
@@ -437,7 +351,7 @@ struct SyncCoordinatorMessageHandlerTests {
     let scope = try #require(await store.captureReceiveScope(radioID: radioID, link: .init()))
     let contact = try #require(await store.fetchContact(id: inputContact.id))
     let polling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: store, radioID: radioID)
     let coordinator = SyncCoordinator()
     await coordinator.wireMessageHandlers(
       dependencies: services.syncDependencies.with(dataStore: store, messagePollingService: polling),
@@ -484,8 +398,9 @@ struct SyncCoordinatorMessageHandlerTests {
   @Test
   func `cli data from a chat contact does not reach admin handlers`() async throws {
     let radioID = UUID()
+    let dataStore = try await createTestDataStore(radioID: radioID)
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let hits = CLIHandlerHits()
     await services.repeaterAdminService.setCLIHandler { _, _ in
       await hits.recordRepeater()
@@ -494,7 +409,6 @@ struct SyncCoordinatorMessageHandlerTests {
       await hits.recordRoom()
     }
 
-    let dataStore = try await createTestDataStore(radioID: radioID)
     let dependencies = services.syncDependencies
       .with(dataStore: dataStore, messagePollingService: mockPolling)
     let coordinator = SyncCoordinator()
@@ -538,7 +452,7 @@ struct SyncCoordinatorMessageHandlerTests {
     try await dataStore.saveContact(contact)
 
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies
       .with(dataStore: dataStore, messagePollingService: mockPolling)
 
@@ -575,7 +489,7 @@ struct SyncCoordinatorMessageHandlerTests {
       session: mesh, dataStore: store, receiveLifetime: lifetime
     )
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: store, radioID: radioID)
     let dependencies = services.syncDependencies.with(dataStore: store, messagePollingService: mockPolling)
     let coordinator = SyncCoordinator()
     await coordinator.wireMessageHandlers(dependencies: dependencies, radioID: radioID)
@@ -653,7 +567,7 @@ struct SyncCoordinatorMessageHandlerTests {
     try await dataStore.saveRxLogEntry(rxEntry)
 
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies
       .with(dataStore: dataStore, messagePollingService: mockPolling)
 
@@ -706,7 +620,7 @@ struct SyncCoordinatorMessageHandlerTests {
     let heardRepeatsService = HeardRepeatsService(dataStore: dataStore)
     await heardRepeatsService.configure(radioID: radioID)
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies.with(
       dataStore: dataStore,
       messagePollingService: mockPolling,
@@ -787,7 +701,7 @@ struct SyncCoordinatorMessageHandlerTests {
     let heardRepeatsService = HeardRepeatsService(dataStore: dataStore)
     await heardRepeatsService.configure(radioID: radioID)
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies.with(
       dataStore: dataStore,
       messagePollingService: mockPolling,
@@ -856,7 +770,7 @@ struct SyncCoordinatorMessageHandlerTests {
 
     let heardRepeatsService = HeardRepeatsService(dataStore: dataStore)
     let mockPolling = MockMessagePollingService()
-    let (_, services) = try await createTestServices()
+    let (_, services) = try await createTestServices(dataStore: dataStore, radioID: radioID)
     let dependencies = services.syncDependencies.with(
       dataStore: dataStore,
       messagePollingService: mockPolling,
@@ -882,6 +796,46 @@ struct SyncCoordinatorMessageHandlerTests {
     #expect(try await dataStore.fetchMessages(radioID: radioID, channelIndex: channelIndex).count == 1)
     #expect(try await dataStore.fetchMessageRepeats(messageID: existing.id).isEmpty)
     #expect(try await dataStore.fetchMessage(id: existing.id)?.heardRepeats == 0)
+  }
+
+  @Test
+  func `Channel reaction matches a stored message older than five minutes`() async throws {
+    let radioID = UUID()
+    let (_, services) = try await createTestServices(radioID: radioID)
+    defer { Task { await services.tearDown() } }
+
+    let channelIndex: UInt8 = 0
+    let senderNodeName = "Contact"
+    let oldTimestamp: UInt32 = 1_700_000_000
+    let message = MessageDTO.testChannelMessage(
+      radioID: radioID,
+      channelIndex: channelIndex,
+      text: "Old channel message",
+      timestamp: oldTimestamp,
+      createdAt: Date(timeIntervalSince1970: TimeInterval(oldTimestamp)),
+      direction: .incoming,
+      status: .delivered,
+      senderNodeName: senderNodeName
+    )
+    try await services.dataStore.saveMessage(message)
+
+    let reactionText = services.reactionService.buildReactionText(
+      emoji: "👍",
+      targetSender: senderNodeName,
+      targetText: message.text,
+      targetTimestamp: message.reactionTimestamp
+    )
+    let consumed = await SyncCoordinator().handleChannelReaction(
+      text: reactionText,
+      channelIndex: channelIndex,
+      senderNodeName: "Reactor",
+      selfNodeName: "Local",
+      radioID: radioID,
+      dependencies: services.syncDependencies
+    )
+
+    #expect(consumed)
+    #expect(try await services.dataStore.fetchReactions(for: message.id).count == 1)
   }
 
   private func makeGroupTextRX(

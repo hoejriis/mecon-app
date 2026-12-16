@@ -6,7 +6,10 @@ extension ChatViewModel {
 
   /// Populates the active channel before clearing unread state so a failed load
   /// preserves unread markers.
-  func loadChannelMessages(for channel: ChannelDTO, populateMode: ChatPopulateMode) async {
+  func loadChannelMessages(
+    for channel: ChannelDTO,
+    populateMode: ChatPopulateMode
+  ) async {
     guard !Task.isCancelled else { return }
     let dataStore = dataStore
     let capturedCoordinator = syncCoordinator
@@ -16,7 +19,10 @@ extension ChatViewModel {
       channelRadioID: channel.radioID
     )
 
-    let loaded = await primeInitialChannelMessages(for: channel, populateMode: populateMode)
+    let loaded = await primeInitialChannelMessages(
+      for: channel,
+      populateMode: populateMode
+    )
     guard loaded, !Task.isCancelled else { return }
 
     // Clear unread count and mention badge, then notify UI to refresh chat list.
@@ -42,7 +48,10 @@ extension ChatViewModel {
   /// Populates the channel timeline and builds mention senders for the first frame.
   /// Notification, unread, and badge changes belong to `loadChannelMessages`.
   @discardableResult
-  func primeInitialChannelMessages(for channel: ChannelDTO, populateMode: ChatPopulateMode) async -> Bool {
+  func primeInitialChannelMessages(
+    for channel: ChannelDTO,
+    populateMode: ChatPopulateMode
+  ) async -> Bool {
     // Clear preview state only when switching away from a previously loaded
     // conversation. A fresh view model has nothing to clear, and its cells
     // may already be fetching previews for this same conversation (warm
@@ -64,14 +73,9 @@ extension ChatViewModel {
     errorMessage = nil
     errorBannerMessage = nil
 
-    let reactions = reactionServiceProvider().map {
-      ChatTimeline.ReactionIndexing(
-        service: $0,
-        scope: .channel(channel, localNodeName: connectedDeviceProvider()?.nodeName)
-      )
-    }
+    let reactions = makeReactionIndexing(contact: nil, channel: channel)
 
-    let outcome = await timeline.open(
+    let outcome = await openTimelineWithCenteredFallback(
       .channel(channel),
       reactions: reactions,
       populateMode: populateMode
@@ -84,7 +88,7 @@ extension ChatViewModel {
       // satisfied because populate has finished its write path.
       buildChannelSenders(radioID: channel.radioID)
       didLoad = true
-    case .cancelled, .unavailable:
+    case .messageNotFound, .cancelled, .unavailable:
       didLoad = false
     case let .failed(error):
       errorMessage = error.userFacingMessage
@@ -108,6 +112,7 @@ extension ChatViewModel {
     }
 
     errorMessage = nil
+    let wasDetached = timeline.renderState.hasNewerMessages
 
     do {
       let admission = try await queue.enqueueChannelMessage(
@@ -118,6 +123,7 @@ extension ChatViewModel {
         self.appendMessageIfNew(message)
         self.schedulePrefetchForMessage(message, isChannelMessage: true)
       }
+      await reattachLiveTailIfDetached(wasDetached: wasDetached)
       if case let .enqueueFailed(message, error) = admission {
         await presentLocalEnqueueFailure(messageID: message.id, error: error)
       }

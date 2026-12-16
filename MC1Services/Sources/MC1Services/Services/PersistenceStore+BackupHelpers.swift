@@ -196,7 +196,11 @@ extension PersistenceStore {
     return changed
   }
 
-  func mergeBackupMetadata(into contact: Contact, from dto: ContactDTO) -> Bool {
+  func mergeBackupMetadata(
+    into contact: Contact,
+    from dto: ContactDTO,
+    allowWatchlistMembership: Bool = true
+  ) -> Bool {
     var changed = false
     if contact.nickname == nil, let backupNickname = dto.nickname {
       contact.nickname = backupNickname
@@ -243,11 +247,10 @@ extension PersistenceStore {
       contact.customOCVArrayString = backupOCV
       changed = true
     }
-    if contact.avatarImageData == nil, let backupAvatar = dto.avatarImageData {
-      contact.avatarImageData = backupAvatar
+    if !allowWatchlistMembership, contact.isMyNode {
+      contact.isMyNode = false
       changed = true
-    }
-    if dto.isMyNode, !contact.isMyNode {
+    } else if allowWatchlistMembership, dto.isMyNode, !contact.isMyNode {
       contact.isMyNode = true
       changed = true
     }

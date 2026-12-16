@@ -98,8 +98,14 @@ jobs:
             udid=$(xcrun simctl create "iPhone 17e" com.apple.CoreSimulator.SimDeviceType.iPhone-17e "$runtime")
           fi
           echo "APP_TEST_SIM=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid" || true
+          # A fresh boot clears any system prompt an earlier run left on screen; a prompt that
+          # stays up keeps every later app scene inactive.
+          xcrun simctl shutdown "$udid" 2>/dev/null || true
+          xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
+          # The test host (the Debug app) is granted location up front: some screens ask for it
+          # when they open, and a test must never wait behind the system prompt.
+          xcrun simctl privacy "$udid" grant location io.github.hoejriis.mecon.dev
           for key in ApplicationAccessibilityEnabled AccessibilityEnabled; do
             xcrun simctl spawn "$udid" defaults write com.apple.Accessibility "$key" -bool true
           done

@@ -116,6 +116,7 @@ public actor MeshCoreSession: MeshCoreSessionProtocol {
   }
 
   private var isRunning = false
+  private var receiveStreamExhausted = false
   var identityImportInProgress = false
   var identityImportHasStarted = false
   private var isStarting = false
@@ -253,7 +254,11 @@ public actor MeshCoreSession: MeshCoreSessionProtocol {
     isRunning = true
     updateConnectionState(.connected)
 
-    // Start receiving data with weak self to prevent retain cycle
+    receiveStreamExhausted = false
+    if let existingReceiveTask = receiveTask {
+      existingReceiveTask.cancel()
+      retiredWorkers.append(existingReceiveTask)
+    }
     receiveTask = Task(priority: .utility) { [weak self] in
       guard let self else { return }
       await receiveLoop()
@@ -271,9 +276,12 @@ public actor MeshCoreSession: MeshCoreSessionProtocol {
       // handshake instead of hitting the isRunning guard and no-opping.
       logger.warning("appStart failed: \(error.localizedDescription)")
       isRunning = false
-      receiveTask?.cancel()
-      if let receiveTask { retiredWorkers.append(receiveTask) }
-      receiveTask = nil
+      // Leave receiveTask running when an owned caller cancels start() so stop(drainExchanges: true) can settle the in-flight appStart exchange.
+      if !(error is CancellationError && !disconnectTransportOnFailure) {
+        receiveTask?.cancel()
+        if let receiveTask { retiredWorkers.append(receiveTask) }
+        receiveTask = nil
+      }
       if disconnectTransportOnFailure {
         await transport.disconnect()
       }
@@ -312,6 +320,9 @@ public actor MeshCoreSession: MeshCoreSessionProtocol {
 
   private func finishStopping(drainExchanges: Bool) async {
     if drainExchanges {
+      if receiveStreamExhausted {
+        await dispatcher.finishAllSubscriptions()
+      }
       await otherParamsSerializer.waitForQuiescence()
       await requestResponseSerializer.waitForQuiescence()
     }
@@ -398,21 +409,32 @@ public actor MeshCoreSession: MeshCoreSessionProtocol {
   /// When enabled, the session automatically fetches pending messages from the
   /// device whenever it receives a `messagesWaiting` notification.
   ///
+  /// - Parameter drainPending: When `true`, queues one immediate drain after
+  ///   subscribing so messages already queued on the radio do not strand.
+  ///
   /// Call ``stopAutoMessageFetching()`` to disable.
-  public func startAutoMessageFetching() async {
-    guard !isAutoFetchingMessages else { return }
+  public func startAutoMessageFetching(drainPending: Bool = false) async {
+    guard !isStopped, isRunning else { return }
+    if isAutoFetchingMessages {
+      if drainPending {
+        requestAutoMessageDrain()
+      }
+      return
+    }
     isAutoFetchingMessages = true
 
     // Subscribe before spawning the loop so a messagesWaiting event
     // dispatched right after this method returns cannot be missed.
     let events = await dispatcher.subscribe(filter: EventFilter.messagesWaiting.matches)
+    guard isAutoFetchingMessages, !isStopped else { return }
     autoMessageFetchTask = Task(priority: .utility) { [weak self] in
       guard let self else { return }
       await autoMessageFetchLoop(events: events)
     }
 
-    // The auto-fetch loop polls messages in response to messagesWaiting events.
-    // For immediate polling, callers should use getMessage() or consume the events directly.
+    if drainPending {
+      requestAutoMessageDrain()
+    }
   }
 
   /// Stops automatic message fetching.
@@ -524,6 +546,13 @@ public actor MeshCoreSession: MeshCoreSessionProtocol {
     }
     // Stream ended - transport disconnected
     logger.info("Receive loop ended (stream exhausted)")
+    if !Task.isCancelled {
+      receiveStreamExhausted = true
+    }
+    if isStopped {
+      await dispatcher.finishAllSubscriptions()
+      return
+    }
     // Publish the loss only when the stream ended unexpectedly. During stop() or a
     // failed-start unwind the session has already published its terminal state
     // (.disconnected or .failed); a late .disconnected here would overwrite it.

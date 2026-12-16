@@ -6,8 +6,8 @@ import Testing
 @Suite("AppTheme environment")
 struct AppThemeEnvironmentTests {
   @Test
-  func `the default appTheme environment value is Theme.default`() {
+  func `the default appTheme environment value is Theme.meshContinuum`() {
     let values = EnvironmentValues()
-    #expect(values.appTheme.id == Theme.default.id)
+    #expect(values.appTheme.id == Theme.meshContinuum.id)
   }
 }

@@ -90,6 +90,10 @@ public final class ChatTimelineWriter {
     ifCurrent("prepend") { coordinator.prepend(older) }
   }
 
+  public func appendBatch(_ newer: [MessageDTO]) {
+    ifCurrent("appendBatch") { coordinator.appendBatch(newer) }
+  }
+
   /// Returns `false` when the message was already present, or when this
   /// writer is stale and nothing was appended.
   @discardableResult
@@ -157,7 +161,12 @@ public final class ChatTimelineWriter {
     postApply: (@MainActor () -> Void)? = nil
   ) {
     ifCurrent("rebuildItems") {
-      coordinator.rebuildItems(inputs: inputs, envInputs: envInputs, postApply: postApply)
+      coordinator.rebuildItems(
+        inputs: inputs,
+        envInputs: envInputs,
+        priority: role == .prime ? .utility : .userInitiated,
+        postApply: postApply
+      )
     }
   }
 

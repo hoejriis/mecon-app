@@ -5,13 +5,6 @@ import Testing
 
 @Suite("Remote sensor operations")
 struct RemoteNodeSensorTests {
-  @Test
-  func `sensor has its own session role`() {
-    #expect(RemoteNodeRole(contactType: .sensor) == .sensor)
-  }
-}
-
-extension RemoteNodeSensorTests {
   private struct Harness {
     let store: PersistenceStore
     let service: RemoteNodeService

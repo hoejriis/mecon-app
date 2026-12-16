@@ -12,6 +12,7 @@ struct TracePathMapView: View {
   @Binding var presentedResult: TraceResult?
   @AppStorage(AppStorageKey.mapStyleSelection.rawValue) private var mapStyleSelection: MapStyleSelection = .standard
   @AppStorage(AppStorageKey.mapShowLabels.rawValue) private var showLabels = AppStorageKey.defaultMapShowLabels
+  @AppStorage(AppStorageKey.mapShowGrid.rawValue) private var showsGrid = AppStorageKey.defaultMapShowGrid
   @AppStorage(AppStorageKey.mapClusteringEnabled.rawValue)
   private var clusteringEnabled = AppStorageKey.defaultMapClusteringEnabled
   @AppStorage(AppStorageKey.mapNorthLocked.rawValue) private var isNorthLocked = AppStorageKey.defaultMapNorthLocked
@@ -38,19 +39,29 @@ struct TracePathMapView: View {
 
   @Namespace private var buttonNamespace
 
+  private static let topBannerSpacing: CGFloat = 8
+
   var body: some View {
     ZStack {
       mapContent
 
-      // Results banner at top
-      if let result = mapViewModel.result, result.success {
-        PathDistanceBanner(
-          hopCount: result.hops.count - 2,
-          totalPathDistance: traceViewModel.totalPathDistance
+      // Results banner and outlier notice at top
+      VStack(spacing: Self.topBannerSpacing) {
+        if let result = mapViewModel.result, result.success {
+          PathDistanceBanner(
+            hopCount: result.hops.count - 2,
+            totalPathDistance: traceViewModel.totalPathDistance
+          )
+        }
+        MapOutlierExclusionPill(
+          notice: mapViewModel.outlierNotice,
+          onShowAll: { _ in mapViewModel.showAllFromOutlierNotice() },
+          onDismiss: { mapViewModel.dismissOutlierNotice() }
         )
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top)
+        .padding(.horizontal)
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .padding(.top)
 
       // Floating buttons
       TracePathFloatingButtonsView(
@@ -65,6 +76,7 @@ struct TracePathMapView: View {
         mapViewModel: mapViewModel,
         mapStyleSelection: $mapStyleSelection,
         showLabels: $showLabels,
+        showsGrid: $showsGrid,
         clusteringEnabled: $clusteringEnabled,
         isNorthLocked: $isNorthLocked,
         isCenteredOnUser: $isCenteredOnUser,
@@ -104,6 +116,9 @@ struct TracePathMapView: View {
     .onChange(of: traceViewModel.resultID) { _, _ in
       mapViewModel.updateOverlaysWithResults()
     }
+    .onChange(of: traceViewModel.savedPathLoadVersion) { _, _ in
+      mapViewModel.handleSavedPathLoaded()
+    }
     .alert(L10n.Contacts.Contacts.Trace.Map.saveTitle, isPresented: $showingSavePrompt) {
       TextField(L10n.Contacts.Contacts.Trace.Map.pathName, text: $saveName)
       Button(L10n.Contacts.Contacts.Common.cancel, role: .cancel) {
@@ -131,6 +146,12 @@ struct TracePathMapView: View {
       Text(L10n.Contacts.Contacts.Trace.Map.savedMessage)
     }
     .errorAlert($errorMessage, title: L10n.Contacts.Contacts.Trace.Map.saveFailedTitle)
+    .mapOutlierNoticeAutoDismiss(notice: mapViewModel.outlierNotice) {
+      mapViewModel.dismissOutlierNotice()
+    }
+    .onDisappear {
+      mapViewModel.dismissOutlierNotice()
+    }
   }
 
   // MARK: - Map Content
@@ -142,6 +163,7 @@ struct TracePathMapView: View {
       mapStyle: mapStyleSelection,
       isOffline: !appState.offlineMapService.isNetworkAvailable,
       showLabels: showLabels,
+      showsGrid: showsGrid,
       clusteringEnabled: clusteringEnabled,
       showsUserLocation: true,
       isInteractive: true,
@@ -159,7 +181,7 @@ struct TracePathMapView: View {
       },
       onMapTap: nil,
       onCameraRegionChange: { region in
-        mapViewModel.cameraRegion = region
+        mapViewModel.acceptUserCameraRegion(region)
       },
       isCenteredOnUser: $isCenteredOnUser
     )

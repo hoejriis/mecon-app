@@ -207,6 +207,7 @@ extension ChatViewModel {
     channelSenderOrder = [:]
     contactNameSet = []
     lastMessageCache = [:]
+    meshSeqPreviewCache = [:]
     // Invalidates in-flight indicator refreshes; the list event task is not `reloadTask`.
     failedSendRefreshGeneration &+= 1
     failedSendConversationIDs = []
@@ -375,6 +376,21 @@ extension ChatViewModel {
   func lastMessagePreview(id: UUID) -> String? {
     guard let text = lastMessageCache[id]?.text else { return nil }
     if MCOImageCodec.isMCOImageText(text) { return L10n.Chats.Chats.Mcoimg.image }
+    if text.contains(MeshSeqCodec.textPrefix) {
+      if let cached = meshSeqPreviewCache[id], cached.text == text {
+        return cached.preview ?? MECPCatalog.displayText(text)
+      }
+      if let parsed = MeshSeqCodec.parseChatMessage(text) {
+        let preview = MeshSeqCodec.displaySummaryText(
+          for: text,
+          parsed: parsed,
+          fallbackTitle: L10n.Chats.Chats.Meshseq.sequence
+        )
+        meshSeqPreviewCache[id] = (text: text, preview: preview)
+        return preview
+      }
+      meshSeqPreviewCache[id] = (text: text, preview: nil)
+    }
     return MECPCatalog.displayText(text)
   }
 

@@ -64,7 +64,7 @@ struct ConnectionManagerPlatformRemovalTests {
       env.registerAccessory()
       let failedRequestID = try await env.failConnection()
       let predecessor = env.manager.enqueueMetadata { _ in await gate.wait() }
-      try await waitUntil("metadata predecessor must be held") { gate.entered }
+      try await waitUntil("metadata predecessor must be held") { gate.arrived }
       let removal = Task { try await env.manager.removeFailedPairing(deviceID: saved.id) }
       removing = removal
       try await waitUntil("system removal must finish before local metadata cleanup") {

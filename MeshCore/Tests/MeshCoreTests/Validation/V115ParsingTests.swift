@@ -7,40 +7,14 @@ struct V115ParsingTests {
   // MARK: - ChannelDatagram parser
 
   @Test
-  func `channelDatagram parses valid payload`() {
-    // Frame after PacketParser strips the 0x1B response byte:
-    // [snr:1][rsv:1][rsv:1][channel:1][path_len:1][data_type LE:2][data_len:1][data...]
-    let snrByte = Int8(20) // 20 / 4 = 5.0 dB
+  func `channelDatagram routes via PacketParser and parses all fields`() {
     let data: [UInt8] = [
-      UInt8(bitPattern: snrByte), 0x00, 0x00, // snr + reserved
-      0x03, // channel index
-      0xFF, // path_len: 0xFF means direct route
-      0xFF, 0xFF, // data_type LE 0xFFFF (DEV)
-      0x04, // data_len
-      0xDE, 0xAD, 0xBE, 0xEF, // payload
-    ]
-
-    let event = Parsers.ChannelDatagram.parse(Data(data))
-    guard case let .channelDataReceived(dg) = event else {
-      Issue.record("Expected .channelDataReceived, got \(event)")
-      return
-    }
-    #expect(dg.channelIndex == 3)
-    #expect(dg.pathLength == 0xFF)
-    #expect(dg.dataType == 0xFFFF)
-    #expect(dg.data == Data([0xDE, 0xAD, 0xBE, 0xEF]))
-    #expect(dg.snr == 5.0)
-  }
-
-  @Test
-  func `channelDatagram routes via PacketParser`() {
-    let data: [UInt8] = [
-      0x1B, // response code
-      0x00, 0x00, 0x00, // snr + reserved
-      0x00, // channel 0
-      0x03, // path_len: flood-accumulated, 3 hops × 1-byte hashes
-      0x12, 0x34, // data_type LE 0x3412
-      0x02, // data_len
+      0x1B,
+      UInt8(bitPattern: Int8(20)), 0x00, 0x00,
+      0x03,
+      0x03,
+      0x12, 0x34,
+      0x02,
       0xAA, 0xBB,
     ]
 
@@ -49,9 +23,11 @@ struct V115ParsingTests {
       Issue.record("Expected routed .channelDataReceived, got \(event)")
       return
     }
+    #expect(dg.channelIndex == 3)
     #expect(dg.pathLength == 0x03)
     #expect(dg.dataType == 0x3412)
     #expect(dg.data == Data([0xAA, 0xBB]))
+    #expect(dg.snr == 5.0)
   }
 
   @Test
@@ -99,40 +75,22 @@ struct V115ParsingTests {
   }
 
   @Test
-  func `defaultFloodScope parses populated payload`() {
-    var payload = Data()
+  func `defaultFloodScope routes via PacketParser and parses all fields`() {
+    var wire = Data([0x1C])
     var nameBytes = Array("Europe".utf8)
     while nameBytes.count < 31 {
       nameBytes.append(0)
     }
-    payload.append(contentsOf: nameBytes)
-    payload.append(Data(repeating: 0x7E, count: 16))
+    wire.append(contentsOf: nameBytes)
+    wire.append(Data(repeating: 0x7E, count: 16))
 
-    let event = Parsers.DefaultFloodScope.parse(payload)
+    let event = PacketParser.parse(wire)
     guard case let .defaultFloodScope(scope) = event, let scope else {
-      Issue.record("Expected populated .defaultFloodScope, got \(event)")
+      Issue.record("Expected routed .defaultFloodScope, got \(event)")
       return
     }
     #expect(scope.name == "Europe")
     #expect(scope.scopeKey == Data(repeating: 0x7E, count: 16))
-  }
-
-  @Test
-  func `defaultFloodScope routes via PacketParser`() {
-    var wire = Data([0x1C])
-    var nameBytes = Array("ch".utf8)
-    while nameBytes.count < 31 {
-      nameBytes.append(0)
-    }
-    wire.append(contentsOf: nameBytes)
-    wire.append(Data(repeating: 0x01, count: 16))
-
-    let event = PacketParser.parse(wire)
-    guard case let .defaultFloodScope(scope) = event else {
-      Issue.record("Expected routed .defaultFloodScope, got \(event)")
-      return
-    }
-    #expect(scope?.name == "ch")
   }
 
   @Test

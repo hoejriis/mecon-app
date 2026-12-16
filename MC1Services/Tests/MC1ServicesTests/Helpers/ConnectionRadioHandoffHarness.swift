@@ -32,7 +32,11 @@ final class ConnectionRadioHandoffHarness {
     self.suiteName = suiteName
   }
 
-  static func make(wifiIsSameRadio: Bool = true, maxChannels: UInt8 = 1) async throws -> ConnectionRadioHandoffHarness {
+  static func make(
+    wifiIsSameRadio: Bool = true,
+    maxChannels: UInt8 = 1,
+    reconnectionClock: (any Clock<Duration>)? = nil
+  ) async throws -> ConnectionRadioHandoffHarness {
     let suite = "test.radio-handoff.\(UUID())"
     let defaults = try #require(UserDefaults(suiteName: suite))
     let container = try PersistenceStore.createContainer(inMemory: true)
@@ -45,7 +49,8 @@ final class ConnectionRadioHandoffHarness {
     let stateMachine = MockBLEStateMachine()
     let manager = ConnectionManager(
       modelContainer: container, defaults: defaults, stateMachine: stateMachine, transport: bluetooth,
-      pairing: AccessorySetupPairingService(accessorySetupKit: pairing), makeWiFiTransport: { wifi }
+      pairing: AccessorySetupPairingService(accessorySetupKit: pairing),
+      reconnectionClock: reconnectionClock, makeWiFiTransport: { wifi }
     )
     let deviceA = DeviceDTO.testDevice(radioID: UUID(), publicKey: keyA, firmwareVersion: 14).copy {
       $0.connectionMethods = [.bluetooth(peripheralUUID: $0.id, displayName: nil)]
@@ -119,9 +124,12 @@ final class ConnectionRadioHandoffHarness {
   static func withHarness(
     wifiIsSameRadio: Bool = true,
     maxChannels: UInt8 = 1,
+    reconnectionClock: (any Clock<Duration>)? = nil,
     _ body: (ConnectionRadioHandoffHarness) async throws -> Void
   ) async throws {
-    let harness = try await make(wifiIsSameRadio: wifiIsSameRadio, maxChannels: maxChannels)
+    let harness = try await make(
+      wifiIsSameRadio: wifiIsSameRadio, maxChannels: maxChannels, reconnectionClock: reconnectionClock
+    )
     do { try await body(harness) } catch { await harness.finish(); throw error }
     await harness.finish()
   }

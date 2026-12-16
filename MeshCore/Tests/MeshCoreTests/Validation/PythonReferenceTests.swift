@@ -12,31 +12,31 @@ struct PythonReferenceTests {
 
   @Test
   func `appStart matches Python`() {
-    // Python: b"\x01\x03" + 6 spaces + "MCore" (per firmware, name at byte 8)
-    let packet = PacketBuilder.appStart(clientId: "MCore")
+    let packet = PacketBuilder.appStart()
     #expect(packet == PythonReferenceBytes.appStart,
             "appStart mismatch - Swift: \(packet.hexString), Python: \(PythonReferenceBytes.appStart.hexString)")
   }
 
-  @Test
-  func `deviceQuery matches Python`() {
-    // Python: b"\x16\x03"
-    let packet = PacketBuilder.deviceQuery()
-    #expect(packet == PythonReferenceBytes.deviceQuery)
-  }
-
-  @Test
-  func `getBattery matches Python`() {
-    // Python: b"\x14"
-    let packet = PacketBuilder.getBattery()
-    #expect(packet == PythonReferenceBytes.getBattery)
-  }
-
-  @Test
-  func `getTime matches Python`() {
-    // Python: b"\x05"
-    let packet = PacketBuilder.getTime()
-    #expect(packet == PythonReferenceBytes.getTime)
+  @Test(arguments: [
+    ("deviceQuery", PacketBuilder.deviceQuery(), PythonReferenceBytes.deviceQuery),
+    ("getBattery", PacketBuilder.getBattery(), PythonReferenceBytes.getBattery),
+    ("getTime", PacketBuilder.getTime(), PythonReferenceBytes.getTime),
+    ("sendAdvertisement", PacketBuilder.sendAdvertisement(flood: false), PythonReferenceBytes.sendAdvertisement),
+    ("sendAdvertisement_flood", PacketBuilder.sendAdvertisement(flood: true), PythonReferenceBytes.sendAdvertisement_flood),
+    ("reboot", PacketBuilder.reboot(), PythonReferenceBytes.reboot),
+    ("getContacts", PacketBuilder.getContacts(), PythonReferenceBytes.getContacts),
+    ("getMessage", PacketBuilder.getMessage(), PythonReferenceBytes.getMessage),
+    ("getChannel_0", PacketBuilder.getChannel(index: 0), PythonReferenceBytes.getChannel_0),
+    ("getStatsCore", PacketBuilder.getStatsCore(), PythonReferenceBytes.getStatsCore),
+    ("getStatsRadio", PacketBuilder.getStatsRadio(), PythonReferenceBytes.getStatsRadio),
+    ("getStatsPackets", PacketBuilder.getStatsPackets(), PythonReferenceBytes.getStatsPackets),
+    ("getSelfTelemetry", PacketBuilder.getSelfTelemetry(), PythonReferenceBytes.getSelfTelemetry),
+    ("exportPrivateKey", PacketBuilder.exportPrivateKey(), PythonReferenceBytes.exportPrivateKey),
+    ("signStart", PacketBuilder.signStart(), PythonReferenceBytes.signStart),
+    ("signFinish", PacketBuilder.signFinish(), PythonReferenceBytes.signFinish),
+  ])
+  func `fixed commands match Python reference bytes`(name: String, actual: Data, expected: Data) {
+    #expect(actual == expected, "\(name) mismatch - Swift: \(actual.hexString), Python: \(expected.hexString)")
   }
 
   @Test
@@ -83,35 +83,7 @@ struct PythonReferenceTests {
             "setRadio mismatch - Swift: \(packet.hexString), Python: \(PythonReferenceBytes.setRadio_default.hexString)")
   }
 
-  @Test
-  func `sendAdvertisement matches Python`() {
-    // Python: b"\x07" or b"\x07\x01" for flood
-    #expect(PacketBuilder.sendAdvertisement(flood: false) == PythonReferenceBytes.sendAdvertisement)
-    #expect(PacketBuilder.sendAdvertisement(flood: true) == PythonReferenceBytes.sendAdvertisement_flood)
-  }
-
-  @Test
-  func `reboot matches Python`() {
-    // Python: b"\x13reboot"
-    let packet = PacketBuilder.reboot()
-    #expect(packet == PythonReferenceBytes.reboot)
-  }
-
-  // MARK: - Contact Commands
-
-  @Test
-  func `getContacts matches Python`() {
-    let packet = PacketBuilder.getContacts()
-    #expect(packet == PythonReferenceBytes.getContacts)
-  }
-
   // MARK: - Messaging Commands
-
-  @Test
-  func `getMessage matches Python`() {
-    let packet = PacketBuilder.getMessage()
-    #expect(packet == PythonReferenceBytes.getMessage)
-  }
 
   @Test
   func `sendMessage matches Python`() {
@@ -201,53 +173,11 @@ struct PythonReferenceTests {
   // MARK: - Channel Commands
 
   @Test
-  func `getChannel matches Python`() {
-    let packet = PacketBuilder.getChannel(index: 0)
-    #expect(packet == PythonReferenceBytes.getChannel_0)
-  }
-
-  @Test
   func `setChannel matches Python`() {
     let secret = Data(0..<16)
     let packet = PacketBuilder.setChannel(index: 0, name: "General", secret: secret)
     #expect(packet == PythonReferenceBytes.setChannel_0_General,
             "setChannel mismatch - Swift: \(packet.hexString), Python: \(PythonReferenceBytes.setChannel_0_General.hexString)")
-  }
-
-  // MARK: - Stats Commands
-
-  @Test
-  func `getStats matches Python`() {
-    #expect(PacketBuilder.getStatsCore() == PythonReferenceBytes.getStatsCore)
-    #expect(PacketBuilder.getStatsRadio() == PythonReferenceBytes.getStatsRadio)
-    #expect(PacketBuilder.getStatsPackets() == PythonReferenceBytes.getStatsPackets)
-  }
-
-  @Test
-  func `getSelfTelemetry matches Python`() {
-    let packet = PacketBuilder.getSelfTelemetry()
-    #expect(packet == PythonReferenceBytes.getSelfTelemetry,
-            "getSelfTelemetry mismatch - Swift: \(packet.hexString), Python: \(PythonReferenceBytes.getSelfTelemetry.hexString)")
-  }
-
-  // MARK: - Security Commands
-
-  @Test
-  func `exportPrivateKey matches Python`() {
-    let packet = PacketBuilder.exportPrivateKey()
-    #expect(packet == PythonReferenceBytes.exportPrivateKey)
-  }
-
-  @Test
-  func `signStart matches Python`() {
-    let packet = PacketBuilder.signStart()
-    #expect(packet == PythonReferenceBytes.signStart)
-  }
-
-  @Test
-  func `signFinish matches Python`() {
-    let packet = PacketBuilder.signFinish()
-    #expect(packet == PythonReferenceBytes.signFinish)
   }
 
   // MARK: - Path Discovery Commands

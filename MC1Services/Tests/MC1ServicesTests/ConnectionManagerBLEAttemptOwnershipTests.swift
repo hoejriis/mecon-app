@@ -59,8 +59,8 @@ struct ConnectionManagerBLEAttemptOwnershipTests {
   @Test(.timeLimit(.minutes(1)))
   func `late cleanup from an old rebuild cannot retire the next attempt in the same request`() async throws {
     let env = try ConnectionManagerRadioTestHarness()
-    let metadata = Gate()
-    let cleanup = Gate()
+    let metadata = MainActorTestGate()
+    let cleanup = MainActorTestGate()
     let deliveries = OSAllocatedUnfairLock<[Task<Void, Never>]>(initialState: [])
     do {
       _ = try await env.connect(.bluetooth)
@@ -133,7 +133,7 @@ struct ConnectionManagerBLEAttemptOwnershipTests {
   @Test(.timeLimit(.minutes(1)))
   func `caller cancelled before publication lets the same request recover`() async throws {
     let env = try ConnectionManagerRadioTestHarness()
-    let selection = Gate()
+    let selection = MainActorTestGate()
     let deliveries = OSAllocatedUnfairLock<[Task<Void, Never>]>(initialState: [])
     var connecting: Task<ConnectionResult, Error>?
     do {
@@ -185,9 +185,9 @@ struct ConnectionManagerBLEAttemptOwnershipTests {
   @Test(.timeLimit(.minutes(1)))
   func `caller cancellation after the next attempt is installed keeps that binding`() async throws {
     let env = try ConnectionManagerRadioTestHarness()
-    let admissionSelection = Gate()
-    let recoverySelection = Gate()
-    let cancelHop = Gate()
+    let admissionSelection = MainActorTestGate()
+    let recoverySelection = MainActorTestGate()
+    let cancelHop = MainActorTestGate()
     let deliveries = OSAllocatedUnfairLock<[Task<Void, Never>]>(initialState: [])
     var connecting: Task<ConnectionResult, Error>?
     var selections = 0
@@ -269,27 +269,6 @@ struct ConnectionManagerBLEAttemptOwnershipTests {
         await manager.handleBLELifecycleEvent(event)
       }
       deliveries.withLock { $0.append(worker) }
-    }
-  }
-
-  @MainActor
-  private final class Gate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-    var isWaiting: Bool {
-      continuation != nil
-    }
-
-    func wait() async {
-      guard !isOpen else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-      isOpen = true
-      let waiting = continuation
-      continuation = nil
-      waiting?.resume()
     }
   }
 }

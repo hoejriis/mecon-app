@@ -31,4 +31,6 @@ struct BubbleActions {
   let requestSnapshot: (MapSnapshotRequest) -> Void
   let retrySnapshot: (MapSnapshotRequest) -> Void
   let onTranslationAction: (UUID) -> Void
+  var onToggleMeshSeqPlayback: ((UUID, Int, String, Bool) -> Void)?
+  var onToggleMeshSeqLoop: ((UUID, Int, String, Bool) -> Void)?
 }

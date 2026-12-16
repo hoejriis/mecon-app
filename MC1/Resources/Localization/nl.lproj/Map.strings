@@ -16,12 +16,18 @@
 /* Location: MapView.swift - Purpose: Accessibility label when labels are hidden */
 "map.controls.showLabels" = "Labels tonen";
 
+/* Location: MapControlsToolbar.swift - Purpose: Map options menu toggle that draws Maidenhead grid squares */
+"map.controls.grid" = "Maidenhead-raster";
+
 /* Location: MapControlsToolbar.swift - Purpose: Map options menu toggle that clusters nearby pins */
 /* AI-translated - please verify with native speakers. */
 "map.controls.clusterNodes" = "Knooppunten clusteren";
 
 /* Location: MapView.swift - Purpose: Accessibility label for center on all contacts button */
 "map.controls.centerAll" = "Alle contacten centreren";
+
+/* Location: TracePathMapToolbarView.swift, LineOfSightMapView.swift - Purpose: Accessibility label for center on all repeaters button */
+"map.controls.centerAllRepeaters" = "Alle repeaters centreren";
 
 /* Location: MapControlsToolbar.swift - Purpose: Accessibility label for user location button */
 "map.controls.centerOnMyLocation" = "Centreren op mijn locatie";
@@ -219,6 +225,9 @@
 /* Location: MapView.swift ContactDetailSheet - Purpose: Label for longitude coordinate */
 "map.detail.longitude" = "Lengtegraad";
 
+/* Location: MaidenheadGridSquareRow.swift - Purpose: Six-character Maidenhead grid square beside coordinates */
+"map.detail.gridSquare" = "Maidenhead-locator";
+
 /* Location: MapView.swift ContactDetailSheet - Purpose: Section header for outbound path info */
 "map.detail.section.outboundPath" = "Uitgaand pad";
 
@@ -323,3 +332,17 @@
 
 /* Location: MapPreviewFragmentView.swift - Purpose: Accessibility label for the retry control shown on the failed-thumbnail fallback */
 "map.preview.retryButton.accessibilityLabel" = "Kaartminiatuur opnieuw laden";
+
+// MARK: - Outlier Exclusion
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Count of distant pins excluded from auto-zoom (pluralized via Map.stringsdict) */
+"map.outlier.excluded" = "%d verre spelden uitgesloten";
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Action label to expand map bounds to include excluded pins */
+"map.outlier.showAll" = "Alles tonen";
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Accessibility hint for the Show All action */
+"map.outlier.showAllHint" = "Zoomt uit om alle spelden in beeld te brengen";
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Accessibility label for dismissing the outlier exclusion pill */
+"map.outlier.dismiss" = "Sluiten";

@@ -1015,16 +1015,11 @@ struct PersistenceStoreTests {
     )
     let parsed = try #require(ReactionParser.parse(reactionText))
 
-    let now = message.timestamp
-    let windowStart = now > 300 ? now - 300 : 0
-    let windowEnd = now + 300
-
     let found = try await store.findChannelMessageForReaction(
       radioID: device.id,
       channelIndex: channelIndex,
       parsedReaction: parsed,
       localNodeName: "LocalNode",
-      timestampWindow: windowStart...windowEnd,
       limit: 200
     )
 
@@ -1074,16 +1069,11 @@ struct PersistenceStoreTests {
     )
     let parsed = try #require(ReactionParser.parse(reactionText))
 
-    let now = outgoingMessage.timestamp
-    let windowStart = now > 300 ? now - 300 : 0
-    let windowEnd = now + 300
-
     let found = try await store.findChannelMessageForReaction(
       radioID: device.id,
       channelIndex: channelIndex,
       parsedReaction: parsed,
       localNodeName: "LocalNode",
-      timestampWindow: windowStart...windowEnd,
       limit: 200
     )
 
@@ -1091,7 +1081,7 @@ struct PersistenceStoreTests {
   }
 
   @Test
-  func `Datagram channel MCOimg matches outside the window and the newer copy wins`() async throws {
+  func `Datagram channel MCOimg matches and the newer copy wins`() async throws {
     let store = try await createTestStore()
     let device = createTestDevice()
     try await store.saveDevice(device)
@@ -1110,13 +1100,11 @@ struct PersistenceStoreTests {
     try await store.saveMessage(older)
     try await store.saveMessage(newer)
 
-    let now = UInt32(Date().timeIntervalSince1970)
     let found = try await store.findChannelMessageForReaction(
       radioID: device.id,
       channelIndex: 0,
       parsedReaction: parsed,
       localNodeName: "Local",
-      timestampWindow: (now - 300)...(now + 300),
       limit: 200
     )
     #expect(found?.id == newer.id)
@@ -1153,23 +1141,22 @@ struct PersistenceStoreTests {
     let untimedHash = try ReactionParser.generateUntimedHash(MCOImageTransport.dataField(text: text, senderName: sender))
     let timedParsed = try #require(ReactionParser.parse("@[\(sender)]👍\n\(timedHash)"))
     let untimedParsed = try #require(ReactionParser.parse("@[\(sender)]🔥\n\(untimedHash)"))
-    let window = (timestamp - 300)...(timestamp + 300)
 
     let foundTimed = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 1, parsedReaction: timedParsed,
-      localNodeName: "Local", timestampWindow: window, limit: 200
+      localNodeName: "Local", limit: 200
     )
     let missedUntimed = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 1, parsedReaction: untimedParsed,
-      localNodeName: "Local", timestampWindow: window, limit: 200
+      localNodeName: "Local", limit: 200
     )
     let foundDatagram = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 2, parsedReaction: untimedParsed,
-      localNodeName: "Local", timestampWindow: window, limit: 200
+      localNodeName: "Local", limit: 200
     )
     let missedTimed = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 2, parsedReaction: timedParsed,
-      localNodeName: "Local", timestampWindow: window, limit: 200
+      localNodeName: "Local", limit: 200
     )
     #expect(foundTimed?.id == timed.id)
     #expect(missedUntimed == nil)
@@ -1198,25 +1185,24 @@ struct PersistenceStoreTests {
     let hash = try ReactionParser.generateUntimedHash(MCOImageTransport.dataField(text: text, senderName: "Painter"))
     let parsed = try #require(ReactionParser.parse("@[Painter]👍\n\(hash)"))
     let renamed = try #require(ReactionParser.parse("@[Other]👍\n\(hash)"))
-    let window = UInt32(1_000_000 - 300)...UInt32(1_000_000 + 300)
     let found = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 0, parsedReaction: parsed,
-      localNodeName: "Other", timestampWindow: window, limit: 200
+      localNodeName: "Other", limit: 200
     )
     let missed = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 0, parsedReaction: renamed,
-      localNodeName: "Other", timestampWindow: window, limit: 200
+      localNodeName: "Other", limit: 200
     )
     #expect(found?.id == image.id)
     #expect(missed == nil)
   }
 
   @Test
-  func `Group text outside the window does not match`() async throws {
+  func `Group text older than five minutes matches within candidate limit without blobs`() async throws {
     let store = try await createTestStore()
     let device = createTestDevice()
     try await store.saveDevice(device)
-    let text = MessageDTO.testChannelMessage(
+    var text = MessageDTO.testChannelMessage(
       radioID: device.id,
       channelIndex: 0,
       text: "Plain channel text",
@@ -1226,6 +1212,8 @@ struct PersistenceStoreTests {
       status: .delivered,
       senderNodeName: "Ada"
     )
+    text.linkPreviewImageData = Data([0x01, 0x02, 0x03])
+    text.linkPreviewIconData = Data([0x04, 0x05])
     try await store.saveMessage(text)
 
     let parsed = try #require(ReactionParser.parse(
@@ -1233,12 +1221,58 @@ struct PersistenceStoreTests {
         emoji: "👍", targetSender: "Ada", targetText: text.text, targetTimestamp: text.reactionTimestamp
       )
     ))
-    let now = UInt32(Date().timeIntervalSince1970)
     let found = try await store.findChannelMessageForReaction(
       radioID: device.id, channelIndex: 0, parsedReaction: parsed,
-      localNodeName: "Local", timestampWindow: (now - 300)...(now + 300), limit: 200
+      localNodeName: "Local", limit: 200
     )
-    #expect(found == nil)
+    #expect(found?.id == text.id)
+    #expect(found?.linkPreviewImageData == nil)
+    #expect(found?.linkPreviewIconData == nil)
+  }
+
+  @Test
+  func `fetchIncomingDatagramMessages returns only incoming datagrams without blobs`() async throws {
+    let store = try await createTestStore()
+    let device = createTestDevice()
+    try await store.saveDevice(device)
+
+    var datagram = datagramImage(
+      radioID: device.id, channelIndex: 0, text: "im4:datagram", sender: "Ada",
+      createdAt: Date(timeIntervalSince1970: 1000)
+    )
+    datagram.linkPreviewImageData = Data([0xAA, 0xBB])
+    var outgoing = MessageDTO.testChannelMessage(
+      radioID: device.id, channelIndex: 0, text: "im4:outgoing",
+      timestamp: 1000, createdAt: Date(timeIntervalSince1970: 1001),
+      direction: .outgoing, status: .sent, senderNodeName: "Local"
+    )
+    outgoing.senderTimestamp = 0
+    let timed = MessageDTO.testChannelMessage(
+      radioID: device.id, channelIndex: 0, text: "normal text",
+      timestamp: 1000, createdAt: Date(timeIntervalSince1970: 1002),
+      direction: .incoming, status: .delivered, senderNodeName: "Ada"
+    )
+    var timedMeshSeqDatagram = MessageDTO.testChannelMessage(
+      radioID: device.id, channelIndex: 0, text: "sq1:#fKAyc7W0pXd1Em&+\"uJPY\"",
+      timestamp: 1_700_000_000, createdAt: Date(timeIntervalSince1970: 1003),
+      direction: .incoming, status: .delivered, senderNodeName: "Bea"
+    )
+    timedMeshSeqDatagram.senderTimestamp = nil
+    timedMeshSeqDatagram.deduplicationKey = "\(DeduplicationKey.channelPrefix)0-\(DeduplicationKey.channelMeshSeqMarker)-timed"
+    let plainMeshSeqText = MessageDTO.testChannelMessage(
+      radioID: device.id, channelIndex: 0, text: "sq1:hello",
+      timestamp: 1004, createdAt: Date(timeIntervalSince1970: 1004),
+      direction: .incoming, status: .delivered, senderNodeName: "Bea"
+    )
+    try await store.saveMessage(datagram)
+    try await store.saveMessage(outgoing)
+    try await store.saveMessage(timed)
+    try await store.saveMessage(timedMeshSeqDatagram)
+    try await store.saveMessage(plainMeshSeqText)
+
+    let fetched = try await store.fetchIncomingDatagramMessages(radioID: device.id, channelIndex: 0)
+    #expect(Set(fetched.map(\.id)) == Set([datagram.id, timedMeshSeqDatagram.id]))
+    #expect(fetched.allSatisfy { $0.linkPreviewImageData == nil })
   }
 
   @Test
@@ -1263,7 +1297,6 @@ struct PersistenceStoreTests {
       radioID: device.id,
       contactID: contactID,
       messageHash: hash,
-      timestampWindow: (timestamp - 300)...(timestamp + 300),
       limit: 200
     )
     #expect(found?.id == message.id)
@@ -1944,16 +1977,6 @@ struct PersistenceStoreTests {
 
     let (_, _, rooms) = try await store.getTotalUnreadCounts(radioID: device.id)
     #expect(rooms == 2, "Repeater-role sessions should not contribute to badge total")
-  }
-
-  // MARK: - Warm-up Test
-
-  @Test
-  func `Database warm-up`() async throws {
-    let store = try await createTestStore()
-
-    // Should not throw
-    try await store.warmUp()
   }
 
   // MARK: - PendingSend attemptCount Tests
@@ -3275,6 +3298,34 @@ struct PersistenceStoreTests {
     let saved = try await store.fetchMessages(radioID: device.id, channelIndex: 0)
     #expect(saved.first?.regionScope == "Germany")
     #expect(saved.first?.regionScopeMatches == ["Germany"])
+    #expect(saved.first?.routeType == .tcFlood)
+  }
+
+  @Test
+  func `batchUpdateChannelMessageRegion keeps a known route type`() async throws {
+    let store = try await createTestStore()
+    let device = createTestDevice()
+    try await store.saveDevice(device)
+
+    let wireTimestamp: UInt32 = 1_703_111_222
+    var dto = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      timestamp: wireTimestamp,
+      direction: .incoming,
+      status: .delivered
+    )
+    dto.routeType = .direct
+    try await store.saveMessage(dto)
+
+    try await store.batchUpdateChannelMessageRegion(
+      radioID: device.id,
+      updates: [(channelIndex: 0, senderTimestamp: wireTimestamp, regionScope: "Germany", regionScopeMatches: ["Germany"])]
+    )
+
+    let saved = try await store.fetchMessages(radioID: device.id, channelIndex: 0)
+    #expect(saved.first?.regionScope == "Germany")
+    #expect(saved.first?.routeType == .direct)
   }
 
   @Test
@@ -3387,6 +3438,37 @@ struct PersistenceStoreTests {
     let saved = try await store.fetchMessages(contactID: contactID)
     #expect(saved.first?.regionScope == "Germany")
     #expect(saved.first?.regionScopeMatches == ["Germany"])
+    #expect(saved.first?.routeType == .tcFlood)
+  }
+
+  @Test
+  func `batchUpdateDMMessageRegion keeps a known route type`() async throws {
+    let store = try await createTestStore()
+    let device = createTestDevice()
+    try await store.saveDevice(device)
+
+    let wireTimestamp: UInt32 = 1_703_444_555
+    let senderKey = Data([0xAB, 0xCD, 0xEF, 0x01, 0x02, 0x03])
+    let contactID = UUID()
+    var dto = MessageDTO.testDirectMessage(
+      radioID: device.id,
+      contactID: contactID,
+      timestamp: wireTimestamp,
+      direction: .incoming,
+      status: .delivered,
+      senderKeyPrefix: senderKey
+    )
+    dto.routeType = .flood
+    try await store.saveMessage(dto)
+
+    try await store.batchUpdateDMMessageRegion(
+      radioID: device.id,
+      updates: [(senderPrefixByte: 0xAB, senderTimestamp: wireTimestamp, regionScope: "Germany", regionScopeMatches: ["Germany"])]
+    )
+
+    let saved = try await store.fetchMessages(contactID: contactID)
+    #expect(saved.first?.regionScope == "Germany")
+    #expect(saved.first?.routeType == .flood)
   }
 
   @Test
@@ -3431,6 +3513,205 @@ struct PersistenceStoreTests {
     let bobSaved = try await store.fetchMessages(contactID: bobContact)
     #expect(aliceSaved.first?.regionScope == "Germany")
     #expect(bobSaved.first?.regionScope == nil)
+  }
+
+  @Test
+  func `admitIncomingPath adopts canonical context atomically for unscoped, ambiguous, and partial states`() async throws {
+    let store = try await createTestStore()
+    let device = createTestDevice()
+    try await store.saveDevice(device)
+    let observedAt = Date(timeIntervalSince1970: 1_703_700_000)
+
+    var unscoped = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "unscoped",
+      timestamp: 1_703_700_001,
+      direction: .incoming,
+      status: .delivered
+    )
+    unscoped.pathNodes = nil
+    try await store.saveMessage(unscoped)
+
+    let unscopedAdmission = try await store.admitIncomingPath(
+      messageID: unscoped.id,
+      pathNodes: Data([0x11]),
+      pathLength: 1,
+      snr: 5,
+      rssi: -80,
+      receivedAt: observedAt,
+      rxLogEntryID: nil,
+      canonicalContext: IncomingCanonicalContext(
+        routeType: .flood,
+        regionScope: nil,
+        regionScopeMatches: []
+      )
+    )
+    #expect(unscopedAdmission == .adoptedCanonical)
+    let savedUnscoped = try #require(await store.fetchMessage(id: unscoped.id))
+    #expect(savedUnscoped.routeType == .flood)
+    #expect(savedUnscoped.regionScope == nil)
+    #expect(savedUnscoped.regionScopeMatches == [])
+
+    var ambiguous = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "ambiguous",
+      timestamp: 1_703_700_002,
+      direction: .incoming,
+      status: .delivered
+    )
+    ambiguous.pathNodes = nil
+    try await store.saveMessage(ambiguous)
+
+    let ambiguousAdmission = try await store.admitIncomingPath(
+      messageID: ambiguous.id,
+      pathNodes: Data([0x22]),
+      pathLength: 1,
+      snr: 5,
+      rssi: -80,
+      receivedAt: observedAt,
+      rxLogEntryID: nil,
+      canonicalContext: IncomingCanonicalContext(
+        routeType: .tcFlood,
+        regionScope: nil,
+        regionScopeMatches: ["North", "South"]
+      )
+    )
+    #expect(ambiguousAdmission == .adoptedCanonical)
+    let savedAmbiguous = try #require(await store.fetchMessage(id: ambiguous.id))
+    #expect(savedAmbiguous.routeType == .tcFlood)
+    #expect(savedAmbiguous.regionScope == nil)
+    #expect(savedAmbiguous.regionScopeMatches == ["North", "South"])
+
+    var keepAmbiguousFillRoute = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "keep ambiguous",
+      timestamp: 1_703_700_003,
+      direction: .incoming,
+      status: .delivered
+    )
+    keepAmbiguousFillRoute.pathNodes = nil
+    keepAmbiguousFillRoute.regionScope = nil
+    keepAmbiguousFillRoute.regionScopeMatches = ["North", "South"]
+    try await store.saveMessage(keepAmbiguousFillRoute)
+
+    _ = try await store.admitIncomingPath(
+      messageID: keepAmbiguousFillRoute.id,
+      pathNodes: Data([0x33]),
+      pathLength: 1,
+      snr: 5,
+      rssi: -80,
+      receivedAt: observedAt,
+      rxLogEntryID: nil,
+      canonicalContext: IncomingCanonicalContext(
+        routeType: .tcFlood,
+        regionScope: "Other",
+        regionScopeMatches: ["Other"]
+      )
+    )
+    let savedKeepAmbiguous = try #require(await store.fetchMessage(id: keepAmbiguousFillRoute.id))
+    #expect(savedKeepAmbiguous.routeType == .tcFlood)
+    #expect(savedKeepAmbiguous.regionScope == nil)
+    #expect(savedKeepAmbiguous.regionScopeMatches == ["North", "South"])
+
+    var keepRouteFillRegion = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "keep route",
+      timestamp: 1_703_700_004,
+      direction: .incoming,
+      status: .delivered
+    )
+    keepRouteFillRegion.pathNodes = nil
+    keepRouteFillRegion.routeType = .tcFlood
+    try await store.saveMessage(keepRouteFillRegion)
+
+    _ = try await store.admitIncomingPath(
+      messageID: keepRouteFillRegion.id,
+      pathNodes: Data([0x44]),
+      pathLength: 1,
+      snr: 5,
+      rssi: -80,
+      receivedAt: observedAt,
+      rxLogEntryID: nil,
+      canonicalContext: IncomingCanonicalContext(
+        routeType: .flood,
+        regionScope: "Cascade",
+        regionScopeMatches: ["Cascade"]
+      )
+    )
+    let savedKeepRoute = try #require(await store.fetchMessage(id: keepRouteFillRegion.id))
+    #expect(savedKeepRoute.routeType == .tcFlood)
+    #expect(savedKeepRoute.regionScope == "Cascade")
+    #expect(savedKeepRoute.regionScopeMatches == ["Cascade"])
+  }
+
+  @Test
+  func `updateMessageRegion backfills unknown incoming routeType to tcFlood and skips outgoing`() async throws {
+    let store = try await createTestStore()
+    let device = createTestDevice()
+    try await store.saveDevice(device)
+
+    let incomingUnknown = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "incoming datagram",
+      timestamp: 1_703_800_001,
+      direction: .incoming,
+      status: .delivered
+    )
+    try await store.saveMessage(incomingUnknown)
+
+    try await store.updateMessageRegion(
+      id: incomingUnknown.id,
+      regionScope: nil,
+      regionScopeMatches: []
+    )
+    let savedIncoming = try #require(await store.fetchMessage(id: incomingUnknown.id))
+    #expect(savedIncoming.routeType == .tcFlood)
+    #expect(savedIncoming.regionScope == nil)
+    #expect(savedIncoming.regionScopeMatches == [])
+
+    var incomingKnown = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "incoming known",
+      timestamp: 1_703_800_002,
+      direction: .incoming,
+      status: .delivered
+    )
+    incomingKnown.routeType = .flood
+    try await store.saveMessage(incomingKnown)
+
+    try await store.updateMessageRegion(
+      id: incomingKnown.id,
+      regionScope: "Cascade",
+      regionScopeMatches: ["Cascade"]
+    )
+    let savedKnown = try #require(await store.fetchMessage(id: incomingKnown.id))
+    #expect(savedKnown.routeType == .flood)
+    #expect(savedKnown.regionScope == "Cascade")
+
+    let outgoing = MessageDTO.testChannelMessage(
+      radioID: device.id,
+      channelIndex: 0,
+      text: "outgoing datagram",
+      timestamp: 1_703_800_003,
+      direction: .outgoing,
+      status: .sent
+    )
+    try await store.saveMessage(outgoing)
+
+    try await store.updateMessageRegion(
+      id: outgoing.id,
+      regionScope: "Cascade",
+      regionScopeMatches: ["Cascade"]
+    )
+    let savedOutgoing = try #require(await store.fetchMessage(id: outgoing.id))
+    #expect(savedOutgoing.routeType == nil)
+    #expect(savedOutgoing.regionScope == "Cascade")
   }
 
   // MARK: - saveContact isNew / deleteContactIfUnreferenced

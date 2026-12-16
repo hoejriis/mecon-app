@@ -21,7 +21,7 @@ struct ConnectionRecoveryCallerBoundaryTests {
       let previousTimeReads = await env.ble.timeReads
       // Only the session this caller publishes runs on the test clock, so its retirement drain can elapse at once.
       let sessionClock = TestClock()
-      env.manager.sessionClockForTesting = sessionClock
+      env.manager.enqueueSessionClockForTesting(sessionClock)
       await env.ble.holdReplies(for: .getTime)
       if pairing {
         env.app.startDeviceScan()
@@ -31,7 +31,6 @@ struct ConnectionRecoveryCallerBoundaryTests {
       try await waitUntil("the app caller must publish BLE and reach its real clock tail") {
         await env.ble.timeReads == previousTimeReads + 1
       }
-      env.manager.sessionClockForTesting = nil
       let first = try #require(env.manager.currentConnection)
       if !pairing { #expect(env.app.connectionLinkSwitch?.target == .bluetooth) }
       await env.ble.simulateAutoReconnecting(deviceID: env.deviceID)

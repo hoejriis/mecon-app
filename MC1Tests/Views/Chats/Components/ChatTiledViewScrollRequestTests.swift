@@ -10,8 +10,10 @@ private final class ChatTiledViewScrollHarnessModel {
   var rows: [ChatTiledViewScrollRequestTests.Row]
   var isAtBottom = true
   var unreadCount = 0
+  var hasNewerMessages = false
   var scrollToBottomRequest = 0
   var userScrollToBottomRequest = 0
+  var onJumpToLatestHandler: (@MainActor @Sendable () async -> Bool)?
 
   init(rows: [ChatTiledViewScrollRequestTests.Row]) {
     self.rows = rows
@@ -46,7 +48,11 @@ struct ChatTiledViewScrollRequestTests {
         unreadCount: $model.unreadCount,
         scrollToBottomRequest: model.scrollToBottomRequest,
         userScrollToBottomRequest: model.userScrollToBottomRequest,
-        countsTowardUnread: { $0.countsTowardUnread }
+        countsTowardUnread: { $0.countsTowardUnread },
+        hasNewerMessages: model.hasNewerMessages,
+        onJumpToLatest: {
+          await model.onJumpToLatestHandler?() ?? true
+        }
       )
       .ignoresSafeArea()
     }
@@ -126,6 +132,20 @@ struct ChatTiledViewScrollRequestTests {
     return nil
   }
 
+  private func waitUntilViewAbsent(
+    withIdentifier identifier: String,
+    in window: UIWindow,
+    timeout: TimeInterval = collectionWaitTimeout
+  ) -> Bool {
+    let deadline = Date(timeIntervalSinceNow: timeout)
+    while Date() < deadline {
+      window.layoutIfNeeded()
+      if viewWithIdentifier(identifier, in: window) == nil { return true }
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: Self.runLoopSlice))
+    }
+    return false
+  }
+
   private func waitUntilNotAtBottom(
     _ isAtBottom: @escaping () -> Bool,
     timeout: TimeInterval = collectionWaitTimeout
@@ -149,7 +169,7 @@ struct ChatTiledViewScrollRequestTests {
       RunLoop.main.run(until: Date(timeIntervalSinceNow: Self.runLoopSlice))
       guard let screenBottom = try? lastRowScreenBottom(found, in: rows) else { continue }
       lastBottom = screenBottom
-      if abs(screenBottom - found.collectionView.bounds.height) < Self.stayPutSlop {
+      if abs(screenBottom - (found.collectionView.bounds.height - ChatScrollConstants.bottomContentClearance)) < Self.stayPutSlop {
         return screenBottom
       }
     }
@@ -227,9 +247,10 @@ struct ChatTiledViewScrollRequestTests {
     RunLoop.main.run(until: Date(timeIntervalSinceNow: Self.afterRequestSettle))
 
     let screenBottom = try lastRowScreenBottom(found, in: model.rows)
+    let expectedBottom = found.collectionView.bounds.height - ChatScrollConstants.bottomContentClearance
     #expect(
-      abs(screenBottom - found.collectionView.bounds.height) < Self.stayPutSlop,
-      "at-bottom request must keep the last row on the viewport bottom"
+      abs(screenBottom - expectedBottom) < Self.stayPutSlop,
+      "at-bottom request must keep the last row cleared above the viewport bottom"
     )
     #expect(model.isAtBottom)
   }
@@ -329,10 +350,19 @@ struct ChatTiledViewScrollRequestTests {
   @Test
   func `scroll to bottom then send still pins the new last row`() throws {
     let model = ChatTiledViewScrollHarnessModel(rows: makeRows(count: 60))
-    let (window, _, _) = try mount(model: model)
-    defer { window.isHidden = true }
+    let host = try HostedWindow(
+      frame: CGRect(x: 0, y: 0, width: 390, height: Self.viewportHeight),
+      root: Harness(model: model)
+    )
+    defer { host.close() }
+    let window = host.window
+    window.layoutIfNeeded()
 
     let found = try #require(waitForCollectionView(in: window, itemCount: model.rows.count))
+    #expect(
+      viewWithIdentifier(ChatScrollConstants.scrollToBottomButtonIdentifier, in: window) == nil,
+      "scroll-to-bottom button should be unmounted while at bottom"
+    )
     scrollAway(found.collectionView)
     try #require(waitUntilNotAtBottom { model.isAtBottom })
     _ = try #require(
@@ -349,9 +379,180 @@ struct ChatTiledViewScrollRequestTests {
     let afterAppend = try #require(waitForCollectionView(in: window, itemCount: model.rows.count))
     let screenBottom = try #require(waitUntilLastRowPinned(afterAppend, in: model.rows))
 
+    let expectedBottom = afterAppend.collectionView.bounds.height - ChatScrollConstants.bottomContentClearance
     #expect(
-      abs(screenBottom - afterAppend.collectionView.bounds.height) < Self.stayPutSlop,
-      "scroll-to-bottom plus append must pin the new last row (bottom \(screenBottom), viewport \(afterAppend.collectionView.bounds.height))"
+      abs(screenBottom - expectedBottom) < Self.stayPutSlop,
+      "scroll-to-bottom plus append must pin the new last row (bottom \(screenBottom), expected \(expectedBottom))"
     )
+    #expect(
+      waitUntilViewAbsent(
+        withIdentifier: ChatScrollConstants.scrollToBottomButtonIdentifier,
+        in: window
+      ),
+      "scroll-to-bottom button should unmount after returning to bottom"
+    )
+  }
+
+  @Test
+  func `detached window keeps scroll-to-bottom button visible and ignores loadNewer append for unread count`() throws {
+    let model = ChatTiledViewScrollHarnessModel(rows: makeRows(count: 60))
+    model.hasNewerMessages = true
+    let host = try HostedWindow(
+      frame: CGRect(x: 0, y: 0, width: 390, height: Self.viewportHeight),
+      root: Harness(model: model)
+    )
+    defer { host.close() }
+    let window = host.window
+    window.layoutIfNeeded()
+
+    _ = try #require(waitForCollectionView(in: window, itemCount: model.rows.count))
+    #expect(!model.isAtBottom)
+    _ = try #require(
+      waitForView(
+        withIdentifier: ChatScrollConstants.scrollToBottomButtonIdentifier,
+        in: window
+      ),
+      "scroll-to-bottom button must stay visible while detached from the live tail"
+    )
+
+    model.rows.append(Row(id: UUID(), index: model.rows.count, countsTowardUnread: true))
+    window.layoutIfNeeded()
+    _ = waitForCollectionView(in: window, itemCount: model.rows.count)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: Self.afterRequestSettle))
+
+    #expect(model.unreadCount == 0, "appending newer historical pages while detached must not inflate unreadCount")
+
+    // Returning from detached to live tail with a final tail batch keeps unreadCount at 0,
+    // and only subsequent live arrivals increment it.
+    model.rows.append(Row(id: UUID(), index: model.rows.count, countsTowardUnread: true))
+    model.hasNewerMessages = false
+    window.layoutIfNeeded()
+    _ = waitForCollectionView(in: window, itemCount: model.rows.count)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: Self.afterRequestSettle))
+    #expect(model.unreadCount == 0)
+
+    model.rows.append(Row(id: UUID(), index: model.rows.count, countsTowardUnread: true))
+    window.layoutIfNeeded()
+    _ = waitForCollectionView(in: window, itemCount: model.rows.count)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: Self.afterRequestSettle))
+    #expect(model.unreadCount == 1)
+  }
+
+  @Test
+  func `detached ScrollToBottomButton preserves unreadCount when jumpToLatest fails and clears when it succeeds`() async throws {
+    let model = ChatTiledViewScrollHarnessModel(rows: makeRows(count: 60))
+    model.hasNewerMessages = true
+    model.unreadCount = 3
+    var shouldSucceed = false
+    var callCount = 0
+    model.onJumpToLatestHandler = {
+      callCount += 1
+      if shouldSucceed {
+        model.hasNewerMessages = false
+        model.rows = makeRows(count: 61)
+        return true
+      }
+      return false
+    }
+
+    let host = try HostedWindow(
+      frame: CGRect(x: 0, y: 0, width: 390, height: Self.viewportHeight),
+      root: Harness(model: model)
+    )
+    defer { host.close() }
+    let window = host.window
+    window.layoutIfNeeded()
+    _ = try #require(waitForCollectionView(in: window, itemCount: model.rows.count))
+
+    _ = try #require(
+      waitForView(withIdentifier: ChatScrollConstants.scrollToBottomButtonIdentifier, in: window)
+    )
+    let buttonNode = try #require(
+      accessibilityNodes(in: window).first { node in
+        node.accessibilityTraits.contains(.button)
+          && (
+            (node as? UIAccessibilityIdentification)?.accessibilityIdentifier == ChatScrollConstants.scrollToBottomButtonIdentifier
+              || node.accessibilityLabel == L10n.Chats.Chats.ScrollButton.ScrollToBottom.accessibilityLabel
+          )
+      }
+    )
+    #expect(buttonNode.accessibilityActivate())
+    let failDeadline = Date(timeIntervalSinceNow: Self.collectionWaitTimeout)
+    while callCount < 1, Date() < failDeadline {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(callCount == 1)
+    #expect(model.unreadCount == 3)
+    #expect(model.hasNewerMessages)
+
+    shouldSucceed = true
+    #expect(buttonNode.accessibilityActivate())
+    let succeedDeadline = Date(timeIntervalSinceNow: Self.collectionWaitTimeout)
+    while model.hasNewerMessages || model.unreadCount != 0, Date() < succeedDeadline {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(callCount == 2)
+    #expect(!model.hasNewerMessages)
+    #expect(model.unreadCount == 0)
+    let afterReturn = try #require(waitForCollectionView(in: window, itemCount: model.rows.count))
+    let bottom = try #require(waitUntilLastRowPinned(afterReturn, in: model.rows))
+    #expect(
+      abs(bottom - (afterReturn.collectionView.bounds.height - ChatScrollConstants.bottomContentClearance)) < Self.stayPutSlop
+    )
+  }
+
+  private struct ChromeMarker: UIViewRepresentable {
+    let identifier: String
+
+    func makeUIView(context: Context) -> UIView {
+      let view = UIView()
+      view.isUserInteractionEnabled = false
+      view.accessibilityIdentifier = identifier
+      return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+  }
+
+  @Test
+  func `bottom chrome keeps last row cleared above soft edge effect`() throws {
+    let model = ChatTiledViewScrollHarnessModel(rows: makeRows(count: 60))
+    let composerIdentifier = "chat-tiled-chrome-regression-composer"
+    let chromeHeight: CGFloat = 52
+    let host = try HostedWindow(
+      frame: CGRect(x: 0, y: 0, width: 390, height: Self.viewportHeight),
+      root: ChatTiledView(
+        items: model.rows,
+        cellContent: { RowCell(item: $0) },
+        isAtBottom: Binding(get: { model.isAtBottom }, set: { model.isAtBottom = $0 }),
+        unreadCount: Binding(get: { model.unreadCount }, set: { model.unreadCount = $0 })
+      )
+      .chatBottomChrome(canvas: Color(.systemBackground)) {
+        ChromeMarker(identifier: composerIdentifier)
+          .frame(height: chromeHeight)
+      }
+      .environment(\.scenePhase, .active)
+    )
+    defer { host.close() }
+    host.layout()
+
+    let found = try #require(waitForCollectionView(in: host.window, itemCount: model.rows.count))
+    let composer = try #require(waitForView(withIdentifier: composerIdentifier, in: host.window))
+    let composerTop = composer.convert(composer.bounds, to: host.window).minY
+    let attributes = try #require(found.collectionView.layoutAttributesForItem(
+      at: IndexPath(item: model.rows.count - 1, section: found.messagesSection)
+    ))
+    let lastRowBottom = found.collectionView.convert(attributes.frame, to: host.window).maxY
+    let expectedBottom = composerTop - ChatScrollConstants.bottomContentClearance
+
+    #expect(model.isAtBottom)
+    #expect(
+      abs(lastRowBottom - expectedBottom) < Self.stayPutSlop,
+      "last row bottom \(lastRowBottom) must clear composer top \(composerTop) by \(ChatScrollConstants.bottomContentClearance)"
+    )
+    if #available(iOS 26.0, *) {
+      #expect(found.collectionView.bottomEdgeEffect.style == .soft)
+    }
   }
 }

@@ -1,6 +1,7 @@
 import Foundation
 @testable import MC1
 @testable import MC1Services
+import SwiftData
 import Testing
 
 // MARK: - Test Helpers
@@ -377,46 +378,6 @@ struct ChatViewModelTests {
     #expect(viewModel.bake.mapPreviewRequestIndex[lightOnline]?.contains(message.id) == true)
     let darkMention = try #require(formattedBody(of: viewModel))
     #expect(darkMention != lightMention)
-  }
-
-  @Test
-  func `a themeID-only EnvInputs change rebuilds items with newly baked theme colors`() async throws {
-    let viewModel = ChatViewModel()
-    let coordinator = ChatCoordinator.makeForTesting()
-    viewModel.bindCoordinatorForTesting(coordinator)
-
-    // The hashtag run bakes hashtagColor, which differs between default and ember, so a
-    // themeID change must produce a different MessageItem. This guards the deliberate baking of
-    // bubble colors into MessageItem that defeats the theme-switch-needs-chat-reconfigure
-    // landmine, easy to miss because most themes share white outgoing text.
-    let message = createTestMessage(timestamp: 1000, text: "ping #news")
-    viewModel.appendMessageIfNew(message)
-    let before = try #require(viewModel.items.first)
-
-    let emberEnv = EnvInputs(
-      autoPlayGIFs: EnvInputs.default.autoPlayGIFs,
-      showIncomingPath: EnvInputs.default.showIncomingPath,
-      showIncomingHopCount: EnvInputs.default.showIncomingHopCount,
-      showIncomingRegion: EnvInputs.default.showIncomingRegion,
-      showIncomingHeardCount: EnvInputs.default.showIncomingHeardCount,
-      showIncomingSendTime: EnvInputs.default.showIncomingSendTime,
-      previewsEnabled: EnvInputs.default.previewsEnabled,
-      isHighContrast: EnvInputs.default.isHighContrast,
-      isDark: EnvInputs.default.isDark,
-      mapBasemapIsDark: EnvInputs.default.mapBasemapIsDark,
-      showMapPreviews: EnvInputs.default.showMapPreviews,
-      isOffline: EnvInputs.default.isOffline,
-      currentUserName: EnvInputs.default.currentUserName,
-      themeID: Theme.ember.id,
-      contentSizeCategory: EnvInputs.default.contentSizeCategory,
-      preferredLanguageCode: EnvInputs.default.preferredLanguageCode
-    )
-    viewModel.applyEnvInputs(emberEnv)
-    await coordinator.buildItemsTask?.value
-
-    let after = try #require(viewModel.items.first)
-    #expect(after.id == before.id) // same row, re-baked in place
-    #expect(after != before) // baked colors changed
   }
 
   @Test
@@ -1116,6 +1077,38 @@ struct ChatViewModelImageGatingTests {
     await viewModel.retryImageFetch(for: message.id)
 
     #expect(viewModel.imageFetchTasks[message.id] == nil)
+    #expect(viewModel.bake.previewStates[message.id] == .malwareWarning)
+  }
+
+  @Test
+  func `manualFetchPreview sets malwareWarning on normalized blocked host`() async throws {
+    let tempFile = FileManager.default.temporaryDirectory
+      .appendingPathComponent("malware-hosts-\(UUID().uuidString).txt")
+    try "0.0.0.0 malware-test.example\n".write(to: tempFile, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
+    let filter = MalwareDomainFilter(cacheFileURL: tempFile, refreshesFromNetwork: false)
+    let url = try #require(URL(string: "https://MALWARE-TEST.EXAMPLE./bad"))
+    let message = createTestMessage(timestamp: 1000, text: "see \(url.absoluteString)")
+    let viewModel = ChatViewModel(isMalwareHost: { await filter.isBlocked($0) })
+    let coordinator = ChatCoordinator.makeForTesting()
+    viewModel.bindCoordinatorForTesting(coordinator)
+    viewModel.appendMessageIfNew(message)
+    viewModel.bake.cachedURLs[message.id] = url
+    viewModel.envInputs = makeEnv(previewsEnabled: false)
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let dataStore = PersistenceStore(modelContainer: container)
+    viewModel.configure(
+      dependencies: .testDefaults(dataStore: { dataStore }),
+      onNavigateToMap: nil,
+      linkPreviewCache: LinkPreviewCache(),
+      chatCoordinatorRegistry: nil,
+      conversation: nil
+    )
+    viewModel.linkPreviewPreferences = scratchPreferences(enabled: false, autoResolveDM: false)
+
+    await viewModel.manualFetchPreview(for: message.id)
+
     #expect(viewModel.bake.previewStates[message.id] == .malwareWarning)
   }
 }

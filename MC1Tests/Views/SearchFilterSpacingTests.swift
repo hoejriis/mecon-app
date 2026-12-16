@@ -128,7 +128,7 @@ struct SearchFilterSpacingTests {
         DiscoveryView(state: state, rendererRevision: 0)
       }
       .environment(\.appState, AppState())
-      .environment(\.appTheme, .default)
+      .environment(\.appTheme, .meshContinuum)
     )
     let window = try await makeWindow(controller)
     return DiscoverSpacingHost(window: window, state: state)
@@ -230,7 +230,7 @@ private struct ChatsSpacingRoot: View {
       )
     }
     .environment(\.appState, appState)
-    .environment(\.appTheme, .default)
+    .environment(\.appTheme, .meshContinuum)
   }
 }
 
@@ -255,7 +255,7 @@ private struct NodesSpacingRoot: View {
       )
     }
     .environment(\.appState, appState)
-    .environment(\.appTheme, .default)
+    .environment(\.appTheme, .meshContinuum)
   }
 }
 

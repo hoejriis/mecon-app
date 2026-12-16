@@ -59,8 +59,9 @@ struct ConnectionManagerFullSyncConsumptionTests {
   func `setup interrupted before sync preserves its forced exchange`(_ sample: InterruptedSample) async throws {
     let type = sample.type
     let interruption = sample.interruption
+    let clock = interruption == .handshakeFailure ? TestClock() : nil
     let sessionClock = interruption == .handshakeFailure ? TestClock() : nil
-    let env = try ConnectionManagerRadioTestHarness(sessionClock: sessionClock)
+    let env = try ConnectionManagerRadioTestHarness(clock: clock)
     let transport = type == .bluetooth ? env.ble : env.wifi
     var retirement: ConnectionRetirement?
     do {
@@ -69,6 +70,7 @@ struct ConnectionManagerFullSyncConsumptionTests {
         let attempts = type == .bluetooth
           ? (env.manager.hasSystemPairingRegistry ? ConnectionManager.defaultConnectAttempts : ConnectionManager.unverifiedConnectAttempts)
           : 1
+        if let sessionClock { env.manager.enqueueSessionClockForTesting(sessionClock, count: attempts) }
         await transport.rejectNext(.appStart, count: attempts)
       } else {
         env.manager.onConnectionReady = { _ in
@@ -79,7 +81,9 @@ struct ConnectionManagerFullSyncConsumptionTests {
       }
       let first: Result<ConnectionResult, Error>
       do {
-        first = try await .success(env.resultAdvancingClock { try await env.connect(type) })
+        first = try await .success(env.resultAdvancingClock(sessionClock: sessionClock, radio: transport) {
+          try await env.connect(type)
+        })
       } catch {
         first = .failure(error)
       }
@@ -89,8 +93,6 @@ struct ConnectionManagerFullSyncConsumptionTests {
         if case .failure = first { Issue.record("Retirement during readiness must return its handoff") }
         try #require(retirement != nil)
       }
-      // The replacement session uses the production clock so the pipeline grace sleep can finish.
-      env.manager.sessionClockForTesting = nil
       await retirement?.value
       let request = try #require(env.manager.desiredRequest)
       #expect(await contactReads(transport).isEmpty, "Neither interrupted setup may enter contact sync")
@@ -111,7 +113,8 @@ struct ConnectionManagerFullSyncConsumptionTests {
 
   @Test(.timeLimit(.minutes(1)), arguments: [TransportType.bluetooth, .wifi])
   func `first sync retries retain their captured full sync override`(type: TransportType) async throws {
-    let env = try ConnectionManagerRadioTestHarness()
+    let clock = TestClock()
+    let env = try ConnectionManagerRadioTestHarness(clock: clock)
     let transport = type == .bluetooth ? env.ble : env.wifi
     do {
       _ = try await configure(env, transport: transport)
@@ -119,6 +122,9 @@ struct ConnectionManagerFullSyncConsumptionTests {
       _ = try await env.connect(type)
       let first = try #require(env.manager.currentConnection)
       let retry = try #require(env.manager.resyncTask)
+      try await waitUntilClockAdvances(clock, "resync retry should complete") {
+        env.manager.connectionState == .ready
+      }
       await retry.value
 
       #expect(env.manager.connectionState == .ready)

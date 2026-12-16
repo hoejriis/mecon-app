@@ -175,6 +175,12 @@ final class BLETransportHarness: @unchecked Sendable {
       return [Data([ResponseCode.battery.rawValue, 0x74, 0x0E])]
     case CommandCode.setFloodScope.rawValue:
       return [Data([ResponseCode.ok.rawValue])]
+    case CommandCode.runCliCommand.rawValue:
+      let command = String(decoding: data.dropFirst(), as: UTF8.self)
+      let parsed = ConnectionTestRadioTransport.splitCLICommand(command)
+      let body = parsed.command.hasPrefix("get ") ? "> 0" : "OK"
+      let text = parsed.prefix.isEmpty || body.hasPrefix(parsed.prefix) ? body : parsed.prefix + body
+      return [Data([ResponseCode.cliReply.rawValue]) + Data(text.utf8)]
     default:
       return [Data([ResponseCode.error.rawValue, 1])]
     }

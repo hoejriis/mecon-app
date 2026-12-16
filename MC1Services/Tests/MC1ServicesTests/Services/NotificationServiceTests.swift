@@ -2,95 +2,74 @@
 import Foundation
 @testable import MC1Services
 import Testing
+import UserNotifications
 
 @Suite("NotificationService Tests")
 struct NotificationServiceTests {
-  @Test
-  @MainActor
-  func `Suppression flag defaults to false`() {
-    let service = NotificationService()
-    #expect(service.isSuppressingNotifications == false)
-  }
+  // MARK: - Routing Parsing Tests
 
   @Test
-  @MainActor
-  func `Suppression flag can be set and cleared`() {
-    let service = NotificationService()
+  func `parseResponse maps quick reply, mark read, and default taps`() {
+    let contactID = UUID()
+    let messageID = UUID()
+    let radioID = UUID()
+    let sessionID = UUID()
 
-    service.isSuppressingNotifications = true
-    #expect(service.isSuppressingNotifications == true)
-
-    service.isSuppressingNotifications = false
-    #expect(service.isSuppressingNotifications == false)
-  }
-
-  @Test
-  @MainActor
-  func `Suppression flag can be toggled multiple times`() {
-    let service = NotificationService()
-
-    // Toggle several times
-    service.isSuppressingNotifications = true
-    service.isSuppressingNotifications = false
-    service.isSuppressingNotifications = true
-    service.isSuppressingNotifications = true // Setting same value
-    service.isSuppressingNotifications = false
-
-    #expect(service.isSuppressingNotifications == false)
-  }
-
-  // MARK: - Reaction Notification Tests
-
-  @Test
-  @MainActor
-  func `onReactionNotificationTapped callback can be set`() async {
-    let service = NotificationService()
-    var callbackInvoked = false
-
-    service.onReactionNotificationTapped = { _, _, _, _ in
-      callbackInvoked = true
-    }
-
-    // Verify callback is settable
-    #expect(service.onReactionNotificationTapped != nil)
-
-    // Invoke callback to verify it works
-    await service.onReactionNotificationTapped?(UUID(), nil, nil, UUID())
-    #expect(callbackInvoked)
-  }
-
-  @Test
-  @MainActor
-  func `onReactionNotificationTapped receives all parameters`() async {
-    let service = NotificationService()
-    let expectedContactID = UUID()
-    let expectedChannelIndex: UInt8 = 5
-    let expectedDeviceID = UUID()
-    let expectedMessageID = UUID()
-
-    var receivedContactID: UUID?
-    var receivedChannelIndex: UInt8?
-    var receivedDeviceID: UUID?
-    var receivedMessageID: UUID?
-
-    service.onReactionNotificationTapped = { contactID, channelIndex, radioID, messageID in
-      receivedContactID = contactID
-      receivedChannelIndex = channelIndex
-      receivedDeviceID = radioID
-      receivedMessageID = messageID
-    }
-
-    await service.onReactionNotificationTapped?(
-      expectedContactID,
-      expectedChannelIndex,
-      expectedDeviceID,
-      expectedMessageID
+    #expect(
+      NotificationService.parseResponse(
+        actionIdentifier: NotificationAction.reply.rawValue,
+        userInfo: ["contactID": contactID.uuidString],
+        userText: "hi"
+      ) == .directMessageReply(contactID: contactID, text: "hi")
     )
+    #expect(
+      NotificationService.parseResponse(
+        actionIdentifier: NotificationAction.reply.rawValue,
+        userInfo: ["channelIndex": 2, "radioID": radioID.uuidString],
+        userText: "ch"
+      ) == .channelReply(radioID: radioID, channelIndex: 2, text: "ch")
+    )
+    #expect(
+      NotificationService.parseResponse(
+        actionIdentifier: NotificationAction.markRead.rawValue,
+        userInfo: ["sessionID": sessionID.uuidString, "messageID": messageID.uuidString],
+        userText: nil
+      ) == .roomMarkAsRead(sessionID: sessionID, messageID: messageID)
+    )
+    #expect(
+      NotificationService.parseResponse(
+        actionIdentifier: UNNotificationDefaultActionIdentifier,
+        userInfo: ["type": "reaction", "messageID": messageID.uuidString, "contactID": contactID.uuidString],
+        userText: nil
+      ) == .reactionTap(contactID: contactID, channelIndex: nil, radioID: nil, messageID: messageID)
+    )
+    #expect(
+      NotificationService.parseResponse(
+        actionIdentifier: UNNotificationDefaultActionIdentifier,
+        userInfo: ["type": "newContact", "contactID": contactID.uuidString],
+        userText: nil
+      ) == .newContactTap(contactID: contactID)
+    )
+  }
 
-    #expect(receivedContactID == expectedContactID)
-    #expect(receivedChannelIndex == expectedChannelIndex)
-    #expect(receivedDeviceID == expectedDeviceID)
-    #expect(receivedMessageID == expectedMessageID)
+  @Test
+  @MainActor
+  func `shouldPresent suppresses notifications matching the active conversation`() {
+    let service = NotificationService()
+    let contactID = UUID()
+    let radioID = UUID()
+    let sessionID = UUID()
+
+    service.setActiveConversation(contactID: contactID)
+    #expect(service.shouldPresent(userInfo: ["contactID": contactID.uuidString]) == [])
+    #expect(service.shouldPresent(userInfo: ["contactID": UUID().uuidString]) == [.banner, .sound, .badge])
+
+    service.setActiveConversation(channelIndex: 3, channelRadioID: radioID)
+    #expect(service.shouldPresent(userInfo: ["channelIndex": 3, "radioID": radioID.uuidString]) == [])
+    #expect(service.shouldPresent(userInfo: ["channelIndex": 3, "radioID": UUID().uuidString]) == [.banner, .sound, .badge])
+
+    service.setActiveConversation(roomSessionID: sessionID)
+    #expect(service.shouldPresent(userInfo: ["sessionID": sessionID.uuidString]) == [])
   }
 
   @Test
@@ -111,30 +90,6 @@ struct NotificationServiceTests {
 
     // Badge count should not increment when suppressed
     #expect(service.badgeCount == 0)
-  }
-
-  @Test
-  func `Notification category includes reaction`() {
-    // Verify reaction category exists in the enum
-    let category = NotificationCategory.reaction
-    #expect(category.rawValue == "REACTION")
-  }
-
-  // MARK: - Room Notification Tests
-
-  @Test
-  @MainActor
-  func `Active room session tracking can be set and cleared`() {
-    let service = NotificationService()
-    let sessionID = UUID()
-
-    #expect(service.activeRoomSessionID == nil)
-
-    service.activeRoomSessionID = sessionID
-    #expect(service.activeRoomSessionID == sessionID)
-
-    service.activeRoomSessionID = nil
-    #expect(service.activeRoomSessionID == nil)
   }
 
   @Test
@@ -175,43 +130,120 @@ struct NotificationServiceTests {
 
   @Test
   @MainActor
-  func `onRoomMarkAsRead callback can be set and receives parameters`() async {
-    let service = NotificationService()
-    let expectedSessionID = UUID()
-    let expectedMessageID = UUID()
-
-    var receivedSessionID: UUID?
-    var receivedMessageID: UUID?
-
-    service.onRoomMarkAsRead = { sessionID, messageID in
-      receivedSessionID = sessionID
-      receivedMessageID = messageID
-    }
-
-    #expect(service.onRoomMarkAsRead != nil)
-
-    await service.onRoomMarkAsRead?(expectedSessionID, expectedMessageID)
-
-    #expect(receivedSessionID == expectedSessionID)
-    #expect(receivedMessageID == expectedMessageID)
+  func `low battery notification is keyed by radio and uses the current message`() async throws {
+    let fixture = try LowBatteryNotificationFixture()
+    defer { fixture.cleanup() }
+    let radioID = UUID()
+    let posted = await fixture.service.postLowBatteryNotification(
+      radioID: radioID,
+      deviceName: "Field Radio",
+      batteryPercentage: 15
+    )
+    #expect(posted)
+    let request = try #require(fixture.recorder.requests.first)
+    #expect(request.identifier == "low-battery-\(radioID.uuidString)")
+    #expect(request.content.title == "Low Battery")
+    #expect(request.content.body == "Field Radio battery is at 15%")
+    #expect(request.content.userInfo["radioID"] as? String == radioID.uuidString)
+    #expect(request.content.userInfo["batteryPercentage"] as? Int == 15)
+    #expect(fixture.service.canPostLowBatteryNotification)
   }
 
   @Test
   @MainActor
-  func `onRoomNotificationTapped callback can be set and receives the session ID`() async {
-    let service = NotificationService()
-    let expectedSessionID = UUID()
+  func `low battery notification follows a fresh enabled flag`() async throws {
+    let fixture = try LowBatteryNotificationFixture()
+    defer { fixture.cleanup() }
+    // Contact messages off returns after the preference cache fills, before UserNotifications.
+    fixture.defaults.set(false, forKey: AppStorageKey.notifyContactMessages.rawValue)
+    await fixture.service.postDirectMessageNotification(
+      from: "Ada",
+      contactID: UUID(),
+      messageText: "hello",
+      messageID: UUID()
+    )
+    fixture.defaults.set(false, forKey: AppStorageKey.notifyLowBattery.rawValue)
+    let posted = await fixture.service.postLowBatteryNotification(
+      radioID: UUID(),
+      deviceName: "Field Radio",
+      batteryPercentage: 15
+    )
+    #expect(!posted)
+    #expect(!fixture.service.canPostLowBatteryNotification)
+    #expect(fixture.recorder.requests.isEmpty)
+  }
 
-    var receivedSessionID: UUID?
+  @Test
+  @MainActor
+  func `low battery notification is skipped when unauthorized or the system rejects it`() async throws {
+    let fixture = try LowBatteryNotificationFixture()
+    defer { fixture.cleanup() }
+    fixture.service.setAuthorizedForTesting(false)
+    let unauthorized = await fixture.service.postLowBatteryNotification(
+      radioID: UUID(),
+      deviceName: "Field Radio",
+      batteryPercentage: 15
+    )
+    #expect(!unauthorized)
+    #expect(fixture.recorder.requests.isEmpty)
 
-    service.onRoomNotificationTapped = { sessionID in
-      receivedSessionID = sessionID
-    }
+    fixture.service.setAuthorizedForTesting(true)
+    fixture.recorder.shouldFail = true
+    let rejected = await fixture.service.postLowBatteryNotification(
+      radioID: UUID(),
+      deviceName: "Field Radio",
+      batteryPercentage: 15
+    )
+    #expect(!rejected)
+    #expect(fixture.recorder.requests.isEmpty)
+  }
+}
 
-    #expect(service.onRoomNotificationTapped != nil)
+@MainActor
+private final class LowBatteryNotificationRecorder {
+  var requests: [UNNotificationRequest] = []
+  var shouldFail = false
+  private(set) var operations: NotificationService.SystemOperations!
 
-    await service.onRoomNotificationTapped?(expectedSessionID)
+  init() {
+    operations = NotificationService.SystemOperations(
+      setBadgeCount: { _ in },
+      deliveredRequests: { [] },
+      removeDeliveredNotifications: { _ in },
+      addNotificationRequest: { [weak self] request in
+        guard let self else { return }
+        if self.shouldFail {
+          throw LowBatteryNotificationPostError()
+        }
+        self.requests.append(request)
+      }
+    )
+  }
+}
 
-    #expect(receivedSessionID == expectedSessionID)
+private struct LowBatteryNotificationPostError: Error {}
+
+@MainActor
+private struct LowBatteryNotificationFixture {
+  let defaults: UserDefaults
+  let suiteName: String
+  let recorder: LowBatteryNotificationRecorder
+  let service: NotificationService
+
+  init() throws {
+    let suiteName = "test.low-battery-notification.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defaults.removePersistentDomain(forName: suiteName)
+    let recorder = LowBatteryNotificationRecorder()
+    let service = NotificationService(notificationDefaults: defaults, systemOperations: recorder.operations)
+    service.setAuthorizedForTesting(true)
+    self.defaults = defaults
+    self.suiteName = suiteName
+    self.recorder = recorder
+    self.service = service
+  }
+
+  func cleanup() {
+    defaults.removePersistentDomain(forName: suiteName)
   }
 }

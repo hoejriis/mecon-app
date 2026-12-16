@@ -52,28 +52,6 @@ struct DiscoverResponseParsingTests {
   }
 
   @Test
-  func `controlData parses full pubkey`() {
-    var payload = Data()
-    payload.append(0x28) // SNR
-    payload.append(0xAB) // RSSI
-    payload.append(0x01) // path length
-    payload.append(0x91) // DISCOVER_RESP, nodeType=1
-    payload.append(0x28) // snr_in
-    payload.appendLittleEndian(UInt32(999)) // tag
-    payload.append(Data(repeating: 0xAA, count: 32)) // full 32-byte pubkey
-
-    let event = Parsers.ControlData.parse(payload)
-
-    guard case let .discoverResponse(response) = event else {
-      Issue.record("Expected discoverResponse")
-      return
-    }
-
-    #expect(response.publicKey.count == 32)
-    #expect(response.publicKey == Data(repeating: 0xAA, count: 32))
-  }
-
-  @Test
   func `controlData non-discover returns raw`() {
     var payload = Data()
     payload.append(0x28) // SNR

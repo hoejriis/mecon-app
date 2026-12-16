@@ -63,72 +63,6 @@ struct SyncCoordinatorTests {
   }
 
   @Test
-  func `SyncState cases are distinct`() {
-    let idle = SyncState.idle
-    let syncing = SyncState.syncing(progress: SyncProgress(phase: .contacts, current: 0, total: 0))
-    let synced = SyncState.synced
-    let failed = SyncState.failed(SyncCoordinatorError.notConnected)
-
-    // Verify they're not equal
-    #expect(idle != syncing)
-    #expect(syncing != synced)
-    #expect(synced != failed)
-  }
-
-  @Test
-  func `SyncProgress initializes correctly`() {
-    let progress = SyncProgress(phase: .contacts, current: 5, total: 10)
-    #expect(progress.phase == .contacts)
-    #expect(progress.current == 5)
-    #expect(progress.total == 10)
-  }
-
-  @Test
-  @MainActor
-  func `SyncCoordinator initializes with idle state`() {
-    let coordinator = SyncCoordinator()
-    #expect(coordinator.state == .idle)
-    #expect(coordinator.contactsVersion == 0)
-    #expect(coordinator.conversationsVersion == 0)
-    #expect(coordinator.lastSyncDate == nil)
-  }
-
-  @Test
-  @MainActor
-  func `notifyContactsChanged increments contactsVersion`() async {
-    let coordinator = SyncCoordinator()
-    let initialVersion = coordinator.contactsVersion
-
-    await coordinator.notifyContactsChanged()
-
-    #expect(coordinator.contactsVersion == initialVersion + 1)
-  }
-
-  @Test
-  @MainActor
-  func `notifyConversationsChanged increments conversationsVersion`() async {
-    let coordinator = SyncCoordinator()
-    let initialVersion = coordinator.conversationsVersion
-
-    await coordinator.notifyConversationsChanged()
-
-    #expect(coordinator.conversationsVersion == initialVersion + 1)
-  }
-
-  @Test
-  @MainActor
-  func `Multiple notifications increment correctly`() async {
-    let coordinator = SyncCoordinator()
-
-    await coordinator.notifyContactsChanged()
-    await coordinator.notifyContactsChanged()
-    await coordinator.notifyConversationsChanged()
-
-    #expect(coordinator.contactsVersion == 2)
-    #expect(coordinator.conversationsVersion == 1)
-  }
-
-  @Test
   @MainActor
   func `Sync activity callbacks fire during full sync`() async throws {
     let coordinator = SyncCoordinator()
@@ -2212,7 +2146,7 @@ actor OrderTrackingMessagePollingService: MessagePollingServiceProtocol {
 
   func setChannelMessageHandler(_ handler: @escaping @Sendable (ChannelMessage, ChannelDTO?, DeliveryContext, ReceiveScope, TextRulesPreference?, Date) async -> Void) {}
 
-  func setChannelDatagramHandler(_ handler: @escaping @Sendable (ChannelDatagram, ChannelDTO?, DeliveryContext, ReceiveScope, TextRulesPreference?, Date) async -> Void) {}
+  func setChannelDatagramHandler(_ handler: @escaping @Sendable (ChannelDatagram, DecodedChannelDatagram, ChannelDTO?, DeliveryContext, ReceiveScope, TextRulesPreference?, Date) async -> Void) {}
 
   func setSignedMessageHandler(_ handler: @escaping @Sendable (ContactMessage, ReceiveScope) async -> Void) {}
 

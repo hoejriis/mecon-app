@@ -11,32 +11,37 @@ import Testing
 /// uses analogInput (0x02) for voltage. Tests use analogInput for cross-library compatibility.
 @Suite("LPP Python Reference")
 struct LPPPythonReferenceTests {
-  // MARK: - Temperature Tests
-
-  @Test
-  func `Temperature 25.5 matches Python`() {
-    // Python: LppFrame().add_temperature(1, 25.5)
-    // Format: channel(1) + type(0x67) + value(int16 BE, *10)
-    // 25.5 * 10 = 255 = 0x00FF
+  private static func encodeSingle(_ configure: (inout LPPEncoder) -> Void) -> Data {
     var encoder = LPPEncoder()
-    encoder.addTemperature(channel: 1, celsius: 25.5)
-    let encoded = encoder.encode()
-    #expect(encoded == PythonReferenceBytes.lpp_temperature_25_5,
-            "temperature mismatch - Swift: \(encoded.hexString), Python: \(PythonReferenceBytes.lpp_temperature_25_5.hexString)")
+    configure(&encoder)
+    return encoder.encode()
+  }
+
+  @Test(arguments: [
+    ("temperature 25.5", encodeSingle { $0.addTemperature(channel: 1, celsius: 25.5) }, PythonReferenceBytes.lpp_temperature_25_5),
+    ("humidity 65", encodeSingle { $0.addHumidity(channel: 2, percent: 65.0) }, PythonReferenceBytes.lpp_humidity_65),
+    ("analogInput 3.3", encodeSingle { $0.addAnalogInput(channel: 3, value: 3.3) }, PythonReferenceBytes.lpp_analog_3_3),
+    ("gps SF", encodeSingle { $0.addGPS(channel: 4, latitude: 37.7749, longitude: -122.4194, altitude: 10.0) }, PythonReferenceBytes.lpp_gps_sf),
+    ("barometer 1013.2", encodeSingle { $0.addBarometer(channel: 5, hPa: 1013.2) }, PythonReferenceBytes.lpp_barometer_1013),
+    ("accelerometer 1g", encodeSingle { $0.addAccelerometer(channel: 6, x: 0.0, y: 0.0, z: 1.0) }, PythonReferenceBytes.lpp_accelerometer_1g),
+  ])
+  func `single sensor encodings match Python reference bytes`(
+    name: String,
+    encoded: Data,
+    expected: Data
+  ) {
+    #expect(encoded == expected, "\(name) mismatch - Swift: \(encoded.hexString), Python: \(expected.hexString)")
   }
 
   @Test
   func `Temperature negative round trip`() {
-    // Verify negative temperatures encode/decode correctly
     var encoder = LPPEncoder()
     encoder.addTemperature(channel: 1, celsius: -10.5)
     let encoded = encoder.encode()
 
-    // -10.5 * 10 = -105 in signed int16 big-endian = 0xFF97
     #expect(encoded == Data([0x01, 0x67, 0xFF, 0x97]),
             "negative temperature encoding mismatch")
 
-    // Verify decode matches
     let decoded = LPPDecoder.decode(encoded)
     #expect(decoded.count == 1)
     if case let .float(value) = decoded[0].value {
@@ -46,49 +51,8 @@ struct LPPPythonReferenceTests {
     }
   }
 
-  // MARK: - Humidity Tests
-
-  @Test
-  func `Humidity 65 matches Python`() {
-    // Python: LppFrame().add_humidity(2, 65.0)
-    // Format: channel(1) + type(0x68) + value(uint8, *2)
-    // 65 * 2 = 130 = 0x82
-    var encoder = LPPEncoder()
-    encoder.addHumidity(channel: 2, percent: 65.0)
-    let encoded = encoder.encode()
-    #expect(encoded == PythonReferenceBytes.lpp_humidity_65,
-            "humidity mismatch - Swift: \(encoded.hexString), Python: \(PythonReferenceBytes.lpp_humidity_65.hexString)")
-  }
-
-  // MARK: - Analog Input Tests
-
-  @Test
-  func `Analog input 3.3 matches Python`() {
-    // Python: LppFrame().add_analog_input(3, 3.3)
-    // Format: channel(1) + type(0x02) + value(int16 BE, *100)
-    // 3.3 * 100 = 330 = 0x014A
-    var encoder = LPPEncoder()
-    encoder.addAnalogInput(channel: 3, value: 3.3)
-    let encoded = encoder.encode()
-    #expect(encoded == PythonReferenceBytes.lpp_analog_3_3,
-            "analogInput mismatch - Swift: \(encoded.hexString), Python: \(PythonReferenceBytes.lpp_analog_3_3.hexString)")
-  }
-
-  // MARK: - GPS Tests
-
-  @Test
-  func `GPS SF matches Python`() {
-    // Python: LppFrame().add_gps(4, 37.7749, -122.4194, 10.0)
-    var encoder = LPPEncoder()
-    encoder.addGPS(channel: 4, latitude: 37.7749, longitude: -122.4194, altitude: 10.0)
-    let encoded = encoder.encode()
-    #expect(encoded == PythonReferenceBytes.lpp_gps_sf,
-            "gps mismatch - Swift: \(encoded.hexString), Python: \(PythonReferenceBytes.lpp_gps_sf.hexString)")
-  }
-
   @Test
   func `GPS decode round trip`() {
-    // Verify GPS decode matches encode
     var encoder = LPPEncoder()
     encoder.addGPS(channel: 4, latitude: 37.7749, longitude: -122.4194, altitude: 10.0)
     let encoded = encoder.encode()
@@ -105,28 +69,6 @@ struct LPPPythonReferenceTests {
     } else {
       Issue.record("Expected GPS value")
     }
-  }
-
-  // MARK: - Barometer Tests
-
-  @Test
-  func `Barometer 1013 matches Python`() {
-    var encoder = LPPEncoder()
-    encoder.addBarometer(channel: 5, hPa: 1013.2) // Use 1013.2 to match Python truncation
-    let encoded = encoder.encode()
-    #expect(encoded == PythonReferenceBytes.lpp_barometer_1013,
-            "barometer mismatch - Swift: \(encoded.hexString), Python: \(PythonReferenceBytes.lpp_barometer_1013.hexString)")
-  }
-
-  // MARK: - Accelerometer Tests
-
-  @Test
-  func `Accelerometer 1g matches Python`() {
-    var encoder = LPPEncoder()
-    encoder.addAccelerometer(channel: 6, x: 0.0, y: 0.0, z: 1.0)
-    let encoded = encoder.encode()
-    #expect(encoded == PythonReferenceBytes.lpp_accelerometer_1g,
-            "accelerometer mismatch - Swift: \(encoded.hexString), Python: \(PythonReferenceBytes.lpp_accelerometer_1g.hexString)")
   }
 
   @Test
@@ -281,32 +223,17 @@ struct LPPPythonReferenceTests {
 
   // MARK: - Load Tests (type 122, 3-byte signed, 0.001 kg)
 
-  @Test
-  func `Load positive decodes as 3-byte signed divided by 1000`() {
-    // No addLoad encoder exists, so build the raw frame by hand.
-    // channel(0x07) + type(0x7A = 122) + value(int24 BE, *1000)
-    // 12.345 kg * 1000 = 12345 = 0x003039
-    let frame = Data([0x07, 0x7A, 0x00, 0x30, 0x39])
+  @Test(arguments: [
+    (Data([0x07, 0x7A, 0x00, 0x30, 0x39]), 12.345),
+    (Data([0x07, 0x7A, 0xFF, 0xFA, 0x24]), -1.5),
+  ])
+  func `Load decodes 24-bit signed values divided by 1000`(frame: Data, expected: Double) {
     let decoded = LPPDecoder.decode(frame)
     #expect(decoded.count == 1)
     #expect(decoded[0].channel == 0x07)
     #expect(decoded[0].type == .load)
     if case let .float(value) = decoded[0].value {
-      #expect(abs(value - 12.345) <= 0.001)
-    } else {
-      Issue.record("Expected float value for load")
-    }
-  }
-
-  @Test
-  func `Load negative round trips through 24-bit sign extension`() {
-    // -1.5 kg * 1000 = -1500 = 0xFFFA24 (24-bit two's complement)
-    let frame = Data([0x07, 0x7A, 0xFF, 0xFA, 0x24])
-    let decoded = LPPDecoder.decode(frame)
-    #expect(decoded.count == 1)
-    #expect(decoded[0].type == .load)
-    if case let .float(value) = decoded[0].value {
-      #expect(abs(value - -1.5) <= 0.001)
+      #expect(abs(value - expected) <= 0.001)
     } else {
       Issue.record("Expected float value for load")
     }

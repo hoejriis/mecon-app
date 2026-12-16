@@ -41,7 +41,7 @@ struct SettingsBackupPresenter: ViewModifier {
         isPresented: Binding(
           get: {
             guard let exportID else { return false }
-            return viewModel?.pendingExport?.id == exportID
+            return presentation?.isExporterPresented(for: exportID) == true
           },
           set: { proposed in
             guard let exportID else { return }
@@ -49,11 +49,14 @@ struct SettingsBackupPresenter: ViewModifier {
           }
         ),
         document: pendingExport.map { AppBackupDocument(data: $0.data) },
-        contentType: .mc1Backup,
+        contentTypes: [.mc1Backup],
         defaultFilename: viewModel?.defaultExportFilename
       ) { result in
         guard let exportID else { return }
         presentation?.handleExportResult(result, requestID: exportID)
+      } onCancellation: {
+        guard let exportID else { return }
+        presentation?.handleExportResult(.failure(CocoaError(.userCancelled)), requestID: exportID)
       }
       .fileImporter(
         isPresented: Binding(

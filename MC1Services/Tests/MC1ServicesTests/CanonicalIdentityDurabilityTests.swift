@@ -84,7 +84,7 @@ struct CanonicalIdentityDurabilityTests {
       try await harness.connectBluetooth()
       let source = try #require(harness.manager.services)
       _ = try await source.settingsService.runCliCommand("set wifi.enabled 0")
-      let gate = Gate()
+      let gate = MainActorTestGate()
       if holdAfterCommit {
         harness.manager.testIdentityAfterCommit = { await gate.wait() }
       } else {
@@ -158,24 +158,117 @@ struct CanonicalIdentityDurabilityTests {
     }
   }
 
-  private enum Failure: Error { case save }
-
-  @MainActor
-  private final class Gate {
-    var arrived = false
-    private var opened = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    func wait() async {
-      arrived = true
-      guard !opened else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-      opened = true
-      continuation?.resume()
-      continuation = nil
+  @Test
+  func `shutdown joins an enqueue already parked in actual persistence`() async throws {
+    try await ConnectionRadioHandoffHarness.withHarness { harness in
+      try await harness.connectBluetooth()
+      let services = try #require(harness.manager.services)
+      let queue = services.chatSendQueueService
+      let pending = try await services.messageService.createPendingChannelMessage(
+        text: "Admitted before handoff", channelIndex: 0, radioID: harness.deviceA.radioID
+      )
+      let gate = TestAsyncGate()
+      await harness.manager.persistenceStore.setPendingSendInsertHandler { await gate.wait() }
+      let enqueuing = harness.track(Task {
+        try await queue.enqueueChannel(ChannelMessageEnvelope(
+          messageID: pending.id, channelIndex: 0, isResend: false, messageText: pending.text,
+          messageTimestamp: pending.timestamp, localNodeName: "Old radio"
+        ))
+      })
+      var stopped = false
+      var stopping: Task<Void, Never>?
+      do {
+        try await waitUntil("actual PendingSend insert should remain held") { await gate.arrived }
+        stopping = harness.track(Task { await queue.shutdown(); stopped = true })
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(!stopped)
+        await gate.open()
+        _ = await enqueuing.result
+        await stopping?.value
+        #expect(stopped)
+        #expect(try await harness.manager.persistenceStore.fetchPendingSends(radioID: harness.deviceA.radioID)
+          .contains { $0.messageID == pending.id })
+        #expect(await harness.bluetooth.sentData.contains { $0.first == CommandCode.sendChannelMessage.rawValue } == false)
+      } catch {
+        await gate.open()
+        _ = await enqueuing.result
+        await stopping?.value
+        await harness.manager.persistenceStore.setPendingSendInsertHandler(nil)
+        throw error
+      }
+      await harness.manager.persistenceStore.setPendingSendInsertHandler(nil)
     }
   }
+
+  @Test
+  func `identity import joins an old queue worker held before its atomic attempt bump`() async throws {
+    try await ConnectionRadioHandoffHarness.withHarness { harness in
+      try await CanonicalIdentityFixture.prepareGhost(in: harness)
+      await harness.bluetooth.setChannel(index: 0, name: "Canonical", secret: Data(repeating: 0xCD, count: 16))
+      try await harness.connectBluetooth()
+      let source = try #require(harness.manager.services)
+      let queue = source.chatSendQueueService
+      let store = harness.manager.persistenceStore
+      let pending = try await source.messageService.createPendingChannelMessage(
+        text: "Old worker must drain", channelIndex: 0, radioID: harness.deviceA.radioID
+      )
+      let gate = TestAsyncGate()
+      await store.setPendingSendAttemptHandler { await gate.wait() }
+      try await queue.enqueueChannel(queueEnvelope(pending))
+      var importing: Task<Void, Error>?
+      do {
+        try await waitUntil("actual queue attempt persistence should be held") { await gate.arrived }
+        let heldRows = try await store.fetchPendingSends(radioID: harness.deviceA.radioID)
+        #expect(heldRows.first { $0.messageID == pending.id }?.attemptCount == 0)
+        await harness.bluetooth.setPublicKey(CanonicalIdentityFixture.publicKey, for: harness.deviceA.id)
+        importing = harness.track(Task {
+          try await source.nodeConfigService.importConfig(
+            MeshCoreNodeConfig(privateKey: CanonicalIdentityFixture.privateKeyHex),
+            sections: ConfigSections(nodeIdentity: true), radioID: harness.deviceA.radioID
+          )
+        })
+        try await waitUntil("identity import should close old queue admission") { queue.isRetiredForTesting }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(await harness.bluetooth.sentData.contains { $0.first == CommandCode.importPrivateKey.rawValue } == false)
+        #expect(await gate.finished == false)
+        await gate.open()
+        try await importing?.value
+        await store.setPendingSendAttemptHandler(nil)
+        await queue.awaitDrainCompletion()
+        #expect(await gate.finished)
+        let rowsA = try await store.fetchPendingSends(radioID: harness.deviceA.radioID)
+        #expect(rowsA.first { $0.messageID == pending.id }?.attemptCount == 1)
+        let current = try #require(harness.manager.services)
+        #expect(harness.manager.connectedDevice?.radioID == harness.deviceB.radioID)
+        #expect(try await current.settingsService.getTime().timeIntervalSince1970 > 0)
+        let fresh = try await current.messageService.createPendingChannelMessage(
+          text: "Canonical queue is live", channelIndex: 0, radioID: harness.deviceB.radioID
+        )
+        try await current.chatSendQueueService.enqueueChannel(queueEnvelope(fresh))
+        try await waitUntil("fresh B queue should finish its actual send") {
+          let message = try? await store.fetchMessage(id: fresh.id)
+          let rows = await (try? store.fetchPendingSends(radioID: harness.deviceB.radioID)) ?? []
+          return message?.status == .sent && !rows.contains { $0.messageID == fresh.id }
+        }
+        let frames = await harness.bluetooth.sentData
+        #expect(frames.contains { $0.range(of: Data(pending.text.utf8)) != nil } == false)
+        #expect(frames.contains { $0.range(of: Data(fresh.text.utf8)) != nil })
+      } catch {
+        await gate.open()
+        await store.setPendingSendAttemptHandler(nil)
+        _ = await importing?.result
+        await queue.awaitDrainCompletion()
+        throw error
+      }
+    }
+  }
+
+  private func queueEnvelope(_ message: MessageDTO) -> ChannelMessageEnvelope {
+    ChannelMessageEnvelope(
+      messageID: message.id, channelIndex: 0, isResend: false, messageText: message.text,
+      messageTimestamp: message.timestamp, localNodeName: "Queue drain radio"
+    )
+  }
+
+  private enum Failure: Error { case save }
 }

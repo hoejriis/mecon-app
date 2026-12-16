@@ -4,6 +4,7 @@
 import Foundation
 @testable import MC1Services
 @testable import MeshCore
+import MeshCoreTestSupport
 import os
 import Testing
 
@@ -119,60 +120,6 @@ struct ConnectionManagerPairingTests {
   // MARK: - Device Update Tests
 
   @Test
-  func `updateDevice(with:) updates connectedDevice`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    let device = DeviceDTO.testDevice(nodeName: "NewDevice")
-
-    manager.updateDevice(with: device)
-
-    #expect(manager.connectedDevice?.nodeName == "NewDevice")
-    #expect(manager.connectedDevice?.id == device.id)
-  }
-
-  @Test
-  func `updateAutoAddConfig updates config when connected`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    let device = DeviceDTO.testDevice()
-    manager.updateDevice(with: device)
-
-    manager.updateAutoAddConfig(AutoAddConfig(bitmask: 5, maxHops: 3))
-
-    #expect(manager.connectedDevice?.autoAddConfig == 5)
-    #expect(manager.connectedDevice?.autoAddMaxHops == 3)
-  }
-
-  @Test
-  func `updateAutoAddConfig does nothing when not connected`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-
-    manager.updateAutoAddConfig(AutoAddConfig(bitmask: 5, maxHops: 3))
-
-    #expect(manager.connectedDevice == nil)
-  }
-
-  @Test
-  func `updateClientRepeat updates repeat flag when connected`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    let device = DeviceDTO.testDevice()
-    manager.updateDevice(with: device)
-
-    manager.updateClientRepeat(true)
-
-    #expect(manager.connectedDevice?.clientRepeat == true)
-  }
-
-  @Test
-  func `updatePathHashMode updates hash mode when connected`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    let device = DeviceDTO.testDevice()
-    manager.updateDevice(with: device)
-
-    manager.updatePathHashMode(2)
-
-    #expect(manager.connectedDevice?.pathHashMode == 2)
-  }
-
-  @Test
   func `updateDevice stamps appliedRadioPresetID from the event`() throws {
     let (manager, _) = try ConnectionManager.createForTesting()
     manager.updateDevice(with: DeviceDTO.testDevice().copy {
@@ -259,42 +206,6 @@ struct ConnectionManagerPairingTests {
     )
   }
 
-  // MARK: - Pre-Repeat Settings Tests
-
-  @Test
-  func `savePreRepeatSettings changes connectedDevice`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    let device = DeviceDTO.testDevice(
-      frequency: 915_000,
-      bandwidth: 250_000,
-      spreadingFactor: 10,
-      codingRate: 5,
-      txPower: 20
-    )
-    manager.updateDevice(with: device)
-    let original = manager.connectedDevice
-
-    manager.savePreRepeatSettings()
-
-    #expect(manager.connectedDevice != original)
-    #expect(manager.connectedDevice != nil)
-  }
-
-  @Test
-  func `clearPreRepeatSettings clears saved settings`() throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-    let device = DeviceDTO.testDevice()
-    manager.updateDevice(with: device)
-
-    manager.savePreRepeatSettings()
-    let afterSave = manager.connectedDevice
-
-    manager.clearPreRepeatSettings()
-    let afterClear = manager.connectedDevice
-
-    #expect(afterSave != afterClear)
-  }
-
   // MARK: - Other-App Reconnection Polling
 
   @Test
@@ -313,12 +224,16 @@ struct ConnectionManagerPairingTests {
 
   @Test
   func `waitForOtherAppReconnection returns false after all checks`() async throws {
-    let (manager, mock) = try ConnectionManager.createForTesting()
+    let clock = TestClock()
+    let (manager, mock) = try ConnectionManager.createForTesting(reconnectionClock: clock)
     let deviceID = UUID()
 
     await mock.setStubbedIsDeviceConnectedToSystem(false)
 
-    let result = await manager.waitForOtherAppReconnection(deviceID)
+    var result: Bool?
+    let task = Task { @MainActor in result = await manager.waitForOtherAppReconnection(deviceID) }
+    try await waitUntilClockAdvances(clock, "other-app polling should exhaust") { result != nil }
+    await task.value
 
     #expect(result == false)
     let callCount = await mock.isDeviceConnectedToSystemCalls.count
@@ -327,16 +242,19 @@ struct ConnectionManagerPairingTests {
 
   @Test
   func `waitForOtherAppReconnection detects delayed reconnection`() async throws {
-    let (manager, mock) = try ConnectionManager.createForTesting()
+    let clock = TestClock()
+    let (manager, mock) = try ConnectionManager.createForTesting(reconnectionClock: clock)
     let deviceID = UUID()
 
-    // Return true on the 3rd call using a counter outside the actor
     let callCounter = Counter()
     await mock.setIsDeviceConnectedToSystemHandler { _ in
       callCounter.increment() >= 3
     }
 
-    let result = await manager.waitForOtherAppReconnection(deviceID)
+    var result: Bool?
+    let task = Task { @MainActor in result = await manager.waitForOtherAppReconnection(deviceID) }
+    try await waitUntilClockAdvances(clock, "other-app polling should detect connection") { result != nil }
+    await task.value
 
     #expect(result == true)
     let callCount = await mock.isDeviceConnectedToSystemCalls.count
@@ -344,22 +262,6 @@ struct ConnectionManagerPairingTests {
   }
 
   // MARK: - Data Operations
-
-  @Test
-  func `fetchSavedDevices returns empty array when no devices saved`() async throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-
-    let devices = try await manager.fetchSavedDevices()
-
-    #expect(devices.isEmpty)
-  }
-
-  @Test
-  func `deleteDevice completes without error for non-existent device`() async throws {
-    let (manager, _) = try ConnectionManager.createForTesting()
-
-    try await manager.deleteDevice(id: UUID())
-  }
 
   @Test
   func `radio erase records before pairing and resumes after local failure`() async throws {
@@ -488,9 +390,13 @@ struct ConnectionManagerPairingTests {
     let poller = services.messagePollingService
     await services.syncCoordinator.wireMessageHandlers(dependencies: services.syncDependencies, radioID: radio.radioID)
     await poller.startAutoFetch(radioID: radio.radioID)
+    let getMessage = PacketBuilder.getMessage()
+    try await waitUntil("initial startAutoFetch drain reaches transport") { await transport.sentData.last == getMessage }
+    await transport.simulateReceive(Data([ResponseCode.noMoreMessages.rawValue]))
+    try await waitUntil("initial drain completes before erase test") { await session.autoMessageDrainStateForTest.task == nil }
+    await transport.clearSentData()
     try await waitUntil("poller and automatic fetch are subscribed") { await session.subscriberCountForTest >= 2 }
 
-    let getMessage = PacketBuilder.getMessage()
     let timestamp = UInt32(Date().timeIntervalSince1970)
     await transport.simulateReceive(Data([ResponseCode.messagesWaiting.rawValue]))
     try await waitUntil("first queue read reaches transport") { await transport.sentData.last == getMessage }

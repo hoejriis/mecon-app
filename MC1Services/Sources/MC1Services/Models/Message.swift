@@ -25,6 +25,7 @@ public final class Message {
   #Index<Message>(
     [\.radioID, \.channelIndex, \.createdAt],
     [\.radioID, \.channelIndex, \.sortDate],
+    [\.radioID, \.sortDate],
     [\.radioID, \.channelIndex, \.timestamp],
     [\.radioID, \.channelIndex, \.senderTimestamp],
     [\.contactID, \.createdAt],
@@ -81,6 +82,9 @@ public final class Message {
 
   /// Signal-to-noise ratio in dB
   public var snr: Double?
+
+  /// Received signal strength indicator in dBm
+  public var rssi: Int?
 
   /// Path nodes for incoming messages (1 byte per hop, from RxLogEntry correlation)
   public var pathNodes: Data?
@@ -158,8 +162,8 @@ public final class Message {
   public var reactionTargetMessageID: UUID?
   public var reactionSenderName: String?
 
-  /// Route type from RxLog correlation (-1 = unknown/uncorrelated)
-  public var routeTypeRawValue: Int = -1
+  /// Route type from RxLog correlation (`unknownRouteTypeRawValue` = unknown/uncorrelated)
+  public var routeTypeRawValue: Int = Message.unknownRouteTypeRawValue
 
   /// Confident single flood-region name from RxLog correlation, or nil when
   /// unresolved or ambiguous. Read through `RegionScopeSemantics.coalesce`
@@ -189,6 +193,7 @@ public final class Message {
     ackCode: UInt32? = nil,
     pathLength: UInt8 = 0,
     snr: Double? = nil,
+    rssi: Int? = nil,
     pathNodes: Data? = nil,
     senderKeyPrefix: Data? = nil,
     senderNodeName: String? = nil,
@@ -213,7 +218,7 @@ public final class Message {
     reactionSummary: String? = nil,
     reactionTargetMessageID: UUID? = nil,
     reactionSenderName: String? = nil,
-    routeTypeRawValue: Int = -1,
+    routeTypeRawValue: Int = Message.unknownRouteTypeRawValue,
     regionScope: String? = nil,
     regionScopeMatches: [String] = []
   ) {
@@ -231,6 +236,7 @@ public final class Message {
     self.ackCode = ackCode
     self.pathLength = pathLength
     self.snr = snr
+    self.rssi = rssi
     self.pathNodes = pathNodes
     self.senderKeyPrefix = senderKeyPrefix
     self.senderNodeName = senderNodeName
@@ -278,6 +284,7 @@ public final class Message {
       ackCode: dto.ackCode,
       pathLength: dto.pathLength,
       snr: dto.snr,
+      rssi: dto.rssi,
       pathNodes: dto.pathNodes,
       senderKeyPrefix: dto.senderKeyPrefix,
       senderNodeName: dto.senderNodeName,
@@ -304,7 +311,7 @@ public final class Message {
       reactionSummary: dto.reactionSummary,
       reactionTargetMessageID: dto.reactionTargetMessageID,
       reactionSenderName: dto.reactionSenderName,
-      routeTypeRawValue: dto.routeType.map { Int($0.rawValue) } ?? -1,
+      routeTypeRawValue: dto.routeType.map { Int($0.rawValue) } ?? Message.unknownRouteTypeRawValue,
       regionScope: dto.regionScope,
       regionScopeMatches: dto.regionScopeMatches
     )
@@ -314,6 +321,26 @@ public final class Message {
 // MARK: - Computed Properties
 
 public extension Message {
+  static let unknownRouteTypeRawValue = -1
+
+  /// Route type from RxLog correlation, or nil when unknown/uncorrelated
+  var routeType: RouteType? {
+    get {
+      UInt8(exactly: routeTypeRawValue).flatMap(RouteType.init(rawValue:))
+    }
+    set {
+      routeTypeRawValue = newValue.map { Int($0.rawValue) } ?? Self.unknownRouteTypeRawValue
+    }
+  }
+
+  func applyReprocessedFloodRegion(regionScope: String?, regionScopeMatches: [String]) {
+    self.regionScope = regionScope
+    self.regionScopeMatches = regionScopeMatches
+    if !isOutgoing, routeType == nil {
+      routeType = .tcFlood
+    }
+  }
+
   /// Direction enum
   var direction: MessageDirection {
     MessageDirection(rawValue: directionRawValue) ?? .outgoing
@@ -369,6 +396,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
   public var ackCode: UInt32?
   public var pathLength: UInt8
   public var snr: Double?
+  public var rssi: Int?
   public var pathNodes: Data?
   public var senderKeyPrefix: Data?
   public var senderNodeName: String?
@@ -404,7 +432,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
   /// synthesized Codable did, preserving the existing wire format.
   private enum CodingKeys: String, CodingKey {
     case id, radioID, contactID, channelIndex, text, timestamp, createdAt,
-         sortDate, direction, status, textType, ackCode, pathLength, snr,
+         sortDate, direction, status, textType, ackCode, pathLength, snr, rssi,
          pathNodes, senderKeyPrefix, senderNodeName, isRead, replyToID,
          roundTripTime, heardRepeats, sendCount, retryAttempt, maxRetryAttempts,
          deduplicationKey, linkPreviewURL, linkPreviewTitle, linkPreviewImageData,
@@ -431,6 +459,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     ackCode = try container.decodeIfPresent(UInt32.self, forKey: .ackCode)
     pathLength = try container.decode(UInt8.self, forKey: .pathLength)
     snr = try container.decodeIfPresent(Double.self, forKey: .snr)
+    rssi = try container.decodeIfPresent(Int.self, forKey: .rssi)
     pathNodes = try container.decodeIfPresent(Data.self, forKey: .pathNodes)
     senderKeyPrefix = try container.decodeIfPresent(Data.self, forKey: .senderKeyPrefix)
     senderNodeName = try container.decodeIfPresent(String.self, forKey: .senderNodeName)
@@ -476,6 +505,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     ackCode = message.ackCode
     pathLength = message.pathLength
     snr = message.snr
+    rssi = message.rssi
     pathNodes = message.pathNodes
     senderKeyPrefix = message.senderKeyPrefix
     senderNodeName = message.senderNodeName
@@ -509,8 +539,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     reactionSummary = message.reactionSummary
     reactionTargetMessageID = message.reactionTargetMessageID
     reactionSenderName = message.reactionSenderName
-    routeType = UInt8(exactly: message.routeTypeRawValue)
-      .flatMap(RouteType.init(rawValue:))
+    routeType = message.routeType
     regionScope = message.regionScope
     regionScopeMatches = message.regionScopeMatches
   }
@@ -531,6 +560,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     ackCode: UInt32?,
     pathLength: UInt8,
     snr: Double?,
+    rssi: Int? = nil,
     pathNodes: Data? = nil,
     senderKeyPrefix: Data?,
     senderNodeName: String?,
@@ -573,6 +603,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     self.ackCode = ackCode
     self.pathLength = pathLength
     self.snr = snr
+    self.rssi = rssi
     self.pathNodes = pathNodes
     self.senderKeyPrefix = senderKeyPrefix
     self.senderNodeName = senderNodeName

@@ -62,8 +62,16 @@ struct SendMessageIntent: AppIntent {
     switch route {
     case .headlessQueue, .queueAfterSync:
       let recipient = try await resolveRecipient()
-      let nodeNameByteCount = appState.connectedDevice?.nodeName.utf8.count ?? 0
-      try Self.validate(message: message, for: recipient, nodeNameByteCount: nodeNameByteCount)
+      let nodeName = appState.connectedDevice?.nodeName
+      let nodeNameByteCount = nodeName?.utf8.count ?? 0
+      let supportsChannelData = appState.connectedDevice?.supportsChannelData == true
+      try Self.validate(
+        message: message,
+        for: recipient,
+        nodeNameByteCount: nodeNameByteCount,
+        supportsChannelData: supportsChannelData,
+        senderName: nodeName
+      )
       try await requestConfirmation(dialog: IntentDialog(stringLiteral: Self.confirmText(for: recipient)))
       switch try await Self.performSend(message: message, recipient: recipient, in: appState) {
       case .queued:
@@ -150,8 +158,16 @@ struct SendMessageIntent: AppIntent {
     // rename or reconnect during it changes the firmware-prepended
     // "<NodeName>: " length, and a now-too-long channel message would
     // otherwise be silently truncated on the air.
-    let nodeNameByteCount = appState.connectedDevice?.nodeName.utf8.count ?? 0
-    try validate(message: message, for: recipient, nodeNameByteCount: nodeNameByteCount)
+    let nodeName = appState.connectedDevice?.nodeName
+    let nodeNameByteCount = nodeName?.utf8.count ?? 0
+    let supportsChannelData = appState.connectedDevice?.supportsChannelData == true
+    try validate(
+      message: message,
+      for: recipient,
+      nodeNameByteCount: nodeNameByteCount,
+      supportsChannelData: supportsChannelData,
+      senderName: nodeName
+    )
 
     let admission: ChatSendAdmission
     do {

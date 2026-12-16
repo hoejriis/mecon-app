@@ -30,7 +30,7 @@ struct ChatOpenAnchorState: Equatable {
   mutating func completePopulate(_ outcome: ChatTimelinePopulator.Outcome) {
     guard phase == .pendingPopulate else { return }
     switch outcome {
-    case .loaded, .unavailable, .failed:
+    case .loaded, .messageNotFound, .unavailable, .failed:
       phase = .populateSettled
     case .cancelled:
       break
@@ -43,9 +43,24 @@ struct ChatOpenAnchorState: Equatable {
 
   func firstSnapshot(
     dividerMessageID: UUID?,
-    dividerRowOnScreen: Bool
+    dividerRowOnScreen: Bool,
+    hasPendingScrollTarget: Bool = false,
+    resolvedScrollTargetID: UUID? = nil,
+    isDetachedFromTail: Bool = false
   ) -> FirstSnapshotDecision {
-    guard hasUnread, phase != .consumed else { return .present(target: nil) }
+    if phase == .consumed {
+      return .present(target: nil)
+    }
+    if hasPendingScrollTarget {
+      return .withhold
+    }
+    if let resolvedScrollTargetID {
+      return .present(target: resolvedScrollTargetID)
+    }
+    if isDetachedFromTail, phase == .pendingPopulate {
+      return .withhold
+    }
+    guard hasUnread else { return .present(target: nil) }
     if let dividerMessageID {
       // Membership alone can come from a prior Bake. Wait for the flag-bearing
       // row before spending the list's one-shot initial positioning.

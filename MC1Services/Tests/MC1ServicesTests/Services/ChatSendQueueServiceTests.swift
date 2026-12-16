@@ -108,9 +108,9 @@ struct ChatSendQueueServiceTests {
     )
 
     await service.hydrate()
-    // Give the drain time to call sendPendingDirectMessage and throw
-    // a transient transport error, parking inside withCooperativeTimeout.
-    try? await Task.sleep(for: .milliseconds(200))
+    try await waitUntil("transient error should park the drain on the trigger") {
+      await service.parkedDrainCountForTesting > 0
+    }
     let rowsMidFlight = try await store.fetchPendingSends(radioID: radioID)
     #expect(rowsMidFlight.count == 1,
             "transient error must not delete the row while suspended on the trigger")
@@ -200,68 +200,64 @@ struct ChatSendQueueServiceTests {
             "fetchPendingSends must return rows in sequence ASC; hydrate depends on this for FIFO replay")
   }
 
-  /// Regression: the classifier must unwrap `MessageServiceError.sessionError`
-  /// so the wrapped form produced by `failMessageAndRethrow` matches. DM path
-  /// treats firmware code 3 (TABLE_FULL pool exhaustion) as transient.
-  @Test
-  func `isTransientDirectMessageError unwraps sessionError on deviceError(3)`() {
-    let wrapped = MessageServiceError.sessionError(.deviceError(code: 3))
-    #expect(ChatSendQueueService.isTransientDirectMessageError(wrapped) == true)
+  enum ClassifierCase: CaseIterable, Sendable {
+    case wrappedDeviceError2
+    case wrappedDeviceError3
+    case rawDeviceError2
+    case rawDeviceError3
+    case rawTimeout
   }
 
-  /// Symmetric regression for the channel path: code 2 (NOT_FOUND pool
-  /// exhaustion / stale channel index) is transient when wrapped in
-  /// MessageServiceError.sessionError.
-  @Test
-  func `isTransientChannelMessageError unwraps sessionError on deviceError(2)`() {
-    let wrapped = MessageServiceError.sessionError(.deviceError(code: 2))
-    #expect(ChatSendQueueService.isTransientChannelMessageError(wrapped, sentDatagram: false) == true)
-    #expect(ChatSendQueueService.isTransientChannelMessageError(wrapped, sentDatagram: true) == true)
-  }
+  @Test(arguments: ClassifierCase.allCases)
+  func `transient and channel-not-found classifiers distinguish firmware error codes`(testCase: ClassifierCase) {
+    let error: Error
+    let expectedDMTransient: Bool
+    let expectedChannelTextTransient: Bool
+    let expectedChannelDatagramTransient: Bool
+    let expectedChannelNotFound: Bool
 
-  /// A DM-path classifier must not park on code 2 — only code 3 is the DM
-  /// pool-exhaustion signal. This locks in the asymmetry between paths.
-  @Test
-  func `isTransientDirectMessageError treats deviceError(2) as terminal`() {
-    let wrapped = MessageServiceError.sessionError(.deviceError(code: 2))
-    #expect(ChatSendQueueService.isTransientDirectMessageError(wrapped) == false)
-  }
+    switch testCase {
+    case .wrappedDeviceError2:
+      error = MessageServiceError.sessionError(.deviceError(code: FirmwareDeviceErrorCode.channelMessageNotFound))
+      expectedDMTransient = false
+      expectedChannelTextTransient = true
+      expectedChannelDatagramTransient = true
+      expectedChannelNotFound = true
+    case .wrappedDeviceError3:
+      error = MessageServiceError.sessionError(.deviceError(code: FirmwareDeviceErrorCode.directMessageTableFull))
+      expectedDMTransient = true
+      expectedChannelTextTransient = false
+      expectedChannelDatagramTransient = true
+      expectedChannelNotFound = false
+    case .rawDeviceError2:
+      error = MeshCoreError.deviceError(code: FirmwareDeviceErrorCode.channelMessageNotFound)
+      expectedDMTransient = false
+      expectedChannelTextTransient = true
+      expectedChannelDatagramTransient = true
+      expectedChannelNotFound = true
+    case .rawDeviceError3:
+      error = MeshCoreError.deviceError(code: FirmwareDeviceErrorCode.directMessageTableFull)
+      expectedDMTransient = true
+      expectedChannelTextTransient = false
+      expectedChannelDatagramTransient = true
+      expectedChannelNotFound = false
+    case .rawTimeout:
+      error = MeshCoreError.timeout
+      expectedDMTransient = true
+      expectedChannelTextTransient = true
+      expectedChannelDatagramTransient = true
+      expectedChannelNotFound = false
+    }
 
-  @Test
-  func `isTransientChannelMessageError treats deviceError(3) as terminal for text`() {
-    let wrapped = MessageServiceError.sessionError(.deviceError(code: 3))
-    #expect(ChatSendQueueService.isTransientChannelMessageError(wrapped, sentDatagram: false) == false)
-    #expect(ChatSendQueueService.isTransientChannelMessageError(wrapped, sentDatagram: true) == true)
-  }
-
-  /// Regression: the channel-cap helper recognises the raw
-  /// `MeshCoreError.deviceError(2)` shape produced by `withPoolBackoff`'s
-  /// re-throw before `MessageService` wraps it.
-  @Test
-  func `isChannelMessageNotFound matches raw MeshCoreError.deviceError(2)`() {
-    let raw: Error = MeshCoreError.deviceError(code: FirmwareDeviceErrorCode.channelMessageNotFound)
-    #expect(ChatSendQueueService.isChannelMessageNotFound(raw) == true)
-  }
-
-  /// Regression: the helper unwraps the `MessageServiceError.sessionError`
-  /// shape produced by `failMessageAndRethrow` in `MessageService`.
-  @Test
-  func `isChannelMessageNotFound unwraps MessageServiceError.sessionError(deviceError(2))`() {
-    let wrapped: Error = MessageServiceError.sessionError(.deviceError(code: FirmwareDeviceErrorCode.channelMessageNotFound))
-    #expect(ChatSendQueueService.isChannelMessageNotFound(wrapped) == true)
-  }
-
-  /// Regression: only firmware code 2 maps to the cap. Other firmware codes
-  /// (e.g. code 3 — the DM TABLE_FULL signal) must not be classified as
-  /// NOT_FOUND, since the channel cap should not trigger on DM-pool exhaustion.
-  @Test
-  func `isChannelMessageNotFound rejects non-NOT_FOUND device errors`() {
-    let wrongCode: Error = MeshCoreError.deviceError(code: FirmwareDeviceErrorCode.directMessageTableFull)
-    let wrappedWrongCode: Error = MessageServiceError.sessionError(.deviceError(code: FirmwareDeviceErrorCode.directMessageTableFull))
-    let timeout: Error = MeshCoreError.timeout
-    #expect(ChatSendQueueService.isChannelMessageNotFound(wrongCode) == false)
-    #expect(ChatSendQueueService.isChannelMessageNotFound(wrappedWrongCode) == false)
-    #expect(ChatSendQueueService.isChannelMessageNotFound(timeout) == false)
+    #expect(ChatSendQueueService.isTransientDirectMessageError(error) == expectedDMTransient)
+    #expect(
+      ChatSendQueueService.isTransientChannelMessageError(error, sentDatagram: false) == expectedChannelTextTransient
+    )
+    #expect(
+      ChatSendQueueService.isTransientChannelMessageError(error, sentDatagram: true)
+        == expectedChannelDatagramTransient
+    )
+    #expect(ChatSendQueueService.isChannelMessageNotFound(error) == expectedChannelNotFound)
   }
 
   @Test
@@ -718,7 +714,7 @@ struct ChatSendQueueServiceTests {
     continuation.yield(.disconnected)
     continuation.yield(.connected)
     continuation.yield(.syncing)
-    try await Task.sleep(for: .seconds(1))
+    try await Task.sleep(for: .milliseconds(50))
     let parkedRow = try await harness.dataStore.fetchPendingSends(radioID: harness.radioID)
       .first(where: { $0.messageID == harness.messageID })
     #expect(parkedRow?.attemptCount == 1, ".connected must not wake the drain during the sync window")
@@ -735,7 +731,7 @@ struct ChatSendQueueServiceTests {
     }
     continuation.yield(.ready)
     continuation.finish()
-    try await Task.sleep(for: .seconds(1))
+    try await Task.sleep(for: .milliseconds(50))
     let settledRow = try await harness.dataStore.fetchPendingSends(radioID: harness.radioID)
       .first(where: { $0.messageID == harness.messageID })
     #expect(settledRow?.attemptCount == 2, "duplicate ready states must not fire another trigger")

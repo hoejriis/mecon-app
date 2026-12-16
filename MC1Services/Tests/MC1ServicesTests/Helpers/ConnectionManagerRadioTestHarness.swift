@@ -12,21 +12,19 @@ final class ConnectionManagerRadioTestHarness {
   let stateMachine = MockBLEStateMachine()
   let pairing = MockAccessorySetupKitService()
   let deviceID = UUID()
-  /// Resync and reconnect delays. Command timeouts stay on `sessionClock`.
+  /// Resync and reconnect delays. Session command timeouts must be enqueued per-session
+  /// via `manager.enqueueSessionClockForTesting` and advanced through matched observation.
   let clock: TestClock?
-  let sessionClock: TestClock?
   private let suite = "test.\(UUID().uuidString)"
 
   init(
     sameRadio: Bool = true,
     publicKey: Data = Data(repeating: 1, count: 32),
     clock: TestClock? = nil,
-    sessionClock: TestClock? = nil,
     firmwareVersion: UInt8 = 14,
     receptionStore: FileReceptionStore? = nil
   ) throws {
     self.clock = clock
-    self.sessionClock = sessionClock
     let store = try PersistenceStore.createContainer(inMemory: true)
     ble = ConnectionTestRadioTransport(publicKey: publicKey, firmwareVersion: firmwareVersion)
     let wifi = ConnectionTestRadioTransport(
@@ -40,22 +38,31 @@ final class ConnectionManagerRadioTestHarness {
       pairing: AccessorySetupPairingService(accessorySetupKit: pairing),
       reconnectionClock: clock, makeWiFiTransport: { wifi }, receptionStore: receptionStore
     )
-    manager.sessionClockForTesting = sessionClock
   }
 
-  /// Runs work whose command timeouts park on `sessionClock` and lets each parked timeout elapse.
+  /// Runs work whose backoff delays park on `clock` and, when a scoped `sessionClock` + `radio`
+  /// are passed, advances only matched/unmatched session timeouts on that radio.
   func resultAdvancingClock<T: Sendable>(
+    sessionClock: TestClock? = nil,
+    radio: ConnectionTestRadioTransport? = nil,
     _ work: @escaping @MainActor @Sendable () async throws -> T
   ) async throws -> T {
-    guard let sessionClock else { return try await work() }
+    guard clock != nil || (sessionClock != nil && radio != nil) else { return try await work() }
     let slot = OSAllocatedUnfairLock<Result<T, Error>?>(initialState: nil)
     let task = Task { @MainActor in
       let outcome: Result<T, Error>
       do { outcome = try await .success(work()) } catch { outcome = .failure(error) }
       slot.withLock { $0 = outcome }
     }
-    try await waitUntilClockAdvances(sessionClock, timeout: .seconds(15), "clocked connection work should finish") {
-      slot.withLock { $0 != nil }
+    try await waitUntil(timeout: .seconds(15), "clocked connection work should finish") { [clock, manager] in
+      if slot.withLock({ $0 != nil }) { return true }
+      if let clock, clock.sleeperCount > 0 { clock.advanceToNextSleep() }
+      if let sessionClock, let radio {
+        let session = manager.desiredRequest?.attempt?.resource?.session ?? manager.session
+        let observation = await sessionClockObservation(radio: radio, session: session)
+        advanceElapsedSessionTimeout(sessionClock, observation: observation)
+      }
+      return false
     }
     task.cancel()
     return try slot.withLock { try $0!.get() }

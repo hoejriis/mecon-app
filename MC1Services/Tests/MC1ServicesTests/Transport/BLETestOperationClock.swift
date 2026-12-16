@@ -55,3 +55,17 @@ final class BLETestOperationClock: Sendable {
     }
   }
 }
+
+extension BLEOperationClock {
+  static let instantPacing = BLEOperationClock(
+    now: { .now },
+    sleep: { duration in
+      if duration <= .milliseconds(100) {
+        try Task.checkCancellation()
+        await Task.yield()
+      } else {
+        try await Task.sleep(for: duration)
+      }
+    }
+  )
+}

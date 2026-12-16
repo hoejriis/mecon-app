@@ -11,6 +11,7 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
 
   public var messages: [UUID: MessageDTO] = [:]
   public var contacts: [UUID: ContactDTO] = [:]
+  public var avatarsByPublicKey: [Data: Data] = [:]
   public var channels: [UUID: ChannelDTO] = [:]
   public var debugLogEntries: [DebugLogEntryDTO] = []
 
@@ -218,35 +219,176 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     return (MessageDTO.reorderSameSenderClusters(Array(window.reversed())), hasMore)
   }
 
+  public func fetchCenteredMessageWindow(
+    messageID: UUID,
+    radioID: UUID,
+    contactID: UUID,
+    olderCount: Int,
+    newerCount: Int
+  ) async throws -> CenteredMessageWindow? {
+    try centeredWindowFrom(
+      messages.values.filter { $0.radioID == radioID && $0.contactID == contactID && $0.channelIndex == nil },
+      messageID: messageID,
+      isDM: true,
+      olderCount: olderCount,
+      newerCount: newerCount
+    )
+  }
+
+  public func fetchCenteredMessageWindow(
+    messageID: UUID,
+    radioID: UUID,
+    channelIndex: UInt8,
+    olderCount: Int,
+    newerCount: Int
+  ) async throws -> CenteredMessageWindow? {
+    try centeredWindowFrom(
+      messages.values.filter { $0.radioID == radioID && $0.channelIndex == channelIndex },
+      messageID: messageID,
+      isDM: false,
+      olderCount: olderCount,
+      newerCount: newerCount
+    )
+  }
+
+  public func fetchMessagesOlderThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    contactID: UUID,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    try cursorPageFrom(
+      messages.values.filter { $0.radioID == radioID && $0.contactID == contactID && $0.channelIndex == nil },
+      cursor: cursor,
+      older: true,
+      limit: limit
+    )
+  }
+
+  public func fetchMessagesOlderThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    channelIndex: UInt8,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    try cursorPageFrom(
+      messages.values.filter { $0.radioID == radioID && $0.channelIndex == channelIndex },
+      cursor: cursor,
+      older: true,
+      limit: limit
+    )
+  }
+
+  public func fetchMessagesNewerThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    contactID: UUID,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    try cursorPageFrom(
+      messages.values.filter { $0.radioID == radioID && $0.contactID == contactID && $0.channelIndex == nil },
+      cursor: cursor,
+      older: false,
+      limit: limit
+    )
+  }
+
+  public func fetchMessagesNewerThan(
+    cursor: MessagePageCursor,
+    radioID: UUID,
+    channelIndex: UInt8,
+    limit: Int
+  ) async throws -> MessageCursorPage {
+    try cursorPageFrom(
+      messages.values.filter { $0.radioID == radioID && $0.channelIndex == channelIndex },
+      cursor: cursor,
+      older: false,
+      limit: limit
+    )
+  }
+
+  private func centeredWindowFrom(
+    _ candidates: some Sequence<MessageDTO>,
+    messageID: UUID,
+    isDM: Bool,
+    olderCount: Int,
+    newerCount: Int
+  ) throws -> CenteredMessageWindow? {
+    if let error = stubbedFetchMessageError {
+      throw error
+    }
+    let ordered = candidates
+      .sorted { MessagePageCursor(from: $0).isOlder(than: MessagePageCursor(from: $1)) }
+    guard let targetIndex = ordered.firstIndex(where: { $0.id == messageID }),
+          !ordered[targetIndex].isHiddenOutgoingReaction(isDM: isDM) else { return nil }
+    let startIndex = max(0, targetIndex - max(0, olderCount))
+    let endIndex = min(ordered.count - 1, targetIndex + max(0, newerCount))
+    let slice = Array(ordered[startIndex...endIndex])
+    let bounds = MessagePageCursor.boundaries(in: slice)
+    return CenteredMessageWindow(
+      messages: MessageDTO.reorderSameSenderClusters(slice),
+      hasMoreOlder: startIndex > 0,
+      hasMoreNewer: endIndex < ordered.count - 1,
+      oldestCursor: bounds.oldest,
+      newestCursor: bounds.newest
+    )
+  }
+
+  private func cursorPageFrom(
+    _ candidates: some Sequence<MessageDTO>,
+    cursor: MessagePageCursor,
+    older: Bool,
+    limit: Int
+  ) throws -> MessageCursorPage {
+    if let error = stubbedFetchMessageError {
+      throw error
+    }
+    if older {
+      let filtered = candidates
+        .filter { MessagePageCursor(from: $0).isOlder(than: cursor) }
+        .sorted { MessagePageCursor(from: $0).isNewer(than: MessagePageCursor(from: $1)) }
+      let hasMore = filtered.count > limit
+      let slice = Array(filtered.prefix(limit).reversed())
+      let bounds = MessagePageCursor.boundaries(in: slice)
+      return MessageCursorPage(
+        messages: MessageDTO.reorderSameSenderClusters(slice),
+        hasMore: hasMore,
+        boundaryCursor: bounds.oldest
+      )
+    } else {
+      let filtered = candidates
+        .filter { MessagePageCursor(from: $0).isNewer(than: cursor) }
+        .sorted { MessagePageCursor(from: $0).isOlder(than: MessagePageCursor(from: $1)) }
+      let hasMore = filtered.count > limit
+      let slice = Array(filtered.prefix(limit))
+      let bounds = MessagePageCursor.boundaries(in: slice)
+      return MessageCursorPage(
+        messages: MessageDTO.reorderSameSenderClusters(slice),
+        hasMore: hasMore,
+        boundaryCursor: bounds.newest
+      )
+    }
+  }
+
   public func findChannelMessageForReaction(
     radioID: UUID,
     channelIndex: UInt8,
     parsedReaction: ParsedReaction,
     localNodeName: String?,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> MessageDTO? {
     let wanted = ChannelReactionTarget(senderName: parsedReaction.targetSender, messageHash: parsedReaction.messageHash)
-    let isWanted = { (candidate: MessageDTO) in candidate.channelReactionTarget(localNodeName: localNodeName) == wanted }
     let candidates = try await fetchChannelMessageCandidates(
       radioID: radioID,
       channelIndex: channelIndex,
-      timestampWindow: timestampWindow,
       limit: limit
     )
-    if let match = candidates.first(where: isWanted) {
-      return match
-    }
-    return messages.values
-      .filter { $0.radioID == radioID && $0.channelIndex == channelIndex && $0.isDatagramMCOImage }
-      .sorted { $0.createdAt > $1.createdAt }
-      .first(where: isWanted)
+    return candidates.first { $0.channelReactionTarget(localNodeName: localNodeName) == wanted }
   }
 
   public func fetchChannelMessageCandidates(
     radioID: UUID,
     channelIndex: UInt8,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> [MessageDTO] {
     if let error = stubbedFetchMessageError {
@@ -255,13 +397,9 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
 
     return messages.values.filter {
       $0.radioID == radioID &&
-        $0.channelIndex == channelIndex &&
-        timestampWindow.contains($0.timestamp)
+        $0.channelIndex == channelIndex
     }
-    .sorted {
-      if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
-      return $0.createdAt > $1.createdAt
-    }
+    .sorted { $0.createdAt > $1.createdAt }
     .prefix(limit)
     .map(\.self)
   }
@@ -269,7 +407,6 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
   public func fetchDMMessageCandidates(
     radioID: UUID,
     contactID: UUID,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> [MessageDTO] {
     if let error = stubbedFetchMessageError {
@@ -278,13 +415,9 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
 
     return messages.values.filter {
       $0.radioID == radioID &&
-        $0.contactID == contactID &&
-        timestampWindow.contains($0.timestamp)
+        $0.contactID == contactID
     }
-    .sorted {
-      if $0.timestamp != $1.timestamp { return $0.timestamp > $1.timestamp }
-      return $0.createdAt > $1.createdAt
-    }
+    .sorted { $0.createdAt > $1.createdAt }
     .prefix(limit)
     .map(\.self)
   }
@@ -293,13 +426,11 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     radioID: UUID,
     contactID: UUID,
     messageHash: String,
-    timestampWindow: ClosedRange<UInt32>,
     limit: Int
   ) async throws -> MessageDTO? {
     let candidates = try await fetchDMMessageCandidates(
       radioID: radioID,
       contactID: contactID,
-      timestampWindow: timestampWindow,
       limit: limit
     )
 
@@ -647,13 +778,6 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     return contacts.values.first { $0.publicKey.prefix(prefix.count) == prefix }?.displayName
   }
 
-  public func findContactByPublicKey(_ publicKey: Data) async throws -> ContactDTO? {
-    if let error = stubbedFetchContactError {
-      throw error
-    }
-    return contacts.values.first { $0.publicKey == publicKey }
-  }
-
   /// When true, the next `saveContact(radioID:from:)` suspends until `releaseSaveContact()`.
   private var saveContactHoldRequested = false
   private var saveContactHoldContinuation: CheckedContinuation<Void, Never>?
@@ -717,7 +841,8 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
       isMuted: false,
       isFavorite: false,
       lastMessageDate: nil,
-      unreadCount: 0
+      unreadCount: 0,
+      avatarImageData: avatarsByPublicKey[frame.publicKey]
     )
     contacts[id] = dto
     savedContacts.append(dto)
@@ -793,7 +918,12 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     if let error = stubbedSaveContactError {
       throw error
     }
-    contacts[dto.id] = dto
+    if let avatarData = dto.avatarImageData, !avatarData.isEmpty {
+      contacts[dto.id] = dto
+      syncSharedAvatar(avatarData, for: dto.publicKey)
+    } else {
+      contacts[dto.id] = replacing(dto, avatarImageData: .some(avatarsByPublicKey[dto.publicKey]))
+    }
   }
 
   public func insertContactIfAbsent(
@@ -822,7 +952,8 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
       isMuted: false,
       isFavorite: (frame.flags & ContactFlags.favorite.rawValue) != 0,
       lastMessageDate: nil,
-      unreadCount: 0
+      unreadCount: 0,
+      avatarImageData: avatarsByPublicKey[frame.publicKey]
     )
     contacts[contact.id] = contact
     return (id: contact.id, isNew: true)
@@ -882,9 +1013,20 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
 
   public func updateContactAvatar(contactID: UUID, imageData: Data?) async throws -> ContactDTO {
     guard let contact = contacts[contactID] else { throw PersistenceStoreError.contactNotFound }
-    let updated = replacing(contact, avatarImageData: .some(imageData))
-    contacts[contactID] = updated
-    return updated
+    syncSharedAvatar(imageData, for: contact.publicKey)
+    return contacts[contactID]!
+  }
+
+  private func syncSharedAvatar(_ data: Data?, for publicKey: Data) {
+    let normalized = data.flatMap { $0.isEmpty ? nil : $0 }
+    if let normalized {
+      avatarsByPublicKey[publicKey] = normalized
+    } else {
+      avatarsByPublicKey.removeValue(forKey: publicKey)
+    }
+    for (id, contact) in contacts where contact.publicKey == publicKey {
+      contacts[id] = replacing(contact, avatarImageData: .some(normalized))
+    }
   }
 
   public func updateWatchlistMembership(
@@ -895,7 +1037,12 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     guard let contact = contacts[contactID], contact.radioID == radioID else {
       throw PersistenceStoreError.contactNotFound
     }
-    guard contact.type == .repeater else {
+    guard contact.supportsWatchlist else {
+      throw PersistenceStoreError.invalidData
+    }
+    if isMember, contact.typeRawValue == ContactType.chat.rawValue,
+       let selfKey = devices[radioID]?.publicKey,
+       VContactIdentity.isVContact(publicKey: contact.publicKey, selfPublicKey: selfKey) {
       throw PersistenceStoreError.invalidData
     }
     let updated = replacing(contact, isMyNode: isMember)
@@ -916,11 +1063,16 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     return updated
   }
 
-  public func updateContactTelemetryPermissions(contactID: UUID, granted: Bool) async throws -> ContactDTO {
+  public private(set) var updateContactTelemetryPermissionsCallCount = 0
+
+  public func updateContactTelemetryPermissions(
+    contactID: UUID,
+    telemetryBits: MeshCore.ContactFlags
+  ) async throws -> ContactDTO {
+    updateContactTelemetryPermissionsCallCount += 1
     guard let contact = contacts[contactID] else { throw PersistenceStoreError.contactNotFound }
-    let flags = granted
-      ? contact.flags | ContactFlags.telemetryAll.rawValue
-      : contact.flags & ~ContactFlags.telemetryAll.rawValue
+    let masked = telemetryBits.intersection(.telemetryAll).rawValue
+    let flags = (contact.flags & ~ContactFlags.telemetryAll.rawValue) | masked
     let updated = replacing(contact, flags: flags)
     contacts[contactID] = updated
     return updated
@@ -999,8 +1151,12 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     if let error = stubbedDeleteContactError {
       throw error
     }
+    let removedPublicKey = contacts[id]?.publicKey
     cascadeDeleteContactData(contactID: id)
     contacts.removeValue(forKey: id)
+    if let removedPublicKey, !contacts.values.contains(where: { $0.publicKey == removedPublicKey }) {
+      avatarsByPublicKey.removeValue(forKey: removedPublicKey)
+    }
   }
 
   /// When true, the next `deleteContacts` suspends until `releaseDeleteContacts()`.
@@ -1600,7 +1756,19 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
 
   public func clearChannelUnreadCount(radioID: UUID, index: UInt8) async throws {
     if let channel = channels.values.first(where: { $0.radioID == radioID && $0.index == index }) {
-      try await clearChannelUnreadCount(channelID: channel.id)
+      channels[channel.id] = ChannelDTO(
+        id: channel.id,
+        radioID: channel.radioID,
+        index: channel.index,
+        name: channel.name,
+        secret: channel.secret,
+        isEnabled: channel.isEnabled,
+        lastMessageDate: channel.lastMessageDate,
+        unreadCount: 0,
+        unreadMentionCount: 0,
+        notificationLevel: channel.notificationLevel,
+        isPinned: channel.isPinned
+      )
     }
   }
 
@@ -1866,16 +2034,36 @@ public actor MockPersistenceStore: PersistenceStoreProtocol {
     snr: Double?,
     rssi: Int?,
     receivedAt: Date,
-    rxLogEntryID: UUID?
+    rxLogEntryID: UUID?,
+    canonicalContext: IncomingCanonicalContext?
   ) async throws -> IncomingPathAdmission {
     guard var message = messages[messageID] else { return .missingParent }
     if message.pathNodes == nil {
       message.pathNodes = pathNodes
       message.pathLength = pathLength
+      if message.rssi == nil {
+        message.rssi = rssi
+      }
+      if let canonicalContext {
+        if message.routeType == nil, let routeType = canonicalContext.routeType {
+          message.routeType = routeType
+        }
+        if message.regionScope == nil, message.regionScopeMatches.isEmpty,
+           canonicalContext.regionScope != nil || !canonicalContext.regionScopeMatches.isEmpty {
+          message.regionScope = canonicalContext.regionScope
+          message.regionScopeMatches = canonicalContext.regionScopeMatches
+        }
+      }
       messages[messageID] = message
       return .adoptedCanonical
     }
-    if message.pathNodes == pathNodes { return .unchanged }
+    if message.pathNodes == pathNodes {
+      if message.rssi == nil, let rssi {
+        message.rssi = rssi
+        messages[messageID] = message
+      }
+      return .unchanged
+    }
     if let rxLogEntryID, repeatRows.contains(where: { $0.rxLogEntryID == rxLogEntryID }) {
       return .unchanged
     }

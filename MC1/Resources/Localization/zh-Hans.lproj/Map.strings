@@ -16,11 +16,17 @@
 /* Location: MapView.swift - Purpose: Accessibility label when labels are hidden */
 "map.controls.showLabels" = "显示标签";
 
+/* Location: MapControlsToolbar.swift - Purpose: Map options menu toggle that draws Maidenhead grid squares */
+"map.controls.grid" = "梅登黑德网格";
+
 /* Location: MapControlsToolbar.swift - Purpose: Map options menu toggle that clusters nearby pins */
 "map.controls.clusterNodes" = "聚合节点";
 
 /* Location: MapView.swift - Purpose: Accessibility label for center on all contacts button */
 "map.controls.centerAll" = "以所有联系人为中心";
+
+/* Location: TracePathMapToolbarView.swift, LineOfSightMapView.swift - Purpose: Accessibility label for center on all repeaters button */
+"map.controls.centerAllRepeaters" = "以所有转发节点为中心";
 
 /* Location: MapControlsToolbar.swift - Purpose: Accessibility label for user location button */
 "map.controls.centerOnMyLocation" = "以我的位置为中心";
@@ -218,6 +224,9 @@
 /* Location: MapView.swift ContactDetailSheet - Purpose: Label for longitude coordinate */
 "map.detail.longitude" = "经度";
 
+/* Location: MaidenheadGridSquareRow.swift - Purpose: Six-character Maidenhead grid square beside coordinates */
+"map.detail.gridSquare" = "网格定位";
+
 /* Location: MapView.swift ContactDetailSheet - Purpose: Section header for outbound path info */
 "map.detail.section.outboundPath" = "出站路径";
 
@@ -322,3 +331,17 @@
 
 /* Location: MapPreviewFragmentView.swift - Purpose: Accessibility label for the retry control shown on the failed-thumbnail fallback */
 "map.preview.retryButton.accessibilityLabel" = "重新加载地图缩略图";
+
+// MARK: - Outlier Exclusion
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Count of distant pins excluded from auto-zoom (pluralized via Map.stringsdict) */
+"map.outlier.excluded" = "已排除 %d 个远处图钉";
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Action label to expand map bounds to include excluded pins */
+"map.outlier.showAll" = "显示全部";
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Accessibility hint for the Show All action */
+"map.outlier.showAllHint" = "缩小以包含所有图钉";
+
+/* Location: MapOutlierExclusionPill.swift - Purpose: Accessibility label for dismissing the outlier exclusion pill */
+"map.outlier.dismiss" = "关闭";

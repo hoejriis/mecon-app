@@ -11,14 +11,18 @@ struct SettingsRouteAdmissionTests {
     let key = Data([0x01])
 
     #expect(SettingsSubpage.publicKey(key).isAdmitted(for: .deviceInfo, device: device))
+    let sampleContactID = UUID()
     #expect(SettingsSubpage.configExport.isAdmitted(for: .advanced, device: device))
     #expect(SettingsSubpage.configImport.isAdmitted(for: .advanced, device: device))
-    #expect(SettingsSubpage.trustedContacts.isAdmitted(for: .advanced, device: device))
+    #expect(SettingsSubpage.telemetry.isAdmitted(for: .advanced, device: device))
+    #expect(SettingsSubpage.telemetrySharing(contactID: sampleContactID).isAdmitted(for: .advanced, device: device))
     #expect(!SettingsSubpage.remoteCLIContacts.isAdmitted(for: .advanced, device: device))
     #expect(SettingsSubpage.translateIntoLanguage.isAdmitted(for: .language, device: device))
     #expect(SettingsSubpage.presetLocation.isAdmitted(for: .radio, device: device))
     #expect(SettingsSubpage.offlineMaps.isAdmitted(for: .maps, device: device))
     #expect(SettingsSubpage.manageRegions.isAdmitted(for: .advanced, device: device))
+    #expect(SettingsSubpage.quickReplies.isAdmitted(for: .chats, device: device))
+    #expect(SettingsSubpage.quickReplies.isAdmitted(for: .chats, device: nil))
     #expect(SettingsSubpage.bluetoothLink.isAdmitted(for: .connection, device: device))
     #expect(SettingsSubpage.wifiLink.isAdmitted(for: .connection, device: device))
     #expect(SettingsSubpage.bluetoothLink.isAdmitted(for: .connection, device: nil))
@@ -29,6 +33,16 @@ struct SettingsRouteAdmissionTests {
     #expect(!SettingsSubpage.wifiLink.isAdmitted(for: .deviceInfo, device: device))
     #expect(!SettingsSubpage.offlineMaps.isAdmitted(for: .language, device: device))
     #expect(!SettingsSubpage.manageRegions.isAdmitted(for: .maps, device: device))
+    let nonAdvancedDetails: [SettingsDetail] = [
+      .deviceInfo, .radio, .location, .connection, .notifications, .chats,
+      .blocksAndFilters, .appearance, .maps, .language, .backup, .feedback
+    ]
+    for otherDetail in nonAdvancedDetails {
+      #expect(!SettingsSubpage.telemetry.isAdmitted(for: otherDetail, device: device))
+      #expect(!SettingsSubpage.telemetrySharing(contactID: sampleContactID).isAdmitted(for: otherDetail, device: device))
+    }
+    #expect(!SettingsSubpage.telemetry.isAdmitted(for: nil, device: device))
+    #expect(!SettingsSubpage.telemetrySharing(contactID: sampleContactID).isAdmitted(for: nil, device: device))
   }
 
   @Test

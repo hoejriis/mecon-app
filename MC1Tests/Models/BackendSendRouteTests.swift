@@ -258,6 +258,7 @@ struct LocalSendOutcomeTests {
     #expect(LocalSendOutcome.classify(MessageServiceError.notConnected) == .failed)
     #expect(LocalSendOutcome.classify(MessageServiceError.messageTooLong) == .failed)
     #expect(LocalSendOutcome.classify(MessageServiceError.channelNotFound) == .failed)
+    #expect(LocalSendOutcome.classify(MessageServiceError.channelDataUnsupported) == .failed)
     #expect(LocalSendOutcome.classify(MessageServiceError.sessionError(.deviceError(code: 2))) == .failed)
     #expect(LocalSendOutcome.classify(MeshCoreError.deviceError(code: 2)) == .failed)
   }

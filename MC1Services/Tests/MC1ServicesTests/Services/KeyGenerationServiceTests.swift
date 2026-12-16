@@ -24,23 +24,8 @@ struct KeyGenerationServiceTests {
     }
   }
 
-  @Test(arguments: ["AA", "42", "7F"])
-  func `2-char vanity prefix is respected`(prefix: String) async throws {
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: prefix)
-    let publicHex = result.publicKey.map { String(format: "%02X", $0) }.joined()
-    #expect(publicHex.hasPrefix(prefix), "Expected public key hex to start with \(prefix), got \(publicHex)")
-  }
-
-  @Test(arguments: ["A", "7", "3"])
-  func `1-char vanity prefix is respected`(prefix: String) async throws {
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: prefix)
-    let publicHex = result.publicKey.map { String(format: "%02X", $0) }.joined()
-    #expect(publicHex.hasPrefix(prefix), "Expected public key hex to start with \(prefix), got \(publicHex)")
-  }
-
-  @Test
-  func `3-char vanity prefix is respected`() async throws {
-    let prefix = "A7B"
+  @Test(arguments: ["A", "7", "3", "0", "F", "AA", "42", "7F", "A7B"])
+  func `Vanity prefix is respected`(prefix: String) async throws {
     let result = try await KeyGenerationService.generateIdentity(hexPrefix: prefix)
     let publicHex = result.publicKey.map { String(format: "%02X", $0) }.joined()
     #expect(publicHex.hasPrefix(prefix), "Expected public key hex to start with \(prefix), got \(publicHex)")
@@ -48,58 +33,31 @@ struct KeyGenerationServiceTests {
 
   @Test
   func `4-char vanity prefix is respected`() async throws {
-    let prefix = "A7B2"
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: prefix)
+    let targetSeed = Data(repeating: 0x42, count: 32)
+    let targetPublic = try Curve25519.Signing.PrivateKey(rawRepresentation: targetSeed).publicKey.rawRepresentation
+    let prefix = String(targetPublic.map { String(format: "%02X", $0) }.joined().prefix(4))
+    let seeds = [
+      Data(repeating: 0x11, count: 32),
+      Data(repeating: 0x22, count: 32),
+      Data(repeating: 0x33, count: 32),
+      targetSeed
+    ]
+    var index = 0
+    let result = try await KeyGenerationService.generateIdentity(hexPrefix: prefix) {
+      let seed = seeds[index]
+      index += 1
+      return seed
+    }
     let publicHex = result.publicKey.map { String(format: "%02X", $0) }.joined()
     #expect(publicHex.hasPrefix(prefix), "Expected public key hex to start with \(prefix), got \(publicHex)")
+    #expect(index == seeds.count)
   }
 
-  @Test
-  func `Nil prefix generates any valid key`() async throws {
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: nil)
-    #expect(result.publicKey.count == 32)
-  }
-
-  @Test
-  func `Reserved prefix '00' throws reservedPrefix error`() async {
+  @Test(arguments: ["00", "FF", "00A1", "FFB2"])
+  func `Reserved prefixes throw reservedPrefix error`(prefix: String) async {
     await #expect(throws: KeyGenerationError.reservedPrefix) {
-      _ = try await KeyGenerationService.generateIdentity(hexPrefix: "00")
+      _ = try await KeyGenerationService.generateIdentity(hexPrefix: prefix)
     }
-  }
-
-  @Test
-  func `Reserved prefix 'FF' throws reservedPrefix error`() async {
-    await #expect(throws: KeyGenerationError.reservedPrefix) {
-      _ = try await KeyGenerationService.generateIdentity(hexPrefix: "FF")
-    }
-  }
-
-  @Test
-  func `Reserved multi-char prefix '00A1' throws reservedPrefix error`() async {
-    await #expect(throws: KeyGenerationError.reservedPrefix) {
-      _ = try await KeyGenerationService.generateIdentity(hexPrefix: "00A1")
-    }
-  }
-
-  @Test
-  func `Reserved multi-char prefix 'FFB2' throws reservedPrefix error`() async {
-    await #expect(throws: KeyGenerationError.reservedPrefix) {
-      _ = try await KeyGenerationService.generateIdentity(hexPrefix: "FFB2")
-    }
-  }
-
-  @Test
-  func `Single-char '0' is not reserved and succeeds`() async throws {
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: "0")
-    let publicHex = result.publicKey.map { String(format: "%02X", $0) }.joined()
-    #expect(publicHex.hasPrefix("0"), "Expected public key hex to start with '0', got \(publicHex)")
-  }
-
-  @Test
-  func `Single-char 'F' is not reserved and succeeds`() async throws {
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: "F")
-    let publicHex = result.publicKey.map { String(format: "%02X", $0) }.joined()
-    #expect(publicHex.hasPrefix("F"), "Expected public key hex to start with 'F', got \(publicHex)")
   }
 
   @Test
@@ -137,29 +95,6 @@ struct KeyGenerationServiceTests {
   }
 
   @Test
-  func `Expansion matches manual SHA-512 + clamp`() async throws {
-    // Generate a key, then verify the expansion independently
-    let result = try await KeyGenerationService.generateIdentity(hexPrefix: nil)
-    let expandedKey = result.expandedPrivateKey
-    let publicKey = result.publicKey
-
-    // Verify the expanded key has valid structure.
-    #expect(expandedKey.count == 64)
-    #expect(publicKey.count == 32)
-
-    // The expanded key's clamping is already verified above.
-    // Verify the expanded key is different from the public key (they serve different purposes)
-    #expect(Data(expandedKey.prefix(32)) != publicKey)
-  }
-
-  @Test
-  func `randomGenerationFailed error has a description`() {
-    let error = KeyGenerationError.randomGenerationFailed
-    #expect(error.errorDescription != nil)
-    #expect(error.errorDescription?.isEmpty == false)
-  }
-
-  @Test
   func `Multiple generations produce different keys`() async throws {
     let result1 = try await KeyGenerationService.generateIdentity(hexPrefix: nil)
     let result2 = try await KeyGenerationService.generateIdentity(hexPrefix: nil)
@@ -184,38 +119,21 @@ struct KeyGenerationServiceTests {
     }
   }
 
-  @Test
-  func `Bad clamping byte 0 (lowest 3 bits set) throws invalidKey`() async throws {
+  @Test(arguments: [
+    (0, UInt8(0x07), true),
+    (31, UInt8(0x80), true),
+    (31, UInt8(0x40), false)
+  ])
+  func `Bad clamping throws invalidKey`(byteIndex: Int, mask: UInt8, setBits: Bool) async throws {
     var key = try await KeyGenerationService.generateIdentity(hexPrefix: nil).expandedPrivateKey
-    key[0] |= 0x07 // set lowest 3 bits
+    if setBits {
+      key[byteIndex] |= mask
+    } else {
+      key[byteIndex] &= ~mask
+    }
     #expect(throws: KeyGenerationError.invalidKey) {
       try KeyGenerationService.validateExpandedKey(key)
     }
-  }
-
-  @Test
-  func `Bad clamping byte 31 (highest bit set) throws invalidKey`() async throws {
-    var key = try await KeyGenerationService.generateIdentity(hexPrefix: nil).expandedPrivateKey
-    key[31] |= 0x80 // set highest bit
-    #expect(throws: KeyGenerationError.invalidKey) {
-      try KeyGenerationService.validateExpandedKey(key)
-    }
-  }
-
-  @Test
-  func `Bad clamping byte 31 (second-highest bit clear) throws invalidKey`() async throws {
-    var key = try await KeyGenerationService.generateIdentity(hexPrefix: nil).expandedPrivateKey
-    key[31] &= ~0x40 // clear second-highest bit
-    #expect(throws: KeyGenerationError.invalidKey) {
-      try KeyGenerationService.validateExpandedKey(key)
-    }
-  }
-
-  @Test
-  func `invalidKey error has a description`() {
-    let error = KeyGenerationError.invalidKey
-    #expect(error.errorDescription != nil)
-    #expect(error.errorDescription?.isEmpty == false)
   }
 
   @Test

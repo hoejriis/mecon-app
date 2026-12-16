@@ -7,6 +7,7 @@ extension SyncCoordinator {
   struct RxLogLookupResult {
     let pathNodes: Data?
     let pathLength: UInt8
+    let rssi: Int?
     let packetHash: String?
     let routeType: RouteType?
     let regionScope: String?
@@ -28,7 +29,7 @@ extension SyncCoordinator {
     // GROUP_DATA has no sender timestamp and cannot join timestamp-indexed text packets.
     guard let senderTimestamp else {
       return RxLogLookupResult(
-        pathNodes: nil, pathLength: defaultPathLength, packetHash: nil,
+        pathNodes: nil, pathLength: defaultPathLength, rssi: nil, packetHash: nil,
         routeType: nil, regionScope: nil, regionScopeMatches: []
       )
     }
@@ -57,6 +58,7 @@ extension SyncCoordinator {
           return RxLogLookupResult(
             pathNodes: pathNodes,
             pathLength: pathLength,
+            rssi: rxEntry.rssi,
             packetHash: rxEntry.packetHash,
             routeType: rxEntry.routeType,
             regionScope: rxEntry.regionScope,
@@ -75,6 +77,7 @@ extension SyncCoordinator {
         return RxLogLookupResult(
           pathNodes: pathNodes,
           pathLength: pathLength,
+          rssi: rxEntry.rssi,
           packetHash: rxEntry.packetHash,
           routeType: rxEntry.routeType,
           regionScope: rxEntry.regionScope,
@@ -94,6 +97,7 @@ extension SyncCoordinator {
           return RxLogLookupResult(
             pathNodes: rxEntry.pathNodes,
             pathLength: rxEntry.pathLength,
+            rssi: rxEntry.rssi,
             packetHash: rxEntry.packetHash,
             routeType: rxEntry.routeType,
             regionScope: rxEntry.regionScope,
@@ -115,6 +119,7 @@ extension SyncCoordinator {
     return RxLogLookupResult(
       pathNodes: nil,
       pathLength: defaultPathLength,
+      rssi: nil,
       packetHash: nil,
       routeType: nil,
       regionScope: nil,
@@ -122,19 +127,21 @@ extension SyncCoordinator {
     )
   }
 
+  @discardableResult
   func updateDMUnreadsAndNotify(
     messageDTO: MessageDTO,
     contact: ContactDTO,
     dependencies: SyncDependencies,
-    scope: ReceiveScope
-  ) async throws {
+    scope: ReceiveScope,
+    scheduleBadgeUpdate: Bool = true
+  ) async throws -> Bool {
     // A mounted conversation does not mean its messages are visible in the background.
     let isInForeground = await dependencies.appStateProvider?.isInForeground ?? true
     let activeContactID = await dependencies.notificationService.activeContactID
     let isViewingContact = isInForeground && activeContactID == contact.id
     guard let current = try await dependencies.dataStore.updateContactAfterDirectMessage(
       messageDTO, contact: contact, scope: scope, isViewingContact: isViewingContact
-    ), !current.isBlocked, scope.isCurrent else { return }
+    ), !current.isBlocked, scope.isCurrent else { return false }
 
     await dependencies.notificationService.postDirectMessageNotification(
       from: current.displayName,
@@ -144,17 +151,27 @@ extension SyncCoordinator {
       isMuted: current.isMuted,
       scope: scope
     )
-    await dependencies.notificationService.updateBadgeCount()
+    let didContributeToBadge = !isViewingContact && !current.isMuted && current.type != .repeater
+    if scheduleBadgeUpdate, didContributeToBadge {
+      let isSuppressed = await dependencies.notificationService.isSuppressingNotifications
+      if !isSuppressed {
+        await MainActor.run { dependencies.notificationService.scheduleBadgeUpdate() }
+      }
+    }
+    return didContributeToBadge
   }
 
   /// Increments unread counts, posts a notification, and notifies real-time listeners for a channel message.
+  @discardableResult
   func updateChannelUnreadsAndNotify(
     messageDTO: MessageDTO,
     channel: ChannelDTO?,
     dependencies: SyncDependencies,
-    scope: ReceiveScope
-  ) async throws {
-    guard scope.isCurrent, let channelIndex = messageDTO.channelIndex else { return }
+    scope: ReceiveScope,
+    scheduleBadgeUpdate: Bool = true
+  ) async throws -> Bool {
+    guard scope.isCurrent, let channelIndex = messageDTO.channelIndex else { return false }
+    var didContributeToBadge = false
     if let channelID = channel?.id {
       // A mounted conversation does not mean its messages are visible in the background.
       let isInForeground = await dependencies.appStateProvider?.isInForeground ?? true
@@ -162,22 +179,26 @@ extension SyncCoordinator {
       let activeRadioID = await dependencies.notificationService.activeChannelRadioID
       let isViewingChannel = isInForeground && activeIndex == channel?.index && activeRadioID == channel?.radioID
       if !isViewingChannel {
-        guard scope.isCurrent else { return }
+        guard scope.isCurrent else { return false }
         try await dependencies.dataStore.incrementChannelUnreadCount(channelID: channelID)
 
         // Increment unread mention count if message contains self-mention
         if messageDTO.containsSelfMention, scope.isCurrent {
           try await dependencies.dataStore.incrementChannelUnreadMentionCount(channelID: channelID)
         }
+
+        if let channel, channel.notificationLevel != .muted {
+          didContributeToBadge = channel.notificationLevel == .all || messageDTO.containsSelfMention
+        }
       }
     }
-    guard scope.isCurrent else { return }
+    guard scope.isCurrent else { return false }
     if Self.shouldPostChannelNotification(forResolvedChannel: channel) {
       await dependencies.notificationService.postChannelMessageNotification(
         channelName: channel?.name ?? "Channel \(channelIndex)",
         channelIndex: channelIndex,
         radioID: messageDTO.radioID,
-        senderName: messageDTO.senderNodeName,
+        senderName: Self.notificationSenderName(for: messageDTO),
         messageText: messageDTO.text,
         messageID: messageDTO.id,
         notificationLevel: channel?.notificationLevel ?? .all,
@@ -191,14 +212,20 @@ extension SyncCoordinator {
         senderTimestamp: messageDTO.reactionTimestamp
       )
     }
-    guard scope.isCurrent else { return }
-    await dependencies.notificationService.updateBadgeCount()
+    guard scope.isCurrent else { return false }
 
-    // Broadcast for real-time chat updates
-    guard scope.isCurrent else { return }
+    // Broadcast for real-time chat updates before scheduling badge work
     dataEventBroadcaster.yield(.channelMessageReceived(
       message: messageDTO, channelIndex: channelIndex, scope: scope
     ))
+
+    if scheduleBadgeUpdate, didContributeToBadge {
+      let isSuppressed = await dependencies.notificationService.isSuppressingNotifications
+      if !isSuppressed {
+        await MainActor.run { dependencies.notificationService.scheduleBadgeUpdate() }
+      }
+    }
+    return didContributeToBadge
   }
 
   private func recordUnresolvedChannel(
@@ -226,5 +253,13 @@ extension SyncCoordinator {
       "Unresolved channel summary: total=\(sortedIndices.count), indices=\(sortedIndices)"
     )
     lastUnresolvedChannelSummaryAt = now
+  }
+
+  static func notificationSenderName(for messageDTO: MessageDTO) -> String? {
+    guard messageDTO.isDatagramMeshSeq, let raw = messageDTO.senderNodeName else {
+      return messageDTO.senderNodeName
+    }
+    let cleaned = MeshSeqTextCleaner.cleanName(raw)
+    return cleaned.isEmpty ? nil : cleaned
   }
 }

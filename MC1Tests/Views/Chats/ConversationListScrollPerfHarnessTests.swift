@@ -137,7 +137,7 @@ struct ConversationListScrollPerfHarnessTests {
     let harness = HostedConversationList(
       viewModel: viewModel,
       appState: AppState(),
-      theme: .ember
+      theme: .meshContinuum
     )
     let controller = UIHostingController(rootView: harness)
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))

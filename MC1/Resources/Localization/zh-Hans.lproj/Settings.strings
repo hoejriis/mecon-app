@@ -267,32 +267,6 @@
 /* Label for longitude display */
 "locationPicker.longitude" = "经度：";
 
-// MARK: - Trusted Contacts Picker
-
-/* Navigation title for trusted contacts picker */
-"trustedContacts.title" = "信任联系人";
-
-/* Title for empty state when no contacts exist */
-"trustedContacts.noContacts" = "无联系人";
-
-/* Description for empty state */
-"trustedContacts.noContactsDescription" = "添加联系人以选择信任的联系人";
-
-/* Title for empty state when search returns no results */
-"trustedContacts.noResults" = "无结果";
-
-/* Description for empty state when search returns no results */
-"trustedContacts.noResultsDescription" = "没有联系人匹配\"%@\"";
-
-/* Search prompt for trusted contacts list */
-"trustedContacts.searchPrompt" = "搜索联系人";
-
-/* Toggle label for showing only favorite contacts */
-"trustedContacts.favoritesOnly" = "仅收藏";
-
-/* Apply button label */
-"trustedContacts.apply" = "应用";
-
 // MARK: - Remote CLI
 
 /* Section header for remote CLI permission */
@@ -885,6 +859,24 @@
 /* Toggle label for low battery warnings */
 "notifications.lowBattery" = "低电量警告";
 
+/* Section header for message notification toggles */
+"notifications.messages.header" = "消息";
+
+/* Section header for discovery notification toggles */
+"notifications.discovery.header" = "发现";
+
+/* Picker label for the low battery alert percentage */
+"notifications.lowBatteryThreshold" = "警告电量";
+
+/* Footer when low battery alerts are off */
+"notifications.lowBatteryFooter.off" = "当您的无线电电池电量不足时，会通知您。";
+
+/* Footer when the alert percentage is the 5% floor. %@ is the formatted percentage. */
+"notifications.lowBatteryFooter.singleAlert" = "电量降至 %@ 时会通知您一次。";
+
+/* Footer when a higher alert percentage also warns at 5%. %1$@ is the chosen percentage, %2$@ is 5%. */
+"notifications.lowBatteryFooter.twoAlerts" = "电量降至 %1$@ 时会通知您一次，降至 %2$@ 时会再次通知您。";
+
 /* Toggle label for reaction notifications */
 "notifications.reactions" = "表情反应";
 
@@ -957,35 +949,164 @@
 /* Section header for telemetry settings */
 "telemetry.header" = "遥测数据";
 
-/* Toggle label for allowing telemetry requests */
-"telemetry.allowRequests" = "允许遥测请求";
+/* Row label on Advanced settings opening telemetry sharing settings */
+"telemetry.open" = "分享权限";
 
-/* Description for telemetry requests toggle */
-"telemetry.allowRequestsDescription" = "允许其他用户请求的基础信息。如设备的电池电量。";
+/* Menu picker row label for selecting who can request a telemetry category */
+"telemetry.whoCanRequest" = "谁可以请求";
 
-/* Toggle label for including location in telemetry */
-"telemetry.includeLocation" = "允许位置请求";
+/* Audience picker option: Off */
+"telemetry.audience.off" = "关闭";
 
-/* Description for include location toggle */
-"telemetry.includeLocationDescription" = "在遥测数据中共享 GPS 坐标";
+/* Audience picker option: Contacts */
+"telemetry.audience.contacts" = "联系人";
 
-/* Toggle label for including environment sensors */
-"telemetry.includeEnvironment" = "允许传感器数据请求";
+/* Audience picker option: Everyone */
+"telemetry.audience.everyone" = "所有人";
 
-/* Description for include environment toggle */
-"telemetry.includeEnvironmentDescription" = "共享温度、湿度等。";
+/* Telemetry category noun: Battery */
+"telemetry.category.battery" = "电池";
 
-/* Toggle label for trusted contacts only */
-"telemetry.trustedOnly" = "仅与信任联系人共享";
+/* Telemetry category noun: Location */
+"telemetry.category.location" = "位置";
 
-/* Description for trusted contacts toggle */
-"telemetry.trustedOnlyDescription" = "遥测数据将限制给选定的联系人";
+/* Telemetry category noun: Sensors */
+"telemetry.category.sensors" = "传感器";
 
-/* Link to manage trusted contacts */
-"telemetry.manageTrusted" = "管理信任联系人";
+/* Summary on Advanced settings when telemetry requests are off */
+"telemetry.summary.off" = "关闭";
 
-/* Footer explaining telemetry */
-"telemetry.footer" = "启用后，其他节点可以请求您的设备遥测数据。";
+/* Summary segment when telemetry items are open to everyone */
+"telemetry.summary.forEveryone" = "所有人：%@";
+
+/* Summary segment when telemetry items are limited to selected contacts */
+"telemetry.summary.forSelectedContacts" = "联系人：%@";
+
+/* Row label for battery requests */
+"telemetry.requests.header" = "电池";
+
+/* Footer when Requests is set to Off */
+"telemetry.requests.off" = "没有人可以请求您的电池电量或追踪到您的路径。";
+
+/* Footer when Requests is set to Contacts */
+"telemetry.requests.contacts" = "只有所选联系人可以请求您的电池电量或追踪到您的路径。";
+
+/* Footer when Requests is set to Everyone */
+"telemetry.requests.everyone" = "任何人都可以请求您的电池电量或追踪到您的路径。";
+
+/* Footer when Requests is Off in the Who Can Request section */
+"telemetry.settings.requestsRequired" = "允许分享电池后，才能包含位置或传感器读数。";
+
+/* Section header and Sharing row label for location */
+"telemetry.location.header" = "位置";
+
+/* Footer when Location is set to Off */
+"telemetry.location.off" = "“允许公开位置”不受影响。";
+
+/* Footer when Location is set to Contacts and Requests is Everyone */
+"telemetry.location.contacts" = "所选联系人会收到您的位置。其他人仍可请求遥测数据，但其中不含位置。";
+
+/* Footer when Location is set to Contacts and Requests is Contacts */
+"telemetry.location.contactsLimited" = "只有您在下方允许的联系人会收到您的位置。";
+
+/* Footer when Location is set to Everyone */
+"telemetry.location.everyone" = "任何请求遥测数据的人也会收到您的位置。";
+
+/* Footer when Location is set to Everyone and Battery is Contacts */
+"telemetry.location.everyoneLimited" = "每位允许请求遥测数据的联系人，其遥测数据都会包含您的位置。";
+
+/* Confirmation dialog title before sharing location with everyone */
+"telemetry.location.confirmTitle" = "与所有人分享位置？";
+
+/* Confirmation dialog message before sharing location with everyone */
+"telemetry.location.confirmMessage" = "任何请求遥测数据的人都会收到您的位置。";
+
+/* Confirmation dialog message before sharing location with everyone while Battery is Contacts */
+"telemetry.location.confirmMessageContacts" = "允许的联系人现在就会收到您的位置。如果您之后将“电池”设为“所有人”，Mesh 网络上的任何人都会收到该位置。";
+
+/* Confirmation button to share location with everyone */
+"telemetry.location.confirmShare" = "分享位置";
+
+/* Section header and Sharing row label for sensors */
+"telemetry.sensors.header" = "传感器";
+
+/* Footer when Sensors is set to Contacts and Requests is Everyone */
+"telemetry.sensors.contacts" = "所选联系人会收到温度、湿度和其他传感器读数。";
+
+/* Footer when Sensors is set to Contacts and Requests is Contacts */
+"telemetry.sensors.contactsLimited" = "只有您在下方允许的联系人会收到温度、湿度和其他传感器读数。";
+
+/* Footer when Sensors is set to Everyone */
+"telemetry.sensors.everyone" = "任何请求遥测数据的人也会收到传感器读数。";
+
+/* Footer when Sensors is set to Everyone and Battery is Contacts */
+"telemetry.sensors.everyoneLimited" = "每位允许请求遥测数据的联系人，其遥测数据都会包含传感器读数。";
+
+/* Section header for the telemetry contact list */
+"telemetry.contacts.header" = "联系人";
+
+/* Search prompt for the telemetry contact list */
+"telemetry.contacts.searchPrompt" = "搜索联系人";
+
+/* Toggle label for showing only favorite contacts */
+"telemetry.contacts.favoritesOnly" = "仅收藏";
+
+/* Empty state title when there are no chat contacts */
+"telemetry.contacts.noContacts" = "无联系人";
+
+/* Empty state description when there are no chat contacts */
+"telemetry.contacts.noContactsDescription" = "添加联系人以选择谁可以请求遥测数据。";
+
+/* Empty state title when search has no matching contacts */
+"telemetry.contacts.noResults" = "无结果";
+
+/* Empty state description when search has no matching contacts */
+"telemetry.contacts.noResultsDescription" = "没有联系人匹配\"%@\"。";
+
+/* Empty state title when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavorites" = "无收藏";
+
+/* Empty state description when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavoritesDescription" = "将联系人标记为收藏即可在此查看。";
+
+/* Footer under the telemetry contacts section */
+"telemetry.contacts.footer" = "选择哪些联系人可以请求设为“联系人”的类别。转发节点、房间和传感器另行管理。";
+
+/* Navigation title for the per-contact telemetry sharing screen */
+"telemetry.sharing.title" = "遥测数据分享";
+
+/* Contact sharing status when base requests are required and not granted */
+"telemetry.sharing.noAccess" = "未分享";
+
+/* Contact sharing status when telemetry requests are off */
+"telemetry.sharing.repliesOff" = "关闭";
+
+/* Contact sharing status when no matching radio is connected */
+"telemetry.sharing.unavailable" = "不可用";
+
+/* Contact sharing status when base is Contacts, category is Everyone, and contact has Requests */
+"telemetry.sharing.included" = "已包含";
+
+/* Contact sharing status when Battery is Contacts, category is Everyone, and contact lacks Battery */
+"telemetry.sharing.requiresBattery" = "需要电池";
+
+/* Sharing screen footer when no matching radio is connected */
+"telemetry.sharing.unavailableFooter" = "连接此联系人的无线电以更改遥测数据分享。";
+
+/* Sharing screen footer when telemetry requests are off */
+"telemetry.sharing.repliesOffFooter" = "遥测数据分享已在分享权限中关闭。";
+
+/* Sharing screen footer when contact lacks base request permission */
+"telemetry.sharing.needsRequests" = "允许电池，才能与此联系人分享遥测数据。";
+
+/* Sharing screen footer when contact lacks base request permission and dependent categories use Contacts */
+"telemetry.sharing.needsRequestsWithDependent" = "允许电池，才能与此联系人分享遥测数据。如果允许%@，也会允许电池。";
+
+/* Sharing screen footer when disabling Requests also removes dependent categories */
+"telemetry.sharing.requestsStopsSharing" = "关闭电池分享后，也不会再与此联系人分享%@。";
+
+/* Sharing screen footer when one or more items are controlled globally */
+"telemetry.sharing.managedInSettings" = "在分享权限中更改谁可以请求每个类别。";
 
 // MARK: - Radio WiFi
 
@@ -1278,7 +1399,7 @@
 /* Accessibility label for BLE status indicator */
 "bleStatus.accessibilityLabel" = "蓝牙连接状态";
 
-/* TODO: translate - Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
+/* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
 /* Accessibility hint when disconnected */
@@ -2302,8 +2423,11 @@
 "Appearance.Accessibility.ThemeReverted" = "主题已恢复为默认。";
 
 /* MARK: Support (purchase) screen */
-"Support.Title" = "支持开发";
-"Support.Header.Body" = "如果你喜欢 MC1，这里有几种支持其开发的方式！这里的一切都是可选的，只有一些打赏和一些额外的主题。";
+"Support.Title" = "支持 MeshCore One";
+"Support.Header.Body" = "MeshCore One 是免费且开源的。解锁额外主题或打赏，以支持持续开发。";
+"Support.Row.Subtitle" = "可选主题和打赏";
+"Support.Row.SupporterSubtitle" = "感谢你的支持";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
 "Support.Themes.Title" = "主题";
 "Support.Themes.Owned" = "已拥有";
 "Support.Themes.PurchasedFooter" = "在设置 → 外观中应用你的新主题。";
@@ -2336,6 +2460,7 @@
 "Support.Theme.Marine" = "海蓝";
 "Support.Theme.Olive" = "橄榄";
 "Support.Theme.Lavender" = "薰衣草";
+"Support.Theme.Spruce" = "云杉";
 
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "无法加载商品。";
@@ -2364,12 +2489,189 @@
 "Appearance.Scheme.Light" = "浅色";
 "Appearance.Scheme.Dark" = "深色";
 "Appearance.Themes.Header" = "选择主题";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
 "Appearance.Themes.Selected" = "已选择";
-"Appearance.MoreThemes.Link" = "购买更多主题";
+"Appearance.MoreThemes.Link" = "解锁全部主题";
+"Appearance.Themes.Footer" = "包括当前全部主题和日后新增的主题，并支持 MeshCore One。";
+"Appearance.Themes.AllUnlockedFooter" = "已解锁所有主题。感谢你的支持。";
+"Appearance.Preview.DualMode" = "浅色和深色";
+"Appearance.Preview.DarkOnly" = "仅深色";
+"Appearance.Preview.UnlockButton" = "解锁全部主题——%@";
+"Appearance.Preview.UnlockButtonNoPrice" = "解锁全部主题";
+"Appearance.Preview.Footnote" = "一次性购买。包括日后新增的主题。";
+"Appearance.Preview.Badge" = "预览";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "信号检查";
+"Appearance.Preview.SampleOutgoing" = "在 2 跳外收到了";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "使用%@主题的示例对话预览";
 
 /* MARK: Appearance accessibility */
 "Appearance.Accessibility.ThemeCard.OwnedLabel" = "主题 %@，已拥有";
 "Appearance.Accessibility.ThemeCard.OwnedHint" = "应用此主题";
 "Appearance.Accessibility.ThemeCard.SelectedLabel" = "主题 %@，当前已选择";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "预览此主题";
 "Appearance.Accessibility.Swatch.DualMode" = "%@，浅色和深色变体";
 "Appearance.Accessibility.Swatch.DarkOnly" = "%@，仅深色";
+
+// MARK: - Quick Replies
+
+/* Navigation title and Chat Settings row for Quick Replies */
+"quickReplies.title" = "快速回复";
+
+/* Section header for incoming message replies */
+"quickReplies.messageReplies.header" = "回复";
+
+/* Section footer explaining automatic placement and DM path gating */
+"quickReplies.messageReplies.footer" = "长按收到的消息时显示。需要路径的模板不会在私信中显示。";
+
+/* Action button inside Replies section to add a new reply */
+"quickReplies.messageReplies.addButton" = "添加回复";
+
+/* Section header for standalone plain-text messages */
+"quickReplies.quickMessages.header" = "快速消息";
+
+/* Section footer for standalone messages */
+"quickReplies.quickMessages.footer" = "可在任何频道或私信的加号菜单中使用。";
+
+/* Action button inside Quick Messages section to add a new quick message */
+"quickReplies.quickMessages.addButton" = "添加快速消息";
+
+/* Section header for global path formatting options */
+"quickReplies.pathFormat.header" = "路径格式";
+
+/* Section footer for global path formatting options */
+"quickReplies.pathFormat.footer" = "适用于路径、第一跳和最后一跳。";
+
+/* Picker label for path hop separator */
+"quickReplies.pathFormat.separator.label" = "分隔符";
+
+/* Comma separator option */
+"quickReplies.pathFormat.separator.comma" = "A1,2B";
+
+/* Arrow separator option */
+"quickReplies.pathFormat.separator.arrow" = "A1 → 2B";
+
+/* Space separator option */
+"quickReplies.pathFormat.separator.space" = "A1 2B";
+
+/* Toggle label for uppercase hop hex bytes */
+"quickReplies.pathFormat.uppercaseHex" = "大写十六进制";
+
+/* Picker label for 0-hop arrival formatting */
+"quickReplies.pathFormat.zeroHop.label" = "0 跳标签";
+
+/* 0-hop label option: direct */
+"quickReplies.pathFormat.zeroHop.direct" = "直连";
+
+/* 0-hop label option: 0-hop */
+"quickReplies.pathFormat.zeroHop.zeroHop" = "0 跳";
+
+/* Button to reset Quick Replies to starter defaults */
+"quickReplies.restoreDefaults.button" = "恢复默认";
+
+/* Confirmation title before restoring default Quick Replies */
+"quickReplies.restoreDefaults.title" = "恢复默认？";
+
+/* Confirmation message before restoring default Quick Replies */
+"quickReplies.restoreDefaults.message" = "您的自定义快速回复和路径格式将被替换为默认值。";
+
+/* Confirmation button to restore default Quick Replies */
+"quickReplies.restoreDefaults.confirm" = "恢复";
+
+/* Navigation title when creating a new Reply */
+"quickReplies.editor.newTitle" = "新建回复";
+
+/* Navigation title when editing an existing Reply */
+"quickReplies.editor.editTitle" = "编辑回复";
+
+/* Navigation title when creating a new Quick Message */
+"quickReplies.editor.newQuickMessageTitle" = "新建快速消息";
+
+/* Navigation title when editing an existing Quick Message */
+"quickReplies.editor.editQuickMessageTitle" = "编辑快速消息";
+
+/* Section header above the template text field */
+"quickReplies.editor.messageHeader" = "消息";
+
+/* Placeholder inside Reply editor text field */
+"quickReplies.editor.placeholder" = "输入回复，或在下方插入变量";
+
+/* Placeholder inside Quick Message editor text field */
+"quickReplies.editor.quickMessagePlaceholder" = "输入消息，或在下方插入变量";
+
+/* Accessibility label for variable chip bar */
+"quickReplies.editor.insertVariable" = "插入变量";
+
+/* Preview text in editor footer; %@ is the resolved sample output */
+"quickReplies.editor.previewSample" = "预览：%@";
+
+/* Destructive button inside editor when editing an existing Reply */
+"quickReplies.editor.deleteReplyButton" = "删除回复";
+
+/* Destructive button inside editor when editing an existing Quick Message */
+"quickReplies.editor.deleteQuickMessageButton" = "删除快速消息";
+
+/* Variable chip label for packet path */
+"quickReplies.token.path" = "路径";
+
+/* Variable chip label for message sender */
+"quickReplies.token.sender" = "发送者";
+
+/* Variable chip label for hop count */
+"quickReplies.token.hops" = "跳数";
+
+/* Variable chip label for signal-to-noise ratio */
+"quickReplies.token.snr" = "SNR";
+
+/* Variable chip label for last repeater hop */
+"quickReplies.token.lastHop" = "最后一跳";
+
+/* Variable chip label for first repeater hop */
+"quickReplies.token.firstHop" = "第一跳";
+
+/* Variable chip label for signal strength in dBm */
+"quickReplies.token.rssi" = "RSSI";
+
+/* Variable chip label for received message time */
+"quickReplies.token.msgTime" = "消息时间";
+
+/* Variable chip label for arrival count */
+"quickReplies.token.arrivals" = "到达次数";
+
+/* Variable chip label for last repeater name */
+"quickReplies.token.lastHopName" = "最后一跳名称";
+
+/* Variable chip label for first repeater name */
+"quickReplies.token.firstHopName" = "第一跳名称";
+
+/* Variable chip label for current local time */
+"quickReplies.token.time" = "时间";
+
+/* Variable chip label for current UTC time */
+"quickReplies.token.utc" = "UTC";
+
+/* Variable chip label for current local date */
+"quickReplies.token.date" = "日期";
+
+/* Variable chip label for connected radio battery percentage */
+"quickReplies.token.battery" = "电池";
+
+/* Variable chip label for connected radio battery voltage */
+"quickReplies.token.voltage" = "电压";
+
+/* Variable chip label for active region scope */
+"quickReplies.token.region" = "区域";
+
+/* Variable chip label for Maidenhead grid square */
+"quickReplies.token.grid" = "网格";
+
+/* Variable chip label for latitude and longitude coordinates */
+"quickReplies.token.coords" = "坐标";
+
+/* Variable chip label for current altitude */
+"quickReplies.token.altitude" = "海拔";

@@ -5,23 +5,7 @@ import Testing
 
 @MainActor
 final class BLEReconnectionTestHarness {
-  @MainActor
-  final class Gate {
-    private var continuations: [CheckedContinuation<Void, Never>] = []
-    private var isOpen = false
-
-    func wait() async {
-      guard !isOpen else { return }
-      await withCheckedContinuation { continuations.append($0) }
-    }
-
-    func open() {
-      isOpen = true
-      let waiting = continuations
-      continuations.removeAll()
-      waiting.forEach { $0.resume() }
-    }
-  }
+  typealias Gate = MainActorTestGate
 
   enum RebuildError: Error {
     case failed

@@ -4,47 +4,6 @@ import Testing
 
 @Suite("ChannelFloodScope storage")
 struct ChannelFloodScopeTests {
-  // MARK: - Enum shape
-
-  @Test
-  func `Three distinct cases compare as equal only to themselves`() {
-    #expect(ChannelFloodScope.inherit == .inherit)
-    #expect(ChannelFloodScope.allRegions == .allRegions)
-    #expect(ChannelFloodScope.region("Germany") == .region("Germany"))
-    #expect(ChannelFloodScope.inherit != .allRegions)
-    #expect(ChannelFloodScope.inherit != .region(""))
-    #expect(ChannelFloodScope.region("Germany") != .region("France"))
-  }
-
-  // MARK: - ChannelDTO round-trip
-
-  @Test
-  func `DTO default floodScope is .inherit`() {
-    let dto = makeDTO()
-    #expect(dto.floodScope == .inherit)
-  }
-
-  @Test
-  func `DTO floodScope roundtrips for .inherit`() {
-    let dto = makeDTO(floodScope: .inherit)
-    #expect(dto.floodScope == .inherit)
-    #expect(dto.regionScope == nil)
-  }
-
-  @Test
-  func `DTO floodScope roundtrips for .allRegions`() {
-    let dto = makeDTO(floodScope: .allRegions)
-    #expect(dto.floodScope == .allRegions)
-    #expect(dto.regionScope == nil)
-  }
-
-  @Test
-  func `DTO floodScope roundtrips for .region(name)`() {
-    let dto = makeDTO(floodScope: .region("Germany"))
-    #expect(dto.floodScope == .region("Germany"))
-    #expect(dto.regionScope == "Germany")
-  }
-
   @Test
   func `DTO treats .region with empty name as .inherit defensively`() {
     // A storage layer pathology: floodScopeModeRawValue says "specific" but regionScope is nil.

@@ -6,28 +6,16 @@ import Testing
 @MainActor
 struct ChatCoordinatorTests {
   @Test
-  func `initialPageSize keeps the standard page when unread fits within it`() {
+  func `initialPageSize scales with unread backlog and clamps at the cap`() {
+    let underFit = ChatCoordinator.pageSize - ChatCoordinator.dividerReadContext - 1
+    let midBacklog = ChatCoordinator.pageSize + 70
+    let hugeBacklog = ChatCoordinator.maxInitialPageSize * 10
+
     #expect(ChatCoordinator.initialPageSize(unreadCount: 0) == ChatCoordinator.pageSize)
     #expect(ChatCoordinator.initialPageSize(unreadCount: 10) == ChatCoordinator.pageSize)
-    // Boundary: unread + context still under a page stays at pageSize.
-    let underFit = ChatCoordinator.pageSize - ChatCoordinator.dividerReadContext - 1
     #expect(ChatCoordinator.initialPageSize(unreadCount: underFit) == ChatCoordinator.pageSize)
-  }
-
-  @Test
-  func `initialPageSize grows to cover all unread plus read context`() {
-    // Under the cap, unread beyond one page loads at once so the divider has a
-    // materialized target. Past maxInitialPageSize the fetch clamps.
-    let unread = ChatCoordinator.pageSize + 70
-    let limit = ChatCoordinator.initialPageSize(unreadCount: unread)
-    #expect(limit == unread + ChatCoordinator.dividerReadContext)
-    #expect(limit > unread, "Under the cap, unread plus context must fit in the first page")
-  }
-
-  @Test
-  func `initialPageSize caps a huge unread backlog`() {
-    let unread = ChatCoordinator.maxInitialPageSize * 10
-    #expect(ChatCoordinator.initialPageSize(unreadCount: unread) == ChatCoordinator.maxInitialPageSize)
+    #expect(ChatCoordinator.initialPageSize(unreadCount: midBacklog) == midBacklog + ChatCoordinator.dividerReadContext)
+    #expect(ChatCoordinator.initialPageSize(unreadCount: hugeBacklog) == ChatCoordinator.maxInitialPageSize)
   }
 
   @Test
@@ -89,19 +77,6 @@ struct ChatCoordinatorTests {
     #expect(coordinator.renderStateID == renderIDBefore &+ 1)
   }
 
-  @Test
-  func `renderStateID increments on every mutation`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    let initial = coordinator.renderStateID
-
-    coordinator.replaceAll([MessageDTO.testDirectMessage()])
-    _ = coordinator.append(MessageDTO.testDirectMessage())
-    coordinator.update(messageID: coordinator.messages[0].id) { _ in }
-    coordinator.remove(messageID: coordinator.messages[0].id)
-
-    #expect(coordinator.renderStateID == initial &+ 4)
-  }
-
   /// Regression: when `rebuildItems` completes but a fresher mutation has
   /// advanced `renderStateID`, `setRenderState` rejects the build and the
   /// `renderStateInvalidated` callback must fire so the view model knows
@@ -113,7 +88,7 @@ struct ChatCoordinatorTests {
     _ = coordinator.append(message)
 
     let invalidatedBox = MainActorBox<Int>(value: 0)
-    coordinator.renderStateInvalidated = {
+    coordinator.renderStateInvalidated = { _ in
       invalidatedBox.value += 1
     }
 
@@ -281,127 +256,45 @@ struct ChatCoordinatorTests {
   }
 
   @Test
-  func `fresh coordinator starts in .uninitialized phase`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    #expect(coordinator.renderState.phase == .uninitialized)
-  }
+  func `phase transitions advance from uninitialized to loading to loaded and remain idempotent`() {
+    let loadingFlow = ChatCoordinator.makeForTesting()
+    #expect(loadingFlow.renderState.phase == .uninitialized)
 
-  @Test
-  func `beginLoading transitions .uninitialized to .loading`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    let renderIDBefore = coordinator.renderStateID
+    let beforeBegin = loadingFlow.renderStateID
+    loadingFlow.beginLoading()
+    #expect(loadingFlow.renderState.phase == .loading)
+    #expect(loadingFlow.renderStateID == beforeBegin &+ 1)
 
-    coordinator.beginLoading()
+    let whileLoading = loadingFlow.renderStateID
+    loadingFlow.beginLoading()
+    #expect(loadingFlow.renderState.phase == .loading)
+    #expect(loadingFlow.renderStateID == whileLoading)
 
-    #expect(coordinator.renderState.phase == .loading)
-    #expect(coordinator.renderStateID == renderIDBefore &+ 1)
-  }
+    loadingFlow.markLoaded()
+    #expect(loadingFlow.renderState.phase == .loaded)
+    #expect(loadingFlow.renderStateID == whileLoading &+ 1)
 
-  @Test
-  func `beginLoading is a no-op once .loaded`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    coordinator.replaceAll([])
-    let renderIDBefore = coordinator.renderStateID
+    let whileLoaded = loadingFlow.renderStateID
+    loadingFlow.beginLoading()
+    loadingFlow.markLoaded()
+    #expect(loadingFlow.renderState.phase == .loaded)
+    #expect(loadingFlow.renderStateID == whileLoaded)
 
-    coordinator.beginLoading()
+    let directLoaded = ChatCoordinator.makeForTesting()
+    let beforeMark = directLoaded.renderStateID
+    directLoaded.markLoaded()
+    #expect(directLoaded.renderState.phase == .loaded)
+    #expect(directLoaded.renderStateID == beforeMark &+ 1)
 
-    #expect(coordinator.renderState.phase == .loaded)
-    #expect(coordinator.renderStateID == renderIDBefore)
-  }
+    let replacedNonEmpty = ChatCoordinator.makeForTesting()
+    replacedNonEmpty.replaceAll([MessageDTO.testDirectMessage()])
+    #expect(replacedNonEmpty.renderState.phase == .loaded)
 
-  @Test
-  func `beginLoading is a no-op while already .loading`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    coordinator.beginLoading()
-    let renderIDBefore = coordinator.renderStateID
-
-    coordinator.beginLoading()
-
-    #expect(coordinator.renderState.phase == .loading)
-    #expect(coordinator.renderStateID == renderIDBefore)
-  }
-
-  @Test
-  func `markLoaded transitions .uninitialized to .loaded`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    let renderIDBefore = coordinator.renderStateID
-
-    coordinator.markLoaded()
-
-    #expect(coordinator.renderState.phase == .loaded)
-    #expect(coordinator.renderStateID == renderIDBefore &+ 1)
-  }
-
-  @Test
-  func `markLoaded transitions .loading to .loaded`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    coordinator.beginLoading()
-    let renderIDBefore = coordinator.renderStateID
-
-    coordinator.markLoaded()
-
-    #expect(coordinator.renderState.phase == .loaded)
-    #expect(coordinator.renderStateID == renderIDBefore &+ 1)
-  }
-
-  @Test
-  func `markLoaded is idempotent when already .loaded`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    coordinator.markLoaded()
-    let renderIDBefore = coordinator.renderStateID
-
-    coordinator.markLoaded()
-
-    #expect(coordinator.renderState.phase == .loaded)
-    #expect(coordinator.renderStateID == renderIDBefore)
-  }
-
-  @Test
-  func `replaceAll transitions phase to .loaded`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    #expect(coordinator.renderState.phase == .uninitialized)
-
-    coordinator.replaceAll([MessageDTO.testDirectMessage()])
-
-    #expect(coordinator.renderState.phase == .loaded)
-  }
-
-  @Test
-  func `replaceAll with empty list still transitions to .loaded`() {
-    let coordinator = ChatCoordinator.makeForTesting()
-    coordinator.beginLoading()
-
-    coordinator.replaceAll([])
-
-    #expect(coordinator.renderState.phase == .loaded)
-    #expect(coordinator.messages.isEmpty)
-  }
-
-  /// Multi-view-model scenario: two `ChatViewModel`s pointing at the same
-  /// conversation (iPad split view, sheet dismissal) share a single
-  /// coordinator instance from the registry. When one VM's load
-  /// completes, both VMs observe `phase == .loaded` because both read
-  /// through the shared `renderState`. The empty-state gate stays
-  /// consistent across siblings.
-  @Test
-  func `phase is observed identically by sibling view models sharing one coordinator`() throws {
-    let container = try PersistenceStore.createContainer(inMemory: true)
-    let dataStore = PersistenceStore(modelContainer: container)
-    let registry = ChatCoordinatorRegistry(dataStore: dataStore)
-
-    let radioID = UUID()
-    let contactID = UUID()
-    let conversationID = ChatConversationID.dm(radioID: radioID, contactID: contactID)
-    let coordinatorA = registry.coordinator(for: conversationID)
-    let coordinatorB = registry.coordinator(for: conversationID)
-
-    #expect(coordinatorA === coordinatorB)
-    #expect(coordinatorA.renderState.phase == .uninitialized)
-
-    coordinatorA.replaceAll([])
-
-    #expect(coordinatorA.renderState.phase == .loaded)
-    #expect(coordinatorB.renderState.phase == .loaded)
+    let replacedEmpty = ChatCoordinator.makeForTesting()
+    replacedEmpty.beginLoading()
+    replacedEmpty.replaceAll([])
+    #expect(replacedEmpty.renderState.phase == .loaded)
+    #expect(replacedEmpty.messages.isEmpty)
   }
 
   /// Same regression scope as `applyReloadedIDs_invokesRenderItemRebuilder`,

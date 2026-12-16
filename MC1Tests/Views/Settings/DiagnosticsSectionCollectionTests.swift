@@ -38,7 +38,7 @@ struct DiagnosticsSectionCollectionTests {
       FeedbackView()
     }
     .environment(\.appState, appState)
-    .environment(\.appTheme, Theme.default)
+    .environment(\.appTheme, Theme.meshContinuum)
     .environment(\.scenePhase, .active)
 
     let controller = UIHostingController(rootView: AnyView(root))

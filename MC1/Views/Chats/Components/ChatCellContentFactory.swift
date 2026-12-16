@@ -16,7 +16,7 @@ struct ChatCellContentFactory {
   let configuration: MessageBubbleConfiguration
   /// The active theme, injected into each hosted cell. Custom environment values do not
   /// auto-cross the cell-hosting boundary, so the bubble fill would otherwise see only
-  /// `Theme.default`. A visible cell adopts a theme change only when reconfigured or
+  /// `Theme.meshContinuum`. A visible cell adopts a theme change only when reconfigured or
   /// recycled; `ChatTiledView` rebuilds the whole list (keyed on the appearance identity)
   /// when the theme changes so every cell repaints.
   let theme: Theme
@@ -28,6 +28,8 @@ struct ChatCellContentFactory {
   let openURL: OpenURLAction
   let resolver: BubbleResolver
   let actions: BubbleActions
+  var playbackController: MeshSeqPlaybackController?
+  var playbackScope: MeshSeqPlaybackScope?
 
   func makeContent(for item: MessageItem) -> some View {
     MessageBubbleView(
@@ -36,9 +38,11 @@ struct ChatCellContentFactory {
       deviceName: deviceName,
       configuration: configuration,
       resolver: resolver,
-      actions: actions
+      actions: actions,
+      playbackScope: playbackScope
     )
     .environment(\.appTheme, theme)
     .environment(\.openURL, openURL)
+    .environment(\.meshSeqPlayback, playbackController)
   }
 }

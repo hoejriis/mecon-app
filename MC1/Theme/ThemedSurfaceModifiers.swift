@@ -10,7 +10,7 @@ extension View {
   }
 
   /// Paint a `Section`'s rows with the theme's card color. No-op for themes without a card tier
-  /// (Default, Ember) — preserves system `.secondarySystemGroupedBackground` rendering.
+  /// (canvas-only themes) — preserves system `.secondarySystemGroupedBackground` rendering.
   /// Apply per Section in `.insetGrouped` lists; use `themedPlainRowBackground` on `.plain` lists
   /// instead. For a `.sidebar`-styled list (the iPad Settings split-view column) pass
   /// `flatten: true`, so rows stay transparent and read flush with the canvas, not as cards.

@@ -19,7 +19,7 @@ struct BLEReceiveBurstTests {
   @Test
   func `thirty native notifications preserve every RX entry and outgoing repeat`() async throws {
     let native = BLETransportHarness()
-    let machine = BLEStateMachine(centralManager: native.central)
+    let machine = BLEStateMachine(centralManager: native.central, operationClock: .instantPacing)
     let bridge = await machine.delegateHandler
     native.enableAutomaticCallbacks(bridge, onWrite: BLETransportHarness.emptyRadioFrames)
     let adapter = iOSBLETransport(stateMachine: machine)
@@ -100,7 +100,9 @@ struct BLEReceiveBurstTests {
   func `channel sends retain RX notifications during command replies`(restoreScope: Bool) async throws {
     let native = BLETransportHarness()
     let machine = BLEStateMachine(
-      writePacingDelay: DevicePlatform.nrf52.recommendedWritePacing, centralManager: native.central
+      writePacingDelay: DevicePlatform.nrf52.recommendedWritePacing,
+      centralManager: native.central,
+      operationClock: .instantPacing
     )
     let bridge = await machine.delegateHandler
     let adapter = iOSBLETransport(stateMachine: machine)

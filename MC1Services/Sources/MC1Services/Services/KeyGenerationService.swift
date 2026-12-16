@@ -46,16 +46,7 @@ public enum KeyGenerationService: Sendable {
   public static func generateIdentity(
     hexPrefix: String?
   ) async throws -> (expandedPrivateKey: Data, publicKey: Data) {
-    if let hexPrefix, hexPrefix.count >= 2,
-       hexPrefix.hasPrefix("00") || hexPrefix.hasPrefix("FF") {
-      throw KeyGenerationError.reservedPrefix
-    }
-
-    let attempts = maxAttempts(forPrefixLength: hexPrefix?.count ?? 0)
-
-    for _ in 0..<attempts {
-      try Task.checkCancellation()
-
+    try await generateIdentity(hexPrefix: hexPrefix) {
       var seed = Data(count: 32)
       let status = seed.withUnsafeMutableBytes { buffer in
         SecRandomCopyBytes(kSecRandomDefault, 32, buffer.baseAddress!)
@@ -63,22 +54,45 @@ public enum KeyGenerationService: Sendable {
       if status != errSecSuccess {
         throw KeyGenerationError.randomGenerationFailed
       }
+      return seed
+    }
+  }
 
+  static func generateIdentity(
+    hexPrefix: String?,
+    nextSeed: () throws -> Data
+  ) async throws -> (expandedPrivateKey: Data, publicKey: Data) {
+    if let hexPrefix, hexPrefix.count >= 2,
+       hexPrefix.hasPrefix("00") || hexPrefix.hasPrefix("FF") {
+      throw KeyGenerationError.reservedPrefix
+    }
+
+    let requiredNibbles: [UInt8]?
+    if let hexPrefix {
+      guard let parsed = parseUppercaseHexNibbles(hexPrefix) else {
+        throw KeyGenerationError.maxAttemptsExceeded
+      }
+      requiredNibbles = parsed
+    } else {
+      requiredNibbles = nil
+    }
+
+    let attempts = maxAttempts(forPrefixLength: hexPrefix?.count ?? 0)
+
+    for _ in 0..<attempts {
+      try Task.checkCancellation()
+
+      let seed = try nextSeed()
       let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: seed)
       let publicKeyData = privateKey.publicKey.rawRepresentation
       let firstByte = publicKeyData[publicKeyData.startIndex]
 
-      // Always reject firmware-reserved prefix bytes
       if firstByte == 0x00 || firstByte == 0xFF {
         continue
       }
 
-      // Check vanity prefix against hex string if requested
-      if let hexPrefix {
-        let publicHex = publicKeyData.map { String(format: "%02X", $0) }.joined()
-        if !publicHex.hasPrefix(hexPrefix) {
-          continue
-        }
+      if let requiredNibbles, !matchesNibbles(requiredNibbles, in: publicKeyData) {
+        continue
       }
 
       let expandedKey = expandSeed(seed)
@@ -86,6 +100,32 @@ public enum KeyGenerationService: Sendable {
     }
 
     throw KeyGenerationError.maxAttemptsExceeded
+  }
+
+  private static func parseUppercaseHexNibbles(_ hex: String) -> [UInt8]? {
+    var nibbles: [UInt8] = []
+    nibbles.reserveCapacity(hex.utf8.count)
+    for byte in hex.utf8 {
+      switch byte {
+      case 0x30...0x39: nibbles.append(byte - 0x30)
+      case 0x41...0x46: nibbles.append(byte - 0x41 + 10)
+      default: return nil
+      }
+    }
+    return nibbles
+  }
+
+  private static func matchesNibbles(_ nibbles: [UInt8], in data: Data) -> Bool {
+    guard nibbles.count <= data.count * 2 else { return false }
+    let start = data.startIndex
+    for (index, expected) in nibbles.enumerated() {
+      let byte = data[data.index(start, offsetBy: index >> 1)]
+      let actual = (index & 1) == 0 ? (byte >> 4) : (byte & 0x0F)
+      if actual != expected {
+        return false
+      }
+    }
+    return true
   }
 
   /// Scales max attempts based on prefix length (~20x the expected attempts needed).

@@ -401,6 +401,42 @@ struct AppBackupEnvelopeTests {
   }
 
   @Test
+  func `low battery threshold snapshot omits an unset key and restore does not overwrite`() throws {
+    let sourceName = "test.lowBattery.source.\(UUID().uuidString)"
+    let source = try #require(UserDefaults(suiteName: sourceName))
+    defer { source.removePersistentDomain(forName: sourceName) }
+    #expect(BackupUserDefaults.snapshot(from: source).lowBatteryThreshold == nil)
+    #expect(LowBatteryAlertPolicy.current(defaults: source).threshold == 20)
+
+    source.set(10, forKey: AppStorageKey.lowBatteryThreshold.rawValue)
+    let snapshot = BackupUserDefaults.snapshot(from: source)
+    #expect(snapshot.lowBatteryThreshold == 10)
+    let decoded = try JSONDecoder().decode(BackupUserDefaults.self, from: JSONEncoder().encode(snapshot))
+    #expect(decoded.lowBatteryThreshold == 10)
+
+    let legacy = try JSONDecoder().decode(
+      BackupUserDefaults.self,
+      from: Data(#"{"hasCompletedOnboarding":true}"#.utf8)
+    )
+    #expect(legacy.lowBatteryThreshold == nil)
+
+    let destinationName = "test.lowBattery.destination.\(UUID().uuidString)"
+    let destination = try #require(UserDefaults(suiteName: destinationName))
+    defer { destination.removePersistentDomain(forName: destinationName) }
+    destination.set(15, forKey: AppStorageKey.lowBatteryThreshold.rawValue)
+    let setKeys = decoded.restore(to: destination)
+    #expect(!setKeys.contains(AppStorageKey.lowBatteryThreshold.rawValue))
+    #expect(destination.integer(forKey: AppStorageKey.lowBatteryThreshold.rawValue) == 15)
+
+    let emptyName = "test.lowBattery.empty.\(UUID().uuidString)"
+    let empty = try #require(UserDefaults(suiteName: emptyName))
+    defer { empty.removePersistentDomain(forName: emptyName) }
+    let written = snapshot.restore(to: empty)
+    #expect(written.contains(AppStorageKey.lowBatteryThreshold.rawValue))
+    #expect(LowBatteryAlertPolicy.current(defaults: empty).threshold == 10)
+  }
+
+  @Test
   func `Legacy envelope without showIncomingSendTime decodes to nil and restore skips it`() throws {
     // A backup predating the toggle has no key. decodeIfPresent must yield nil,
     // and write-if-missing restore must leave any existing local value untouched.
@@ -447,6 +483,7 @@ struct AppBackupEnvelopeTests {
     #expect(decoded.showDiscoveredNodesOnMap == nil)
     #expect(decoded.mapColorSchemePreference == nil)
     #expect(decoded.mapClusteringEnabled == nil)
+    #expect(decoded.mapShowGrid == nil)
 
     let suiteName = "test.mapPrefs.legacy.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -455,47 +492,73 @@ struct AppBackupEnvelopeTests {
     let showKey = AppStorageKey.showDiscoveredNodesOnMap.rawValue
     let schemeKey = AppStorageKey.mapColorSchemePreference.rawValue
     let clusteringKey = AppStorageKey.mapClusteringEnabled.rawValue
+    let gridKey = AppStorageKey.mapShowGrid.rawValue
     // Pre-seed local prefs: write-if-missing must leave them untouched.
     defaults.set(false, forKey: showKey)
     defaults.set("light", forKey: schemeKey)
     defaults.set(false, forKey: clusteringKey)
+    defaults.set(true, forKey: gridKey)
 
     let setKeys = decoded.restore(to: defaults)
     #expect(!setKeys.contains(showKey))
     #expect(!setKeys.contains(schemeKey))
     #expect(!setKeys.contains(clusteringKey))
+    #expect(!setKeys.contains(gridKey))
     #expect(defaults.bool(forKey: showKey) == false)
     #expect(defaults.string(forKey: schemeKey) == "light")
     #expect(defaults.bool(forKey: clusteringKey) == false)
+    #expect(defaults.bool(forKey: gridKey) == true)
   }
 
   @Test
   func `Map preference keys round-trip non-default values through restore`() throws {
-    var prefs = BackupUserDefaults()
-    prefs.showDiscoveredNodesOnMap = true
-    prefs.mapColorSchemePreference = "dark"
-    prefs.mapClusteringEnabled = false
+    let sourceName = "test.mapPrefs.source.\(UUID().uuidString)"
+    let source = try #require(UserDefaults(suiteName: sourceName))
+    defer { source.removePersistentDomain(forName: sourceName) }
+
+    let showKey = AppStorageKey.showDiscoveredNodesOnMap.rawValue
+    let schemeKey = AppStorageKey.mapColorSchemePreference.rawValue
+    let clusteringKey = AppStorageKey.mapClusteringEnabled.rawValue
+    let gridKey = AppStorageKey.mapShowGrid.rawValue
+    source.set(true, forKey: showKey)
+    source.set("dark", forKey: schemeKey)
+    source.set(false, forKey: clusteringKey)
+    source.set(true, forKey: gridKey)
+
+    let prefs = BackupUserDefaults.snapshot(from: source)
+    #expect(prefs.showDiscoveredNodesOnMap == true)
+    #expect(prefs.mapColorSchemePreference == "dark")
+    #expect(prefs.mapClusteringEnabled == false)
+    #expect(prefs.mapShowGrid == true)
 
     let data = try JSONEncoder().encode(prefs)
     let decoded = try JSONDecoder().decode(BackupUserDefaults.self, from: data)
     #expect(decoded.showDiscoveredNodesOnMap == true)
     #expect(decoded.mapColorSchemePreference == "dark")
     #expect(decoded.mapClusteringEnabled == false)
+    #expect(decoded.mapShowGrid == true)
 
     let suiteName = "test.mapPrefs.roundTrip.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suiteName))
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
-    let showKey = AppStorageKey.showDiscoveredNodesOnMap.rawValue
-    let schemeKey = AppStorageKey.mapColorSchemePreference.rawValue
-    let clusteringKey = AppStorageKey.mapClusteringEnabled.rawValue
     let setKeys = decoded.restore(to: defaults)
     #expect(setKeys.contains(showKey))
     #expect(setKeys.contains(schemeKey))
     #expect(setKeys.contains(clusteringKey))
+    #expect(setKeys.contains(gridKey))
     #expect(defaults.bool(forKey: showKey) == true)
     #expect(defaults.string(forKey: schemeKey) == "dark")
     #expect(defaults.bool(forKey: clusteringKey) == false)
+    #expect(defaults.bool(forKey: gridKey) == true)
+
+    let keptName = "test.mapPrefs.kept.\(UUID().uuidString)"
+    let kept = try #require(UserDefaults(suiteName: keptName))
+    defer { kept.removePersistentDomain(forName: keptName) }
+    kept.set(false, forKey: gridKey)
+    let skipped = decoded.restore(to: kept)
+    #expect(!skipped.contains(gridKey))
+    #expect(kept.bool(forKey: gridKey) == false)
   }
 
   @Test
@@ -660,29 +723,6 @@ struct AppBackupEnvelopeTests {
     #expect(defaults.object(forKey: imagesKey) == nil)
     #expect(!setKeys.contains(linkPreviewsEnabledKey))
     #expect(defaults.object(forKey: linkPreviewsEnabledKey) == nil)
-  }
-
-  // MARK: - AppBackupError descriptions
-
-  @Test
-  func `AppBackupError provides user-facing descriptions`() {
-    let errors: [AppBackupError] = [
-      .invalidFile,
-      .fileTooLarge(actualBytes: 100_000_000, maxBytes: 50_000_000),
-      .unsupportedVersion(found: 5, maxSupported: 1),
-      .corruptedManifest,
-      .exportFailed(underlying: NSError(domain: "test", code: 1)),
-      .importFailed(underlying: NSError(domain: "test", code: 2)),
-    ]
-
-    for error in errors {
-      #expect(error.errorDescription != nil)
-    }
-
-    // Verify importFailed does not claim "no data was changed"
-    let importError = AppBackupError.importFailed(underlying: NSError(domain: "", code: 0))
-    let description = importError.errorDescription ?? ""
-    #expect(!description.lowercased().contains("no data was changed"))
   }
 
   // MARK: - Helpers

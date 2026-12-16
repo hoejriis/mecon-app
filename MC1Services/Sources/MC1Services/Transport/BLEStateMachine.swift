@@ -119,6 +119,7 @@ actor BLEStateMachine: BLEStateMachineProtocol {
   let serviceDiscoveryTimeout: TimeInterval
   private let autoReconnectDiscoveryTimeout: TimeInterval
   private let writeTimeout: TimeInterval
+  static let defaultWriteTimeout: TimeInterval = 8.0
   static let defaultBondRefreshPersistInterval: TimeInterval = 15 * 60
   let bondRefreshPersistInterval: TimeInterval
 
@@ -263,13 +264,13 @@ actor BLEStateMachine: BLEStateMachineProtocol {
   ///   - connectionTimeout: Timeout for initial connection (default 10s)
   ///   - serviceDiscoveryTimeout: Timeout for service/characteristic discovery (default 40s for pairing dialog)
   ///   - autoReconnectDiscoveryTimeout: Timeout for auto-reconnect discovery (default 15s, shorter since no pairing expected)
-  ///   - writeTimeout: Timeout for write operations (default 5s)
+  ///   - writeTimeout: Timeout for write operations (default 8s)
   ///   - writePacingDelay: Delay between write operations for ESP32 compatibility (default 0 = no pacing)
   init(
     connectionTimeout: TimeInterval = 10.0,
     serviceDiscoveryTimeout: TimeInterval = 40.0,
     autoReconnectDiscoveryTimeout: TimeInterval = 15.0,
-    writeTimeout: TimeInterval = 5.0,
+    writeTimeout: TimeInterval = BLEStateMachine.defaultWriteTimeout,
     writePacingDelay: TimeInterval = 0,
     centralManager: CBCentralManager? = nil,
     operationClock: BLEOperationClock = .continuous,
@@ -713,9 +714,13 @@ actor BLEStateMachine: BLEStateMachineProtocol {
   ///
   /// - Parameter data: Data to send
   /// - Throws: BLEError if not connected or write fails
-  func send(_ data: Data, sessionBinding: SessionTransportBinding? = nil) async throws {
+  func send(
+    _ data: Data,
+    sessionBinding: SessionTransportBinding? = nil,
+    notifyingSubmitted: (@Sendable () -> Void)? = nil
+  ) async throws {
     logger.debug("[BLE] send: \(data.count) bytes")
-    try await claimWriteSlot(data: data, sessionBinding: sessionBinding)
+    try await claimWriteSlot(data: data, sessionBinding: sessionBinding, notifyingSubmitted: notifyingSubmitted)
   }
 
   /// Whether the connected peripheral's write characteristic supports ATT Write Commands.
@@ -778,7 +783,11 @@ actor BLEStateMachine: BLEStateMachineProtocol {
 
   /// Serializes concurrent writes by waiting for any pending write to complete,
   /// then claims the write slot and issues the BLE write.
-  private func claimWriteSlot(data: Data, sessionBinding: SessionTransportBinding?) async throws {
+  private func claimWriteSlot(
+    data: Data,
+    sessionBinding: SessionTransportBinding?,
+    notifyingSubmitted: (@Sendable () -> Void)? = nil
+  ) async throws {
     let myGeneration = connectionGeneration
     var claimedWrite = false
     defer {
@@ -854,10 +863,12 @@ actor BLEStateMachine: BLEStateMachineProtocol {
           if let sessionBinding {
             try sessionBinding.performIfActive {
               self.delegateHandler.recordIssuedWriteSequence(currentSeq, peripheral: currentPeripheral, characteristic: currentTx)
+              notifyingSubmitted?()
               currentPeripheral.writeValue(data, for: currentTx, type: .withResponse)
             }
           } else {
             self.delegateHandler.recordIssuedWriteSequence(currentSeq, peripheral: currentPeripheral, characteristic: currentTx)
+            notifyingSubmitted?()
             currentPeripheral.writeValue(data, for: currentTx, type: .withResponse)
           }
         } catch {

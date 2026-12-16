@@ -177,7 +177,7 @@ extension ConnectionManager {
             try requireOwnership(request)
             if isTerminalConnectError(error) || attempt == count { throw error }
             let delay = Self.connectRetryBaseDelay * pow(2, Double(attempt - 1))
-            try await Task.sleep(for: .seconds(delay))
+            try await reconnectionClock.sleep(for: .seconds(delay))
           }
         }
       } catch {

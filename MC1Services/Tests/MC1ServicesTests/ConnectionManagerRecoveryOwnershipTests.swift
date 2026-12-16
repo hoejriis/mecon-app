@@ -245,7 +245,8 @@ struct ConnectionManagerRecoveryOwnershipTests {
   func `initial contacts timeout resync restores later message receipt`(foreground: Bool) async throws {
     let sessionClock = TestClock()
     let resyncClock = TestClock()
-    let env = try ConnectionManagerRadioTestHarness(clock: resyncClock, sessionClock: sessionClock)
+    let env = try ConnectionManagerRadioTestHarness(clock: resyncClock)
+    env.manager.enqueueSessionClockForTesting(sessionClock)
     await env.ble.setChannel(index: 0, name: "Dispatch", secret: Data(repeating: 1, count: 16))
     await env.ble.enqueueResponsePackets(for: .getContacts, packets: [])
     let connect = Task { try await env.connect(.bluetooth) }
@@ -257,8 +258,12 @@ struct ConnectionManagerRecoveryOwnershipTests {
       let initialLink = try #require(env.manager.installedLink)
       #expect(initial.services.isEventMonitoringActive)
       #expect(await !initial.services.messagePollingService.isAutoFetching)
-      try await waitUntilClockAdvances(sessionClock, "real contacts timeout must schedule resync") {
-        env.manager.resyncTask != nil
+      try await waitUntil("real contacts timeout must schedule resync") {
+        if env.manager.resyncTask != nil { return true }
+        if await env.ble.latestCommandExchange().response == nil, sessionClock.sleeperCount > 0 {
+          sessionClock.advanceToNextSleep()
+        }
+        return false
       }
       _ = try await connect.value
       try await waitUntilClockAdvances(resyncClock, "actual full resync must become usable") {
@@ -284,7 +289,6 @@ struct ConnectionManagerRecoveryOwnershipTests {
       }
       #expect(env.manager.currentConnection?.generation == initial.generation)
       #expect(await initial.services.messagePollingService.isAutoFetching)
-      env.manager.sessionClockForTesting = nil
       _ = try await env.connect(.wifi)
       await env.manager.completeSync(
         initialLink, syncResult: FullSyncResult(contacts: .clean, channels: .clean, messages: .clean)

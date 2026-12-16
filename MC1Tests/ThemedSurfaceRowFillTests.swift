@@ -9,27 +9,22 @@ import Testing
 @Suite("Themed surface row fill")
 struct ThemedSurfaceRowFillTests {
   @Test
-  func `card theme paints rows with the card tier in a normal (non-flattened) context`() throws {
-    let surfaces = try #require(Theme.marine.surfaces)
+  func `MeshContinuum paints rows with the card tier in a normal (non-flattened) context`() throws {
+    let surfaces = try #require(Theme.meshContinuum.surfaces)
     #expect(surfaces.rowFill(flatten: false) == surfaces.card)
   }
 
   @Test
-  func `card theme emits no row fill when flattened, so the iPad Settings sidebar keeps native selection`() throws {
-    let surfaces = try #require(Theme.marine.surfaces)
+  func `MeshContinuum emits no row fill when flattened, so the iPad Settings sidebar keeps native selection`() throws {
+    let surfaces = try #require(Theme.meshContinuum.surfaces)
     #expect(surfaces.rowFill(flatten: true) == nil)
   }
 
   @Test
-  func `canvas-only theme (Ember) leaves rows on the system tier regardless of flattening`() throws {
-    let surfaces = try #require(Theme.ember.surfaces)
+  func `a canvas-only surface set leaves rows on the system tier regardless of flattening`() {
+    let surfaces = Theme.Surfaces(canvas: .black)
     #expect(surfaces.card == nil)
     #expect(surfaces.rowFill(flatten: false) == nil)
     #expect(surfaces.rowFill(flatten: true) == nil)
-  }
-
-  @Test
-  func `default theme has no surfaces, so themed row backgrounds are a no-op`() {
-    #expect(Theme.default.surfaces == nil)
   }
 }

@@ -1,6 +1,7 @@
 import Foundation
 @testable import MC1Services
 import MeshCore
+import MeshCoreTestSupport
 import Testing
 
 @Suite("Owned connection completion")
@@ -46,7 +47,8 @@ struct ConnectionManagerPromotionTests {
 
   @Test(arguments: [TransportType.bluetooth, .wifi])
   func `failed initial contacts recover through the same production completion once`(type: TransportType) async throws {
-    let env = try ConnectionManagerRadioTestHarness()
+    let clock = TestClock()
+    let env = try ConnectionManagerRadioTestHarness(clock: clock)
     let radio = type == .bluetooth ? env.ble : env.wifi
     await radio.rejectNext(.getContacts)
     var synced = 0
@@ -58,7 +60,7 @@ struct ConnectionManagerPromotionTests {
       #expect(env.manager.connectionState == .syncing)
       if type == .bluetooth { #expect(await radio.timeReads == 0) }
       if type == .wifi { #expect(await radio.timeReads == 1) }
-      try await waitUntil(timeout: .seconds(12), "production resync should recover contacts") { synced == 1 }
+      try await waitUntilClockAdvances(clock, timeout: .seconds(12), "production resync should recover contacts") { synced == 1 }
       #expect(env.manager.connectionState == .ready)
       #expect(readyEdges == 1)
       #expect(await radio.timeReads == 1)

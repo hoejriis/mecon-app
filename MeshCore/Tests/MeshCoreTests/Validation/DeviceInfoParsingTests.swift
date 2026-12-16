@@ -138,4 +138,96 @@ struct DeviceInfoParsingTests {
     #expect(caps.maxContacts == 0)
     #expect(caps.model == "")
   }
+
+  @Test
+  func `v9 client repeat round trip`() {
+    let data = buildV3Payload(
+      fwVer: 9,
+      fwBuild: "15 Feb 2026",
+      version: "1.13.0",
+      includeClientRepeat: true,
+      clientRepeat: 1,
+      includePathHashMode: false
+    )
+    #expect(data.count == 80)
+
+    guard case let .deviceInfo(caps) = Parsers.DeviceInfo.parse(data) else {
+      Issue.record("Expected .deviceInfo")
+      return
+    }
+
+    #expect(caps.firmwareVersion == 9)
+    #expect(caps.maxContacts == 100)
+    #expect(caps.maxChannels == 8)
+    #expect(caps.blePin == 123_456)
+    #expect(caps.clientRepeat)
+  }
+
+  @Test
+  func `v10 pathHashMode round trip`() {
+    let data = buildV3Payload(
+      fwVer: 10,
+      blePin: 654_321,
+      fwBuild: "20 Feb 2026",
+      version: "1.14.0",
+      includeClientRepeat: true,
+      clientRepeat: 1,
+      includePathHashMode: true,
+      pathHashMode: 2
+    )
+    #expect(data.count == 81)
+
+    guard case let .deviceInfo(caps) = Parsers.DeviceInfo.parse(data) else {
+      Issue.record("Expected .deviceInfo")
+      return
+    }
+
+    #expect(caps.firmwareVersion == 10)
+    #expect(caps.maxContacts == 100)
+    #expect(caps.maxChannels == 8)
+    #expect(caps.blePin == 654_321)
+    #expect(caps.clientRepeat)
+    #expect(caps.pathHashMode == 2)
+  }
+
+  @Test
+  func `v9 defaults pathHashMode to 0`() {
+    let data = buildV3Payload(
+      fwVer: 9,
+      blePin: 0,
+      includeClientRepeat: true,
+      clientRepeat: 0,
+      includePathHashMode: false
+    )
+    #expect(data.count == 80)
+
+    guard case let .deviceInfo(caps) = Parsers.DeviceInfo.parse(data) else {
+      Issue.record("Expected .deviceInfo")
+      return
+    }
+
+    #expect(caps.firmwareVersion == 9)
+    #expect(caps.pathHashMode == 0)
+  }
+
+  @Test
+  func `v8 no client repeat round trip`() {
+    let data = buildV3Payload(
+      fwVer: 8,
+      maxContactsHalf: 25,
+      maxChannels: 4,
+      blePin: 0,
+      includeClientRepeat: false,
+      includePathHashMode: false
+    )
+    #expect(data.count == 79)
+
+    guard case let .deviceInfo(caps) = Parsers.DeviceInfo.parse(data) else {
+      Issue.record("Expected .deviceInfo")
+      return
+    }
+
+    #expect(caps.firmwareVersion == 8)
+    #expect(!caps.clientRepeat)
+  }
 }

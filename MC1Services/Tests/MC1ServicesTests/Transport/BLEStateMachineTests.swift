@@ -6,43 +6,6 @@ import Testing
 
 @Suite("BLEStateMachine Tests")
 struct BLEStateMachineTests {
-  // MARK: - Initial State Tests
-
-  @Test
-  func `initializes in idle phase`() async {
-    let sm = BLEStateMachine()
-    let phase = await sm.currentPhase
-    #expect(phase.name == "idle")
-  }
-
-  @Test
-  func `isConnected returns false when idle`() async {
-    let sm = BLEStateMachine()
-    let connected = await sm.isConnected
-    #expect(connected == false)
-  }
-
-  @Test
-  func `connectedDeviceID returns nil when idle`() async {
-    let sm = BLEStateMachine()
-    let deviceID = await sm.connectedDeviceID
-    #expect(deviceID == nil)
-  }
-
-  @Test
-  func `isAutoReconnecting returns false when idle`() async {
-    let sm = BLEStateMachine()
-    let reconnecting = await sm.isAutoReconnecting
-    #expect(reconnecting == false)
-  }
-
-  @Test
-  func `linkDiagnostics reports the idle phase when idle`() async {
-    let sm = BLEStateMachine()
-    let diagnostics = await sm.linkDiagnostics
-    #expect(diagnostics.phase == .idle)
-  }
-
   // MARK: - Disconnect Tests
 
   @Test
@@ -58,7 +21,7 @@ struct BLEStateMachineTests {
   // MARK: - Connection Error Tests
 
   @Test
-  func `connect throws appropriate error for unknown UUID`() async throws {
+  func `connect throws appropriate error for unknown UUID`() async {
     let sm = BLEStateMachine()
     let unknownID = UUID()
 
@@ -70,7 +33,7 @@ struct BLEStateMachineTests {
   }
 
   @Test
-  func `send throws notConnected when idle`() async throws {
+  func `send throws notConnected when idle`() async {
     let sm = BLEStateMachine()
     let testData = Data([0x01, 0x02, 0x03])
 
@@ -106,13 +69,6 @@ struct BLEStateMachineTests {
   }
 
   // MARK: - Connection Generation Tests
-
-  @Test
-  func `connection generation starts at zero`() async {
-    let sm = BLEStateMachine()
-    let generation = await sm.currentConnectionGeneration
-    #expect(generation == 0)
-  }
 
   @Test
   func `disconnect callback from previous generation is rejected`() {

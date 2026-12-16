@@ -512,8 +512,9 @@ struct MeshRequestGateScenarioTests {
     try await harness.waitUntilParked(for: .seconds(overallTimeout))
 
     let contactsTask = Task { try await harness.session.getContacts(since: nil) }
-    try await waitUntil("getContacts sent") {
-      await !harness.commands(.getContacts).isEmpty
+    try await waitUntil("getContacts sent and consumer started") {
+      let sent = await !harness.commands(.getContacts).isEmpty
+      return sent && harness.clock.sleeperCount >= 2
     }
     var startFrame = Data([ResponseCode.contactStart.rawValue])
     startFrame.appendLittleEndian(UInt32(350))

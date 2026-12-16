@@ -47,6 +47,23 @@ final class RoomConversationViewModel {
   /// Whether data has been loaded at least once (prevents empty state flash)
   var hasLoadedOnce = false
 
+  /// Whether the most recent message fetch failed (separate from post-fetch bookkeeping errors).
+  private(set) var lastLoadFailed = false
+
+  /// In-flight message load task so concurrent callers coalesce instead of overlapping fetches.
+  @ObservationIgnored private var activeLoadTask: Task<Void, Never>?
+  @ObservationIgnored private var activeLoadSessionID: UUID?
+  @ObservationIgnored private var activeLoadGeneration: UInt64 = 0
+  @ObservationIgnored private var pendingReloadSession: RemoteNodeSessionDTO?
+  @ObservationIgnored var meshSeqCache: [UUID: (text: String, parsed: ParsedMeshSeqMessage?)] = [:]
+  @ObservationIgnored var formattingStyle: MessageFormattingStyle?
+  @ObservationIgnored var formattedProseCache: [UUID: (prose: String, isFromSelf: Bool, attributed: AttributedString)] = [:]
+
+  #if DEBUG
+    var testBeforeFetchHook: (@MainActor () async throws -> Void)?
+    var testAfterFetchBookkeepingHook: (@MainActor () async throws -> Void)?
+  #endif
+
   /// Error message if any
   var errorMessage: String?
 
@@ -112,33 +129,110 @@ final class RoomConversationViewModel {
 
   // MARK: - Messages
 
+  /// Joins an already in-flight load for `session.id` without queueing a
+  /// trailing reload, or starts an initial/retry load if needed.
+  func ensureMessagesLoaded(for session: RemoteNodeSessionDTO) async {
+    if let existingTask = activeLoadTask, activeLoadSessionID == session.id {
+      await existingTask.value
+      return
+    }
+    guard !hasLoadedOnce || lastLoadFailed else { return }
+    await loadMessages(for: session)
+  }
+
   /// Load messages for the current session
   func loadMessages(for session: RemoteNodeSessionDTO) async {
-    guard let roomServerService else { return }
+    if let existingTask = activeLoadTask, activeLoadSessionID == session.id {
+      pendingReloadSession = session
+      await existingTask.value
+      return
+    }
+
+    activeLoadTask?.cancel()
+    activeLoadGeneration &+= 1
+    let generation = activeLoadGeneration
+    pendingReloadSession = nil
+    activeLoadSessionID = session.id
+    isLoading = true
+
+    let task: Task<Void, Never> = Task { @MainActor [weak self] in
+      guard let self else { return }
+      defer {
+        if activeLoadGeneration == generation {
+          isLoading = false
+          activeLoadTask = nil
+          activeLoadSessionID = nil
+          pendingReloadSession = nil
+        }
+      }
+
+      var currentSession = session
+      while activeLoadGeneration == generation {
+        await performLoadMessages(for: currentSession, generation: generation)
+        guard activeLoadGeneration == generation,
+              let nextSession = pendingReloadSession,
+              nextSession.id == currentSession.id else {
+          break
+        }
+        pendingReloadSession = nil
+        currentSession = nextSession
+      }
+    }
+    activeLoadTask = task
+    await task.value
+  }
+
+  private func performLoadMessages(for session: RemoteNodeSessionDTO, generation: UInt64) async {
     let notificationService = notificationService
     let syncCoordinator = syncCoordinator
 
     self.session = session
-    isLoading = true
     errorMessage = nil
 
+    let fetched: [RoomMessageDTO]
     do {
-      messages = try await roomServerService.fetchMessages(sessionID: session.id)
-      refreshTiledRows()
-
-      // Clear unread count, remove any delivered notifications for this
-      // room still in the tray, and update the badge
-      try await roomServerService.markAsRead(sessionID: session.id)
-      try await dataStore?.markFailedSendsSeen(roomSessionID: session.id)
-      await notificationService?.removeDeliveredNotifications(forRoomSessionID: session.id)
-      await notificationService?.updateBadgeCount()
-      syncCoordinator?.notifyConversationsChanged()
+      #if DEBUG
+        try await testBeforeFetchHook?()
+      #endif
+      if let roomServerService {
+        fetched = try await roomServerService.fetchMessages(sessionID: session.id)
+      } else if let dataStore {
+        fetched = try await dataStore.fetchRoomMessages(sessionID: session.id, limit: nil, offset: nil)
+      } else {
+        guard activeLoadGeneration == generation else { return }
+        hasLoadedOnce = true
+        lastLoadFailed = false
+        return
+      }
     } catch {
+      guard activeLoadGeneration == generation else { return }
+      hasLoadedOnce = true
+      lastLoadFailed = true
       errorMessage = error.userFacingMessage
+      return
     }
 
+    guard activeLoadGeneration == generation else { return }
+    messages = fetched
+    lastLoadFailed = false
     hasLoadedOnce = true
-    isLoading = false
+    refreshTiledRows()
+
+    do {
+      #if DEBUG
+        try await testAfterFetchBookkeepingHook?()
+      #endif
+      if let roomServerService {
+        try await roomServerService.markAsRead(sessionID: session.id)
+        try await dataStore?.markFailedSendsSeen(roomSessionID: session.id)
+        await notificationService?.removeDeliveredNotifications(forRoomSessionID: session.id)
+        notificationService?.scheduleBadgeUpdate()
+        syncCoordinator?.notifyConversationsChanged()
+      }
+    } catch {
+      guard activeLoadGeneration == generation else { return }
+      errorMessage = error.userFacingMessage
+    }
   }
 
   /// Insert in server-timestamp order, deduped by id, so the view and
@@ -281,64 +375,6 @@ final class RoomConversationViewModel {
       }
     } catch {
       errorMessage = error.userFacingMessage
-    }
-  }
-
-  // MARK: - Timestamp Helpers
-
-  /// Time gap (in seconds) that breaks message grouping for timestamps.
-  static let messageGroupingGapSeconds = 300
-
-  /// Determines if a timestamp should be shown for a message at the given index.
-  /// Shows timestamp for first message or when there's a gap > 5 minutes.
-  static func shouldShowTimestamp(at index: Int, in messages: [RoomMessageDTO]) -> Bool {
-    guard index > 0 else { return true }
-
-    let currentMessage = messages[index]
-    let previousMessage = messages[index - 1]
-
-    let gap = abs(Int(currentMessage.timestamp) - Int(previousMessage.timestamp))
-    return gap > messageGroupingGapSeconds
-  }
-
-  /// Incoming rooms cluster on `authorKeyPrefix` plus `messageGroupingGapSeconds`.
-  /// Display-name matches do not merge prefixes.
-  static func incomingClusterContinues(from earlier: RoomMessageDTO, to later: RoomMessageDTO) -> Bool {
-    guard !earlier.isFromSelf, !later.isFromSelf else { return false }
-    let gap = abs(Int(later.timestamp) - Int(earlier.timestamp))
-    guard gap <= messageGroupingGapSeconds else { return false }
-    return earlier.authorKeyPrefix == later.authorKeyPrefix
-  }
-
-  /// Name on cluster-start, avatar on cluster-end.
-  static func incomingBookends(in messages: [RoomMessageDTO]) -> (nameIDs: Set<UUID>, avatarIDs: Set<UUID>) {
-    var nameIDs: Set<UUID> = []
-    var avatarIDs: Set<UUID> = []
-    for (index, message) in messages.enumerated() {
-      guard !message.isFromSelf else { continue }
-      let previous = index > 0 ? messages[index - 1] : nil
-      let next = index + 1 < messages.count ? messages[index + 1] : nil
-      let continuesFromPrevious = previous.map { incomingClusterContinues(from: $0, to: message) } ?? false
-      let continuesToNext = next.map { incomingClusterContinues(from: message, to: $0) } ?? false
-      if !continuesFromPrevious { nameIDs.insert(message.id) }
-      if !continuesToNext { avatarIDs.insert(message.id) }
-    }
-    return (nameIDs, avatarIDs)
-  }
-
-  static func tiledRows(
-    in messages: [RoomMessageDTO],
-    translations: [UUID: MessageTranslationChrome] = [:]
-  ) -> [RoomTiledRow] {
-    let bookends = incomingBookends(in: messages)
-    return messages.enumerated().map { index, message in
-      RoomTiledRow(
-        message: message,
-        showTimestamp: shouldShowTimestamp(at: index, in: messages),
-        showSenderName: bookends.nameIDs.contains(message.id),
-        showAvatar: bookends.avatarIDs.contains(message.id),
-        translation: translations[message.id]
-      )
     }
   }
 }

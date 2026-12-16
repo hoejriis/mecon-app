@@ -1,6 +1,8 @@
 import Foundation
 @testable import MC1Services
 @testable import MeshCore
+import MeshCoreTestSupport
+import os
 import Testing
 
 /// Service-layer validation gates for the pipelined channel sync path (real session over a
@@ -59,7 +61,8 @@ struct ChannelServicePipelineTests {
     let dataStore = try await PersistenceStore.createTestDataStore(radioID: radioID, maxChannels: 4)
     let transport = MockTransport()
     await transport.setSupportsWriteWithoutResponse(true)
-    let session = try await startedSession(transport)
+    let clock = TestClock()
+    let session = try await startedSession(transport, clock: clock)
     defer { Task { await session.stop() } }
     let service = ChannelService(session: session, dataStore: dataStore, rxLogService: nil)
 
@@ -71,16 +74,19 @@ struct ChannelServicePipelineTests {
       await transport.sentData.count == 5
     }
 
-    // Index 2 is never answered in the pipeline (simulated dropped Write Command).
     for index: UInt8 in [0, 1, 3] {
       await transport.simulateReceive(
         makeChannelInfoPacket(index: index, name: "ch\(index)", secret: Data(repeating: 0xAB, count: 16))
       )
     }
 
-    // After the idle timeout, the service reconciles index 2 with a serial read.
+    try await waitUntil("three responses should dispatch before idle expires") {
+      await session.dispatchedChannelInfoCountForTest >= 3
+    }
     try await waitUntil("reconcile should issue a serial read for the dropped index") {
-      await transport.sentData.count == 6
+      if await transport.sentData.count == 6 { return true }
+      if clock.sleeperCount > 0 { clock.advanceToNextSleep() }
+      return false
     }
     await transport.simulateReceive(
       makeChannelInfoPacket(index: 2, name: "ch2", secret: Data(repeating: 0xAB, count: 16))
@@ -134,7 +140,8 @@ struct ChannelServicePipelineTests {
 
     let transport = MockTransport()
     await transport.setSupportsWriteWithoutResponse(true)
-    let session = try await startedSession(transport)
+    let clock = TestClock()
+    let session = try await startedSession(transport, clock: clock)
     defer { Task { await session.stop() } }
     let service = ChannelService(session: session, dataStore: dataStore, rxLogService: nil)
 
@@ -146,18 +153,18 @@ struct ChannelServicePipelineTests {
       await transport.sentData.count == 5
     }
 
-    // The reconcile read for the dropped index (send #6, after appStart + 4 primed reads)
-    // fails as a transport drop, so index 2 cannot be re-read and stays in neither list.
     await transport.failSends(fromSendIndex: 6)
 
-    // Answer 0, 1, 3 but never 2.
     for index: UInt8 in [0, 1, 3] {
       await transport.simulateReceive(
         makeChannelInfoPacket(index: index, name: "ch\(index)", secret: Data(repeating: 0xAB, count: 16))
       )
     }
 
-    let result = try await syncTask.value
+    try await waitUntil("all three responses should dispatch before idle expires") {
+      await session.dispatchedChannelInfoCountForTest >= 3
+    }
+    let result = try await advanceClockUntilDone(clock, task: syncTask)
     #expect(result.channelsSynced == 3)
 
     let stored = try await dataStore.fetchChannels(radioID: radioID).sorted { $0.index < $1.index }
@@ -188,7 +195,8 @@ struct ChannelServicePipelineTests {
 
     let transport = MockTransport()
     await transport.setSupportsWriteWithoutResponse(true)
-    let session = try await startedSession(transport)
+    let clock = TestClock()
+    let session = try await startedSession(transport, clock: clock)
     defer { Task { await session.stop() } }
     let service = ChannelService(session: session, dataStore: dataStore, rxLogService: nil)
 
@@ -200,19 +208,18 @@ struct ChannelServicePipelineTests {
       await transport.sentData.count == 9 // appStart + 8 primed reads
     }
 
-    // Every reconcile read (send #10 onward) fails as a transport drop. A dropped send
-    // surfaces as a transportError, which counts toward the breaker and is not retried, so
-    // indices 2-4 each register one consecutive failure and indices 5-7 are skipped.
     await transport.failSends(fromSendIndex: 10)
 
-    // Answer only 0 and 1; leave 2-7 unanswered so they become the missing set.
     for index: UInt8 in [0, 1] {
       await transport.simulateReceive(
         makeChannelInfoPacket(index: index, name: "ch\(index)", secret: Data(repeating: 0xAB, count: 16))
       )
     }
 
-    let result = try await syncTask.value
+    try await waitUntil("both responses should dispatch before idle expires") {
+      await session.dispatchedChannelInfoCountForTest >= 2
+    }
+    let result = try await advanceClockUntilDone(clock, task: syncTask)
 
     #expect(result.channelsSynced == 2)
     #expect(result.circuitBreakerAborted)
@@ -277,12 +284,28 @@ struct ChannelServicePipelineTests {
 
 // MARK: - Helpers
 
-private func startedSession(_ transport: MockTransport) async throws -> MeshCoreSession {
-  // Generous timeouts keep appStart, idle-gap detection, and acknowledged reads from
-  // flaking under heavy parallel load. No test here relies on a getChannel actually
-  // timing out. Idle is above the gap between back-to-back simulated responses so it
-  // never trips mid-stream, but still short enough that dropped-write reconcile tests
-  // wait on the watchdog rather than hanging.
+private func advanceClockUntilDone<T: Sendable>(
+  _ clock: TestClock,
+  task: Task<T, Error>
+) async throws -> T {
+  let slot = OSAllocatedUnfairLock<Result<T, Error>?>(initialState: nil)
+  let watcher = Task {
+    let outcome: Result<T, Error>
+    do { outcome = try await .success(task.value) } catch { outcome = .failure(error) }
+    slot.withLock { $0 = outcome }
+  }
+  defer { watcher.cancel() }
+  try await waitUntil("clocked channel sync should complete") {
+    if clock.sleeperCount > 0 { clock.advanceToNextSleep() }
+    return slot.withLock { $0 != nil }
+  }
+  return try slot.withLock { try $0!.get() }
+}
+
+private func startedSession(
+  _ transport: MockTransport,
+  clock: (any Clock<Duration>)? = nil
+) async throws -> MeshCoreSession {
   let session = MeshCoreSession(
     transport: transport,
     configuration: SessionConfiguration(
@@ -292,7 +315,8 @@ private func startedSession(_ transport: MockTransport) async throws -> MeshCore
       channelPipelineIdleTimeout: 2.0,
       channelPipelineHardTimeout: 30.0,
       channelPipelinePostDrainGrace: 0.2
-    )
+    ),
+    clock: clock ?? ContinuousClock()
   )
   let startTask = Task { try await session.start() }
   try await waitUntil("session should send app start") {

@@ -26,9 +26,13 @@ public protocol HeardRepeatPersisting: Actor {
   /// Incoming extras join on the content-based key, not `Message.timestamp`.
   func fetchMessage(deduplicationKey: String, radioID: UUID) async throws -> MessageDTO?
 
-  /// Every message on one radio and channel. Datagram path matching filters this set in memory.
-  /// Channel rows whose `timestamp` falls in `timestampWindow`, for datagram identity matching.
-  func fetchChannelMessages(radioID: UUID, channelIndex: UInt8, timestampWindow: ClosedRange<UInt32>) async throws -> [MessageDTO]
+  /// Outgoing channel rows matching `timestamp` window (`airTime`) plus incoming rows matching
+  /// local `createdAt` window (`receiveTime`) for datagram identity/repeat correlation.
+  func fetchChannelMessagesForDatagramCorrelation(
+    radioID: UUID,
+    channelIndex: UInt8,
+    around date: Date
+  ) async throws -> [MessageDTO]
 
   /// Save a message repeat entry
   func saveMessageRepeat(_ dto: MessageRepeatDTO) async throws
@@ -40,7 +44,8 @@ public protocol HeardRepeatPersisting: Actor {
   func incrementMessageHeardRepeats(id: UUID) async throws -> Int
 
   /// Current canonical, dedup, and insert in one turn.
-  /// A nil path adopts the observation; empty path bytes are a 0-hop, and a distinct path is an extra arrival.
+  /// A nil path adopts the observation (filling unknown route and empty region from
+  /// `canonicalContext`, when given); empty path bytes are a 0-hop, and a distinct path is an extra arrival.
   func admitIncomingPath(
     messageID: UUID,
     pathNodes: Data,
@@ -48,7 +53,8 @@ public protocol HeardRepeatPersisting: Actor {
     snr: Double?,
     rssi: Int?,
     receivedAt: Date,
-    rxLogEntryID: UUID?
+    rxLogEntryID: UUID?,
+    canonicalContext: IncomingCanonicalContext?
   ) async throws -> IncomingPathAdmission
 
   /// Records every sent echo, including identical paths, while its timestamp matches.
@@ -64,15 +70,8 @@ public protocol HeardRepeatPersisting: Actor {
     rxLogEntryID: UUID?
   ) async throws -> Int?
 
-  /// Route and region copied from the earliest matching datagram RX row when its path is adopted.
-  func applyDatagramCanonicalContext(
-    messageID: UUID,
-    routeType: RouteType?,
-    regionScope: String?,
-    regionScopeMatches: [String]
-  ) async throws
-
-  /// Region written onto a datagram message from the canonical RX row, including a later rewrite.
+  /// Reprocessed `.tcFlood` region written onto a datagram message from the canonical RX row,
+  /// including a later rewrite; backfills an unknown incoming `routeType` to `.tcFlood`.
   func updateMessageRegion(
     id: UUID,
     regionScope: String?,
@@ -92,16 +91,34 @@ public protocol HeardRepeatPersisting: Actor {
 }
 
 public extension HeardRepeatPersisting {
-  func fetchChannelMessages(radioID _: UUID, channelIndex _: UInt8, timestampWindow _: ClosedRange<UInt32>) async throws -> [MessageDTO] {
+  func fetchChannelMessagesForDatagramCorrelation(
+    radioID _: UUID,
+    channelIndex _: UInt8,
+    around _: Date
+  ) async throws -> [MessageDTO] {
     []
   }
 
-  func applyDatagramCanonicalContext(
-    messageID _: UUID,
-    routeType _: RouteType?,
-    regionScope _: String?,
-    regionScopeMatches _: [String]
-  ) async throws {}
+  func admitIncomingPath(
+    messageID: UUID,
+    pathNodes: Data,
+    pathLength: UInt8,
+    snr: Double?,
+    rssi: Int?,
+    receivedAt: Date,
+    rxLogEntryID: UUID?
+  ) async throws -> IncomingPathAdmission {
+    try await admitIncomingPath(
+      messageID: messageID,
+      pathNodes: pathNodes,
+      pathLength: pathLength,
+      snr: snr,
+      rssi: rssi,
+      receivedAt: receivedAt,
+      rxLogEntryID: rxLogEntryID,
+      canonicalContext: nil
+    )
+  }
 
   func updateMessageRegion(
     id _: UUID,

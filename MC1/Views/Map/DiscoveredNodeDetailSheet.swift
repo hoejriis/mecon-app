@@ -49,6 +49,9 @@ struct DiscoveredNodeDetailSheet: View {
             LabeledContent(L10n.Map.Map.Detail.longitude) {
               Text(node.longitude, format: .number.precision(.fractionLength(6)))
             }
+            if let square = node.coordinate.maidenheadSubsquare {
+              MaidenheadGridSquareRow(square: square)
+            }
           }
         }
 

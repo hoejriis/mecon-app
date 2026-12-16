@@ -96,21 +96,44 @@ final class NavigationCoordinator {
 
   // MARK: - Navigation
 
-  func navigateToChat(with contact: ContactDTO, scrollToMessageID: UUID? = nil) {
+  func navigateToChat(
+    with contact: ContactDTO,
+    scrollToMessageID: UUID? = nil,
+    deliveryMode: PendingScrollTarget.DeliveryMode = .pageOlder,
+    highlightTokens: [String] = []
+  ) {
     let route = ChatRoute.direct(contact)
     replaceConversationIntents()
     if let scrollToMessageID {
-      pendingScrollTarget = PendingScrollTarget(route: route, messageID: scrollToMessageID)
+      pendingScrollTarget = PendingScrollTarget(
+        route: route,
+        messageID: scrollToMessageID,
+        deliveryMode: deliveryMode,
+        highlightTokens: highlightTokens
+      )
     }
     selectChatsRoot(route)
     selectedTab = AppTab.chats.rawValue
   }
 
-  func navigateToRoom(with session: RemoteNodeSessionDTO) {
+  func navigateToRoom(
+    with session: RemoteNodeSessionDTO,
+    scrollToMessageID: UUID? = nil,
+    allowDisconnectedHistory: Bool = false,
+    highlightTokens: [String] = []
+  ) {
     replaceConversationIntents()
     selectedTab = AppTab.chats.rawValue
-    if session.isConnected {
-      selectChatsRoot(.room(session))
+    if session.isConnected || allowDisconnectedHistory {
+      let route = ChatRoute.room(session)
+      if let scrollToMessageID {
+        pendingScrollTarget = PendingScrollTarget(
+          route: route,
+          messageID: scrollToMessageID,
+          highlightTokens: highlightTokens
+        )
+      }
+      selectChatsRoot(route)
     } else {
       presentDisconnectedRoom(session)
     }
@@ -155,11 +178,21 @@ final class NavigationCoordinator {
     lastSelectedRoomIsConnected = route?.roomIsConnected
   }
 
-  func navigateToChannel(with channel: ChannelDTO, scrollToMessageID: UUID? = nil) {
+  func navigateToChannel(
+    with channel: ChannelDTO,
+    scrollToMessageID: UUID? = nil,
+    deliveryMode: PendingScrollTarget.DeliveryMode = .pageOlder,
+    highlightTokens: [String] = []
+  ) {
     let route = ChatRoute.channel(channel)
     replaceConversationIntents()
     if let scrollToMessageID {
-      pendingScrollTarget = PendingScrollTarget(route: route, messageID: scrollToMessageID)
+      pendingScrollTarget = PendingScrollTarget(
+        route: route,
+        messageID: scrollToMessageID,
+        deliveryMode: deliveryMode,
+        highlightTokens: highlightTokens
+      )
     }
     selectChatsRoot(route)
     selectedTab = AppTab.chats.rawValue
@@ -209,15 +242,21 @@ final class NavigationCoordinator {
     pendingScrollTarget = nil
   }
 
-  /// Returns the pending message id when it belongs to this conversation, then
+  /// Returns the pending scroll request when it belongs to this conversation, then
   /// retires the intent. A different conversation leaves the target in place.
-  func takePendingScrollTarget(matchingKind kind: ChatRoute.Kind, conversationID: UUID) -> UUID? {
+  func takePendingScrollTargetRequest(matchingKind kind: ChatRoute.Kind, conversationID: UUID) -> PendingScrollTarget? {
     guard let target = pendingScrollTarget,
           target.matches(kind: kind, conversationID: conversationID) else {
       return nil
     }
     pendingScrollTarget = nil
-    return target.messageID
+    return target
+  }
+
+  /// Returns the pending message id when it belongs to this conversation, then
+  /// retires the intent. A different conversation leaves the target in place.
+  func takePendingScrollTarget(matchingKind kind: ChatRoute.Kind, conversationID: UUID) -> UUID? {
+    takePendingScrollTargetRequest(matchingKind: kind, conversationID: conversationID)?.messageID
   }
 
   func updateSelectedContact(_ contact: ContactDTO) {
@@ -303,7 +342,7 @@ final class NavigationCoordinator {
     pendingScrollTarget = nil
   }
 
-  private func selectChatsRoot(_ route: ChatRoute) {
+  func selectChatsRoot(_ route: ChatRoute) {
     setChatsRoute(route)
     chatsRootNavigationGeneration += 1
   }
@@ -331,61 +370,54 @@ final class NavigationCoordinator {
 
   // MARK: - Notification Handlers
 
-  /// Configure notification tap handlers that navigate to conversations.
-  /// Called from AppState.configureNotificationHandlers() when services become available.
-  func configureNotificationHandlers(
-    notificationService: NotificationService,
+  /// Navigates for a notification tap only when the target belongs to `activeRadioID`.
+  func handleNotificationTap(
+    _ action: NotificationUserAction,
     dataStore: PersistenceStore,
-    connectedDevice: @escaping @Sendable @MainActor () -> DeviceDTO?
-  ) {
-    // Direct message notification tap
-    notificationService.onNotificationTapped = { [weak self] contactID in
-      guard let self else { return }
-      guard let contact = try? await dataStore.fetchContact(id: contactID) else { return }
+    activeRadioID: UUID,
+    manualAddContacts: Bool
+  ) async {
+    switch action {
+    case let .directMessageTap(contactID):
+      guard let contact = try? await dataStore.fetchContact(id: contactID),
+            contact.radioID == activeRadioID else { return }
       navigateToChat(with: contact)
-    }
 
-    // New contact notification tap
-    notificationService.onNewContactNotificationTapped = { [weak self] contactID in
-      guard let self else { return }
-      if connectedDevice()?.manualAddContacts == true {
+    case let .newContactTap(contactID):
+      if manualAddContacts {
         navigateToDiscovery()
       } else {
-        guard let contact = try? await dataStore.fetchContact(id: contactID) else {
+        guard let contact = try? await dataStore.fetchContact(id: contactID),
+              contact.radioID == activeRadioID else {
           navigateToContacts()
           return
         }
         navigateToContactDetail(contact)
       }
-    }
 
-    // Channel notification tap
-    notificationService.onChannelNotificationTapped = { [weak self] radioID, channelIndex in
-      guard let self else { return }
+    case let .channelTap(radioID, channelIndex):
+      guard radioID == activeRadioID else { return }
       guard let channel = try? await dataStore.fetchChannel(radioID: radioID, index: channelIndex) else { return }
       navigateToChannel(with: channel)
-    }
 
-    // Reaction notification tap
-    notificationService.onReactionNotificationTapped = { [weak self] contactID, channelIndex, radioID, messageID in
-      guard let self else { return }
+    case let .reactionTap(contactID, channelIndex, radioID, messageID):
       if let contactID,
-         let contact = try? await dataStore.fetchContact(id: contactID) {
+         let contact = try? await dataStore.fetchContact(id: contactID),
+         contact.radioID == activeRadioID {
         navigateToChat(with: contact, scrollToMessageID: messageID)
       } else if let channelIndex, let radioID,
+                radioID == activeRadioID,
                 let channel = try? await dataStore.fetchChannel(radioID: radioID, index: channelIndex) {
         navigateToChannel(with: channel, scrollToMessageID: messageID)
       }
-    }
 
-    // Room notification tap. Resolves the full session from the stable
-    // sessionID carried in the notification. A connected room opens directly;
-    // a disconnected room is routed to the auth sheet, mirroring the list-row
-    // gate, instead of the iPad detail pane rendering an ungated read-only room.
-    notificationService.onRoomNotificationTapped = { [weak self] sessionID in
-      guard let self else { return }
-      guard let session = try? await dataStore.fetchRemoteNodeSession(id: sessionID) else { return }
+    case let .roomTap(sessionID):
+      guard let session = try? await dataStore.fetchRemoteNodeSession(id: sessionID),
+            session.radioID == activeRadioID else { return }
       navigateToRoom(with: session)
+
+    case .directMessageReply, .channelReply, .directMessageMarkAsRead, .channelMarkAsRead, .roomMarkAsRead:
+      break
     }
   }
 }

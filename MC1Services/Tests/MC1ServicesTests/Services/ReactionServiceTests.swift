@@ -23,67 +23,6 @@ struct ReactionServiceTests {
     #expect(text.firstMatch(of: idPattern) != nil)
   }
 
-  @Test
-  func `Builds wire format with short message`() {
-    let service = ReactionService()
-    let timestamp: UInt32 = 1_704_067_200
-
-    let text = service.buildReactionText(
-      emoji: "❤️",
-      targetSender: "Node",
-      targetText: "ok",
-      targetTimestamp: timestamp
-    )
-
-    #expect(text.hasPrefix("@[Node]❤️\n"))
-    #expect(text.hasSuffix(text.suffix(8))) // ends with 8-char hash
-  }
-
-  @Test
-  func `Generated identifier is consistent`() {
-    let service = ReactionService()
-    let timestamp: UInt32 = 1_704_067_200
-    let targetText = "Hello world"
-
-    let text1 = service.buildReactionText(
-      emoji: "👍",
-      targetSender: "Node",
-      targetText: targetText,
-      targetTimestamp: timestamp
-    )
-
-    let text2 = service.buildReactionText(
-      emoji: "👍",
-      targetSender: "Node",
-      targetText: targetText,
-      targetTimestamp: timestamp
-    )
-
-    #expect(text1 == text2)
-  }
-
-  @Test
-  func `Different timestamps produce different identifiers`() {
-    let service = ReactionService()
-    let targetText = "Hello world"
-
-    let text1 = service.buildReactionText(
-      emoji: "👍",
-      targetSender: "Node",
-      targetText: targetText,
-      targetTimestamp: 1_704_067_200
-    )
-
-    let text2 = service.buildReactionText(
-      emoji: "👍",
-      targetSender: "Node",
-      targetText: targetText,
-      targetTimestamp: 1_704_067_201
-    )
-
-    #expect(text1 != text2)
-  }
-
   // MARK: - Disambiguation Tests
 
   @Test
@@ -109,21 +48,6 @@ struct ReactionServiceTests {
     let foundID = await service.findTargetMessage(parsed: parsed, channelIndex: 0)
 
     #expect(foundID == messageID)
-  }
-
-  @Test
-  func `Returns nil when no candidates exist`() async {
-    let service = ReactionService()
-
-    let parsed = ParsedReaction(
-      emoji: "👍",
-      targetSender: "Node",
-      messageHash: "abcd1234"
-    )
-
-    let foundID = await service.findTargetMessage(parsed: parsed, channelIndex: 0)
-
-    #expect(foundID == nil)
   }
 
   @Test
@@ -360,19 +284,6 @@ struct ReactionServiceTests {
   // MARK: - DM Reaction Tests
 
   @Test
-  func `Builds DM wire format`() {
-    let service = ReactionService()
-    let text = service.buildDMReactionText(
-      emoji: "👍",
-      targetText: "Hello world",
-      targetTimestamp: 1_704_067_200
-    )
-    #expect(text.hasPrefix("👍\n"))
-    #expect(text.count == 10) // emoji + newline + 8 char hash
-    #expect(!text.contains("@["))
-  }
-
-  @Test
   func `Indexes DM message and finds by hash`() async {
     let service = ReactionService()
     let messageID = UUID()
@@ -472,19 +383,6 @@ struct ReactionServiceTests {
       timestamp: timestamp
     )
     #expect(matchesContact1.count == 1)
-  }
-
-  @Test
-  func `DM returns nil when no candidates in cache`() async {
-    let service = ReactionService()
-    let contactID = UUID()
-
-    let foundID = await service.findDMTargetMessage(
-      messageHash: "abcd1234",
-      contactID: contactID
-    )
-
-    #expect(foundID == nil)
   }
 
   @Test

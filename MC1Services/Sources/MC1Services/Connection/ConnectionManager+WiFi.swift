@@ -124,7 +124,7 @@ extension ConnectionManager {
           self.logger.warning("WiFi reconnect failed: \(error.localizedDescription)")
         }
         let delay = min(Self.wifiReconnectBaseDelay * pow(2, Double(self.wifiReconnectAttempt - 1)), Self.wifiReconnectMaxDelay)
-        do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        do { try await self.reconnectionClock.sleep(for: .seconds(delay)) } catch { return }
       }
       guard self.owns(request), !Task.isCancelled else { return }
       Task { @MainActor in await self.finishWiFiRecovery(request) }

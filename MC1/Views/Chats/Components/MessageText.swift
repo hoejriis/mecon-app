@@ -36,16 +36,32 @@ struct MessageText: View {
     MessageText.buildFormattedText(
       text: text,
       isOutgoing: isOutgoing,
-      currentUserName: currentUserName,
-      isHighContrast: colorSchemeContrast == .increased,
-      outgoingTextColor: theme.outgoingTextColor,
-      hashtagColor: theme.hashtagColor,
-      identityGamut: theme.identityGamut,
-      identityBackgroundLuminances: theme.avatarSurfaceLuminances(
+      style: MessageFormattingStyle(
+        theme: theme,
         colorScheme: colorScheme,
-        contrast: colorSchemeContrast
+        contrast: colorSchemeContrast,
+        currentUserName: currentUserName
       )
     ).text
+  }
+
+  nonisolated static func buildFormattedText(
+    text: String,
+    isOutgoing: Bool,
+    style: MessageFormattingStyle,
+    stripMeshSeqTokens: Bool = true
+  ) -> (text: AttributedString, mapCoordinate: CLLocationCoordinate2D?, firstURL: URL?) {
+    buildFormattedText(
+      text: text,
+      isOutgoing: isOutgoing,
+      currentUserName: style.currentUserName,
+      isHighContrast: style.isHighContrast,
+      outgoingTextColor: style.outgoingTextColor,
+      hashtagColor: style.hashtagColor,
+      identityGamut: style.identityGamut,
+      identityBackgroundLuminances: style.identityBackgroundLuminances,
+      stripMeshSeqTokens: stripMeshSeqTokens
+    )
   }
 
   /// Builds an AttributedString with mention, contact-share, URL, meshcore-link, hashtag,
@@ -54,7 +70,7 @@ struct MessageText: View {
   /// stream (`MessageLinkTokenizer`), then one styling step (`MessageLinkStyler`). Static so
   /// it can be called from both the view and the ViewModel cache; the `(text:mapCoordinate:)`
   /// return shape is the contract `makeBuildInputs` depends on.
-  static func buildFormattedText(
+  nonisolated static func buildFormattedText(
     text: String,
     isOutgoing: Bool,
     currentUserName: String?,
@@ -62,12 +78,16 @@ struct MessageText: View {
     outgoingTextColor: Color,
     hashtagColor: Color,
     identityGamut: IdentityGamut,
-    identityBackgroundLuminances: [Double]
-  ) -> (text: AttributedString, mapCoordinate: CLLocationCoordinate2D?) {
+    identityBackgroundLuminances: [Double],
+    stripMeshSeqTokens: Bool = true
+  ) -> (text: AttributedString, mapCoordinate: CLLocationCoordinate2D?, firstURL: URL?) {
     let baseColor: Color = isOutgoing ? outgoingTextColor : .primary
+    let scannableText = stripMeshSeqTokens
+      ? MeshSeqCodec.proseExcludingSequences(from: text)
+      : text
 
     let normalized = MessageTextNormalizer.normalize(
-      text,
+      scannableText,
       context: MessageTextNormalizer.StyleContext(
         baseColor: baseColor,
         isOutgoing: isOutgoing,
@@ -96,7 +116,7 @@ struct MessageText: View {
       baseColor: baseColor
     )
 
-    return (styled, tokenized.mapCoordinate)
+    return (styled, tokenized.mapCoordinate, tokenized.firstURL)
   }
 
   /// Strips invisible and control Unicode scalars from an inbound contact name. Shared

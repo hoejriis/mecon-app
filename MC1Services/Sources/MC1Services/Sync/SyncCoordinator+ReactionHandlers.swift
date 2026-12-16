@@ -1,15 +1,9 @@
-// SyncCoordinator+ReactionHandlers.swift
 import Foundation
 
 // MARK: - Reaction Handlers
 
 extension SyncCoordinator {
-  /// Persists a reaction if it doesn't already exist, notifying the UI on success.
-  ///
-  /// Deduplicates the check-exists → create → persist → notify pattern used across
-  /// DM and channel reaction handlers.
-  ///
-  /// - Returns: `true` if the reaction was new and saved
+  /// Persists the reaction if unseen and broadcasts `.reactionReceived`; returns whether it was saved.
   @discardableResult
   func persistReactionIfNew(
     _ reactionDTO: ReactionDTO,
@@ -42,9 +36,7 @@ extension SyncCoordinator {
     return true
   }
 
-  /// Handles an incoming DM reaction by looking up the target message and persisting the reaction.
-  ///
-  /// - Returns: `true` if the message was consumed as a reaction (caller should return early).
+  /// Returns `true` if `text` was consumed as a reaction.
   func handleDMReaction(
     text: String,
     contact: ContactDTO,
@@ -55,7 +47,6 @@ extension SyncCoordinator {
     guard scope?.isCurrent != false else { return true }
     let directMessage = scope.map { (scope: $0, contact: contact) }
 
-    // Try meshcore-open v3 format
     if let mcoReaction = MeshCoreOpenReactionParser.parse(text) {
       return await handleMCODMReaction(
         mcoReaction,
@@ -67,21 +58,8 @@ extension SyncCoordinator {
       )
     }
 
-    // Try meshcore-open v1 format
-    if let v1Reaction = MeshCoreOpenReactionParser.parseV1(text) {
-      return await handleMCOV1DMReaction(
-        v1Reaction,
-        rawText: text,
-        contact: contact,
-        radioID: radioID,
-        dependencies: dependencies,
-        directMessage: directMessage
-      )
-    }
-
     guard let parsed = ReactionParser.parseDM(text) else { return false }
 
-    // Try to find target in cache first
     if let targetMessageID = await dependencies.reactionService.findDMTargetMessage(
       messageHash: parsed.messageHash,
       contactID: contact.id
@@ -102,14 +80,10 @@ extension SyncCoordinator {
       return true
     }
 
-    // Try persistence fallback
-    let timestampWindow = reactionTimestampWindow()
-
     if let targetMessage = try? await dependencies.dataStore.findDMMessageForReaction(
       radioID: radioID,
       contactID: contact.id,
       messageHash: parsed.messageHash,
-      timestampWindow: timestampWindow,
       limit: 200
     ) {
       let reactionDTO = ReactionDTO(
@@ -128,7 +102,6 @@ extension SyncCoordinator {
       return true
     }
 
-    // Queue as pending if target not found
     await dependencies.reactionService.queuePendingDMReaction(
       parsed: parsed,
       contactID: contact.id,
@@ -142,36 +115,18 @@ extension SyncCoordinator {
     return true
   }
 
-  /// Handles an incoming channel reaction by looking up the target message and persisting the reaction.
-  ///
-  /// - Returns: `true` if the message was consumed as a reaction.
+  /// Returns `true` if `text` was consumed as a reaction.
   func handleChannelReaction(
     text: String,
     channelIndex: UInt8,
     senderNodeName: String?,
     selfNodeName: String,
-    receiveTime: Date,
     radioID: UUID,
     dependencies: SyncDependencies
   ) async -> Bool {
-    // Try meshcore-open v3 format
     if let mcoReaction = MeshCoreOpenReactionParser.parse(text) {
       return await handleMCOChannelReaction(
         mcoReaction,
-        rawText: text,
-        channelIndex: channelIndex,
-        senderNodeName: senderNodeName,
-        selfNodeName: selfNodeName,
-        receiveTime: receiveTime,
-        radioID: radioID,
-        dependencies: dependencies
-      )
-    }
-
-    // Try meshcore-open v1 format
-    if let v1Reaction = MeshCoreOpenReactionParser.parseV1(text) {
-      return await handleMCOV1ChannelReaction(
-        v1Reaction,
         rawText: text,
         channelIndex: channelIndex,
         senderNodeName: senderNodeName,
@@ -205,8 +160,6 @@ extension SyncCoordinator {
       return true
     }
 
-    let timestampWindow = reactionTimestampWindow(at: receiveTime)
-
     logger.debug("DB lookup: selfNodeName='\(selfNodeName)', targetSender=\(parsed.targetSender), hash=\(parsed.messageHash)")
 
     if let targetMessage = try? await dependencies.dataStore.findChannelMessageForReaction(
@@ -214,7 +167,6 @@ extension SyncCoordinator {
       channelIndex: channelIndex,
       parsedReaction: parsed,
       localNodeName: selfNodeName.isEmpty ? nil : selfNodeName,
-      timestampWindow: timestampWindow,
       limit: 200
     ) {
       let targetMessageID = targetMessage.id
@@ -244,7 +196,6 @@ extension SyncCoordinator {
       return true
     }
 
-    // Queue reaction for later matching when target message arrives
     await dependencies.reactionService.queuePendingReaction(
       parsed: parsed,
       channelIndex: channelIndex,
@@ -255,23 +206,9 @@ extension SyncCoordinator {
     return true
   }
 
-  /// Computes a bounded timestamp window around the given time for reaction matching.
-  private func reactionTimestampWindow(at time: Date = Date()) -> ClosedRange<UInt32> {
-    reactionTimestampWindow(anchor: UInt32(time.timeIntervalSince1970))
-  }
-
-  /// Computes a timestamp window around the anchor, bounded to the UInt32 range.
-  private func reactionTimestampWindow(anchor: UInt32) -> ClosedRange<UInt32> {
-    let start = anchor > reactionTimestampWindowSeconds ? anchor - reactionTimestampWindowSeconds : 0
-    let end = anchor > UInt32.max - reactionTimestampWindowSeconds ? UInt32.max : anchor + reactionTimestampWindowSeconds
-    return start...end
-  }
-
   // MARK: - meshcore-open Reaction Handlers
 
-  /// Handles a meshcore-open DM reaction by computing Dart hashes against DB candidates.
-  ///
-  /// No LRU cache or pending queue — if no match is found, the reaction is silently dropped.
+  /// Matches against stored candidates by Dart hash; unmatched reactions are dropped without queuing.
   private func handleMCODMReaction(
     _ mcoReaction: ParsedMCOReaction,
     rawText: String,
@@ -280,20 +217,16 @@ extension SyncCoordinator {
     dependencies: SyncDependencies,
     directMessage: (scope: ReceiveScope, contact: ContactDTO)?
   ) async -> Bool {
-    let timestampWindow = reactionTimestampWindow()
-
     guard let candidates = try? await dependencies.dataStore.fetchDMMessageCandidates(
       radioID: radioID,
       contactID: contact.id,
-      timestampWindow: timestampWindow,
       limit: 200
     ), !candidates.isEmpty else {
-      logger.debug("MCO DM reaction \(mcoReaction.emoji): no candidates in window")
+      logger.debug("MCO DM reaction \(mcoReaction.emoji): no candidates found")
       return true
     }
 
     for candidate in candidates {
-      // Skip messages that are themselves reactions
       if ReactionParser.isReactionText(candidate.text, isDM: true) { continue }
 
       let candidateHash = MeshCoreOpenReactionParser.computeReactionHash(
@@ -323,38 +256,31 @@ extension SyncCoordinator {
     return true
   }
 
-  /// Handles a meshcore-open channel reaction by computing Dart hashes against DB candidates.
-  ///
-  /// No LRU cache or pending queue — if no match is found, the reaction is silently dropped.
+  /// Matches against stored candidates by Dart hash; unmatched reactions are dropped without queuing.
   private func handleMCOChannelReaction(
     _ mcoReaction: ParsedMCOReaction,
     rawText: String,
     channelIndex: UInt8,
     senderNodeName: String?,
     selfNodeName: String,
-    receiveTime: Date,
     radioID: UUID,
     dependencies: SyncDependencies
   ) async -> Bool {
     let senderName = senderNodeName ?? "Unknown"
-    let timestampWindow = reactionTimestampWindow(at: receiveTime)
 
     guard let candidates = try? await dependencies.dataStore.fetchChannelMessageCandidates(
       radioID: radioID,
       channelIndex: channelIndex,
-      timestampWindow: timestampWindow,
       limit: 200
     ), !candidates.isEmpty else {
-      logger.debug("MCO channel reaction \(mcoReaction.emoji): no candidates in window")
+      logger.debug("MCO channel reaction \(mcoReaction.emoji): no candidates found")
       return true
     }
 
     for candidate in candidates {
-      // Skip messages that are themselves reactions
       if ReactionParser.isReactionText(candidate.text, isDM: false) { continue }
-      if candidate.isChannelMCOImage { continue }
+      if candidate.isChannelMCOImage || candidate.isChannelMeshSeq { continue }
 
-      // For channel messages, the Dart hash includes the sender name
       let candidateSenderName: String? = if candidate.direction == .outgoing {
         selfNodeName.isEmpty ? nil : selfNodeName
       } else {
@@ -385,120 +311,6 @@ extension SyncCoordinator {
     }
 
     logger.debug("MCO channel reaction \(mcoReaction.emoji): no hash match found")
-    return true
-  }
-
-  // MARK: - meshcore-open V1 Reaction Handlers
-
-  /// Handles a meshcore-open v1 DM reaction by matching timestamp + Dart text hash.
-  private func handleMCOV1DMReaction(
-    _ v1Reaction: ParsedMCOReactionV1,
-    rawText: String,
-    contact: ContactDTO,
-    radioID: UUID,
-    dependencies: SyncDependencies,
-    directMessage: (scope: ReceiveScope, contact: ContactDTO)?
-  ) async -> Bool {
-    let timestampWindow = reactionTimestampWindow(
-      anchor: v1Reaction.timestampSeconds
-    )
-
-    guard let candidates = try? await dependencies.dataStore.fetchDMMessageCandidates(
-      radioID: radioID,
-      contactID: contact.id,
-      timestampWindow: timestampWindow,
-      limit: 200
-    ), !candidates.isEmpty else {
-      logger.debug("MCO v1 DM reaction \(v1Reaction.emoji): no candidates in window")
-      return true
-    }
-
-    for candidate in candidates {
-      if ReactionParser.isReactionText(candidate.text, isDM: true) { continue }
-
-      let textHash = MeshCoreOpenReactionParser.dartStringHash(candidate.text)
-      guard textHash == v1Reaction.textHash else { continue }
-
-      let reactionDTO = ReactionDTO(
-        messageID: candidate.id,
-        emoji: v1Reaction.emoji,
-        senderName: contact.displayName,
-        messageHash: v1Reaction.messageIdHash,
-        rawText: rawText,
-        contactID: contact.id,
-        radioID: radioID
-      )
-      if await persistReactionIfNew(reactionDTO, dependencies: dependencies, directMessage: directMessage) {
-        logger.debug("Saved MCO v1 DM reaction \(v1Reaction.emoji) to message \(candidate.id)")
-      }
-      return true
-    }
-
-    logger.debug("MCO v1 DM reaction \(v1Reaction.emoji): no hash match found")
-    return true
-  }
-
-  /// Handles a meshcore-open v1 channel reaction by matching timestamp + Dart sender/text hashes.
-  private func handleMCOV1ChannelReaction(
-    _ v1Reaction: ParsedMCOReactionV1,
-    rawText: String,
-    channelIndex: UInt8,
-    senderNodeName: String?,
-    selfNodeName: String,
-    radioID: UUID,
-    dependencies: SyncDependencies
-  ) async -> Bool {
-    let senderName = senderNodeName ?? "Unknown"
-    let timestampWindow = reactionTimestampWindow(
-      anchor: v1Reaction.timestampSeconds
-    )
-
-    guard let candidates = try? await dependencies.dataStore.fetchChannelMessageCandidates(
-      radioID: radioID,
-      channelIndex: channelIndex,
-      timestampWindow: timestampWindow,
-      limit: 200
-    ), !candidates.isEmpty else {
-      logger.debug("MCO v1 channel reaction \(v1Reaction.emoji): no candidates in window")
-      return true
-    }
-
-    for candidate in candidates {
-      if ReactionParser.isReactionText(candidate.text, isDM: false) { continue }
-      if candidate.isChannelMCOImage { continue }
-
-      // Verify sender name hash
-      let candidateSenderName: String? = if candidate.direction == .outgoing {
-        selfNodeName.isEmpty ? nil : selfNodeName
-      } else {
-        candidate.senderNodeName
-      }
-
-      if let name = candidateSenderName {
-        let nameHash = MeshCoreOpenReactionParser.dartStringHash(name)
-        guard nameHash == v1Reaction.senderNameHash else { continue }
-      }
-
-      // Verify text hash
-      let textHash = MeshCoreOpenReactionParser.dartStringHash(candidate.text)
-      guard textHash == v1Reaction.textHash else { continue }
-
-      let reactionDTO = ReactionDTO(
-        messageID: candidate.id,
-        emoji: v1Reaction.emoji,
-        senderName: senderName,
-        messageHash: v1Reaction.messageIdHash,
-        rawText: rawText,
-        channelIndex: channelIndex,
-        radioID: radioID
-      )
-      if await persistReactionIfNew(reactionDTO, dependencies: dependencies) {
-        logger.debug("Saved MCO v1 channel reaction \(v1Reaction.emoji) to message \(candidate.id)")
-      }
-      return true
-    }
-
-    logger.debug("MCO v1 channel reaction \(v1Reaction.emoji): no hash match found")
     return true
   }
 }

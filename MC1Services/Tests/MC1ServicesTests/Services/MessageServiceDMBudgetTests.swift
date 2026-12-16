@@ -356,7 +356,12 @@ struct MessageServiceDMBudgetTests {
     resetPathFails: Bool = false
   ) async throws -> Observation {
     let transport = MockTransport()
-    let session = MeshCoreSession(transport: transport, configuration: SessionConfiguration(defaultTimeout: 10))
+    let clock = TestClock()
+    let session = MeshCoreSession(
+      transport: transport,
+      configuration: SessionConfiguration(defaultTimeout: 10),
+      clock: clock
+    )
     let start = Task { try await session.start() }
     try await waitUntil("session should send app start") { await transport.sentData.count == 1 }
     await transport.simulateReceive(selfInfoPacket(publicKey: senderKey))
@@ -373,7 +378,7 @@ struct MessageServiceDMBudgetTests {
     )
     let events = service.statusEvents()
     let contact = ContactDTO.testContact(radioID: UUID(), publicKey: Data(repeating: 0x42, count: 32))
-    let responder = Task { await answerCommands(on: transport, after: 1, resetPathFails: resetPathFails) }
+    let responder = Task { await answerCommands(on: transport, after: 1, resetPathFails: resetPathFails, clock: clock) }
     defer { responder.cancel() }
 
     let sent = try await service.sendMessageWithRetry(text: "budget", to: contact)
@@ -412,12 +417,14 @@ struct MessageServiceDMBudgetTests {
   private func makePreservedHarness(
     startingAttempt: UInt8,
     budget: DMSendBudget,
-    config: MessageServiceConfig = MessageServiceConfig(minTimeout: 0)
+    config: MessageServiceConfig = MessageServiceConfig(minTimeout: 0),
+    clock: (any Clock<Duration>)? = nil
   ) async throws -> PreservedHarness {
     let transport = MockTransport()
     let session = MeshCoreSession(
       transport: transport,
-      configuration: SessionConfiguration(defaultTimeout: 10)
+      configuration: SessionConfiguration(defaultTimeout: 10),
+      clock: clock ?? ContinuousClock()
     )
     let start = Task { try await session.start() }
     try await waitUntil("session should send app start") { await transport.sentData.count == 1 }
@@ -455,7 +462,7 @@ struct MessageServiceDMBudgetTests {
 
   private func deliveredResolutions(on service: MessageService, from events: AsyncStream<MessageStatusEvent>) async -> [UUID] {
     await service.drainStatusEvents(events).compactMap { event in
-      guard case let .statusResolved(id, status, roundTripTime) = event,
+      guard case let .statusResolved(id, status, roundTripTime, _) = event,
             status == .delivered, roundTripTime == nil else { return nil }
       return id
     }
@@ -472,9 +479,10 @@ struct MessageServiceDMBudgetTests {
   }
 
   private func drainPreserved(startingAttempt: UInt8, budget: DMSendBudget) async throws -> Observation {
-    let harness = try await makePreservedHarness(startingAttempt: startingAttempt, budget: budget)
+    let clock = TestClock()
+    let harness = try await makePreservedHarness(startingAttempt: startingAttempt, budget: budget, clock: clock)
     defer { Task { await harness.session.stop() } }
-    let responder = Task { await answerCommands(on: harness.transport, after: 1, resetPathFails: false) }
+    let responder = Task { await answerCommands(on: harness.transport, after: 1, resetPathFails: false, clock: clock) }
     defer { responder.cancel() }
     _ = try await harness.service.performQueuedDirectMessageSend(
       messageID: harness.messageID,
@@ -524,13 +532,20 @@ struct MessageServiceDMBudgetTests {
     after answered: Int,
     resetPathFails: Bool,
     rejectSend: Bool = false,
-    tableFull: Bool = false
+    tableFull: Bool = false,
+    clock: TestClock? = nil
   ) async {
     var responded = answered
     while !Task.isCancelled {
       let packets = await transport.sentData
       guard packets.count > responded else {
-        try? await Task.sleep(for: .milliseconds(2))
+        if let clock, clock.sleeperCount > 0,
+           let next = clock.nextSleepDuration, next < .seconds(5) {
+          clock.advanceToNextSleep()
+          await Task.yield()
+        } else {
+          try? await Task.sleep(for: .microseconds(250))
+        }
         continue
       }
       for packet in packets[responded...] {

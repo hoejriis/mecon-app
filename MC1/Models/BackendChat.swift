@@ -85,11 +85,21 @@ struct BackendChat: Hashable, Sendable {
 }
 
 extension [BackendChat] {
-  /// The same rules as the radio list: a search ignores the filter and matches the title;
-  /// rooms are a radio concept, so the rooms filter lists no Backend conversation.
+  /// The same rules as the radio list: a search is scoped by the selected filter (all and
+  /// unread search everything) and matches the trimmed text against the title, and a blank
+  /// search matches nothing; rooms are a radio concept, so the rooms filter lists no Backend
+  /// conversation.
   func filtered(by filter: ChatFilter, searchText: String) -> [BackendChat] {
     if !searchText.isEmpty {
-      return self.filter { $0.title.localizedStandardContains(searchText) }
+      let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !trimmed.isEmpty else { return [] }
+      let scoped: [BackendChat] = switch filter {
+      case .all, .unread: self
+      case .directMessages: self.filter { $0.targetKind == .contact }
+      case .channels: self.filter { $0.targetKind == .channel }
+      case .rooms: []
+      }
+      return scoped.filter { $0.title.localizedStandardContains(trimmed) }
     }
     switch filter {
     case .all: return self

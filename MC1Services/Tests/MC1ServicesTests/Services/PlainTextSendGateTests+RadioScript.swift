@@ -20,7 +20,7 @@ extension PlainTextSendGateTests {
 
     init(
       senderKey: Data? = nil,
-      suggestedTimeoutMs: @escaping @Sendable (UInt8) -> UInt32 = { _ in 10 },
+      suggestedTimeoutMs: @escaping @Sendable (UInt8) -> UInt32 = { _ in 1 },
       sendReply: @escaping @Sendable (UInt8, Int) -> SendReply = { _, _ in .accepted }
     ) {
       self.senderKey = senderKey
@@ -42,7 +42,7 @@ extension PlainTextSendGateTests {
       while !Task.isCancelled {
         let packets = await transport.sentData
         guard packets.count > responded else {
-          try? await Task.sleep(for: .milliseconds(2))
+          try? await Task.sleep(for: .microseconds(250))
           continue
         }
         var cursor = responded
@@ -85,7 +85,7 @@ extension PlainTextSendGateTests {
           cursor += 1
         }
         responded = paused ? cursor : packets.count
-        if paused { try? await Task.sleep(for: .milliseconds(2)) }
+        if paused { try? await Task.sleep(for: .microseconds(250)) }
       }
     }
 

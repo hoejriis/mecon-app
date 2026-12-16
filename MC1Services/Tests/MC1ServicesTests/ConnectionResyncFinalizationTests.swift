@@ -25,7 +25,7 @@ struct ConnectionResyncFinalizationTests {
     let observer = Task { for await state in stream {
       events.record(state)
     } }
-    let ended = Gate()
+    let ended = MainActorTestGate()
     let expectedAttempts = succeeds ? 1 : ConnectionManager.maxResyncAttempts
     let activity = Activity()
     var failureGenerations: [UUID] = []
@@ -130,7 +130,7 @@ struct ConnectionResyncFinalizationTests {
     let observer = Task { for await state in stream {
       events.record(state)
     } }
-    let ended = Gate()
+    let ended = MainActorTestGate()
     let expectedAttempts = succeeds ? 1 : ConnectionManager.maxResyncAttempts
     let activity = Activity()
     var synced = 0
@@ -201,26 +201,6 @@ struct ConnectionResyncFinalizationTests {
       guard attempts == expectedAttempts, succeeded == expectedSuccess else { return false }
       terminalEnds += 1
       return true
-    }
-  }
-
-  @MainActor
-  private final class Gate {
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-    var isWaiting: Bool {
-      continuation != nil
-    }
-
-    func wait() async {
-      guard !isOpen else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-      isOpen = true
-      continuation?.resume()
-      continuation = nil
     }
   }
 }

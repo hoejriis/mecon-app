@@ -21,7 +21,7 @@ struct ChatAccessibilityFixtureApp: App {
         contactName: "Alice",
         deviceName: "Me",
         configuration: .directMessage,
-        theme: .default,
+        theme: .meshContinuum,
         openURL: OpenURLAction { _ in .handled },
         resolver: BubbleResolver(
           message: { item in rows.first { $0.item.id == item.id }?.message },

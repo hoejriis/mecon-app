@@ -88,7 +88,14 @@ final class PathManagementViewModel {
   var errorMessage: String?
 
   /// Path editing state
-  var showingPathEditor = false
+  var showingPathEditor = false {
+    didSet {
+      if !showingPathEditor {
+        errorMessage = nil
+      }
+    }
+  }
+
   /// Drives navigationDestination(item:) pushing the Add Hop picker.
   var insertionIntent: AddHopIntent?
   var editablePath: [PathHop] = [] // Current path being edited (stable identifiers)
@@ -275,6 +282,7 @@ final class PathManagementViewModel {
   /// hops narrow via truncation; unresolvable narrower hops are left as-is so
   /// ``saveRejection`` can flag them on save.
   func initializeEditablePath(from contact: ContactDTO) {
+    errorMessage = nil
     insertionIntent = nil
     let byteLength = contact.pathByteLength
     let storedHashSize = contact.pathHashSize
@@ -352,14 +360,13 @@ final class PathManagementViewModel {
     recentPublicKeys = recents.record(publicKey, into: recentPublicKeys, for: radioID)
   }
 
-  /// Remove a repeater from the path at index
   func removeRepeater(at index: Int) {
-    guard editablePath.indices.contains(index) else { return }
+    guard !isSettingPath, editablePath.indices.contains(index) else { return }
     editablePath.remove(at: index)
   }
 
-  /// Move a repeater within the path
   func moveRepeater(from source: IndexSet, to destination: Int) {
+    guard !isSettingPath else { return }
     editablePath.move(fromOffsets: source, toOffset: destination)
   }
 
@@ -417,37 +424,26 @@ final class PathManagementViewModel {
   /// (user changed `pathHashMode`). `saveRejection` catches the cases where
   /// we can't safely re-encode; otherwise `encodeEditablePath` re-encodes
   /// every hop at the current `hashSize`.
-  func saveEditedPath(for contact: ContactDTO) async {
-    guard let contactService = contactServiceProvider() else { return }
-
-    errorMessage = nil
+  @discardableResult
+  func saveEditedPath(for contact: ContactDTO) async -> Bool {
     let targetHashSize = hashSize
-
-    if let rejection = Self.saveRejection(
-      for: editablePath,
-      targetHashSize: targetHashSize,
-      maxHopCount: maxHopCount
-    ) {
-      errorMessage = rejection
-      return
-    }
-
-    isSettingPath = true
-
-    do {
-      let encoded = Self.encodeEditablePath(editablePath, targetHashSize: targetHashSize)
-      try await contactService.setPath(
-        radioID: contact.radioID,
-        publicKey: contact.publicKey,
-        path: encoded.path,
-        pathLength: encoded.length
-      )
-      onContactNeedsRefresh?()
-    } catch {
-      errorMessage = L10n.Contacts.Contacts.PathManagement.Error.saveFailed(error.userFacingMessage)
-    }
-
-    isSettingPath = false
+    let encoded = Self.encodeEditablePath(editablePath, targetHashSize: targetHashSize)
+    return await performPathMutation(
+      validationError: Self.saveRejection(
+        for: editablePath,
+        targetHashSize: targetHashSize,
+        maxHopCount: maxHopCount
+      ),
+      failureMessage: { L10n.Contacts.Contacts.PathManagement.Error.saveFailed($0) },
+      operation: { contactService in
+        try await contactService.setPath(
+          radioID: contact.radioID,
+          publicKey: contact.publicKey,
+          path: encoded.path,
+          pathLength: encoded.length
+        )
+      }
+    )
   }
 
   // MARK: - Path Operations
@@ -573,45 +569,68 @@ final class PathManagementViewModel {
   }
 
   /// Reset the path for a contact (force flood routing)
-  func resetPath(for contact: ContactDTO) async {
-    guard let contactService = contactServiceProvider() else { return }
-
-    isSettingPath = true
-    errorMessage = nil
-
-    do {
-      try await contactService.resetPath(
-        radioID: contact.radioID,
-        publicKey: contact.publicKey
-      )
-      onContactNeedsRefresh?()
-    } catch {
-      errorMessage = L10n.Contacts.Contacts.PathManagement.Error.resetFailed(error.userFacingMessage)
-    }
-
-    isSettingPath = false
+  @discardableResult
+  func resetPath(for contact: ContactDTO) async -> Bool {
+    await performPathMutation(
+      failureMessage: { L10n.Contacts.Contacts.PathManagement.Error.resetFailed($0) },
+      operation: { contactService in
+        try await contactService.resetPath(
+          radioID: contact.radioID,
+          publicKey: contact.publicKey
+        )
+      }
+    )
   }
 
   /// Set a specific path for a contact
-  func setPath(for contact: ContactDTO, path: Data, pathLength: UInt8) async {
-    guard let contactService = contactServiceProvider() else { return }
+  @discardableResult
+  func setPath(for contact: ContactDTO, path: Data, pathLength: UInt8) async -> Bool {
+    await performPathMutation(
+      failureMessage: { L10n.Contacts.Contacts.PathManagement.Error.setFailed($0) },
+      operation: { contactService in
+        try await contactService.setPath(
+          radioID: contact.radioID,
+          publicKey: contact.publicKey,
+          path: path,
+          pathLength: pathLength
+        )
+      }
+    )
+  }
 
-    isSettingPath = true
-    errorMessage = nil
-
-    do {
-      try await contactService.setPath(
-        radioID: contact.radioID,
-        publicKey: contact.publicKey,
-        path: path,
-        pathLength: pathLength
-      )
-      onContactNeedsRefresh?()
-    } catch {
-      errorMessage = L10n.Contacts.Contacts.PathManagement.Error.setFailed(error.userFacingMessage)
+  private func performPathMutation(
+    validationError: String? = nil,
+    failureMessage: (String) -> String,
+    operation: (ContactService) async throws -> Void
+  ) async -> Bool {
+    guard !isSettingPath else { return false }
+    guard let contactService = contactServiceProvider() else {
+      errorMessage = L10n.Contacts.Contacts.Detail.Error.servicesUnavailable
+      return false
     }
 
-    isSettingPath = false
+    errorMessage = nil
+    if let validationError {
+      errorMessage = validationError
+      return false
+    }
+
+    isSettingPath = true
+    defer { isSettingPath = false }
+
+    do {
+      try await operation(contactService)
+      onContactNeedsRefresh?()
+      return true
+    } catch is CancellationError {
+      if !Task.isCancelled {
+        errorMessage = L10n.Contacts.Contacts.Detail.Error.servicesUnavailable
+      }
+      return false
+    } catch {
+      errorMessage = failureMessage(error.userFacingMessage)
+      return false
+    }
   }
 }
 

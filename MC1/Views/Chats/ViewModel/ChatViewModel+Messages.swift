@@ -63,14 +63,20 @@ extension ChatViewModel {
   /// to `primeInitialMessages(for:)`; the unread/badge/notify side effects here
   /// run only when that load succeeded.
   /// `populateMode` selects first-page replacement or an in-place window refresh; see `ChatPopulateMode`.
-  func loadMessages(for contact: ContactDTO, populateMode: ChatPopulateMode) async {
+  func loadMessages(
+    for contact: ContactDTO,
+    populateMode: ChatPopulateMode
+  ) async {
     guard !Task.isCancelled else { return }
     let dataStore = dataStore
     let capturedCoordinator = syncCoordinator
     // Track active conversation for notification suppression
     notificationService?.setActiveConversation(contactID: contact.id)
 
-    guard await primeInitialMessages(for: contact, populateMode: populateMode), !Task.isCancelled else { return }
+    guard await primeInitialMessages(
+      for: contact,
+      populateMode: populateMode
+    ), !Task.isCancelled else { return }
 
     // Clear unread count and mention badge, then notify UI to refresh chat list.
     // The messages already rendered, so a bookkeeping failure here is logged
@@ -100,7 +106,10 @@ extension ChatViewModel {
   /// effects on top.
   /// `populateMode` selects first-page replacement or an in-place window refresh; see `ChatPopulateMode`.
   @discardableResult
-  func primeInitialMessages(for contact: ContactDTO, populateMode: ChatPopulateMode) async -> Bool {
+  func primeInitialMessages(
+    for contact: ContactDTO,
+    populateMode: ChatPopulateMode
+  ) async -> Bool {
     // Clear preview state only when switching away from a previously loaded
     // conversation. A fresh view model has nothing to clear, and its cells
     // may already be fetching previews for this same conversation (warm
@@ -122,11 +131,9 @@ extension ChatViewModel {
     errorMessage = nil
     errorBannerMessage = nil
 
-    let reactions = reactionServiceProvider().map {
-      ChatTimeline.ReactionIndexing(service: $0, scope: .direct(contact))
-    }
+    let reactions = makeReactionIndexing(contact: contact, channel: nil)
 
-    let outcome = await timeline.open(
+    let outcome = await openTimelineWithCenteredFallback(
       .dm(contact),
       reactions: reactions,
       populateMode: populateMode
@@ -136,7 +143,7 @@ extension ChatViewModel {
     switch outcome {
     case .loaded:
       didLoad = true
-    case .cancelled, .unavailable:
+    case .messageNotFound, .cancelled, .unavailable:
       didLoad = false
     case let .failed(error):
       errorMessage = error.userFacingMessage
@@ -160,6 +167,7 @@ extension ChatViewModel {
     }
 
     errorMessage = nil
+    let wasDetached = timeline.renderState.hasNewerMessages
 
     do {
       let admission = try await queue.enqueueDirectMessage(text: text, to: contact) { message in
@@ -167,6 +175,7 @@ extension ChatViewModel {
         self.schedulePrefetchForMessage(message, isChannelMessage: false)
         self.syncCoordinator?.notifyConversationsChanged()
       }
+      await reattachLiveTailIfDetached(wasDetached: wasDetached)
       if case let .enqueueFailed(message, error) = admission {
         await presentLocalEnqueueFailure(messageID: message.id, error: error)
       }

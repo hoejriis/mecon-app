@@ -14,6 +14,57 @@
 /* Location: ChatsView.swift - Search placeholder */
 "chats.search.placeholder" = "Search conversations";
 
+/* Location: ChatConversationView.swift - Toolbar search button label */
+"chats.search.action" = "Search";
+
+/* Location: ChatSearchFindBar.swift - Scoped search placeholder - %@ is conversation title */
+"chats.search.inConversation" = "Search in %@";
+
+/* Location: ChatSearchFindBar.swift - Match position label - %d is 1-based match index, %d is total matches */
+"chats.search.matchPosition" = "%d of %d";
+
+/* Location: ChatSearchFindBar.swift - Compact match position label - %d is 1-based match index, %d is total matches */
+"chats.search.matchPositionCompact" = "%d/%d";
+
+/* Location: ChatSearchFindBar.swift - Empty search results counter label */
+"chats.search.noMatches" = "No matches";
+
+/* Location: ChatSearchFindBar.swift - Step to older match button label */
+"chats.search.previousMatch" = "Older match";
+
+/* Location: ChatSearchFindBar.swift - Step to newer match button label */
+"chats.search.nextMatch" = "Newer match";
+
+/* Location: ChatSearchFindBar.swift - Button to open search results list sheet */
+"chats.search.showResultsList" = "Show results list";
+
+/* Location: ChatSearchResultsSheet.swift - Title for in-conversation search results sheet */
+"chats.search.resultsTitle" = "Search Results";
+
+/* Location: ChatSearchFindBar.swift - Notice shown when searching a disconnected room */
+"chats.search.savedMessagesNotice" = "Searching saved messages";
+
+/* Location: ChatSearchState.swift - Inline error when a matched message cannot be shown */
+"chats.search.messageUnavailable" = "Message is no longer available";
+
+/* Location: ChatSearchState.swift - Inline error when conversation search fails */
+"chats.search.error" = "Search failed";
+
+/* Location: ChatSearchFindBar.swift - Clear search query button label */
+"chats.search.clear" = "Clear search";
+
+/* Location: GlobalSearchResultsView.swift - Section header for matching conversations */
+"chats.search.section.conversations" = "Conversations";
+
+/* Location: GlobalSearchResultsView.swift - Section header for matching messages */
+"chats.search.section.messages" = "Messages";
+
+/* Location: GlobalSearchResultsView.swift - Button to expand hidden conversation matches - %d is total count */
+"chats.search.seeAllConversations" = "See All (%d)";
+
+/* Location: GlobalSearchResultsView.swift - Button to collapse expanded conversation matches */
+"chats.search.showFewerConversations" = "Show Fewer";
+
 /* Location: ChatsView.swift - Filter option for all conversations */
 "chats.filter.all" = "All";
 
@@ -52,7 +103,7 @@
 "chats.emptyState.noConversations.title" = "No Conversations";
 
 /* Location: ChatsView.swift - Description when no conversations exist */
-"chats.emptyState.noConversations.description" = "Start a conversation from Contacts";
+"chats.emptyState.noConversations.description" = "Start a conversation from the Nodes tab";
 
 /* Location: ChatsView.swift - Title when no unread messages */
 "chats.emptyState.noUnread.title" = "No Unread Messages";
@@ -64,7 +115,7 @@
 "chats.emptyState.noDirectMessages.title" = "No Direct Messages";
 
 /* Location: ChatsView.swift - Description when no direct messages */
-"chats.emptyState.noDirectMessages.description" = "Start a chat from Contacts";
+"chats.emptyState.noDirectMessages.description" = "Start a chat from the Nodes tab";
 
 /* Location: ChatsView.swift - Title when no channels */
 "chats.emptyState.noChannels.title" = "No Channels";
@@ -76,7 +127,7 @@
 "chats.emptyState.noRooms.title" = "No Rooms";
 
 /* Location: ChatsView.swift - Description when no rooms exist */
-"chats.emptyState.noRooms.description" = "Join a room from Contacts";
+"chats.emptyState.noRooms.description" = "Join a room from the Nodes tab";
 
 /* Location: ChatsView.swift - Split view placeholder when no conversation selected */
 "chats.emptyState.selectConversation" = "Select a conversation";
@@ -630,26 +681,83 @@
 /* Location: UnifiedMessageBubble.swift - Context menu action to send again */
 "chats.message.action.sendAgain" = "Send Again";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing heard repeats - %d is count, second %@ is "repeat" or "repeats" */
-"chats.message.info.heardRepeats" = "Heard: %d %@";
-
 /* Location: UnifiedMessageBubble.swift - Singular form of repeat */
 "chats.message.repeat.singular" = "repeat";
 
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "repeats";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing sent time - %@ is formatted date */
-"chats.message.info.sent" = "Sent: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing round trip time - %d is milliseconds */
-"chats.message.info.roundTrip" = "Round trip: %dms";
-
 /* Location: UnifiedMessageBubble.swift - Context menu action to view path */
 "chats.message.action.viewPath" = "View Path";
 
-/* Location: MessagePathDetailBlock.swift - Disclosure row in the message actions sheet */
-"chats.message.action.pathDetails" = "Path Details";
+/* Location: MessageDetailsSummary.swift - Disclosure row in the message actions sheet for path and details */
+"chats.message.action.pathAndDetails" = "Path & Details";
+
+/* Location: MessageDetailsSummary.swift - Disclosure row in the message actions sheet for message details */
+"chats.message.action.messageDetails" = "Message Details";
+
+/* Location: MessageMetadataItem.swift - Detail label for hop count */
+"chats.message.detail.label.hops" = "Hops";
+
+/* Location: MessageMetadataItem.swift - Detail label for path hash byte size */
+"chats.message.detail.label.pathHash" = "Path Hash";
+
+/* Location: MessageMetadataItem.swift - Detail label when multiple known regions match the packet transport code */
+"chats.message.detail.label.regionAmbiguous" = "Region (Ambiguous)";
+
+/* Location: MessageMetadataItem.swift - Detail label for send timestamp */
+"chats.message.detail.label.sent" = "Sent";
+
+/* Location: MessageMetadataItem.swift - Detail label for raw uncorrected wire send time */
+"chats.message.detail.label.originalSendTime" = "Original Send Time";
+
+/* Location: MessageMetadataItem.swift - Detail label for receive timestamp */
+"chats.message.detail.label.received" = "Received";
+
+/* Location: MessageMetadataItem.swift - Detail label for SNR */
+"chats.message.detail.label.snr" = "SNR";
+
+/* Location: MessageMetadataItem.swift - Detail label for round-trip latency */
+"chats.message.detail.label.roundTrip" = "Round Trip";
+
+/* Location: MessageMetadataItem.swift - Detail label for heard repeat count */
+"chats.message.detail.label.heardRepeats" = "Heard";
+
+/* Location: MessageMetadataItem.swift - Detail label for delivery status */
+"chats.message.detail.label.status" = "Status";
+
+/* Location: MessageMetadataItem.swift - Detail label for stored MECP wire text */
+"chats.message.detail.label.mecp" = "MECP";
+
+/* Location: MessageMetadataItem.swift - Detail value showing path hash size in bytes - %d is 1, 2, or 3 */
+"chats.message.detail.value.pathHashBytes" = "%d-byte";
+
+/* Location: MessageMetadataItem.swift - Detail value showing round trip time in milliseconds - %d is milliseconds */
+"chats.message.detail.value.roundTripMs" = "%d ms";
+
+/* Location: MessageMetadataItem.swift - Badge shown when sender timestamp was clock-adjusted */
+"chats.message.detail.value.adjusted" = "Adjusted";
+
+/* Location: MessageMetadataItem.swift - Detail value when region could not be resolved */
+"chats.message.detail.value.regionUnknown" = "Unknown";
+
+/* Location: MessageDetailsSummary.swift - Singular hop count in summary subtitle */
+"chats.message.detail.summary.hopSingular" = "1 hop";
+
+/* Location: MessageDetailsSummary.swift - Plural hop count in summary subtitle - %d is hop count */
+"chats.message.detail.summary.hopPlural" = "%d hops";
+
+/* Location: MessageDetailsSummary.swift - Plural arrival count in summary subtitle - %d is arrival count */
+"chats.message.detail.summary.arrivalsPlural" = "%d arrivals";
+
+/* Location: MessageDetailsSummary.swift - Selected non-first arrival in summary subtitle - %d is 1-based arrival number */
+"chats.message.detail.summary.arrivalIndex" = "Arrival %d";
+
+/* Location: MessageDetailsSummary.swift - Singular heard repeat count in summary subtitle */
+"chats.message.detail.summary.heardRepeatsSingular" = "1 repeat";
+
+/* Location: MessageDetailsSummary.swift - Plural heard repeat count in summary subtitle - %d is repeat count */
+"chats.message.detail.summary.heardRepeatsPlural" = "%d repeats";
 
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for a single extra path, not drawn */
 "chats.message.action.heardTimes.singular" = "Heard 1 Time";
@@ -657,46 +765,8 @@
 /* Location: MessagePathDetailBlock.swift - VoiceOver label for extra path count - %d is the count, not drawn */
 "chats.message.action.heardTimes.plural" = "Heard %d Times";
 
-/* Location: UnifiedMessageBubble.swift - Context menu text showing hop count - %@ is count or "Direct" */
-"chats.message.info.hops" = "Hops: %@";
-
-/* Location: ActionsDetailsSection.swift - Info row showing the path hash size in bytes - %d is 1, 2, or 3 */
-"chats.message.info.pathHash" = "Path hash: %d-byte";
-
-/* Location: UnifiedMessageBubble.swift - Indicator that timestamp was adjusted */
-"chats.message.info.adjusted" = "(adjusted)";
-
-/* Location: UnifiedMessageBubble.swift - Accessibility label for adjusted timestamp */
-/* Location: UnifiedMessageBubble.swift - Accessibility hint for adjusted timestamp */
-/* Location: ActionsDetailsSection.swift - Info row showing the raw uncorrected wire send time when the timestamp was corrected - %@ is formatted date */
-"chats.message.info.originalSendTime" = "Original send time: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing received time - %@ is formatted date */
-"chats.message.info.received" = "Received: %@";
-
-/* Location: UnifiedMessageBubble.swift - Context menu text showing SNR - %@ is formatted value */
-"chats.message.info.snr" = "SNR: %@";
-
-/* Location: ActionsDetailsSection.swift - Stored MECP wire string under SNR. %@ is the original text */
-"chats.message.info.mecp" = "MECP: %@";
-
-/* Location: MessageActionsSheet.swift - Details row showing the radio region a flood-routed message was broadcast under - %@ is region name */
-"chats.message.info.floodedUnder" = "Region: %@";
-
-/* Location: MessageActionsSheet.swift - Details row shown when region could not be resolved */
-"chats.message.info.regionUnresolved" = "Region: Unknown";
-
-/* Location: ActionsDetailsSection.swift - Details row when multiple known regions match the packet transport code - %@ is localized list of names */
-"chats.message.info.regionAmbiguous" = "Region (ambiguous): %@";
-
 /* Location: UnifiedMessageBubble.swift - Context menu submenu label */
 "chats.message.action.details" = "Details";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is expanded */
-"chats.message.action.expanded" = "Expanded";
-
-/* Location: ActionsDetailsSection.swift - Accessibility value when the details row is collapsed */
-"chats.message.action.collapsed" = "Collapsed";
 
 /* Location: UnifiedMessageBubble.swift - Context menu action to delete */
 "chats.message.action.delete" = "Delete";
@@ -1188,6 +1258,113 @@
 
 /* VoiceOver action that moves the canvas cursor right one cell */
 "chats.mcoimg.moveRight" = "Move right";
+
+/* Title shown in the channel composer preview strip for an MCOimg */
+"chats.mcoimg.composerTitle" = "Image";
+
+/* VoiceOver label for the channel composer image size preview; arguments are byte count and byte limit */
+"chats.mcoimg.composerBudget" = "Image size %1$d of %2$d bytes";
+
+/* Accessibility label for the button that clears an MCOimg from the channel composer */
+"chats.mcoimg.clearComposer" = "Clear image";
+
+// MARK: - MeshSeq Audio Sequences
+
+/* Fallback notification and label for a MeshSeq music sequence */
+"chats.meshseq.sequence" = "Music sequence";
+
+/* Error shown when a MeshSeq sequence uses an unsupported format revision */
+"chats.meshseq.unsupported" = "Unsupported sequence format";
+
+/* Error shown when a MeshSeq sequence is corrupted or invalid */
+"chats.meshseq.damaged" = "Damaged music sequence";
+
+/* Accessibility label for playing a MeshSeq music sequence */
+"chats.meshseq.play" = "Play sequence";
+
+/* Accessibility label for stopping a MeshSeq music sequence */
+"chats.meshseq.stop" = "Stop sequence";
+
+/* VoiceOver custom action to toggle playback on a MeshSeq bubble */
+"chats.meshseq.togglePlayback" = "Play or stop sequence";
+
+/* Accessibility label and VoiceOver custom action for toggling loop playback */
+"chats.meshseq.toggleLoop" = "Toggle loop";
+
+/* Accessibility value when MeshSeq loop playback is enabled */
+"chats.meshseq.loopOn" = "Looping enabled";
+
+/* Accessibility value when MeshSeq loop playback is disabled */
+"chats.meshseq.loopOff" = "Looping disabled";
+
+/* Title shown in the channel composer preview strip for a MeshSeq sequence */
+"chats.meshseq.composerTitle" = "meshseq tune";
+
+/* VoiceOver label for the channel composer sequence size preview; arguments are byte count and byte limit */
+"chats.meshseq.composerBudget" = "Sequence size %1$d of %2$d bytes";
+
+/* Accessibility label for the button that clears a MeshSeq sequence from the channel composer */
+"chats.meshseq.clearComposer" = "Clear sequence";
+
+/* Inline status label when a MeshSeq sequence exceeds the channel byte limit */
+"chats.meshseq.tooLargeInline" = "Too large to send";
+
+/* Error alert shown when audio playback fails to start for a MeshSeq sequence */
+"chats.meshseq.playbackFailed" = "Unable to play sequence.";
+
+/* Accessibility label for the sequence timeline scrubber */
+"chats.meshseq.timelineLabel" = "Sequence timeline";
+
+/* Accessibility value for the sequence timeline scrubber; arguments are formatted duration and tempo BPM */
+"chats.meshseq.timelineValue" = "%1$@, %2$d BPM";
+
+/* Duration and tempo metadata shown inside a music sequence bubble; %1$@ is m:ss duration, %2$d is BPM */
+"chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
+
+/* Message details summary value for a MeshSeq sequence */
+"chats.meshseq.detail.type" = "Sequence";
+
+/* Message details label for MeshSeq sequence duration */
+"chats.meshseq.detail.duration" = "Duration";
+
+/* Message details label for MeshSeq sequence tempo and meter */
+"chats.meshseq.detail.tempo" = "Tempo";
+
+/* Message details value for MeshSeq tempo and time signature; arguments are BPM and meter string */
+"chats.meshseq.detail.tempoValue" = "%1$d BPM, %2$@";
+
+/* Message details label for MeshSeq active voices and drums */
+"chats.meshseq.detail.parts" = "Parts";
+
+/* Message details value when sequence has voices and drums; argument is active voice count */
+"chats.meshseq.detail.partsWithDrums" = "%1$d voices, drums";
+
+/* Message details value when sequence has only voices; argument is active voice count */
+"chats.meshseq.detail.partsVoicesOnly" = "%1$d voices";
+
+/* Message details label for how a MeshSeq sequence was transmitted */
+"chats.meshseq.detail.transport" = "Transport";
+
+/* Message details value when a MeshSeq sequence used channel data datagram transport */
+"chats.meshseq.detail.transportDatagram" = "Channel data";
+
+/* Message details value when a MeshSeq sequence was sent as text */
+"chats.meshseq.detail.transportText" = "Text message";
+
+/* Message details label for binary payload size */
+"chats.meshseq.detail.payloadSize" = "Payload Size";
+
+/* Message details value for binary payload byte count */
+"chats.meshseq.detail.payloadBytes" = "%d bytes";
+
+/* Message details label for embedded Type 7 sequence title */
+"chats.meshseq.detail.titleMessage" = "Title";
+
+/* VoiceOver summary for an untitled MeshSeq bubble; arguments are duration and BPM */
+"chats.meshseq.voiceOverSummary" = "Music sequence, %1$@, %2$d BPM";
+
+/* VoiceOver summary for a titled MeshSeq bubble; arguments are title, duration, and BPM */
+"chats.meshseq.voiceOverSummaryTitled" = "Music sequence %1$@, %2$@, %3$d BPM";
 
 // MARK: - Image Viewer
 
@@ -1709,3 +1886,68 @@
 
 /* Location: BackendOfflineViews.swift - A message the Companion received while offline */
 "chats.backend.offline.received" = "Received by your Companion while offline";
+
+// MARK: - Quick Replies
+
+/* Caption above Quick Reply pills when a non-first Arrival is selected; %d is the 1-based arrival number */
+"chats.quickReply.usingArrival" = "Using Arrival %d";
+
+/* Pill button at the end of the Quick Reply strip opening Quick Replies settings */
+"chats.quickReply.customize" = "Customize";
+
+/* Accessibility label for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityLabel" = "Customize Quick Replies";
+
+/* Accessibility hint for the customize button at the end of the Quick Reply strip */
+"chats.quickReply.customizeAccessibilityHint" = "Opens Quick Replies settings";
+
+/* Accessibility label for a Quick Reply pill; %@ is the resolved reply text */
+"chats.quickReply.pillAccessibilityLabel" = "Quick reply: %@";
+
+/* Accessibility hint for a Quick Reply pill */
+"chats.quickReply.pillAccessibilityHint" = "Inserts this reply into the message composer";
+
+/* VoiceOver announcement after tapping a Quick Reply pill */
+"chats.quickReply.insertedAnnouncement" = "Inserted quick reply into composer";
+
+/* Leaf action in the chat share menu opening the Quick Messages picker */
+"chats.quickReply.quickMessagesMenu" = "Quick Messages";
+
+/* Navigation title of the Quick Messages picker sheet */
+"chats.quickReply.quickMessagesTitle" = "Quick Messages";
+
+/* Toolbar button in Quick Messages sheet to open Quick Replies settings */
+"chats.quickReply.manageAction" = "Manage";
+
+/* Search bar placeholder inside the Quick Messages picker sheet */
+"chats.quickReply.searchPrompt" = "Search quick messages";
+
+/* Empty-state title when no standalone Quick Messages exist */
+"chats.quickReply.emptyTitle" = "No Quick Messages";
+
+/* Empty-state description explaining which templates appear in Quick Messages */
+"chats.quickReply.emptyDescription" = "Create templates for check-ins, test pings, and status updates.";
+
+/* Empty-state CTA button to create a new standalone Quick Message */
+"chats.quickReply.newQuickMessageButton" = "New Quick Message";
+
+/* Subtitle when a Quick Message requires a connected radio */
+"chats.quickReply.unavailable.radioNotConnected" = "Connect a radio to use this message";
+
+/* Subtitle when radio battery level is unavailable */
+"chats.quickReply.unavailable.battery" = "Battery level unavailable";
+
+/* Subtitle when no active flood region is available */
+"chats.quickReply.unavailable.region" = "No active region";
+
+/* Subtitle when location coordinates are unavailable */
+"chats.quickReply.unavailable.location" = "Location unavailable";
+
+/* Subtitle while waiting for an updated location fix */
+"chats.quickReply.unavailable.waitingForLocation" = "Waiting for location…";
+
+/* Subtitle when altitude is unavailable */
+"chats.quickReply.unavailable.altitude" = "Altitude unavailable";
+
+/* Subtitle when a message-only variable is used in a Quick Message */
+"chats.quickReply.unavailable.repliesOnly" = "Only available when replying to a message";

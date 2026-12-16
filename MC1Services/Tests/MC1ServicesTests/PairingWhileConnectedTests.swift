@@ -163,6 +163,57 @@ struct PairingWhileConnectedTests {
     }
   }
 
+  @Test
+  func `opportunistic reconnect to old device is gated while pairing is suspended in waitForOtherAppReconnection`() async throws {
+    let env = try ConnectionManager.createForPairingTesting()
+    defer { env.cleanup() }
+    let manager = env.manager
+    let mockTransport = env.transport
+    let mockASK = env.accessorySetupKit
+    let oldDeviceID = UUID()
+    let newDeviceID = UUID()
+
+    mockASK.setPickerResult(.success(newDeviceID))
+
+    manager.testLastConnectedDeviceID = oldDeviceID
+    manager.setTestState(
+      connectionState: .disconnected,
+      currentTransportType: .bluetooth,
+      connectionIntent: .wantsConnection()
+    )
+
+    let waitStarted = AsyncStream<Void>.makeStream()
+    let releaseWait = AsyncStream<Void>.makeStream()
+
+    manager.otherAppWaitStrategyOverride = { _ in
+      waitStarted.continuation.yield()
+      for await _ in releaseWait.stream {
+        break
+      }
+      return false
+    }
+
+    let pairTask = Task { try? await manager.pairNewDevice() }
+
+    await Task.yield()
+    for await _ in waitStarted.stream {
+      break
+    }
+
+    await manager.checkBLEConnectionHealth()
+
+    let invocations = await mockTransport.connectInvocations
+    let invocationsForOld = invocations.filter { $0.deviceID == oldDeviceID }
+    #expect(
+      invocationsForOld.isEmpty,
+      "Opportunistic reconnect to old device should be gated while pairing is in progress"
+    )
+
+    releaseWait.continuation.finish()
+    pairTask.cancel()
+    _ = await pairTask.value
+  }
+
   private func withFailedReplacement(_ body: (ConnectionManager) async throws -> Void) async throws {
     let env = try ConnectionManagerRadioTestHarness()
     do {

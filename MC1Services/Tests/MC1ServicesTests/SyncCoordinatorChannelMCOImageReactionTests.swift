@@ -48,14 +48,12 @@ struct SyncCoordinatorChannelMCOImageReactionTests {
       targetTimestamp: image.reactionTimestamp
     )
     let coordinator = SyncCoordinator()
-    let receiveTime = Date(timeIntervalSince1970: TimeInterval(timestamp))
     for _ in 0..<Self.pendingReactionCap {
       let consumed = await coordinator.handleChannelReaction(
         text: imageReaction,
         channelIndex: channelIndex,
         senderNodeName: "Bea",
         selfNodeName: "Local",
-        receiveTime: receiveTime,
         radioID: radioID,
         dependencies: services.syncDependencies
       )
@@ -123,9 +121,10 @@ struct SyncCoordinatorChannelMCOImageReactionTests {
       data: packetData,
       snr: 6.25
     )
+    let decoded = try #require(ChannelDatagramRegistry.decode(packet))
     let handler = try #require(await poller.capturedChannelDatagramHandler)
     let scope = try #require(try await store.captureReceiveScope(radioID: radioID, link: ReceiveScope.Lifetime()))
-    await handler(packet, channel, .live, scope, nil, Date())
+    await handler(packet, decoded, channel, .live, scope, nil, Date())
 
     let messages = try await store.fetchMessages(radioID: radioID, channelIndex: channel.index)
     let image = try #require(messages.first)
@@ -168,7 +167,6 @@ struct SyncCoordinatorChannelMCOImageReactionTests {
       channelIndex: 0,
       senderNodeName: "Bea",
       selfNodeName: "Local",
-      receiveTime: Date(),
       radioID: radioID,
       dependencies: services.syncDependencies
     )

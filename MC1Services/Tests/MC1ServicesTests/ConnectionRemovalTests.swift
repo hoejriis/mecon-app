@@ -51,7 +51,7 @@ struct ConnectionRemovalTests {
       $0.connectionMethods = [.wifi(host: "radio.test", port: 5123, displayName: nil)]
       if dualMethod { $0.connectionMethods.append(.bluetooth(peripheralUUID: $0.id, displayName: nil)) }
     }
-    let selection = Gate()
+    let selection = MainActorTestGate()
     var connecting: Task<ConnectionResult, Error>?
     var deleting: Task<Void, Error>?
     var removalFinished = false
@@ -87,7 +87,7 @@ struct ConnectionRemovalTests {
       }
       connecting = task
       if boundary == .registered {
-        try await waitUntil { selection.entered }
+        try await waitUntil { selection.arrived }
       } else if boundary == .published {
         #expect(try await env.manager.isCurrent(task.value))
       } else {
@@ -104,7 +104,7 @@ struct ConnectionRemovalTests {
       try await waitUntil {
         removalFinished || env.manager.desiredRequest?.target == .disconnected
       }
-      selection.release()
+      selection.open()
       await env.wifi.releaseAllGates()
       _ = await task.result
       try await removal.value
@@ -123,7 +123,7 @@ struct ConnectionRemovalTests {
       #expect(env.manager.connectedDevice?.radioID == saved.radioID)
       #expect(try await env.manager.session?.getTime() != nil)
     } catch {
-      selection.release()
+      selection.open()
       await env.wifi.releaseAllGates()
       _ = await connecting?.result
       _ = await deleting?.result
@@ -198,24 +198,5 @@ struct ConnectionRemovalTests {
       throw error
     }
     await env.close()
-  }
-
-  @MainActor
-  private final class Gate {
-    private(set) var entered = false
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var released = false
-
-    func wait() async {
-      entered = true
-      guard !released else { return }
-      await withCheckedContinuation { continuation = $0 }
-    }
-
-    func release() {
-      released = true
-      continuation?.resume()
-      continuation = nil
-    }
   }
 }

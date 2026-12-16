@@ -3,18 +3,33 @@ import Foundation
 extension MessageService {
   enum ChannelTransmission {
     case text(String)
-    case mcoImage(Data)
+    case datagram(dataType: UInt16, payload: Data)
   }
 
-  /// `im4:` goes out as group data with the stored sender name, so a later rename does not
-  /// change the payload. Any other text, including an `im3:` picture, goes out as group text.
+  /// `im4:` and supported `sq1:` go out as group data with the stored sender name,
+  /// so a later rename does not change the payload.
   func channelTransmission(
     text: String,
     senderNodeName: String?,
-    radioID: UUID
+    radioID: UUID,
+    meshSeqSendTime: UInt32? = nil
   ) async throws -> ChannelTransmission {
     if MCOImageCodec.isChannelDataText(text) {
-      return try .mcoImage(channelMCOImagePayload(text, senderName: senderNodeName ?? ""))
+      return try .datagram(
+        dataType: MCOImageTransport.applicationDataType,
+        payload: channelMCOImagePayload(text, senderName: senderNodeName ?? "")
+      )
+    }
+    if let senderNodeName,
+       let rawPayload = try? MeshSeqCodec.rawPayload(fromText: text) {
+      return try .datagram(
+        dataType: MeshSeqTransport.applicationDataType,
+        payload: channelMeshSeqPayload(
+          rawPayload: rawPayload,
+          senderName: senderNodeName,
+          sendTime: meshSeqSendTime ?? 0
+        )
+      )
     }
     try await rejectIfChannelTextTooLong(text, radioID: radioID)
     return .text(text)
@@ -29,12 +44,30 @@ extension MessageService {
       return canonical
     }
     guard !MCOImageCodec.isChannelDataText(text) else {
-      throw MessageServiceError.sendFailed("This image needs radio firmware 1.15 or later.")
+      throw MessageServiceError.channelDataUnsupported
     }
     guard case .raster = MCOImageCodec.content(from: text) else { throw MCOImageCodecError.damaged }
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     try await rejectIfChannelTextTooLong(trimmed, radioID: device.radioID)
     return trimmed
+  }
+
+  func canonicalChannelMeshSeqText(
+    canonical: String,
+    rawPayload: Data,
+    senderName: String,
+    device: DeviceDTO
+  ) async throws -> (text: String, senderNodeName: String?) {
+    let cleanedName = MeshSeqTextCleaner.cleanName(senderName)
+    if device.supportsChannelData {
+      _ = try channelMeshSeqPayload(rawPayload: rawPayload, senderName: cleanedName, sendTime: 0)
+      return (canonical, cleanedName)
+    }
+    let maxBytes = ProtocolLimits.maxChannelMessageLength(nodeNameByteCount: device.nodeName.utf8.count)
+    guard canonical.utf8.count <= maxBytes else {
+      throw MessageServiceError.channelDataUnsupported
+    }
+    return (canonical, nil)
   }
 }
 
@@ -64,20 +97,39 @@ public extension MessageService {
   internal func prepareChannelMessage(
     _ text: String,
     radioID: UUID
-  ) async throws -> (text: String, mcoImageSenderName: String?) {
-    guard MCOImageCodec.isMCOImageText(text) else {
-      try await rejectIfChannelTextTooLong(text, radioID: radioID)
-      return (text, nil)
+  ) async throws -> (text: String, senderNodeName: String?) {
+    if MCOImageCodec.isMCOImageText(text) {
+      guard let device = try await dataStore.fetchDevice(radioID: radioID) else {
+        throw MessageServiceError.notConnected
+      }
+      return try await (canonicalChannelMCOImageText(text, senderName: device.nodeName, device: device), device.nodeName)
     }
-    guard let device = try await dataStore.fetchDevice(radioID: radioID) else {
-      throw MessageServiceError.notConnected
+    if case let .decoded(canonical, rawPayload, _) = MeshSeqCodec.parsePasted(text) {
+      guard let device = try await dataStore.fetchDevice(radioID: radioID) else {
+        throw MessageServiceError.notConnected
+      }
+      return try await canonicalChannelMeshSeqText(
+        canonical: canonical,
+        rawPayload: rawPayload,
+        senderName: device.nodeName,
+        device: device
+      )
     }
-    return try await (canonicalChannelMCOImageText(text, senderName: device.nodeName, device: device), device.nodeName)
+    try await rejectIfChannelTextTooLong(text, radioID: radioID)
+    return (text, nil)
   }
 
   internal func channelMCOImagePayload(_ text: String, senderName: String) throws -> Data {
     let payload = try MCOImageTransport.encode(text: text, senderName: senderName)
-    guard payload.count <= MCOImageWireBudget.maximumChannelDataBytes else {
+    guard payload.count <= ChannelAppDataEnvelope.maximumChannelDataBytes else {
+      throw MessageServiceError.messageTooLong
+    }
+    return payload
+  }
+
+  internal func channelMeshSeqPayload(rawPayload: Data, senderName: String, sendTime: UInt32) throws -> Data {
+    let payload = try MeshSeqTransport.encode(rawPayload: rawPayload, senderName: senderName, sendTime: sendTime)
+    guard payload.count <= ChannelAppDataEnvelope.maximumChannelDataBytes else {
       throw MessageServiceError.messageTooLong
     }
     return payload

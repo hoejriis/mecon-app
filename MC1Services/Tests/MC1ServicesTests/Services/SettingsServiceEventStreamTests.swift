@@ -84,7 +84,8 @@ struct SettingsServiceEventStreamTests {
   @MainActor
   func `a failed refresh emits no observation`() async throws {
     let radio = ScriptedRadio(state: .defaults)
-    let session = MeshCoreSession(transport: radio)
+    let clock = TestClock()
+    let session = MeshCoreSession(transport: radio, clock: clock)
     try await session.start()
     defer { Task { await session.stop() } }
     let service = SettingsService(session: session)
@@ -97,8 +98,13 @@ struct SettingsServiceEventStreamTests {
     defer { collectTask.cancel() }
 
     await radio.armFailNextAppStart()
-    await #expect(throws: (any Error).self) {
+    let refreshTask = Task {
       try await service.refreshDeviceInfo()
+    }
+    try await waitUntil("refresh should park on command timeout") { clock.sleeperCount >= 1 }
+    clock.advanceToNextSleep()
+    await #expect(throws: (any Error).self) {
+      try await refreshTask.value
     }
     #expect(await collector.count == 0)
   }

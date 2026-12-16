@@ -74,9 +74,15 @@ private func waitUntil(
 ) async -> Bool {
   let clock = ContinuousClock()
   let deadline = clock.now + timeout
+  for _ in 0..<3 {
+    if await predicate() { return true }
+    await Task.yield()
+  }
+  var currentInterval = min(poll, .microseconds(500))
   while clock.now < deadline {
     if await predicate() { return true }
-    try? await Task.sleep(for: poll)
+    try? await Task.sleep(for: currentInterval)
+    currentInterval = min(currentInterval * 2, poll)
   }
   return await predicate()
 }

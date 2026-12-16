@@ -2,7 +2,7 @@ import CoreLocation
 import SwiftUI
 
 /// Live Map workspace: one view model, a full-bleed map, and the panel as a bottom
-/// sheet or, before iOS 27, a docked column when the measured size fits one.
+/// sheet, hidden in compact-height landscape, or docked beside the map before iOS 27.
 struct LiveMapView: View {
   @Environment(\.appState) private var appState
   @Environment(\.dismiss) private var dismiss
@@ -10,6 +10,7 @@ struct LiveMapView: View {
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
 
   @State private var viewModel = LiveMapViewModel()
   @State private var projector = LiveMapProjector()
@@ -74,18 +75,6 @@ struct LiveMapView: View {
     collapsedHeight ?? mediumSheetHeight
   }
 
-  /// The map toolbox's width: one control column inside the toolbar's padding.
-  nonisolated static let toolboxWidth = MapControlButtonMetrics.size + 2 * MapToolboxColumn.toolbarGlassPadding
-
-  private var toolboxFitsBesideSheet: Bool {
-    Self.toolboxFitsBesideSheet(
-      layoutMode: layoutMode,
-      isSheetPresented: isSheetPresented,
-      sheetFrame: sheetGeometry?.globalFrame,
-      workspaceFrame: workspaceGeometry.globalFrame
-    )
-  }
-
   private var legalOrnamentsFitBesideSheet: Bool {
     Self.legalOrnamentsFitBesideSheet(
       layoutMode: layoutMode,
@@ -105,19 +94,13 @@ struct LiveMapView: View {
     return sheetFrame.minX - workspaceFrame.minX >= legalOrnamentClearanceWidth
   }
 
-  nonisolated static func toolboxFitsBesideSheet(
-    layoutMode: MapPanelLayoutPolicy.Mode,
-    isSheetPresented: Bool,
-    sheetFrame: CGRect?,
-    workspaceFrame: CGRect
-  ) -> Bool {
-    guard layoutMode == .mapWithSheet, isSheetPresented, let sheetFrame else { return false }
-    return workspaceFrame.maxX - sheetFrame.maxX >= toolboxWidth
+  private var isCompactHeight: Bool {
+    verticalSizeClass == .compact
   }
 
-  /// The sheet covers the bottom bar, so it hides once the workspace has been measured.
+  /// The sheet covers the bottom bar, and compact-height landscape needs the full vertical height.
   private var hidesTabBar: Bool {
-    MapPanelLayoutPolicy.liveMap().hidesTabBar(in: workspaceGeometry.size)
+    MapPanelLayoutPolicy.liveMap().hidesTabBar(in: workspaceGeometry.size, isCompactHeight: isCompactHeight)
   }
 
   private var isAtSmallestDetent: Bool {
@@ -134,6 +117,14 @@ struct LiveMapView: View {
       detents.insert(.height(collapsedHeight))
     }
     return detents
+  }
+
+  init() {
+    _viewModel = State(initialValue: LiveMapViewModel())
+  }
+
+  init(viewModel: LiveMapViewModel) {
+    _viewModel = State(initialValue: viewModel)
   }
 
   var body: some View {
@@ -156,6 +147,9 @@ struct LiveMapView: View {
         workspaceGeometry = geometry
         applyLayout(for: geometry.size)
       }
+      .onChange(of: verticalSizeClass) {
+        applyLayout(for: workspaceGeometry.size)
+      }
       .onChange(of: sheetCoverage) { viewModel.reapplyCameraIfUntouched() }
       .task(id: appState.servicesVersion) {
         guard isWorkspaceActive else { return }
@@ -167,8 +161,8 @@ struct LiveMapView: View {
         configure()
         await viewModel.rebuildIndex(for: indexKey)
       }
-      .task(id: isWorkspaceActive) {
-        guard isWorkspaceActive else { return }
+      .task(id: isWorkspaceActive && scenePhase == .active) {
+        guard isWorkspaceActive, scenePhase == .active else { return }
         await viewModel.runCrossingDriver()
       }
       .onChange(of: isWorkspaceActive) { _, isActive in
@@ -189,54 +183,99 @@ struct LiveMapView: View {
         appState.locationService.requestPermissionIfNeeded()
         viewModel.frameRadioIfNeeded(at: radioLocation)
       }
+      .onDisappear {
+        viewModel.dismissOutlierNotice()
+        dismissSheets()
+      }
+      .mapOutlierNoticeAutoDismiss(notice: viewModel.outlierNotice) {
+        viewModel.dismissOutlierNotice()
+      }
   }
 
   // MARK: - Layout
 
-  @ViewBuilder
   private var workspace: some View {
-    switch layoutMode {
-    case .paired:
-      LiveMapPairedLayout(
-        columnWidth: MapPanelLayoutPolicy.liveMap().columnWidth(in: workspaceGeometry.size),
-        panelBackground: opaqueSurface
-      ) {
-        mapCanvas(obscuredBottom: 0)
-      } panel: {
-        panel(isExpanded: true)
-      }
-    case .mapWithSheet:
-      mapCanvas(obscuredBottom: isSheetPresented ? sheetCoverage ?? 0 : 0)
-        .sheet(isPresented: $isSheetPresented) {
-          sheet
+    Group {
+      switch layoutMode {
+      case .paired:
+        LiveMapPairedLayout(
+          columnWidth: MapPanelLayoutPolicy.liveMap().columnWidth(in: workspaceGeometry.size),
+          panelBackground: opaqueSurface
+        ) {
+          mapCanvas(obscuredBottom: 0)
+        } panel: {
+          panel(isExpanded: true)
+        } topOverlay: {
+          LiveMapTopOverlay(viewModel: viewModel)
         }
+      case .mapWithSheet, .mapOnly:
+        ZStack(alignment: .top) {
+          mapCanvas(obscuredBottom: isSheetPresented ? sheetCoverage ?? 0 : 0)
+          LiveMapTopOverlay(viewModel: viewModel)
+        }
+      }
+    }
+    .sheet(item: presentedWorkspaceSheet) { presented in
+      switch presented {
+      case .panel:
+        sheet
+      case let .repeater(selection):
+        LiveMapRepeaterDetailSheet(selection: selection, viewModel: viewModel)
+      }
     }
   }
 
-  private var sheet: some View {
-    panel(isExpanded: isSheetExpanded)
-      .ignoresSafeArea(
-        .container,
-        edges: collapsedSummary.extendsIntoBottomInset && viewModel.sheetDetent == .collapsed ? .bottom : []
-      )
-      .presentationDetents(availableDetents, selection: detentSelection)
-      .presentationDragIndicator(.visible)
-      .presentationBackgroundInteraction(.enabled)
-      .presentationBackground { sheetBackground }
-      .interactiveDismissDisabled()
-      .onGeometryChange(for: SheetGeometry.self) {
-        SheetGeometry(globalFrame: $0.frame(in: .global), bottomInset: $0.safeAreaInsets.bottom)
-      } action: { geometry in
-        sheetGeometry = geometry
-        if !offersCollapsedDetent, viewModel.sheetDetent != .large {
-          mediumSheetHeight = geometry.globalFrame.height
+  private var presentedWorkspaceSheet: Binding<WorkspaceSheet?> {
+    Binding(
+      get: {
+        if layoutMode == .mapWithSheet, isSheetPresented {
+          return .panel
         }
-        noteCollapsedSheetInset()
+        if layoutMode != .mapWithSheet, isWorkspaceActive, !isNavigatingBack, let repeater = viewModel.selectedRepeater {
+          return .repeater(repeater)
+        }
+        return nil
+      },
+      set: { newValue in
+        guard newValue == nil else { return }
+        if layoutMode == .mapWithSheet {
+          isSheetPresented = false
+        } else {
+          viewModel.selectedRepeaterID = nil
+        }
       }
-      .onChange(of: viewModel.sheetDetent) { noteCollapsedSheetInset() }
-      .task(id: SheetSettleKey(sheetTop: sheetGeometry?.globalFrame.minY, safeMaxY: workspaceGeometry.globalFrame.maxY)) {
-        await settleSheetCoverage()
+    )
+  }
+
+  private var sheet: some View {
+    LiveMapRepeaterPresenter(
+      viewModel: viewModel,
+      isActiveHost: layoutMode == .mapWithSheet && isSheetPresented
+    ) {
+      panel(isExpanded: isSheetExpanded)
+    }
+    .ignoresSafeArea(
+      .container,
+      edges: collapsedSummary.extendsIntoBottomInset && viewModel.sheetDetent == .collapsed ? .bottom : []
+    )
+    .presentationDetents(availableDetents, selection: detentSelection)
+    .presentationDragIndicator(.visible)
+    .presentationBackgroundInteraction(.enabled)
+    .presentationBackground { sheetBackground }
+    .interactiveDismissDisabled()
+    .onGeometryChange(for: SheetGeometry.self) {
+      SheetGeometry(globalFrame: $0.frame(in: .global), bottomInset: $0.safeAreaInsets.bottom)
+    } action: { geometry in
+      sheetGeometry = geometry
+      if !offersCollapsedDetent, viewModel.sheetDetent != .large {
+        mediumSheetHeight = geometry.globalFrame.height
       }
+      noteCollapsedSheetInset()
+    }
+    .onChange(of: viewModel.sheetDetent) { noteCollapsedSheetInset() }
+    .task(id: SheetSettleKey(sheetTop: sheetGeometry?.globalFrame.minY, safeMaxY: workspaceGeometry.globalFrame.maxY)) {
+      await settleSheetCoverage()
+    }
   }
 
   private func settleSheetCoverage() async {
@@ -261,19 +300,17 @@ struct LiveMapView: View {
   }
 
   private func panel(isExpanded: Bool) -> some View {
-    LiveMapRepeaterPresenter(viewModel: viewModel) {
-      LiveMapPanelContent(
-        viewModel: viewModel,
-        labels: labels,
-        isConnected: isConnected,
-        isExpanded: isExpanded,
-        showsPacketRow: isExpanded || collapsedSummary.showsPacketRow(inWindowHeight: workspaceGeometry.size.height),
-        bottomPadding: collapsedSummary.bottomPadding,
-        onSeeAll: { withAnimation { viewModel.sheetDetent = .medium } },
-        onTopHeight: { collapsedSummary.topHeight = $0 },
-        onPacketRowHeight: { collapsedSummary.packetRowHeight = $0 }
-      )
-    }
+    LiveMapPanelContent(
+      viewModel: viewModel,
+      labels: labels,
+      isConnected: isConnected,
+      isExpanded: isExpanded,
+      showsPacketRow: isExpanded || collapsedSummary.showsPacketRow(inWindowHeight: workspaceGeometry.size.height),
+      bottomPadding: isExpanded ? LiveMapCollapsedSummary.minimumBottomPadding : collapsedSummary.bottomPadding,
+      onSeeAll: { withAnimation { viewModel.sheetDetent = .medium } },
+      onTopHeight: { collapsedSummary.topHeight = $0 },
+      onPacketRowHeight: { collapsedSummary.packetRowHeight = $0 }
+    )
   }
 
   /// Pads fits and lifts legal ornaments above the smallest detent, keeping them stable as the sheet expands.
@@ -286,8 +323,9 @@ struct LiveMapView: View {
       legalOrnamentBottomMargin: obscuredBottom > 0 && !legalOrnamentsFitBesideSheet
         ? obscuredBottom + Self.legalOrnamentSheetGap
         : nil,
-      mapOverlayBottomPadding: layoutMode == .mapWithSheet && isSheetPresented && !toolboxFitsBesideSheet
-        ? smallestSheetHeight : 0,
+      toolboxAnchor: layoutMode == .mapWithSheet && isSheetPresented
+        ? .bottomAvoiding(sheetFrame: sheetGeometry?.globalFrame, fallbackPadding: smallestSheetHeight)
+        : .bottom(),
       onRecenter: centerOnRadio
     )
   }
@@ -322,14 +360,21 @@ struct LiveMapView: View {
   private func applyLayout(for size: CGSize) {
     guard size.width > 0, size.height > 0 else { return }
     let previous = (layoutMode, isSheetPresented)
-    layoutMode = MapPanelLayoutPolicy.liveMap().mode(in: size)
-    if layoutMode == .paired {
+    layoutMode = MapPanelLayoutPolicy.liveMap().mode(in: size, isCompactHeight: isCompactHeight)
+    switch layoutMode {
+    case .paired, .mapOnly:
       isSheetPresented = false
-    } else if !isNavigatingBack, isWorkspaceActive {
-      isSheetPresented = true
+    case .mapWithSheet:
+      if !isNavigatingBack, isWorkspaceActive {
+        isSheetPresented = true
+      }
     }
-    if viewModel.selectedPacketHash != nil, previous != (layoutMode, isSheetPresented) {
-      viewModel.frameSelection()
+    if previous != (layoutMode, isSheetPresented) {
+      if viewModel.selectedPacketHash != nil {
+        viewModel.frameSelection()
+      } else {
+        viewModel.reapplyCameraIfUntouched()
+      }
     }
   }
 
@@ -339,12 +384,16 @@ struct LiveMapView: View {
   private func navigateBack() {
     guard !isNavigatingBack else { return }
     isNavigatingBack = true
-    viewModel.selectedRepeaterID = nil
-    isSheetPresented = false
+    dismissSheets()
     Task { @MainActor in
       await Task.yield()
       dismiss()
     }
+  }
+
+  private func dismissSheets() {
+    viewModel.selectedRepeaterID = nil
+    isSheetPresented = false
   }
 
   // MARK: - Lifecycle
@@ -370,12 +419,11 @@ struct LiveMapView: View {
     if isActive {
       viewModel.activate()
       soundEngine.setActive(scenePhase == .active)
-      if layoutMode == .mapWithSheet, !isNavigatingBack {
-        isSheetPresented = true
-      }
+      applyLayout(for: workspaceGeometry.size)
       configure()
       Task { await viewModel.subscribe() }
     } else {
+      dismissSheets()
       viewModel.deactivate()
       soundEngine.setActive(false)
     }
@@ -389,6 +437,18 @@ struct LiveMapView: View {
       return
     }
     viewModel.center(on: radioLocation)
+  }
+
+  private enum WorkspaceSheet: Identifiable {
+    case panel
+    case repeater(MapCalloutSelection)
+
+    var id: String {
+      switch self {
+      case .panel: "panel"
+      case let .repeater(selection): "repeater-\(selection.id)"
+      }
+    }
   }
 }
 

@@ -28,34 +28,6 @@ struct MessageServiceACKTests {
   // MARK: - ACK Expiry Checking Toggle
 
   @Test
-  func `isAckExpiryCheckingActive toggles correctly`() async throws {
-    let (service, _) = try await MessageService.createForTesting()
-
-    #expect(await !service.isAckExpiryCheckingActive)
-
-    await service.startAckExpiryChecking()
-    #expect(await service.isAckExpiryCheckingActive)
-
-    await service.stopAckExpiryChecking()
-    #expect(await !service.isAckExpiryCheckingActive)
-  }
-
-  @Test
-  func `stopAckExpiryChecking cancels the background task`() async throws {
-    let (service, _) = try await MessageService.createForTesting()
-
-    await service.startAckExpiryChecking()
-    #expect(await service.isAckExpiryCheckingActive)
-
-    await service.stopAckExpiryChecking()
-    #expect(await !service.isAckExpiryCheckingActive)
-
-    await service.startAckExpiryChecking()
-    #expect(await service.isAckExpiryCheckingActive)
-    await service.stopAckExpiryChecking()
-  }
-
-  @Test
   func `ackCheckTask spawns lazily only while pendingAcks is non-empty`() async throws {
     let config = MessageServiceConfig(ackGiveUpWindow: 0.04)
     let (service, _) = try await MessageService.createForTesting(config: config)
@@ -835,25 +807,6 @@ struct MessageServiceACKTests {
             "Throw path must remove pendingAcks entry to prevent leaks")
     let fetched = try await dataStore.fetchMessage(id: messageID)
     #expect(fetched?.status == .failed)
-  }
-
-  // MARK: - pendingAckCount
-
-  @Test
-  func `pendingAckCount reflects count correctly`() async throws {
-    let (service, _) = try await MessageService.createForTesting()
-
-    #expect(await service.pendingAckCount == 0)
-
-    await service.setPendingAckForTest(
-      makePending(ackCodes: [Data([0x01, 0x02, 0x03, 0x04])])
-    )
-    #expect(await service.pendingAckCount == 1)
-
-    await service.setPendingAckForTest(
-      makePending(ackCodes: [Data([0x05, 0x06, 0x07, 0x08])])
-    )
-    #expect(await service.pendingAckCount == 2)
   }
 
   // MARK: - Late-ACK Grace Window

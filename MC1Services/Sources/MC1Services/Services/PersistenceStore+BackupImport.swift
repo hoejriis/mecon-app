@@ -11,13 +11,17 @@ private let cancellationCheckStride = 500
 // MARK: - Import Key Lookups (existingKeys)
 
 public extension PersistenceStore {
-  /// Fetches every local Device in one pass and returns a publicKey → radioID map,
-  /// which both `buildRadioIDMapping` and `batchInsertDevices` consume — avoiding the
-  /// previous per-device `fetchDevice(publicKey:)` loop plus a second full-table scan.
-  func existingDeviceRadioIDsByPublicKey() throws -> [Data: UUID] {
+  /// Fetches every local Device in one pass and returns both the publicKey → radioID map
+  /// and the full set of occupied local radioIDs for `buildRadioIDMapping` and `batchInsertDevices`.
+  func existingDeviceLookups() throws -> (radioIDsByPublicKey: [Data: UUID], allRadioIDs: Set<UUID>) {
     let descriptor = FetchDescriptor<Device>()
     let devices = try modelContext.fetch(descriptor)
-    return Dictionary(devices.map { ($0.publicKey, $0.radioID) }, uniquingKeysWith: { first, _ in first })
+    let radioIDsByPublicKey = Dictionary(
+      devices.map { ($0.publicKey, $0.radioID) },
+      uniquingKeysWith: { first, _ in first }
+    )
+    let allRadioIDs = Set(devices.map(\.radioID))
+    return (radioIDsByPublicKey, allRadioIDs)
   }
 
   /// Fetches all messages for the given radioIDs and returns both the dedup key set
@@ -138,6 +142,7 @@ public extension PersistenceStore {
 
     // Flush pending changes so a failure rollback is scoped to this import.
     if modelContext.hasChanges { try modelContext.save() }
+    try ensureLegacyContactAvatarsMigrated()
 
     modelContext.autosaveEnabled = false
 
@@ -146,10 +151,11 @@ public extension PersistenceStore {
       modelContext.autosaveEnabled = originalAutosaveEnabled
     }
 
-    let localDeviceRadioIDsByPublicKey = try existingDeviceRadioIDsByPublicKey()
+    let localDevices = try existingDeviceLookups()
     let radioMap = buildRadioIDMapping(
       from: envelope,
-      localDeviceRadioIDsByPublicKey: localDeviceRadioIDsByPublicKey
+      localDeviceRadioIDsByPublicKey: localDevices.radioIDsByPublicKey,
+      localRadioIDs: localDevices.allRadioIDs
     )
     if radioMap.duplicateDeviceCount > 0 {
       backupLogger.warning(
@@ -185,19 +191,21 @@ public extension PersistenceStore {
     try Task.checkCancellation()
     let deviceResult = try batchInsertDevices(
       radioMap.unmatchedDevices,
-      existingKeys: Set(localDeviceRadioIDsByPublicKey.keys)
+      existingKeys: Set(localDevices.radioIDsByPublicKey.keys)
     )
     result.record(.devices, inserted: deviceResult.inserted, skipped: deviceResult.skipped)
 
-    var allRadioIDs = Set(radioMap.mapping.values)
-    allRadioIDs.formUnion(contacts.map(\.radioID))
-    allRadioIDs.formUnion(channels.map(\.radioID))
-    allRadioIDs.formUnion(messages.map(\.radioID))
-    allRadioIDs.formUnion(reactions.map(\.radioID))
-    allRadioIDs.formUnion(sessions.map(\.radioID))
-    allRadioIDs.formUnion(tracePaths.map(\.radioID))
-    allRadioIDs.formUnion(blockedSenders.map(\.radioID))
-    allRadioIDs.formUnion(discoveredNodes.map(\.radioID))
+    let allRadioIDs = collectImportRadioIDs(
+      mappedRadioIDs: radioMap.mapping.values,
+      contacts: contacts,
+      channels: channels,
+      messages: messages,
+      reactions: reactions,
+      sessions: sessions,
+      tracePaths: tracePaths,
+      blockedSenders: blockedSenders,
+      discoveredNodes: discoveredNodes
+    )
 
     let contactResult = try batchInsertContacts(contacts, radioIDs: allRadioIDs)
     result.record(
@@ -231,15 +239,7 @@ public extension PersistenceStore {
       dropped: channelResult.dropped
     )
 
-    // Slots whose channel identity changed — newly occupied inserts plus dropped slots — so
-    // the caller clears their drafts. Merge-by-secret slots keep their occupant and are
-    // excluded; see `ChannelBatchInsertResult.insertedLocalIndices` for the full rationale.
-    for (radioID, indices) in channelResult.insertedLocalIndices {
-      result.channelSlotsAffectedByImport[radioID, default: []].formUnion(indices)
-    }
-    for (radioID, dropped) in channelResult.droppedChannelIndices {
-      result.channelSlotsAffectedByImport[radioID, default: []].formUnion(dropped)
-    }
+    recordChannelSlotsAffected(by: channelResult, into: &result)
 
     // Channels are now final, so rewrite channel-message slots before inserting
     // messages: relocated channels carry their messages to the new slot, and messages
@@ -372,6 +372,41 @@ public extension PersistenceStore {
     return result
   }
 
+  private func collectImportRadioIDs(
+    mappedRadioIDs: some Sequence<UUID>,
+    contacts: [ContactDTO],
+    channels: [ChannelDTO],
+    messages: [MessageDTO],
+    reactions: [ReactionDTO],
+    sessions: [RemoteNodeSessionDTO],
+    tracePaths: [SavedTracePathDTO],
+    blockedSenders: [BlockedChannelSenderDTO],
+    discoveredNodes: [DiscoveredNodeDTO]
+  ) -> Set<UUID> {
+    var allRadioIDs = Set(mappedRadioIDs)
+    allRadioIDs.formUnion(contacts.map(\.radioID))
+    allRadioIDs.formUnion(channels.map(\.radioID))
+    allRadioIDs.formUnion(messages.map(\.radioID))
+    allRadioIDs.formUnion(reactions.map(\.radioID))
+    allRadioIDs.formUnion(sessions.map(\.radioID))
+    allRadioIDs.formUnion(tracePaths.map(\.radioID))
+    allRadioIDs.formUnion(blockedSenders.map(\.radioID))
+    allRadioIDs.formUnion(discoveredNodes.map(\.radioID))
+    return allRadioIDs
+  }
+
+  private func recordChannelSlotsAffected(
+    by channelResult: ChannelBatchInsertResult,
+    into result: inout ImportResult
+  ) {
+    for (radioID, indices) in channelResult.insertedLocalIndices {
+      result.channelSlotsAffectedByImport[radioID, default: []].formUnion(indices)
+    }
+    for (radioID, dropped) in channelResult.droppedChannelIndices {
+      result.channelSlotsAffectedByImport[radioID, default: []].formUnion(dropped)
+    }
+  }
+
   #if DEBUG
     func setBackupImportFaultInjection(_ hook: (@Sendable () throws -> Void)?) {
       backupImportFaultInjection = hook
@@ -399,13 +434,22 @@ private extension PersistenceStore {
   /// is out of scope for import validation.
   func buildRadioIDMapping(
     from envelope: AppBackupEnvelope,
-    localDeviceRadioIDsByPublicKey: [Data: UUID]
+    localDeviceRadioIDsByPublicKey: [Data: UUID],
+    localRadioIDs: Set<UUID>
   ) -> RadioIDMapping {
     var mapping: [UUID: UUID] = [:]
     var unmatched: [DeviceDTO] = []
+    var unmatchedCandidates: [DeviceDTO] = []
     var firstRadioIDByPublicKey: [Data: UUID] = [:]
+    var claimedUnmatchedRadioIDs: Set<UUID> = []
     var duplicates = 0
+
+    // Match existing keys first so an unmatched colliding radioID cannot overwrite a key-matched remap.
     for backupDevice in envelope.devices {
+      guard let localRadioID = localDeviceRadioIDsByPublicKey[backupDevice.publicKey] else {
+        unmatchedCandidates.append(backupDevice)
+        continue
+      }
       if let firstRadioID = firstRadioIDByPublicKey[backupDevice.publicKey] {
         duplicates += 1
         // Point the duplicate's radioID at the first occurrence's local mapping so
@@ -417,13 +461,32 @@ private extension PersistenceStore {
         continue
       }
       firstRadioIDByPublicKey[backupDevice.publicKey] = backupDevice.radioID
-      if let localRadioID = localDeviceRadioIDsByPublicKey[backupDevice.publicKey] {
+      if mapping[backupDevice.radioID] == nil {
         mapping[backupDevice.radioID] = localRadioID
-      } else {
-        mapping[backupDevice.radioID] = backupDevice.radioID
+      }
+    }
+
+    for backupDevice in unmatchedCandidates {
+      if let firstRadioID = firstRadioIDByPublicKey[backupDevice.publicKey] {
+        duplicates += 1
+        if backupDevice.radioID != firstRadioID, mapping[backupDevice.radioID] == nil,
+           let winningLocal = mapping[firstRadioID] {
+          mapping[backupDevice.radioID] = winningLocal
+        }
+        continue
+      }
+      if mapping[backupDevice.radioID] != nil || claimedUnmatchedRadioIDs.contains(backupDevice.radioID) {
+        duplicates += 1
+        continue
+      }
+      firstRadioIDByPublicKey[backupDevice.publicKey] = backupDevice.radioID
+      mapping[backupDevice.radioID] = backupDevice.radioID
+      if !localRadioIDs.contains(backupDevice.radioID) {
+        claimedUnmatchedRadioIDs.insert(backupDevice.radioID)
         unmatched.append(backupDevice)
       }
     }
+
     return RadioIDMapping(
       mapping: mapping,
       unmatchedDevices: unmatched,

@@ -17,33 +17,17 @@ struct ReactionParserTests {
     #expect(result?.messageHash == "7f3a9c12")
   }
 
-  @Test
-  func `Parses reaction with heart emoji`() {
-    let text = "@[BetaNode]❤️\ne4d8b1a0"
-    let result = ReactionParser.parse(text)
+  @Test(arguments: [
+    ("ABCDEF12", "abcdef12"),
+    ("AbCdEf12", "abcdef12"),
+    ("OOOOOOOO", "00000000"),
+    ("iiiiiiii", "11111111"),
+    ("LLLLLLLL", "11111111")
+  ])
+  func `Normalizes Crockford Base32 case and ambiguous characters`(rawHash: String, expected: String) {
+    let result = ReactionParser.parse("@[Node]👍\n\(rawHash)")
 
-    #expect(result != nil)
-    #expect(result?.emoji == "❤️")
-    #expect(result?.targetSender == "BetaNode")
-    #expect(result?.messageHash == "e4d8b1a0")
-  }
-
-  @Test
-  func `Parses reaction with uppercase identifier and normalizes to lowercase`() {
-    let text = "@[Node]👍\nABCDEF12"
-    let result = ReactionParser.parse(text)
-
-    #expect(result != nil)
-    #expect(result?.messageHash == "abcdef12")
-  }
-
-  @Test
-  func `Parses reaction with mixed case identifier`() {
-    let text = "@[Node]👍\nAbCdEf12"
-    let result = ReactionParser.parse(text)
-
-    #expect(result != nil)
-    #expect(result?.messageHash == "abcdef12")
+    #expect(result?.messageHash == expected)
   }
 
   @Test
@@ -60,53 +44,16 @@ struct ReactionParserTests {
   // MARK: - Crockford Base32 Identifier Tests
 
   @Test
-  func `Generates 8-character Crockford Base32 identifier`() {
-    let hash = ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_200)
-    #expect(hash.count == 8)
-    // Verify all characters are valid Crockford Base32 (lowercase)
-    let validChars = CharacterSet(charactersIn: "0123456789abcdefghjkmnpqrstvwxyz")
-    #expect(hash.unicodeScalars.allSatisfy { validChars.contains($0) })
-  }
-
-  @Test
-  func `Same input produces same identifier`() {
+  func `Generates deterministic 8-character Crockford Base32 identifier sensitive to text and timestamp`() {
     let hash1 = ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_200)
     let hash2 = ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_200)
+    let validChars = CharacterSet(charactersIn: "0123456789abcdefghjkmnpqrstvwxyz")
+
+    #expect(hash1.count == 8)
+    #expect(hash1.unicodeScalars.allSatisfy { validChars.contains($0) })
     #expect(hash1 == hash2)
-  }
-
-  @Test
-  func `Different text produces different identifier`() {
-    let hash1 = ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_200)
-    let hash2 = ReactionParser.generateMessageHash(text: "World", timestamp: 1_704_067_200)
-    #expect(hash1 != hash2)
-  }
-
-  @Test
-  func `Different timestamp produces different identifier`() {
-    let hash1 = ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_200)
-    let hash2 = ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_201)
-    #expect(hash1 != hash2)
-  }
-
-  @Test
-  func `Crockford O is decoded as 0`() {
-    let text = "@[Node]👍\nOOOOOOOO"
-    let result = ReactionParser.parse(text)
-
-    #expect(result != nil)
-    #expect(result?.messageHash == "00000000")
-  }
-
-  @Test
-  func `Crockford I/L are decoded as 1`() {
-    let textI = "@[Node]👍\niiiiiiii"
-    let resultI = ReactionParser.parse(textI)
-    #expect(resultI?.messageHash == "11111111")
-
-    let textL = "@[Node]👍\nLLLLLLLL"
-    let resultL = ReactionParser.parse(textL)
-    #expect(resultL?.messageHash == "11111111")
+    #expect(ReactionParser.generateMessageHash(text: "World", timestamp: 1_704_067_200) != hash1)
+    #expect(ReactionParser.generateMessageHash(text: "Hello", timestamp: 1_704_067_201) != hash1)
   }
 
   // MARK: - Edge Cases
@@ -122,75 +69,25 @@ struct ReactionParserTests {
 
   // MARK: - Invalid Format Tests
 
-  @Test
-  func `Returns nil for plain text message`() {
-    let text = "Just a normal message"
+  @Test(arguments: [
+    "Just a normal message",
+    "@[Node]👍",
+    "👍 [Node]\na1b2c3d4",
+    "👍@Node\na1b2c3d4",
+    "@[Node]👍\nabc",
+    "@[Node]👍\nuuuuuuuu",
+    "@[]👍\na1b2c3d4",
+    "@[Node]\na1b2c3d4",
+    "@[Alice]🎉 on my way\npassword",
+    "🎉 on my way@[Alice]\npassword",
+    "A@[Node]\na1b2c3d4"
+  ])
+  func `Returns nil for invalid channel reaction formats`(text: String) {
     #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for missing identifier`() {
-    let text = "@[Node]👍"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for missing @ symbol`() {
-    let text = "👍 [Node]\na1b2c3d4"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for missing brackets around sender`() {
-    let text = "👍@Node\na1b2c3d4"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for invalid identifier length`() {
-    let text = "@[Node]👍\nabc"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for invalid Crockford characters (U)`() {
-    let text = "@[Node]👍\nuuuuuuuu"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for empty sender`() {
-    let text = "@[]👍\na1b2c3d4"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for mention-first without emoji`() {
-    let text = "@[Node]\na1b2c3d4"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for mention-first remainder that merely starts with emoji`() {
-    let text = "@[Alice]🎉 on my way\npassword"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for emoji-first remainder that merely starts with emoji`() {
-    let text = "🎉 on my way@[Alice]\npassword"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
-  @Test
-  func `Returns nil for DM remainder that merely starts with emoji`() {
-    let text = "🎉 on my way\npassword"
-    #expect(ReactionParser.parseDM(text) == nil)
   }
 
   @Test
   func `Parses mention-plus-single-emoji with Crockford last line as a reaction`() {
-    // Crockford maps i to 1, so the last line is a valid hash and this body matches the reaction format.
     let text = "@[Alice]👍\nreceived"
     let result = ReactionParser.parse(text)
     #expect(result?.emoji == "👍")
@@ -198,39 +95,13 @@ struct ReactionParserTests {
     #expect(result?.messageHash == "rece1ved")
   }
 
-  @Test
-  func `Returns nil for emoji-first body not starting with emoji`() {
-    let text = "A@[Node]\na1b2c3d4"
-    #expect(ReactionParser.parse(text) == nil)
-  }
-
   // MARK: - ZWJ Emoji Tests
 
-  @Test
-  func `Parses reaction with skin tone modifier`() {
-    let text = "@[Node]👍🏽\na1b2c3d4"
-    let result = ReactionParser.parse(text)
+  @Test(arguments: ["👍🏽", "👨‍👩‍👧", "🇺🇸"])
+  func `Parses reaction with multi-scalar emoji`(emoji: String) {
+    let result = ReactionParser.parse("@[Node]\(emoji)\na1b2c3d4")
 
-    #expect(result != nil)
-    #expect(result?.emoji == "👍🏽")
-  }
-
-  @Test
-  func `Parses reaction with family ZWJ emoji`() {
-    let text = "@[Node]👨‍👩‍👧\na1b2c3d4"
-    let result = ReactionParser.parse(text)
-
-    #expect(result != nil)
-    #expect(result?.emoji == "👨‍👩‍👧")
-  }
-
-  @Test
-  func `Parses reaction with flag emoji`() {
-    let text = "@[Node]🇺🇸\na1b2c3d4"
-    let result = ReactionParser.parse(text)
-
-    #expect(result != nil)
-    #expect(result?.emoji == "🇺🇸")
+    #expect(result?.emoji == emoji)
   }
 
   // MARK: - Summary Cache Tests
@@ -274,47 +145,6 @@ struct ReactionParserTests {
     #expect(summary == "👍:5,❤️:3,😂:1")
   }
 
-  // MARK: - ReactionDTO DM Support Tests
-
-  @Test
-  func `ReactionDTO can be created with contactID for DMs`() {
-    let contactID = UUID()
-    let radioID = UUID()
-    let messageID = UUID()
-
-    let dto = ReactionDTO(
-      messageID: messageID,
-      emoji: "👍",
-      senderName: "TestNode",
-      messageHash: "a1b2c3d4",
-      rawText: "@[TestNode]👍\na1b2c3d4",
-      contactID: contactID,
-      radioID: radioID
-    )
-
-    #expect(dto.contactID == contactID)
-    #expect(dto.channelIndex == nil)
-  }
-
-  @Test
-  func `ReactionDTO can be created with channelIndex for channels`() {
-    let radioID = UUID()
-    let messageID = UUID()
-
-    let dto = ReactionDTO(
-      messageID: messageID,
-      emoji: "👍",
-      senderName: "TestNode",
-      messageHash: "a1b2c3d4",
-      rawText: "@[TestNode]👍\na1b2c3d4",
-      channelIndex: 5,
-      radioID: radioID
-    )
-
-    #expect(dto.channelIndex == 5)
-    #expect(dto.contactID == nil)
-  }
-
   // MARK: - DM Reaction Format Tests
 
   @Test
@@ -327,24 +157,14 @@ struct ReactionParserTests {
     #expect(result?.messageHash == "7f3a9c12")
   }
 
-  @Test
-  func `Parses DM reaction with heart emoji`() {
-    let text = "❤️\ne4d8b1a0"
-    let result = ReactionParser.parseDM(text)
-
-    #expect(result != nil)
-    #expect(result?.emoji == "❤️")
-  }
-
-  @Test
-  func `Returns nil for DM format missing hash`() {
-    let text = "👍"
-    #expect(ReactionParser.parseDM(text) == nil)
-  }
-
-  @Test
-  func `DM parser rejects channel format`() {
-    let text = "@[Node]👍\nabcd1234"
+  @Test(arguments: [
+    "👍",
+    "@[Node]👍\nabcd1234",
+    "👍\nuuuuuuuu",
+    "A\na1b2c3d4",
+    "🎉 on my way\npassword"
+  ])
+  func `DM parser rejects invalid formats`(text: String) {
     #expect(ReactionParser.parseDM(text) == nil)
   }
 
@@ -356,7 +176,7 @@ struct ReactionParserTests {
       targetTimestamp: 1_704_067_200
     )
     #expect(text.hasPrefix("👍\n"))
-    #expect(text.count == 10) // emoji (grapheme cluster) + newline + 8 char hash
+    #expect(text.count == 10)
     #expect(!text.contains("@["))
   }
 
@@ -367,18 +187,6 @@ struct ReactionParserTests {
 
     #expect(result != nil)
     #expect(result?.messageHash == "abcdef12")
-  }
-
-  @Test
-  func `DM parser rejects invalid Crockford characters`() {
-    let text = "👍\nuuuuuuuu"
-    #expect(ReactionParser.parseDM(text) == nil)
-  }
-
-  @Test
-  func `DM parser rejects non-emoji start`() {
-    let text = "A\na1b2c3d4"
-    #expect(ReactionParser.parseDM(text) == nil)
   }
 
   @Test

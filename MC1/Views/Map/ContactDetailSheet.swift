@@ -104,13 +104,19 @@ struct ContactDetailSheet: View {
         }
 
         // Location section
-        Section(L10n.Map.Map.Detail.Section.location) {
-          LabeledContent(L10n.Map.Map.Detail.latitude) {
-            Text(contact.latitude, format: .number.precision(.fractionLength(6)))
-          }
+        if contact.hasLocation {
+          Section(L10n.Map.Map.Detail.Section.location) {
+            LabeledContent(L10n.Map.Map.Detail.latitude) {
+              Text(contact.latitude, format: .number.precision(.fractionLength(6)))
+            }
 
-          LabeledContent(L10n.Map.Map.Detail.longitude) {
-            Text(contact.longitude, format: .number.precision(.fractionLength(6)))
+            LabeledContent(L10n.Map.Map.Detail.longitude) {
+              Text(contact.longitude, format: .number.precision(.fractionLength(6)))
+            }
+
+            if let square = contact.coordinate.maidenheadSubsquare {
+              MaidenheadGridSquareRow(square: square)
+            }
           }
         }
 
@@ -190,12 +196,20 @@ struct ContactDetailSheet: View {
           }
           .disabled(
             isTogglingFavorite
-              || WatchlistFavoriteExplanation.locksFavorite(type: contact.type, isMyNode: isMyNode, isFavorite: isFavorite)
+              || WatchlistFavoriteExplanation.locksFavorite(
+                supportsWatchlist: contact.supportsWatchlist,
+                isMyNode: isMyNode,
+                isFavorite: isFavorite,
+                isVContact: isVContact
+              )
           )
           .radioDisabled(for: appState.connectionState)
         } footer: {
           if let explanation = WatchlistFavoriteExplanation.text(
-            type: contact.type, isMyNode: isMyNode, isFavorite: isFavorite
+            supportsWatchlist: contact.supportsWatchlist,
+            isMyNode: isMyNode,
+            isFavorite: isFavorite,
+            isVContact: isVContact
           ) {
             Text(explanation)
           }

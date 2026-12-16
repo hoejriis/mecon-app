@@ -245,7 +245,8 @@ enum LocalSendOutcome: Equatable {
     switch error {
     case let error as MessageServiceError:
       switch error {
-      case .notConnected, .contactNotFound, .channelNotFound, .invalidRecipient, .messageTooLong: .failed
+      case .notConnected, .contactNotFound, .channelNotFound, .invalidRecipient, .messageTooLong,
+           .channelDataUnsupported: .failed
       case let .sessionError(mesh): classify(mesh)
       case .sendFailed, .persistenceError: .notConfirmed
       }

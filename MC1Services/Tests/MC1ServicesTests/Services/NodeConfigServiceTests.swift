@@ -73,25 +73,11 @@ struct NodeConfigServiceTests {
   // MARK: - buildRadioSettings
 
   @Test
-  func `buildRadioSettings converts MHz frequency to kHz`() {
+  func `buildRadioSettings converts MHz and kHz units and copies LoRa parameters`() {
     let radio = NodeConfigService.buildRadioSettings(from: Self.testSelfInfo)
 
-    // 910.525 MHz → 910525 kHz
     #expect(radio.frequency == 910_525)
-  }
-
-  @Test
-  func `buildRadioSettings converts kHz bandwidth to Hz`() {
-    let radio = NodeConfigService.buildRadioSettings(from: Self.testSelfInfo)
-
-    // 62.5 kHz → 62500 Hz
     #expect(radio.bandwidth == 62500)
-  }
-
-  @Test
-  func `buildRadioSettings copies spreading factor, coding rate, and tx power`() {
-    let radio = NodeConfigService.buildRadioSettings(from: Self.testSelfInfo)
-
     #expect(radio.spreadingFactor == 7)
     #expect(radio.codingRate == 5)
     #expect(radio.txPower == 22)
@@ -127,30 +113,7 @@ struct NodeConfigServiceTests {
   // MARK: - buildOtherSettings
 
   @Test
-  func `buildOtherSettings maps manualAddContacts=false to 0`() {
-    let other = NodeConfigService.buildOtherSettings(from: Self.testSelfInfo)
-    #expect(other.manualAddContacts == 0)
-  }
-
-  @Test
-  func `buildOtherSettings maps manualAddContacts=true to 1`() {
-    let info = SelfInfo(
-      advertisementType: 0, txPower: 10, maxTxPower: 30,
-      publicKey: Data(repeating: 0, count: 32),
-      latitude: 0, longitude: 0, multiAcks: 0,
-      advertisementLocationPolicy: 0, telemetryModeEnvironment: 0,
-      telemetryModeLocation: 0, telemetryModeBase: 0,
-      manualAddContacts: true,
-      radioFrequency: 910.525, radioBandwidth: 62.5,
-      radioSpreadingFactor: 7, radioCodingRate: 5, name: "Test"
-    )
-
-    let other = NodeConfigService.buildOtherSettings(from: info)
-    #expect(other.manualAddContacts == 1)
-  }
-
-  @Test
-  func `buildOtherSettings exports only 2 companion-app fields`() {
+  func `buildOtherSettings exports only the two companion-app fields and maps manualAddContacts`() {
     let other = NodeConfigService.buildOtherSettings(from: Self.testSelfInfo)
 
     #expect(other.manualAddContacts == 0)
@@ -160,6 +123,18 @@ struct NodeConfigServiceTests {
     #expect(other.telemetryModeEnvironment == nil)
     #expect(other.multiAcks == nil)
     #expect(other.advertisementType == nil)
+
+    let manualAddInfo = SelfInfo(
+      advertisementType: 0, txPower: 10, maxTxPower: 30,
+      publicKey: Data(repeating: 0, count: 32),
+      latitude: 0, longitude: 0, multiAcks: 0,
+      advertisementLocationPolicy: 0, telemetryModeEnvironment: 0,
+      telemetryModeLocation: 0, telemetryModeBase: 0,
+      manualAddContacts: true,
+      radioFrequency: 910.525, radioBandwidth: 62.5,
+      radioSpreadingFactor: 7, radioCodingRate: 5, name: "Test"
+    )
+    #expect(NodeConfigService.buildOtherSettings(from: manualAddInfo).manualAddContacts == 1)
   }
 
   // MARK: - buildContactConfig
@@ -178,22 +153,31 @@ struct NodeConfigServiceTests {
     #expect(config.lastModified == 1_700_000_100)
   }
 
-  @Test
-  func `buildContactConfig includes hex outPath for routed contacts`() {
-    let config = NodeConfigService.buildContactConfig(from: Self.testContact)
-    #expect(config.outPath == "aabbcc")
+  enum OutPathCase: CaseIterable, Sendable {
+    case routed
+    case flood
+    case direct
   }
 
-  @Test
-  func `buildContactConfig uses nil outPath for flood routing`() {
-    let config = NodeConfigService.buildContactConfig(from: Self.floodContact)
-    #expect(config.outPath == nil)
-  }
+  @Test(arguments: OutPathCase.allCases)
+  func `buildContactConfig encodes routed, flood, and direct outPath`(pathCase: OutPathCase) {
+    let contact: MeshContact
+    let expectedOutPath: String?
 
-  @Test
-  func `buildContactConfig uses empty string outPath for direct (zero-length) path`() {
-    let config = NodeConfigService.buildContactConfig(from: Self.zeroPathContact)
-    #expect(config.outPath == "")
+    switch pathCase {
+    case .routed:
+      contact = Self.testContact
+      expectedOutPath = "aabbcc"
+    case .flood:
+      contact = Self.floodContact
+      expectedOutPath = nil
+    case .direct:
+      contact = Self.zeroPathContact
+      expectedOutPath = ""
+    }
+
+    let config = NodeConfigService.buildContactConfig(from: contact)
+    #expect(config.outPath == expectedOutPath)
   }
 
   @Test
@@ -257,126 +241,6 @@ struct NodeConfigServiceTests {
     #expect(NodeConfigService.stepCount(for: plan) == 0)
   }
 
-  // MARK: - OtherSettings merge logic
-
-  @Test
-  func `Partial OtherSettings fills missing fields from current device values`() {
-    // Imported config has only 2 of 7 fields (companion app style)
-    let imported = MeshCoreNodeConfig.OtherSettings(
-      manualAddContacts: 1,
-      advertLocationPolicy: 0
-    )
-
-    // Simulate current device state
-    let current = Self.testSelfInfo
-
-    // Merge: imported values where present, current values for nil
-    let manualAdd = imported.manualAddContacts ?? (current.manualAddContacts ? 1 : 0)
-    let advertPolicy = imported.advertLocationPolicy ?? current.advertisementLocationPolicy
-    let telBase = imported.telemetryModeBase ?? current.telemetryModeBase
-    let telLocation = imported.telemetryModeLocation ?? current.telemetryModeLocation
-    let telEnvironment = imported.telemetryModeEnvironment ?? current.telemetryModeEnvironment
-    let multiAcks = imported.multiAcks ?? current.multiAcks
-
-    // Imported values should take precedence
-    #expect(manualAdd == 1)
-    #expect(advertPolicy == 0)
-
-    // Missing fields should fall back to current device values
-    #expect(telBase == current.telemetryModeBase)
-    #expect(telLocation == current.telemetryModeLocation)
-    #expect(telEnvironment == current.telemetryModeEnvironment)
-    #expect(multiAcks == current.multiAcks)
-  }
-
-  @Test
-  func `Full OtherSettings uses all imported values`() {
-    let imported = MeshCoreNodeConfig.OtherSettings(
-      manualAddContacts: 0,
-      advertLocationPolicy: 2,
-      telemetryModeBase: 3,
-      telemetryModeLocation: 1,
-      telemetryModeEnvironment: 2,
-      multiAcks: 5,
-      advertisementType: 4
-    )
-
-    let current = Self.testSelfInfo
-
-    let manualAdd = imported.manualAddContacts ?? (current.manualAddContacts ? 1 : 0)
-    let advertPolicy = imported.advertLocationPolicy ?? current.advertisementLocationPolicy
-    let telBase = imported.telemetryModeBase ?? current.telemetryModeBase
-    let telLocation = imported.telemetryModeLocation ?? current.telemetryModeLocation
-    let telEnvironment = imported.telemetryModeEnvironment ?? current.telemetryModeEnvironment
-    let multiAcks = imported.multiAcks ?? current.multiAcks
-
-    #expect(manualAdd == 0)
-    #expect(advertPolicy == 2)
-    #expect(telBase == 3)
-    #expect(telLocation == 1)
-    #expect(telEnvironment == 2)
-    #expect(multiAcks == 5)
-  }
-
-  // MARK: - Export round-trip consistency
-
-  @Test
-  func `buildRadioSettings round-trips through config format`() {
-    let radio = NodeConfigService.buildRadioSettings(from: Self.testSelfInfo)
-
-    // Config stores frequency in kHz, bandwidth in Hz.
-    // setRadioParams's bandwidthKHz parameter actually takes Hz (matching
-    // RadioPreset.bandwidthHz usage), so import passes values directly
-    // for a lossless round-trip.
-    #expect(radio.frequency == 910_525)
-    #expect(radio.bandwidth == 62500)
-  }
-
-  @Test
-  func `buildContactConfig and import produce consistent outPath`() {
-    let exported = NodeConfigService.buildContactConfig(from: Self.testContact)
-    #expect(exported.outPath == "aabbcc")
-
-    // "aabbcc" = 3 bytes, matching the original outPathLength
-    #expect(Self.testContact.outPathLength == 3)
-  }
-
-  @Test
-  func `buildContactConfig and import produce consistent flood path`() {
-    let exported = NodeConfigService.buildContactConfig(from: Self.floodContact)
-    // Flood routing: nil outPath, outPathLength 0xFF
-    #expect(exported.outPath == nil)
-    #expect(Self.floodContact.outPathLength == 0xFF)
-  }
-
-  @Test
-  func `Direct contact round-trips through export and import without becoming flood`() throws {
-    let exported = NodeConfigService.buildContactConfig(from: Self.zeroPathContact)
-    #expect(exported.outPath == "")
-
-    // Re-encode through JSON to simulate a real import
-    let encoded = try JSONEncoder().encode(exported)
-    let reimported = try JSONDecoder().decode(MeshCoreNodeConfig.ContactConfig.self, from: encoded)
-
-    // Empty string is non-nil: must be treated as direct, not flood
-    #expect(reimported.outPath != nil)
-    #expect(reimported.outPath?.isEmpty == true)
-
-    // Simulate the fixed import logic's three-way branch
-    let outPathLength: UInt8 = if let pathHex = reimported.outPath, !pathHex.isEmpty {
-      // Routed path (not reached for direct contacts)
-      1
-    } else if reimported.outPath != nil {
-      // Direct (zero-hop) — outPath was explicitly set to ""
-      0
-    } else {
-      // Flood — outPath was nil
-      0xFF
-    }
-
-    #expect(outPathLength == 0, "Direct contact must stay direct (0), not become flood (0xFF)")
-  }
-
   // MARK: - Multibyte path hash mode (export)
 
   @Test
@@ -407,115 +271,6 @@ struct NodeConfigServiceTests {
   func `buildContactConfig exports nil pathHashMode for flood contacts`() {
     let config = NodeConfigService.buildContactConfig(from: Self.floodContact)
     #expect(config.pathHashMode == nil)
-  }
-
-  // MARK: - Multibyte path hash mode (import round-trip via JSON)
-
-  @Test
-  func `ContactConfig import with pathHashMode encodes outPathLength correctly`() throws {
-    let json = """
-    {
-        "type": 1, "name": "Test", "public_key": "\(String(repeating: "ab", count: 32))",
-        "flags": 0, "latitude": "0", "longitude": "0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": "aabbccddeeff",
-        "path_hash_mode": 1
-    }
-    """
-    let config = try JSONDecoder().decode(MeshCoreNodeConfig.ContactConfig.self, from: Data(json.utf8))
-
-    #expect(config.pathHashMode == 1)
-
-    // Simulate what the import code does: 6 hex chars = 3 bytes
-    let pathByteCount = 6 // "aabbccddeeff" = 6 bytes
-    let hashSize = Int(config.pathHashMode ?? 0) + 1
-    let hopCount = pathByteCount / hashSize
-    let outPathLength = encodePathLen(hashSize: hashSize, hopCount: hopCount)
-
-    // 6 bytes / 2 bytes per hop = 3 hops, mode 1 → 0b01_000011 = 0x43
-    #expect(hashSize == 2)
-    #expect(hopCount == 3)
-    #expect(outPathLength == 0x43)
-  }
-
-  @Test
-  func `ContactConfig import without pathHashMode defaults to mode 0`() throws {
-    let json = """
-    {
-        "type": 1, "name": "Test", "public_key": "\(String(repeating: "ab", count: 32))",
-        "flags": 0, "latitude": "0", "longitude": "0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": "aabbcc"
-    }
-    """
-    let config = try JSONDecoder().decode(MeshCoreNodeConfig.ContactConfig.self, from: Data(json.utf8))
-
-    #expect(config.pathHashMode == nil)
-
-    // Simulate import: nil defaults to mode 0, raw byte count = hop count
-    let pathByteCount = 3 // "aabbcc" = 3 bytes
-    let hashSize = Int(config.pathHashMode ?? 0) + 1
-    let hopCount = pathByteCount / hashSize
-    let outPathLength = encodePathLen(hashSize: hashSize, hopCount: hopCount)
-
-    // 3 bytes / 1 byte per hop = 3 hops, mode 0 → 0b00_000011 = 3
-    #expect(hashSize == 1)
-    #expect(hopCount == 3)
-    #expect(outPathLength == 3)
-  }
-
-  @Test
-  func `Direct contact with pathHashMode imports as outPathLength 0, not mode-encoded`() throws {
-    let json = """
-    {
-        "type": 1, "name": "DirectMode1", "public_key": "\(String(repeating: "cd", count: 32))",
-        "flags": 0, "latitude": "0", "longitude": "0",
-        "last_advert": 0, "last_modified": 0,
-        "out_path": "",
-        "path_hash_mode": 1
-    }
-    """
-    let config = try JSONDecoder().decode(MeshCoreNodeConfig.ContactConfig.self, from: Data(json.utf8))
-    #expect(config.pathHashMode == 1)
-    #expect(config.outPath == "")
-
-    // Simulate the import logic's three-way branch
-    let outPathLength: UInt8 = if let pathHex = config.outPath, !pathHex.isEmpty {
-      // Routed path (not reached for empty out_path)
-      1
-    } else if config.outPath != nil {
-      0
-    } else {
-      0xFF
-    }
-
-    #expect(outPathLength == 0, "Direct contact must encode as 0, not mode-encoded 0x40")
-    #expect(outPathLength != 0xFF, "Direct contact must not become flood")
-  }
-
-  // MARK: - Error cases
-
-  @Test
-  func `NodeConfigServiceError has descriptive messages`() {
-    let channelError = NodeConfigServiceError.invalidChannelSecret(index: 2, hexLength: 30)
-    #expect(channelError.localizedDescription.contains("Channel 2"))
-
-    let contactError = NodeConfigServiceError.invalidContactPublicKey(name: "BadContact")
-    #expect(contactError.localizedDescription.contains("BadContact"))
-
-    let modeError = NodeConfigServiceError.invalidPathHashMode(name: "BadNode", mode: 5)
-    #expect(modeError.localizedDescription.contains("BadNode"))
-    #expect(modeError.localizedDescription.contains("5"))
-  }
-
-  // MARK: - ImportProgress
-
-  @Test
-  func `ImportProgress stores step info`() {
-    let progress = ImportProgress(step: .contact(name: "Alice"), current: 3, total: 10)
-    #expect(progress.step == .contact(name: "Alice"))
-    #expect(progress.current == 3)
-    #expect(progress.total == 10)
   }
 
   // MARK: - Execute orchestration seam

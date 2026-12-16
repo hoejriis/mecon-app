@@ -267,32 +267,6 @@
 /* Label for longitude display */
 "locationPicker.longitude" = "Longitude:";
 
-// MARK: - Trusted Contacts Picker
-
-/* Navigation title for trusted contacts picker */
-"trustedContacts.title" = "Contactos de confiança";
-
-/* Title for empty state when no contacts exist */
-"trustedContacts.noContacts" = "Nenhum contacto";
-
-/* Description for empty state */
-"trustedContacts.noContactsDescription" = "Adicione contactos para selecionar os de confiança";
-
-/* Title for empty state when search returns no results */
-"trustedContacts.noResults" = "Nenhum resultado";
-
-/* Description for empty state when search returns no results */
-"trustedContacts.noResultsDescription" = "Nenhum contacto corresponde a \"%@\"";
-
-/* Search prompt for trusted contacts list */
-"trustedContacts.searchPrompt" = "Pesquisar contactos";
-
-/* Toggle label for showing only favorite contacts */
-"trustedContacts.favoritesOnly" = "Apenas favoritos";
-
-/* Apply button label */
-"trustedContacts.apply" = "Aplicar";
-
 // MARK: - Remote CLI
 
 /* Section header for remote CLI permission */
@@ -900,6 +874,24 @@
 /* Toggle label for low battery warnings */
 "notifications.lowBattery" = "Avisos de bateria fraca";
 
+/* Section header for message notification toggles */
+"notifications.messages.header" = "Mensagens";
+
+/* Section header for discovery notification toggles */
+"notifications.discovery.header" = "Descoberta";
+
+/* Picker label for the low battery alert percentage */
+"notifications.lowBatteryThreshold" = "Avisar a";
+
+/* Footer when low battery alerts are off */
+"notifications.lowBatteryFooter.off" = "Receba um aviso quando a bateria do rádio estiver fraca.";
+
+/* Footer when the alert percentage is the 5% floor. %@ is the formatted percentage. */
+"notifications.lowBatteryFooter.singleAlert" = "Avisa-o uma vez a %@.";
+
+/* Footer when a higher alert percentage also warns at 5%. %1$@ is the chosen percentage, %2$@ is 5%. */
+"notifications.lowBatteryFooter.twoAlerts" = "Avisa-o uma vez a %1$@ e novamente a %2$@.";
+
 /* Toggle label for reaction notifications */
 "notifications.reactions" = "Reações";
 
@@ -972,35 +964,164 @@
 /* Section header for telemetry settings */
 "telemetry.header" = "Telemetria";
 
-/* Toggle label for allowing telemetry requests */
-"telemetry.allowRequests" = "Permitir pedidos de telemetria";
+/* Row label on Advanced settings opening telemetry sharing settings */
+"telemetry.open" = "Permissões de partilha";
 
-/* Description for telemetry requests toggle */
-"telemetry.allowRequestsDescription" = "Necessário para que outros utilizadores possam traçar manualmente uma rota até si. Partilha o nível da bateria.";
+/* Menu picker row label for selecting who can request a telemetry category */
+"telemetry.whoCanRequest" = "Quem pode pedir";
 
-/* Toggle label for including location in telemetry */
-"telemetry.includeLocation" = "Incluir localização";
+/* Audience picker option: Off */
+"telemetry.audience.off" = "Desativado";
 
-/* Description for include location toggle */
-"telemetry.includeLocationDescription" = "Partilhar coordenadas GPS na telemetria";
+/* Audience picker option: Contacts */
+"telemetry.audience.contacts" = "Contactos";
 
-/* Toggle label for including environment sensors */
-"telemetry.includeEnvironment" = "Incluir sensores ambientais";
+/* Audience picker option: Everyone */
+"telemetry.audience.everyone" = "Toda a gente";
 
-/* Description for include environment toggle */
-"telemetry.includeEnvironmentDescription" = "Partilhar temperatura, humidade, etc.";
+/* Telemetry category noun: Battery */
+"telemetry.category.battery" = "Bateria";
 
-/* Toggle label for trusted contacts only */
-"telemetry.trustedOnly" = "Partilhar apenas com contactos de confiança";
+/* Telemetry category noun: Location */
+"telemetry.category.location" = "Localização";
 
-/* Description for trusted contacts toggle */
-"telemetry.trustedOnlyDescription" = "Limitar a telemetria aos contactos selecionados";
+/* Telemetry category noun: Sensors */
+"telemetry.category.sensors" = "Sensores";
 
-/* Link to manage trusted contacts */
-"telemetry.manageTrusted" = "Gerir contactos de confiança";
+/* Summary on Advanced settings when telemetry requests are off */
+"telemetry.summary.off" = "Desativado";
 
-/* Footer explaining telemetry */
-"telemetry.footer" = "Quando ativado, outros nós podem pedir os dados de telemetria do dispositivo.";
+/* Summary segment when telemetry items are open to everyone */
+"telemetry.summary.forEveryone" = "Toda a gente: %@";
+
+/* Summary segment when telemetry items are limited to selected contacts */
+"telemetry.summary.forSelectedContacts" = "Contactos: %@";
+
+/* Row label for battery requests */
+"telemetry.requests.header" = "Bateria";
+
+/* Footer when Requests is set to Off */
+"telemetry.requests.off" = "Ninguém pode pedir o nível da sua bateria nem traçar a rota até si.";
+
+/* Footer when Requests is set to Contacts */
+"telemetry.requests.contacts" = "Apenas os contactos selecionados podem pedir o nível da sua bateria ou traçar a rota até si.";
+
+/* Footer when Requests is set to Everyone */
+"telemetry.requests.everyone" = "Qualquer pessoa pode pedir o nível da sua bateria ou traçar a rota até si.";
+
+/* Footer when Requests is Off in the Who Can Request section */
+"telemetry.settings.requestsRequired" = "Ative a partilha da bateria para incluir a localização ou as leituras dos sensores.";
+
+/* Section header and Sharing row label for location */
+"telemetry.location.header" = "Localização";
+
+/* Footer when Location is set to Off */
+"telemetry.location.off" = "A opção «Partilhar localização publicamente» não é afetada.";
+
+/* Footer when Location is set to Contacts and Requests is Everyone */
+"telemetry.location.contacts" = "Os contactos selecionados recebem a sua localização. As outras pessoas podem continuar a pedir telemetria sem ela.";
+
+/* Footer when Location is set to Contacts and Requests is Contacts */
+"telemetry.location.contactsLimited" = "Apenas os contactos que permitir abaixo recebem a sua localização.";
+
+/* Footer when Location is set to Everyone */
+"telemetry.location.everyone" = "Qualquer pessoa que peça telemetria também recebe a sua localização.";
+
+/* Footer when Location is set to Everyone and Battery is Contacts */
+"telemetry.location.everyoneLimited" = "A sua localização é incluída para todos os contactos autorizados a pedir telemetria.";
+
+/* Confirmation dialog title before sharing location with everyone */
+"telemetry.location.confirmTitle" = "Partilhar localização com toda a gente?";
+
+/* Confirmation dialog message before sharing location with everyone */
+"telemetry.location.confirmMessage" = "Qualquer pessoa que peça telemetria receberá a sua localização.";
+
+/* Confirmation dialog message before sharing location with everyone while Battery is Contacts */
+"telemetry.location.confirmMessageContacts" = "Os contactos permitidos receberão a sua localização agora. Se mais tarde definir a Bateria como Toda a gente, qualquer pessoa na mesh a receberá.";
+
+/* Confirmation button to share location with everyone */
+"telemetry.location.confirmShare" = "Partilhar localização";
+
+/* Section header and Sharing row label for sensors */
+"telemetry.sensors.header" = "Sensores";
+
+/* Footer when Sensors is set to Contacts and Requests is Everyone */
+"telemetry.sensors.contacts" = "Os contactos selecionados recebem a temperatura, a humidade e outras leituras dos sensores.";
+
+/* Footer when Sensors is set to Contacts and Requests is Contacts */
+"telemetry.sensors.contactsLimited" = "Apenas os contactos que permitir abaixo recebem a temperatura, a humidade e outras leituras dos sensores.";
+
+/* Footer when Sensors is set to Everyone */
+"telemetry.sensors.everyone" = "Qualquer pessoa que peça telemetria também recebe as leituras dos sensores.";
+
+/* Footer when Sensors is set to Everyone and Battery is Contacts */
+"telemetry.sensors.everyoneLimited" = "As leituras dos sensores são incluídas para todos os contactos autorizados a pedir telemetria.";
+
+/* Section header for the telemetry contact list */
+"telemetry.contacts.header" = "Contactos";
+
+/* Search prompt for the telemetry contact list */
+"telemetry.contacts.searchPrompt" = "Pesquisar contactos";
+
+/* Toggle label for showing only favorite contacts */
+"telemetry.contacts.favoritesOnly" = "Apenas favoritos";
+
+/* Empty state title when there are no chat contacts */
+"telemetry.contacts.noContacts" = "Nenhum contacto";
+
+/* Empty state description when there are no chat contacts */
+"telemetry.contacts.noContactsDescription" = "Adicione contactos para escolher quem pode pedir telemetria.";
+
+/* Empty state title when search has no matching contacts */
+"telemetry.contacts.noResults" = "Nenhum resultado";
+
+/* Empty state description when search has no matching contacts */
+"telemetry.contacts.noResultsDescription" = "Nenhum contacto corresponde a \"%@\".";
+
+/* Empty state title when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavorites" = "Nenhum favorito";
+
+/* Empty state description when Favorites Only has no matching contacts */
+"telemetry.contacts.noFavoritesDescription" = "Marque contactos como favoritos para os ver aqui.";
+
+/* Footer under the telemetry contacts section */
+"telemetry.contacts.footer" = "Escolha que contactos podem pedir qualquer categoria definida como Contactos. Os repetidores, as salas e os nós de sensor são geridos separadamente.";
+
+/* Navigation title for the per-contact telemetry sharing screen */
+"telemetry.sharing.title" = "Partilha de telemetria";
+
+/* Contact sharing status when base requests are required and not granted */
+"telemetry.sharing.noAccess" = "Não partilhado";
+
+/* Contact sharing status when telemetry requests are off */
+"telemetry.sharing.repliesOff" = "Desativado";
+
+/* Contact sharing status when no matching radio is connected */
+"telemetry.sharing.unavailable" = "Indisponível";
+
+/* Contact sharing status when base is Contacts, category is Everyone, and contact has Requests */
+"telemetry.sharing.included" = "Incluído";
+
+/* Contact sharing status when Battery is Contacts, category is Everyone, and contact lacks Battery */
+"telemetry.sharing.requiresBattery" = "Requer Bateria";
+
+/* Sharing screen footer when no matching radio is connected */
+"telemetry.sharing.unavailableFooter" = "Ligue o rádio deste contacto para alterar a partilha de telemetria.";
+
+/* Sharing screen footer when telemetry requests are off */
+"telemetry.sharing.repliesOffFooter" = "A partilha de telemetria está desativada em Permissões de partilha.";
+
+/* Sharing screen footer when contact lacks base request permission */
+"telemetry.sharing.needsRequests" = "Ative a Bateria para partilhar telemetria com este contacto.";
+
+/* Sharing screen footer when contact lacks base request permission and dependent categories use Contacts */
+"telemetry.sharing.needsRequestsWithDependent" = "Ative a Bateria para partilhar telemetria com este contacto. Permitir %@ também permite a Bateria.";
+
+/* Sharing screen footer when disabling Requests also removes dependent categories */
+"telemetry.sharing.requestsStopsSharing" = "Desativar a partilha da bateria também interrompe a partilha de %@ com este contacto.";
+
+/* Sharing screen footer when one or more items are controlled globally */
+"telemetry.sharing.managedInSettings" = "Altere quem pode pedir cada categoria em Permissões de partilha.";
 
 // MARK: - Radio WiFi
 
@@ -1293,7 +1414,7 @@
 /* Accessibility label for BLE status indicator */
 "bleStatus.accessibilityLabel" = "Estado da ligação Bluetooth";
 
-/* TODO: translate - Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
+/* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
 /* Accessibility hint when disconnected */
@@ -2300,8 +2421,11 @@
 "Appearance.Accessibility.ThemeReverted" = "Tema reposto para o predefinido.";
 
 /* MARK: Support (purchase) screen */
-"Support.Title" = "Apoiar o desenvolvimento";
-"Support.Header.Body" = "Se gosta do MC1, eis algumas formas de apoiar o desenvolvimento. Tudo aqui é opcional: alguns donativos e alguns temas extra.";
+"Support.Title" = "Apoiar o MeshCore One";
+"Support.Header.Body" = "O MeshCore One é gratuito e de código aberto. Desbloqueie temas extra ou deixe um donativo para apoiar o trabalho contínuo.";
+"Support.Row.Subtitle" = "Temas e donativos opcionais";
+"Support.Row.SupporterSubtitle" = "Obrigado pelo seu apoio";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
 "Support.Themes.Title" = "Temas";
 "Support.Themes.Owned" = "Adquirido";
 "Support.Themes.PurchasedFooter" = "Aplique o novo tema em Definições → Aspeto.";
@@ -2333,6 +2457,7 @@
 "Support.Theme.Marine" = "Marine";
 "Support.Theme.Olive" = "Olive";
 "Support.Theme.Lavender" = "Lavender";
+"Support.Theme.Spruce" = "Spruce";
 
 /* MARK: Support error messages (mapped from StoreServiceError) */
 "Support.Error.ProductsNotLoaded" = "Não foi possível carregar os produtos.";
@@ -2361,12 +2486,189 @@
 "Appearance.Scheme.Light" = "Claro";
 "Appearance.Scheme.Dark" = "Escuro";
 "Appearance.Themes.Header" = "Escolha um tema";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
 "Appearance.Themes.Selected" = "Selecionado";
-"Appearance.MoreThemes.Link" = "Comprar mais temas";
+"Appearance.MoreThemes.Link" = "Desbloquear todos os temas";
+"Appearance.Themes.Footer" = "Inclui todos os temas atuais e futuros e apoia o MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "Todos os temas desbloqueados. Obrigado pelo seu apoio.";
+"Appearance.Preview.DualMode" = "Claro e escuro";
+"Appearance.Preview.DarkOnly" = "Apenas escuro";
+"Appearance.Preview.UnlockButton" = "Desbloquear todos os temas — %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Desbloquear todos os temas";
+"Appearance.Preview.Footnote" = "Compra única. Inclui os temas futuros.";
+"Appearance.Preview.Badge" = "Pré-visualização";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Teste de sinal";
+"Appearance.Preview.SampleOutgoing" = "Recebido a 2 saltos de distância";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Pré-visualização de uma conversa de exemplo com o tema %@";
 
 /* MARK: Appearance accessibility */
 "Appearance.Accessibility.ThemeCard.OwnedLabel" = "Tema %@, adquirido";
 "Appearance.Accessibility.ThemeCard.OwnedHint" = "Aplica este tema";
 "Appearance.Accessibility.ThemeCard.SelectedLabel" = "Tema %@, selecionado neste momento";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Pré-visualiza este tema";
 "Appearance.Accessibility.Swatch.DualMode" = "%@, variantes clara e escura";
 "Appearance.Accessibility.Swatch.DarkOnly" = "%@, apenas escuro";
+
+// MARK: - Quick Replies
+
+/* Navigation title and Chat Settings row for Quick Replies */
+"quickReplies.title" = "Respostas rápidas";
+
+/* Section header for incoming message replies */
+"quickReplies.messageReplies.header" = "Respostas";
+
+/* Section footer explaining automatic placement and DM path gating */
+"quickReplies.messageReplies.footer" = "Aparecem ao manter premida uma mensagem recebida. Os modelos que exigem uma rota ficam ocultos nas mensagens diretas.";
+
+/* Action button inside Replies section to add a new reply */
+"quickReplies.messageReplies.addButton" = "Adicionar resposta";
+
+/* Section header for standalone plain-text messages */
+"quickReplies.quickMessages.header" = "Mensagens rápidas";
+
+/* Section footer for standalone messages */
+"quickReplies.quickMessages.footer" = "Disponíveis a partir do menu mais em qualquer canal ou mensagem direta.";
+
+/* Action button inside Quick Messages section to add a new quick message */
+"quickReplies.quickMessages.addButton" = "Adicionar mensagem rápida";
+
+/* Section header for global path formatting options */
+"quickReplies.pathFormat.header" = "Formato da rota";
+
+/* Section footer for global path formatting options */
+"quickReplies.pathFormat.footer" = "Aplica-se à Rota, ao Primeiro salto e ao Último salto.";
+
+/* Picker label for path hop separator */
+"quickReplies.pathFormat.separator.label" = "Separador";
+
+/* Comma separator option */
+"quickReplies.pathFormat.separator.comma" = "A1,2B";
+
+/* Arrow separator option */
+"quickReplies.pathFormat.separator.arrow" = "A1 → 2B";
+
+/* Space separator option */
+"quickReplies.pathFormat.separator.space" = "A1 2B";
+
+/* Toggle label for uppercase hop hex bytes */
+"quickReplies.pathFormat.uppercaseHex" = "Hexadecimal em maiúsculas";
+
+/* Picker label for 0-hop arrival formatting */
+"quickReplies.pathFormat.zeroHop.label" = "Etiqueta de 0 saltos";
+
+/* 0-hop label option: direct */
+"quickReplies.pathFormat.zeroHop.direct" = "Direto";
+
+/* 0-hop label option: 0-hop */
+"quickReplies.pathFormat.zeroHop.zeroHop" = "0 saltos";
+
+/* Button to reset Quick Replies to starter defaults */
+"quickReplies.restoreDefaults.button" = "Repor predefinições";
+
+/* Confirmation title before restoring default Quick Replies */
+"quickReplies.restoreDefaults.title" = "Repor as predefinições?";
+
+/* Confirmation message before restoring default Quick Replies */
+"quickReplies.restoreDefaults.message" = "As suas respostas rápidas personalizadas e a formatação da rota serão substituídas pelas predefinições.";
+
+/* Confirmation button to restore default Quick Replies */
+"quickReplies.restoreDefaults.confirm" = "Repor";
+
+/* Navigation title when creating a new Reply */
+"quickReplies.editor.newTitle" = "Nova resposta";
+
+/* Navigation title when editing an existing Reply */
+"quickReplies.editor.editTitle" = "Editar resposta";
+
+/* Navigation title when creating a new Quick Message */
+"quickReplies.editor.newQuickMessageTitle" = "Nova mensagem rápida";
+
+/* Navigation title when editing an existing Quick Message */
+"quickReplies.editor.editQuickMessageTitle" = "Editar mensagem rápida";
+
+/* Section header above the template text field */
+"quickReplies.editor.messageHeader" = "Mensagem";
+
+/* Placeholder inside Reply editor text field */
+"quickReplies.editor.placeholder" = "Introduza uma resposta ou insira variáveis abaixo";
+
+/* Placeholder inside Quick Message editor text field */
+"quickReplies.editor.quickMessagePlaceholder" = "Introduza uma mensagem ou insira variáveis abaixo";
+
+/* Accessibility label for variable chip bar */
+"quickReplies.editor.insertVariable" = "Inserir variável";
+
+/* Preview text in editor footer; %@ is the resolved sample output */
+"quickReplies.editor.previewSample" = "Pré-visualização: %@";
+
+/* Destructive button inside editor when editing an existing Reply */
+"quickReplies.editor.deleteReplyButton" = "Eliminar resposta";
+
+/* Destructive button inside editor when editing an existing Quick Message */
+"quickReplies.editor.deleteQuickMessageButton" = "Eliminar mensagem rápida";
+
+/* Variable chip label for packet path */
+"quickReplies.token.path" = "Rota";
+
+/* Variable chip label for message sender */
+"quickReplies.token.sender" = "Remetente";
+
+/* Variable chip label for hop count */
+"quickReplies.token.hops" = "Saltos";
+
+/* Variable chip label for signal-to-noise ratio */
+"quickReplies.token.snr" = "SNR";
+
+/* Variable chip label for last repeater hop */
+"quickReplies.token.lastHop" = "Último salto";
+
+/* Variable chip label for first repeater hop */
+"quickReplies.token.firstHop" = "Primeiro salto";
+
+/* Variable chip label for signal strength in dBm */
+"quickReplies.token.rssi" = "RSSI";
+
+/* Variable chip label for received message time */
+"quickReplies.token.msgTime" = "Hora da mensagem";
+
+/* Variable chip label for arrival count */
+"quickReplies.token.arrivals" = "Chegadas";
+
+/* Variable chip label for last repeater name */
+"quickReplies.token.lastHopName" = "Nome do último salto";
+
+/* Variable chip label for first repeater name */
+"quickReplies.token.firstHopName" = "Nome do primeiro salto";
+
+/* Variable chip label for current local time */
+"quickReplies.token.time" = "Hora";
+
+/* Variable chip label for current UTC time */
+"quickReplies.token.utc" = "UTC";
+
+/* Variable chip label for current local date */
+"quickReplies.token.date" = "Data";
+
+/* Variable chip label for connected radio battery percentage */
+"quickReplies.token.battery" = "Bateria";
+
+/* Variable chip label for connected radio battery voltage */
+"quickReplies.token.voltage" = "Tensão";
+
+/* Variable chip label for active region scope */
+"quickReplies.token.region" = "Região";
+
+/* Variable chip label for Maidenhead grid square */
+"quickReplies.token.grid" = "Grelha";
+
+/* Variable chip label for latitude and longitude coordinates */
+"quickReplies.token.coords" = "Coordenadas";
+
+/* Variable chip label for current altitude */
+"quickReplies.token.altitude" = "Altitude";

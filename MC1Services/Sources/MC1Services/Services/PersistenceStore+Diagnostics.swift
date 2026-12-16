@@ -468,9 +468,9 @@ public extension PersistenceStore {
     try modelContext.save()
   }
 
-  /// Batch update dual region fields on incoming channel `Message` rows
-  /// correlated by `(channelIndex, senderTimestamp)`. The wire timestamp
-  /// fallback is required because `Message.senderTimestamp` is only
+  /// Batch update reprocessed `.tcFlood` dual region fields on incoming channel `Message` rows
+  /// correlated by `(channelIndex, senderTimestamp)`, backfilling an unknown `routeType` to `.tcFlood`.
+  /// The wire timestamp fallback is required because `Message.senderTimestamp` is only
   /// populated for the rare timestamp-corrected case; the normal case puts
   /// the wire timestamp on `Message.timestamp`.
   @discardableResult
@@ -495,10 +495,12 @@ public extension PersistenceStore {
         }
       )
       for message in try modelContext.fetch(descriptor) {
-        // senderTimestamp 0 on an MCOimg is a missing clock, so a wire-time region write must not land here.
-        if MessageDTO(from: message).isDatagramMCOImage { continue }
-        message.regionScope = update.regionScope
-        message.regionScopeMatches = update.regionScopeMatches
+        // senderTimestamp 0 on a clockless datagram is a missing clock, so a wire-time region write must not land here.
+        if MessageDTO(from: message).isChannelDatagram { continue }
+        message.applyReprocessedFloodRegion(
+          regionScope: update.regionScope,
+          regionScopeMatches: update.regionScopeMatches
+        )
         touchedIDs.append(message.id)
       }
     }
@@ -506,7 +508,8 @@ public extension PersistenceStore {
     return touchedIDs
   }
 
-  /// Batch update dual region fields on incoming DM `Message` rows. DMs
+  /// Batch update reprocessed `.tcFlood` dual region fields on incoming DM `Message` rows,
+  /// backfilling an unknown `routeType` to `.tcFlood`. DMs
   /// carry the sender prefix byte at `RxLogEntry.packetPayload[1]` but
   /// the Message side stores the full multi-byte `senderKeyPrefix`, so
   /// the predicate fetches by timestamp + DM channel and an in-memory
@@ -536,8 +539,10 @@ public extension PersistenceStore {
       let prefixByte = update.senderPrefixByte
       let candidates = try modelContext.fetch(descriptor)
       for message in candidates where message.senderKeyPrefix?.first == prefixByte {
-        message.regionScope = update.regionScope
-        message.regionScopeMatches = update.regionScopeMatches
+        message.applyReprocessedFloodRegion(
+          regionScope: update.regionScope,
+          regionScopeMatches: update.regionScopeMatches
+        )
         touchedIDs.append(message.id)
       }
     }
@@ -612,7 +617,7 @@ public extension PersistenceStore {
 
   // MARK: - Node Status Snapshots
 
-  private static let snapshotFetchBatchSize = 32
+  internal static let snapshotFetchBatchSize = 32
 
   func saveNodeStatusSnapshot(
     nodePublicKey: Data,
@@ -809,7 +814,7 @@ public extension PersistenceStore {
     return try modelContext.fetch(descriptor).filter { $0.selfRadioID == selfRadioID }
   }
 
-  private func snapshotDescriptor(
+  internal func snapshotDescriptor(
     nodePublicKey: Data,
     since: Date?,
     order: SortOrder
@@ -826,6 +831,7 @@ public extension PersistenceStore {
   }
 
   /// `replacesStatus` lets a newer in-window status win and moves the row to `capturedAt`.
+  /// `replacesTelemetry` behaves similarly for telemetry, splitting into a new row if `latest` already holds a GPS fix.
   internal func insertOrEnrichSnapshot(
     latest: NodeStatusSnapshot?,
     capturedAt: Date,
@@ -835,9 +841,12 @@ public extension PersistenceStore {
     telemetry: [TelemetrySnapshotEntry]?,
     neighbors: [NeighborSnapshotEntry]?,
     location: NodeLocationFix?,
-    replacesStatus: Bool = false
+    replacesStatus: Bool = false,
+    replacesTelemetry: Bool = false
   ) throws -> UUID {
-    if let latest, latest.timestamp.distance(to: capturedAt) < NodeSnapshotPolicy.minimumInterval {
+    let splitForExistingLocation = replacesTelemetry && latest?.latitude != nil
+    if let latest, !splitForExistingLocation,
+       latest.timestamp.distance(to: capturedAt) < NodeSnapshotPolicy.minimumInterval {
       if let status, replacesStatus {
         latest.apply(status)
         latest.timestamp = capturedAt
@@ -845,7 +854,14 @@ public extension PersistenceStore {
         latest.apply(status)
       }
       if let telemetry {
-        latest.telemetryEntries = telemetry
+        let keepsExistingBattery = NodeStatusSnapshotDTO.telemetryBatteryMillivolts(in: telemetry) == nil
+          && NodeStatusSnapshotDTO.telemetryBatteryMillivolts(in: latest.telemetryEntries) != nil
+        if !keepsExistingBattery {
+          latest.telemetryEntries = telemetry
+          if replacesTelemetry || (latest.uptimeSeconds == nil && latest.latitude == nil) {
+            latest.timestamp = capturedAt
+          }
+        }
       }
       if let neighbors {
         latest.neighborSnapshots = neighbors

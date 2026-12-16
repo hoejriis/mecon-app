@@ -18,9 +18,15 @@ func waitUntil(
   condition: @escaping @MainActor () async throws -> Bool
 ) async throws {
   let deadline = ContinuousClock.now + timeout
+  for _ in 0..<3 {
+    if try await condition() { return }
+    await Task.yield()
+  }
+  var currentInterval = min(pollingInterval, .microseconds(500))
   while ContinuousClock.now < deadline {
     if try await condition() { return }
-    try await Task.sleep(for: pollingInterval)
+    try await Task.sleep(for: currentInterval)
+    currentInterval = min(currentInterval * 2, pollingInterval)
   }
   if try await condition() { return }
   struct WaitTimeoutError: Error, CustomStringConvertible {
@@ -57,8 +63,9 @@ func waitUntilClockAdvances(
   _ condition: @escaping @MainActor () async throws -> Bool
 ) async throws {
   try await waitUntil(timeout: timeout, message) {
+    if try await condition() { return true }
     if clock.sleeperCount > 0 { clock.advanceToNextSleep() }
-    return try await condition()
+    return false
   }
 }
 
@@ -96,7 +103,7 @@ func resultAdvancingMatchedSessionClock<T: Sendable>(
   return try slot.withLock { try $0!.get() }
 }
 
-private func advanceElapsedSessionTimeout(_ clock: TestClock, observation: SessionClockObservation) {
+func advanceElapsedSessionTimeout(_ clock: TestClock, observation: SessionClockObservation) {
   guard clock.sleeperCount > 0, let parked = clock.nextSleepDuration else { return }
   let configuration = SessionConfiguration.default
   let grace = Duration.seconds(configuration.channelPipelinePostDrainGrace)

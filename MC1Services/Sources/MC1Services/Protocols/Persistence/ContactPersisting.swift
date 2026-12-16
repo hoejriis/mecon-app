@@ -46,10 +46,6 @@ public protocol ContactPersisting: Actor {
   /// known from a previously-connected radio's contact list.
   func findContactNameByKeyPrefix(_ prefix: Data) async throws -> String?
 
-  /// Find contact by 32-byte public key. Searches across all devices,
-  /// for routing hints where the contact may exist under another device's ID.
-  func findContactByPublicKey(_ publicKey: Data) async throws -> ContactDTO?
-
   /// Save or update a contact from a ContactFrame.
   /// Returns the contact id and whether the row was newly inserted (`isNew`).
   @discardableResult
@@ -87,7 +83,7 @@ public protocol ContactPersisting: Actor {
   /// Favorite bit and local favorite mirror on the current row. Other flag bits stay.
   func updateContactFavorite(contactID: UUID, isFavorite: Bool) async throws -> ContactDTO
 
-  /// Watchlist membership on an existing repeater for the captured radio.
+  /// Watchlist membership on an existing Watchlist-eligible contact for the captured radio.
   /// A missing row, or a row for another radio, throws without insertion.
   func updateWatchlistMembership(
     contactID: UUID,
@@ -96,7 +92,7 @@ public protocol ContactPersisting: Actor {
   ) async throws -> ContactDTO
 
   /// Telemetry permission bits (1–3) on the current row. Other flag bits stay.
-  func updateContactTelemetryPermissions(contactID: UUID, granted: Bool) async throws -> ContactDTO
+  func updateContactTelemetryPermissions(contactID: UUID, telemetryBits: MeshCore.ContactFlags) async throws -> ContactDTO
 
   /// Remote CLI bit on the current row. Other flag bits stay.
   func updateContactRemoteCLIPermission(contactID: UUID, granted: Bool) async throws -> ContactDTO

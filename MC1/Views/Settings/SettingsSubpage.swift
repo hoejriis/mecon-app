@@ -10,7 +10,8 @@ enum SettingsSubpage: Hashable {
   case recentlyBlocked
   case blockedChannelSenders
   case blockedContacts
-  case trustedContacts
+  case telemetry
+  case telemetrySharing(contactID: UUID)
   case remoteCLIContacts
   case translateIntoLanguage
   case presetLocation
@@ -18,6 +19,7 @@ enum SettingsSubpage: Hashable {
   case manageRegions
   case bluetoothLink
   case wifiLink
+  case quickReplies
   case deviceInfoTelemetryHistory(publicKey: Data)
   case deviceInfoLocationMap(publicKey: Data, fix: NodeLocationFix, name: String?)
 
@@ -31,7 +33,7 @@ enum SettingsSubpage: Hashable {
       detail == .deviceInfo && device?.publicKey == publicKey
     case let .deviceInfoLocationMap(publicKey, _, _):
       detail == .deviceInfo && device?.publicKey == publicKey
-    case .configExport, .configImport, .trustedContacts:
+    case .configExport, .configImport, .telemetry, .telemetrySharing:
       detail == .advanced
     case .remoteCLIContacts:
       detail == .advanced && device?.supportsRadioCLI == true
@@ -45,6 +47,8 @@ enum SettingsSubpage: Hashable {
       detail == .maps
     case .manageRegions:
       detail == .advanced && device?.supportsDefaultFloodScope == true
+    case .quickReplies:
+      detail == .chats
     }
   }
 
@@ -126,14 +130,18 @@ private struct SettingsSubpageDestination: View {
       BlockedChannelSendersView()
     case .blockedContacts:
       BlockedContactsView()
-    case .trustedContacts:
-      TrustedContactsPickerView()
+    case .telemetry:
+      TelemetrySettingsView()
+    case let .telemetrySharing(contactID):
+      TelemetrySharingView(contactID: contactID)
     case .remoteCLIContacts:
       RemoteCLIContactsPickerView()
     case .translateIntoLanguage:
       TranslateIntoLanguageView()
     case .offlineMaps:
       OfflineMapSettingsView()
+    case .quickReplies:
+      QuickRepliesSettingsView()
     case .presetLocation:
       if case let .radio(session) = context {
         PresetLocationView()

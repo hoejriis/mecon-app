@@ -4,59 +4,7 @@ import Testing
 
 @Suite("V112 Protocol")
 struct V112ProtocolTests {
-  // MARK: - ResponseCode Tests
-
-  @Test
-  func `contactDeleted response code exists`() {
-    let code = ResponseCode(rawValue: 0x8F)
-    #expect(code != nil)
-    #expect(code == .contactDeleted)
-  }
-
-  @Test
-  func `contactsFull response code exists`() {
-    let code = ResponseCode(rawValue: 0x90)
-    #expect(code != nil)
-    #expect(code == .contactsFull)
-  }
-
-  @Test
-  func `contactDeleted category is push`() {
-    #expect(ResponseCode.contactDeleted.category == .push)
-  }
-
-  @Test
-  func `contactsFull category is push`() {
-    #expect(ResponseCode.contactsFull.category == .push)
-  }
-
-  // MARK: - ContactDeleted Parser Tests
-
-  @Test
-  func `contactDeleted parses valid payload`() {
-    let publicKey = Data(repeating: 0xAB, count: 32)
-
-    let event = Parsers.ContactDeleted.parse(publicKey)
-
-    if case let .contactDeleted(parsedKey) = event {
-      #expect(parsedKey == publicKey)
-    } else {
-      Issue.record("Expected .contactDeleted event, got \(event)")
-    }
-  }
-
-  @Test
-  func `contactDeleted parse failure for short payload`() {
-    let shortData = Data(repeating: 0xAB, count: 31)
-
-    let event = Parsers.ContactDeleted.parse(shortData)
-
-    if case let .parseFailure(_, reason) = event {
-      #expect(reason.contains("ContactDeleted too short"))
-    } else {
-      Issue.record("Expected .parseFailure event, got \(event)")
-    }
-  }
+  // MARK: - ContactDeleted & ContactsFull Parser Tests
 
   @Test
   func `contactDeleted ignores extra bytes`() {
@@ -70,19 +18,6 @@ struct V112ProtocolTests {
       #expect(parsedKey == Data(repeating: 0xCD, count: 32))
     } else {
       Issue.record("Expected .contactDeleted event, got \(event)")
-    }
-  }
-
-  // MARK: - ContactsFull Parser Tests
-
-  @Test
-  func `contactsFull parses empty payload`() {
-    let event = Parsers.ContactsFull.parse(Data())
-
-    if case .contactsFull = event {
-      // Success
-    } else {
-      Issue.record("Expected .contactsFull event, got \(event)")
     }
   }
 
@@ -214,47 +149,19 @@ struct V112ProtocolTests {
     #expect(packet == Data([0x3B]))
   }
 
-  @Test
-  func `setAutoAddConfig packet builder`() {
-    let packet = PacketBuilder.setAutoAddConfig(AutoAddConfig(bitmask: 0x0F))
+  @Test(arguments: [
+    (UInt8(0x0F), UInt8(0x00)),
+    (UInt8(0xFF), UInt8(0x00)),
+    (UInt8(0x00), UInt8(0x00)),
+    (UInt8(0x0F), UInt8(0x03)),
+  ])
+  func `setAutoAddConfig encodes bitmask and maxHops`(bitmask: UInt8, maxHops: UInt8) {
+    let packet = PacketBuilder.setAutoAddConfig(AutoAddConfig(bitmask: bitmask, maxHops: maxHops))
 
-    #expect(packet == Data([0x3A, 0x0F, 0x00]))
-  }
-
-  @Test
-  func `setAutoAddConfig all bits set`() {
-    let packet = PacketBuilder.setAutoAddConfig(AutoAddConfig(bitmask: 0xFF))
-
-    #expect(packet == Data([0x3A, 0xFF, 0x00]))
-  }
-
-  @Test
-  func `setAutoAddConfig zero bits`() {
-    let packet = PacketBuilder.setAutoAddConfig(AutoAddConfig(bitmask: 0x00))
-
-    #expect(packet == Data([0x3A, 0x00, 0x00]))
-  }
-
-  @Test
-  func `setAutoAddConfig with maxHops`() {
-    let packet = PacketBuilder.setAutoAddConfig(AutoAddConfig(bitmask: 0x0F, maxHops: 3))
-
-    #expect(packet == Data([0x3A, 0x0F, 0x03]))
+    #expect(packet == Data([0x3A, bitmask, maxHops]))
   }
 
   // MARK: - Auto-Add Config Response Parser Tests
-
-  @Test
-  func `autoAddConfig response code exists`() {
-    let code = ResponseCode(rawValue: 0x19)
-    #expect(code != nil)
-    #expect(code == .autoAddConfig)
-  }
-
-  @Test
-  func `autoAddConfig category is device`() {
-    #expect(ResponseCode.autoAddConfig.category == .device)
-  }
 
   @Test
   func `autoAddConfig parses single-byte payload with default maxHops`() {

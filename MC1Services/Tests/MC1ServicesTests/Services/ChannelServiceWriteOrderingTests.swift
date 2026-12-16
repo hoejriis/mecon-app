@@ -246,7 +246,7 @@ struct ChannelServiceWriteOrderingTests {
     )
     #expect(try await failed.store.fetchChannel(radioID: failed.radioID, index: 0)?.name == "After")
 
-    let cancelled = try await Fixture.make()
+    let cancelled = try await Fixture.make(retryDelay: .milliseconds(50))
     let retry = Task {
       try await cancelled.service.retryFailedChannels(radioID: cancelled.radioID, indices: [0])
     }
@@ -329,11 +329,16 @@ private struct Fixture: Sendable {
   let store: PersistenceStore
   let drafts: DraftClearCapture
 
-  static func make() async throws -> Fixture {
+  static func make(retryDelay: Duration = .zero) async throws -> Fixture {
     let radioID = UUID()
     let store = try await PersistenceStore.createTestDataStore(radioID: radioID, maxChannels: 8)
     let session = MockMeshCoreSession()
-    let service = ChannelService(session: session, dataStore: store, rxLogService: nil)
+    let service = ChannelService(
+      session: session,
+      dataStore: store,
+      rxLogService: nil,
+      retryFailedChannelsDelay: retryDelay
+    )
     let drafts = DraftClearCapture()
     await service.setSlotOccupantChangedHandler { _, indices in
       await drafts.record(indices)

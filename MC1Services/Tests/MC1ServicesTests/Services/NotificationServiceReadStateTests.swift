@@ -6,6 +6,35 @@ import UserNotifications
 @Suite("Notification read-state effects")
 @MainActor
 struct NotificationServiceReadStateTests {
+  @Test(arguments: [
+    String?.none,
+    AppStorageKey.notificationBadgeEnabled.rawValue,
+    AppStorageKey.notifyContactMessages.rawValue,
+    AppStorageKey.notifyChannelMessages.rawValue,
+    AppStorageKey.notifyRoomMessages.rawValue
+  ])
+  func `badge calculation honors disabled preferences`(disabledKeyName: String?) throws {
+    let suiteName = "NotificationBadgeCountTests.\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let disabledKey = disabledKeyName.flatMap(AppStorageKey.init(rawValue:))
+    if let disabledKey { defaults.set(false, forKey: disabledKey.rawValue) }
+    let expected = switch disabledKey {
+    case .notificationBadgeEnabled: 0
+    case .notifyContactMessages: 8
+    case .notifyChannelMessages: 7
+    case .notifyRoomMessages: 5
+    default: 10
+    }
+
+    let count = NotificationService.badgeCount(
+      unreadCounts: (contacts: 2, channels: 3, rooms: 5),
+      preferences: NotificationPreferences(defaults: defaults)
+    )
+
+    #expect(count == expected)
+  }
+
   @Test(arguments: [AppStorageKey.notificationBadgeEnabled.rawValue, AppStorageKey.notifyContactMessages.rawValue])
   func `badge uses preferences changed while its count fetch is suspended`(keyName: String) async throws {
     let fixture = try Fixture()
@@ -101,6 +130,38 @@ struct NotificationServiceReadStateTests {
   }
 
   @Test
+  func `scheduleBadgeUpdate coalesces bursts without blocking and retires when getBadgeCount is cleared`() async throws {
+    let fixture = try Fixture(badgeUpdateDebounce: .milliseconds(15))
+    defer { fixture.cleanup() }
+    let arrived = Gate()
+    let resume = Gate()
+    fixture.recorder.countHook = {
+      await arrived.open()
+      await resume.wait()
+    }
+
+    fixture.service.scheduleBadgeUpdate()
+    await arrived.wait()
+    fixture.service.cancelPendingBadgeUpdate()
+    fixture.service.getBadgeCount = nil
+    await resume.open()
+    try await Task.sleep(for: .milliseconds(30))
+
+    #expect(fixture.recorder.badges.isEmpty)
+    #expect(fixture.service.badgeCount == 0)
+
+    fixture.recorder.countHook = nil
+    fixture.recorder.count = 3
+    fixture.service.getBadgeCount = { [recorder = fixture.recorder] in await recorder.counts() }
+    fixture.service.scheduleBadgeUpdate()
+    fixture.service.scheduleBadgeUpdate()
+    fixture.service.scheduleBadgeUpdate()
+    try await waitUntil("coalesced badge write lands once") {
+      fixture.recorder.badges == [3] && fixture.service.badgeCount == 3
+    }
+  }
+
+  @Test
   func `channel matching preserves another radio and unrelated requests`() async throws {
     let fixture = try Fixture()
     defer { fixture.cleanup() }
@@ -178,12 +239,16 @@ struct NotificationServiceReadStateTests {
     let recorder = Recorder()
     let service: NotificationService
 
-    init() throws {
+    init(badgeUpdateDebounce: Duration = .zero) throws {
       defaults = try #require(UserDefaults(suiteName: suite))
       for key in [AppStorageKey.notificationBadgeEnabled, .notifyContactMessages, .notifyChannelMessages, .notifyRoomMessages] {
         defaults.set(true, forKey: key.rawValue)
       }
-      service = NotificationService(notificationDefaults: defaults, systemOperations: recorder.operations)
+      service = NotificationService(
+        notificationDefaults: defaults,
+        systemOperations: recorder.operations,
+        badgeUpdateDebounce: badgeUpdateDebounce
+      )
       service.getBadgeCount = { [recorder] in await recorder.counts() }
     }
 

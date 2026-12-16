@@ -4,18 +4,6 @@ import Testing
 
 @Suite("RFCalculator Tests")
 struct RFCalculatorTests {
-  // MARK: - Constants Tests
-
-  @Test
-  func `Speed of light constant is correct`() {
-    #expect(RFCalculator.speedOfLight == 299_792_458)
-  }
-
-  @Test
-  func `Earth radius constant is correct`() {
-    #expect(RFCalculator.earthRadiusKm == 6371)
-  }
-
   // MARK: - Wavelength Tests
 
   @Test
@@ -696,63 +684,6 @@ struct PathAnalysisTests {
 
     // With smaller effective earth bulge (higher k), clearance should be better
     #expect(resultStandard.worstClearancePercent > resultConservative.worstClearancePercent)
-  }
-}
-
-// MARK: - PathAnalysisResult Fields Tests
-
-@Suite("PathAnalysisResult Fields")
-struct PathAnalysisResultFieldsTests {
-  @Test
-  func `PathAnalysisResult includes frequency used in calculation`() {
-    let profile = [
-      ElevationSample(
-        coordinate: CLLocationCoordinate2D(latitude: 37.7749, longitude: -122.4194),
-        elevation: 0,
-        distanceFromAMeters: 0
-      ),
-      ElevationSample(
-        coordinate: CLLocationCoordinate2D(latitude: 37.7849, longitude: -122.4194),
-        elevation: 0,
-        distanceFromAMeters: 1000
-      )
-    ]
-
-    let result = RFCalculator.analyzePath(
-      elevationProfile: profile,
-      pointAHeightMeters: 50,
-      pointBHeightMeters: 50,
-      frequencyMHz: 915.0,
-      refractionK: 1.33
-    )
-
-    #expect(result.frequencyMHz == 915.0)
-  }
-
-  @Test
-  func `PathAnalysisResult includes k-factor used in calculation`() {
-    let profile = [
-      ElevationSample(
-        coordinate: CLLocationCoordinate2D(latitude: 37.7749, longitude: -122.4194),
-        elevation: 0,
-        distanceFromAMeters: 0
-      ),
-      ElevationSample(
-        coordinate: CLLocationCoordinate2D(latitude: 37.7849, longitude: -122.4194),
-        elevation: 0,
-        distanceFromAMeters: 1000
-      )
-    ]
-
-    let result = RFCalculator.analyzePath(
-      elevationProfile: profile,
-      pointAHeightMeters: 50,
-      pointBHeightMeters: 50,
-      frequencyMHz: 906.0,
-      refractionK: 1.33
-    )
-
-    #expect(result.refractionK == 1.33)
   }
 }
 

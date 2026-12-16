@@ -73,7 +73,7 @@ final class ConnectionLinkSwitchHarness {
     let appState = AppState(
       modelContainer: container, isPlaceholder: true, defaults: defaults, injectedConnectionManager: manager
     )
-    manager.sessionClockForTesting = sessionClock
+    manager.sessionClockProviderForTesting = sessionClock.map { clock in { clock } }
     let radios = RadioObserver(manager: manager, bluetooth: bluetooth, wifi: wifi, live: live)
     do {
       try await advancing(sessionClock, radios: radios) {

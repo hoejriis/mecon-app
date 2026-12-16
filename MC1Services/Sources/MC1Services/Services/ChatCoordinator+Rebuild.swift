@@ -22,6 +22,7 @@ extension ChatCoordinator {
   func rebuildItems(
     inputs: [(MessageDTO, MessageBuildInputs)],
     envInputs: EnvInputs,
+    priority: TaskPriority = .userInitiated,
     postApply: (@MainActor () -> Void)? = nil
   ) {
     // Bump the generation before capturing it so two back-to-back
@@ -37,7 +38,7 @@ extension ChatCoordinator {
     // Sendable inputs so the snapshot is safe to consume from a
     // detached task.
     buildItemsTask?.cancel()
-    buildItemsTask = Task(priority: .userInitiated) { @concurrent [weak self] in
+    buildItemsTask = Task(priority: priority) { @concurrent [weak self] in
       var built: [MessageItem] = []
       built.reserveCapacity(snapshot.count)
       for (message, perMessageInputs) in snapshot {
@@ -67,7 +68,7 @@ extension ChatCoordinator {
       // A fresher mutation landed mid-flight. Notify the bound
       // view model so it can reassemble per-message inputs and
       // call rebuildItems again.
-      renderStateInvalidated?()
+      renderStateInvalidated?(false)
       return
     }
     postApply?()

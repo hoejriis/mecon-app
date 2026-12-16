@@ -13,6 +13,9 @@ struct ChatNativeSplitLayoutTests {
     static let regularSize = CGSize(width: 1024, height: 768)
     /// Regular width and compact height, a wide phone in landscape.
     static let phoneLandscapeSize = CGSize(width: 932, height: 430)
+    static let duoPortraitSize = CGSize(width: 669, height: 951)
+    static let detailOnlyBottomMarginCeiling: CGFloat = 56
+    static let forcedBottomInset: CGFloat = 34
     static let collectionWaitTimeout: TimeInterval = 6
     static let runLoopSlice: TimeInterval = 0.05
     static let settle: TimeInterval = 0.35
@@ -178,6 +181,172 @@ struct ChatNativeSplitLayoutTests {
     #expect(
       composerFrame.maxY > snapshot.detailFrame.midY,
       "composer floated mid-screen: \(composerFrame) detail=\(snapshot.detailFrame)"
+    )
+  }
+
+  @Test
+  func `duo portrait detailOnly hides bottom tab bar and rests composer at bottom`() async throws {
+    let fixture = try await makeChatFixture()
+    let host = try mountSelected(
+      fixture,
+      size: Layout.duoPortraitSize,
+      regularWidth: true,
+      regularHeight: true,
+      columnVisibility: .detailOnly
+    )
+    defer { host.window.isHidden = true }
+
+    let found = try requireCollection(host, itemCount: fixture.model.chatViewModel.items.count)
+    let composer = try #require(
+      waitForView(withIdentifier: Identifier.composer, in: host.window),
+      "composer identifier missing. \(describeSplit(host, expectedItems: fixture.model.chatViewModel.items.count))"
+    )
+    let composerFrame = composer.convert(composer.bounds, to: host.window)
+    let snapshot = try geometrySnapshot(host: host, collectionView: found.collectionView)
+
+    func visibleTabBars(in view: UIView) -> [UIView] {
+      view.subviews.flatMap { subview -> [UIView] in
+        let coversBottom = subview is UITabBar
+          && !subview.isHidden
+          && subview.alpha > 0.01
+          && subview.convert(subview.bounds, to: host.window).height > 1
+          && subview.convert(subview.bounds, to: host.window).minY < host.window.bounds.maxY - 1
+        return (coversBottom ? [subview] : []) + visibleTabBars(in: subview)
+      }
+    }
+
+    let visibleTabBars = visibleTabBars(in: host.window)
+    #expect(visibleTabBars.isEmpty, "tab bar covers the detail column: \(visibleTabBars)")
+
+    #expect(composerFrame.minX >= snapshot.detailFrame.minX - Layout.geometrySlop)
+    #expect(composerFrame.maxX <= snapshot.detailFrame.maxX + Layout.geometrySlop)
+    #expect(composerFrame.maxY <= host.window.bounds.maxY + Layout.geometrySlop)
+    #expect(
+      host.window.bounds.maxY - composerFrame.maxY
+        <= host.window.safeAreaInsets.bottom + Layout.detailOnlyBottomMarginCeiling,
+      "composer left a tab-bar gap: composer=\(composerFrame) window=\(host.window.bounds)"
+    )
+
+    let firstID = try #require(fixture.model.chatViewModel.items.first?.id)
+    let cell = try screenFrame(of: firstID, in: found, items: fixture.model.chatViewModel.items)
+    #expect(cell.minX >= snapshot.detailFrame.minX - Layout.geometrySlop)
+    #expect(cell.maxX <= snapshot.detailFrame.maxX + Layout.geometrySlop)
+  }
+
+  @Test
+  func `duo portrait overlay reveal keeps composer and timeline stationary`() async throws {
+    let fixture = try await makeChatFixture()
+    let host = try mountSelected(
+      fixture,
+      size: Layout.duoPortraitSize,
+      regularWidth: true,
+      regularHeight: true,
+      columnVisibility: .detailOnly
+    )
+    defer { host.window.isHidden = true }
+
+    let foundBefore = try requireCollection(host, itemCount: fixture.model.chatViewModel.items.count)
+    let composerBefore = try #require(
+      waitForView(withIdentifier: Identifier.composer, in: host.window),
+      "composer identifier missing. \(describeSplit(host, expectedItems: fixture.model.chatViewModel.items.count))"
+    )
+    let composerFrameBefore = composerBefore.convert(composerBefore.bounds, to: host.window)
+    let collectionFrameBefore = foundBefore.collectionView.convert(
+      foundBefore.collectionView.bounds,
+      to: host.window
+    )
+
+    fixture.model.columnVisibility = .all
+    settle(host.window)
+    spin(Layout.mutationSettle)
+
+    if let split = splitViewController(in: host.controller) {
+      #expect(
+        split.displayMode == .oneOverSecondary,
+        "overlay did not open: displayMode=\(split.displayMode)"
+      )
+    }
+
+    let foundAfter = try requireCollection(host, itemCount: fixture.model.chatViewModel.items.count)
+    let composerAfter = try #require(
+      waitForView(withIdentifier: Identifier.composer, in: host.window),
+      "composer identifier missing after overlay reveal. \(describeSplit(host, expectedItems: fixture.model.chatViewModel.items.count))"
+    )
+    let composerFrameAfter = composerAfter.convert(composerAfter.bounds, to: host.window)
+    let collectionFrameAfter = foundAfter.collectionView.convert(
+      foundAfter.collectionView.bounds,
+      to: host.window
+    )
+
+    #expect(
+      abs(composerFrameAfter.minY - composerFrameBefore.minY) <= Layout.geometrySlop,
+      "composer top moved on overlay reveal: before=\(composerFrameBefore) after=\(composerFrameAfter)"
+    )
+    #expect(
+      abs(composerFrameAfter.maxY - composerFrameBefore.maxY) <= Layout.geometrySlop,
+      "composer bottom moved on overlay reveal: before=\(composerFrameBefore) after=\(composerFrameAfter)"
+    )
+    #expect(
+      abs(collectionFrameAfter.height - collectionFrameBefore.height) <= Layout.geometrySlop,
+      "timeline height changed on overlay reveal: before=\(collectionFrameBefore) after=\(collectionFrameAfter)"
+    )
+  }
+
+  @Test(arguments: RegularBottomCase.allCases)
+  func `regular width keeps the timeline on the column bottom`(_ bottomCase: RegularBottomCase) async throws {
+    let fixture = try await makeChatFixture()
+    let host = try mountSelected(
+      fixture,
+      size: bottomCase.size,
+      regularWidth: true,
+      regularHeight: true,
+      columnVisibility: bottomCase.columnVisibility,
+      bottomSafeArea: Layout.forcedBottomInset
+    )
+    defer { host.window.isHidden = true }
+
+    let found = try requireCollection(host, itemCount: fixture.model.chatViewModel.items.count)
+    let composer = try #require(
+      waitForView(withIdentifier: Identifier.composer, in: host.window),
+      "composer identifier missing. \(describeSplit(host, expectedItems: fixture.model.chatViewModel.items.count))"
+    )
+    let composerFrame = composer.convert(composer.bounds, to: host.window)
+    let collectionFrame = found.collectionView.convert(found.collectionView.bounds, to: host.window)
+    let snapshot = try geometrySnapshot(host: host, collectionView: found.collectionView)
+    let spacer = try #require(
+      bottomInsetHost(in: host.window),
+      "missing bottom clearance. collection=\(collectionFrame) composer=\(composerFrame) detail=\(snapshot.detailFrame)"
+    )
+    let spacerFrame = spacer.convert(spacer.bounds, to: host.window)
+    let lastID = try #require(fixture.model.chatViewModel.items.last?.id)
+    let lastCell = try screenFrame(of: lastID, in: found, items: fixture.model.chatViewModel.items, window: host.window)
+    let expectedInset = bottomCase.columnVisibility == .detailOnly
+      ? Layout.forcedBottomInset
+      : host.window.bounds.maxY - snapshot.detailFrame.maxY
+
+    #expect(
+      expectedInset + Layout.geometrySlop >= Layout.forcedBottomInset,
+      "\(bottomCase.name) column clearance=\(expectedInset) \(snapshot.summary)"
+    )
+    #expect(
+      abs(spacer.reservedHeight - expectedInset) <= Layout.geometrySlop,
+      "\(bottomCase.name) spacer=\(spacer.reservedHeight) expected=\(expectedInset) \(snapshot.summary)"
+    )
+    #expect(
+      abs(spacerFrame.maxY - collectionFrame.maxY) <= Layout.geometrySlop,
+      "\(bottomCase.name) clearance does not reach the timeline bottom: spacer=\(spacerFrame) collection=\(collectionFrame)"
+    )
+    #expect(
+      abs(composerFrame.maxY - spacerFrame.minY) <= Layout.geometrySlop,
+      "\(bottomCase.name) composer=\(composerFrame) spacer=\(spacerFrame)"
+    )
+    #expect(
+      abs(lastCell.maxY - (composerFrame.minY - ChatScrollConstants.bottomContentClearance)) <= Layout.geometrySlop,
+      "\(bottomCase.name) last cell=\(lastCell) composer=\(composerFrame)"
+    )
+    #expect(
+      abs(collectionFrame.maxY - host.window.bounds.maxY) <= Layout.geometrySlop,
+      "\(bottomCase.name) timeline left a gap under the column: collection=\(collectionFrame) window=\(host.window.bounds) detail=\(snapshot.detailFrame)"
     )
   }
 
@@ -432,7 +601,8 @@ struct ChatNativeSplitLayoutTests {
     regularWidth: Bool = true,
     regularHeight: Bool = true,
     additionalSafeAreaInsets: UIEdgeInsets = .zero,
-    columnVisibility: NavigationSplitViewVisibility = .all
+    columnVisibility: NavigationSplitViewVisibility = .all,
+    bottomSafeArea: CGFloat? = nil
   ) throws -> Host {
     try #require(fixture.model.chatViewModel.items.count == Layout.timelineCount)
     fixture.model.horizontalSizeClass = regularWidth ? .regular : .compact
@@ -443,7 +613,8 @@ struct ChatNativeSplitLayoutTests {
       size: size,
       regularWidth: regularWidth,
       regularHeight: regularHeight,
-      additionalSafeAreaInsets: additionalSafeAreaInsets
+      additionalSafeAreaInsets: additionalSafeAreaInsets,
+      bottomSafeArea: bottomSafeArea
     )
   }
 
@@ -452,10 +623,11 @@ struct ChatNativeSplitLayoutTests {
     size: CGSize,
     regularWidth: Bool,
     regularHeight: Bool = true,
-    additionalSafeAreaInsets: UIEdgeInsets = .zero
+    additionalSafeAreaInsets: UIEdgeInsets = .zero,
+    bottomSafeArea: CGFloat? = nil
   ) throws -> Host {
     let controller = UIHostingController(rootView: ChatNativeSplitHarness(model: model))
-    let window = makeWindow(size: size)
+    let window = makeWindow(size: size, bottomSafeArea: bottomSafeArea)
     window.rootViewController = controller
     controller.additionalSafeAreaInsets = additionalSafeAreaInsets
     applySizeClass(controller, regularWidth: regularWidth, regularHeight: regularHeight)
@@ -467,18 +639,23 @@ struct ChatNativeSplitLayoutTests {
     return Host(window: window, controller: controller)
   }
 
-  private func makeWindow(size: CGSize) -> UIWindow {
+  private func makeWindow(size: CGSize, bottomSafeArea: CGFloat? = nil) -> UIWindow {
     let frame = CGRect(origin: .zero, size: size)
-    let window: UIWindow
-    if let scene = UIApplication.shared.connectedScenes
-      .compactMap({ $0 as? UIWindowScene })
-      .first {
-      window = UIWindow(windowScene: scene)
+    let scene = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .first
+    if let bottomSafeArea {
+      let window = scene.map { BottomInsetWindow(windowScene: $0) } ?? BottomInsetWindow(frame: frame)
+      window.bottomInset = bottomSafeArea
       window.frame = frame
-    } else {
-      window = UIWindow(frame: frame)
+      return window
     }
-    return window
+    if let scene {
+      let window = UIWindow(windowScene: scene)
+      window.frame = frame
+      return window
+    }
+    return UIWindow(frame: frame)
   }
 
   private func applySizeClass(
@@ -786,13 +963,22 @@ struct ChatNativeSplitLayoutTests {
   private func screenFrame(
     of id: UUID,
     in found: (collectionView: UICollectionView, messagesSection: Int),
-    items: [MessageItem]
+    items: [MessageItem],
+    window: UIWindow? = nil
   ) throws -> CGRect {
     let itemIndex = try #require(items.firstIndex(where: { $0.id == id }))
     let attributes = try #require(found.collectionView.layoutAttributesForItem(
       at: IndexPath(item: itemIndex, section: found.messagesSection)
     ))
-    return found.collectionView.convert(attributes.frame, to: nil)
+    return found.collectionView.convert(attributes.frame, to: window)
+  }
+
+  private func bottomInsetHost(in view: UIView) -> ChatWindowBottomInsetHost? {
+    if let host = view as? ChatWindowBottomInsetHost { return host }
+    for subview in view.subviews {
+      if let host = bottomInsetHost(in: subview) { return host }
+    }
+    return nil
   }
 
   private func isItemVisible(
@@ -842,6 +1028,21 @@ struct ChatNativeSplitLayoutTests {
     walk(root)
     return result
   }
+
+  private func splitViewController(in root: UIViewController?) -> UISplitViewController? {
+    guard let root else { return nil }
+    var seen = Set<ObjectIdentifier>()
+    func walk(_ viewController: UIViewController) -> UISplitViewController? {
+      let id = ObjectIdentifier(viewController)
+      guard seen.insert(id).inserted else { return nil }
+      if let split = viewController as? UISplitViewController { return split }
+      for child in viewController.children {
+        if let found = walk(child) { return found }
+      }
+      return nil
+    }
+    return walk(root)
+  }
 }
 
 // MARK: - Chat harness
@@ -890,11 +1091,12 @@ private final class ChatNativeSplitHarnessModel {
     }
   }
 
-  func tabBarVisibility(placement: TabBarPlacement?) -> Visibility {
+  func tabBarVisibility(placement: TabBarPlacement?, hasVerticalTabBar: Bool) -> Visibility {
     SectionSplitPresentation.tabBarVisibility(
       sizeClass: horizontalSizeClass,
-      columnVisibility: columnVisibility,
+      settledColumnVisibility: columnVisibility,
       tabBarPlacement: placement,
+      hasVerticalTabBar: hasVerticalTabBar,
       preferredColumn: preferredCompactColumn,
       hasSelection: selectedRoute != nil,
       sectionIsSelected: true
@@ -930,7 +1132,7 @@ private struct ChatNativeSplitHarness: View {
       }
     }
     .environment(\.appState, model.appState)
-    .themedChrome(.default)
+    .themedChrome(.meshContinuum)
     .onAppear { syncTraits() }
     .onChange(of: sizeClass) { _, _ in syncTraits() }
   }
@@ -1012,7 +1214,7 @@ private struct ChatNativeSplitHarness: View {
               .allowsHitTesting(false)
           }
       },
-      contentBackground: Theme.default.surfaces?.canvas,
+      contentBackground: Theme.meshContinuum.surfaces?.canvas,
       isAtBottom: $model.isAtBottom,
       unreadCount: $model.unreadCount,
       scrollToBottomRequest: model.scrollToBottomRequest,
@@ -1051,7 +1253,7 @@ private struct ChatNativeSplitHarness: View {
       contactName: model.contact.displayName,
       deviceName: "Device",
       configuration: .directMessage,
-      theme: .default,
+      theme: .meshContinuum,
       openURL: OpenURLAction { _ in .discarded },
       resolver: BubbleResolver(viewModel: model.chatViewModel),
       actions: BubbleActions(
@@ -1108,7 +1310,28 @@ private struct ChatNativeSplitTabChrome: ViewModifier {
   let model: ChatNativeSplitHarnessModel
 
   func body(content: Content) -> some View {
-    content.toolbarVisibility(model.tabBarVisibility(placement: placement), for: .tabBar)
+    if #available(iOS 27.1, *) {
+      content.modifier(VerticalBarAwareSplitTabChrome(placement: placement, model: model))
+    } else {
+      content.toolbarVisibility(
+        model.tabBarVisibility(placement: placement, hasVerticalTabBar: false),
+        for: .tabBar
+      )
+    }
+  }
+}
+
+@available(iOS 27.1, *)
+private struct VerticalBarAwareSplitTabChrome: ViewModifier {
+  @Environment(\.toolbarVerticalEdge) private var toolbarVerticalEdge
+  let placement: TabBarPlacement?
+  let model: ChatNativeSplitHarnessModel
+
+  func body(content: Content) -> some View {
+    content.toolbarVisibility(
+      model.tabBarVisibility(placement: placement, hasVerticalTabBar: toolbarVerticalEdge != nil),
+      for: .tabBar
+    )
   }
 }
 
@@ -1129,5 +1352,43 @@ private struct GateAIdentifierView: UIViewRepresentable {
 
   func updateUIView(_ uiView: UIView, context: Context) {
     uiView.accessibilityIdentifier = identifier
+  }
+}
+
+enum RegularBottomCase: String, CaseIterable, Sendable {
+  case duoPortraitDetail
+  case duoLandscapeTiled
+  case padPortraitTiled
+  case padLandscapeTiled
+
+  var name: String {
+    rawValue
+  }
+
+  var size: CGSize {
+    switch self {
+    case .duoPortraitDetail:
+      CGSize(width: 669, height: 951)
+    case .duoLandscapeTiled:
+      CGSize(width: 951, height: 669)
+    case .padPortraitTiled:
+      CGSize(width: 1024, height: 1366)
+    case .padLandscapeTiled:
+      CGSize(width: 1366, height: 1024)
+    }
+  }
+
+  var columnVisibility: NavigationSplitViewVisibility {
+    self == .duoPortraitDetail ? .detailOnly : .all
+  }
+}
+
+private final class BottomInsetWindow: UIWindow {
+  var bottomInset: CGFloat = 0
+
+  override var safeAreaInsets: UIEdgeInsets {
+    var insets = super.safeAreaInsets
+    insets.bottom = bottomInset
+    return insets
   }
 }

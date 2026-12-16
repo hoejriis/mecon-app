@@ -182,15 +182,6 @@ struct BLEStateMachineFringeEncryptionGraceTests {
 
 // MARK: - Test doubles and seams
 
-/// Collects `(deviceID, error)` pairs delivered to `BLELifecycleEvent.disconnected`.
-private final class FringeDisconnectionRecorder: @unchecked Sendable {
-  private(set) var events: [(deviceID: UUID, error: Error?)] = []
-
-  func append(deviceID: UUID, error: Error?) {
-    events.append((deviceID, error))
-  }
-}
-
 /// A central-manager double that swallows connect calls so the re-issued
 /// pending connects never reach CoreBluetooth.
 private final class FringeTestCentralManager: CBCentralManager, @unchecked Sendable {

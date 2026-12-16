@@ -1,6 +1,7 @@
 import Foundation
 @testable import MC1Services
 import MeshCore
+import MeshCoreTestSupport
 import Testing
 
 @Suite("ConnectionManager teardown ownership")
@@ -174,11 +175,16 @@ struct ConnectionManagerTeardownTests {
 
   @Test
   func `power off retirement finishes before an admitted Bluetooth replacement dials`() async throws {
-    try await withHarness { harness in
+    let clock = TestClock()
+    try await withHarness(sessionClock: clock) { harness in
       let gate = harness.gate()
       harness.manager.testConnectionTeardownHandler = { await gate.wait() }
       let powerOff = harness.track(Task { try await harness.manager.powerOffCurrentLink() })
-      try await waitUntil("power off cleanup should park") { gate.isWaiting }
+      try await waitUntil("power off cleanup should park") {
+        if gate.isWaiting { return true }
+        advancePowerOffWindowIfParked(clock)
+        return false
+      }
       let baseline = await harness.radio.connectCount
       let replacement = harness.track(Task { try await harness.manager.connectViaBluetooth(peripheralID: UUID()) })
       try await waitUntil("replacement should be admitted") { harness.manager.connectionIntent.wantsConnection }
@@ -193,8 +199,15 @@ struct ConnectionManagerTeardownTests {
 
   @Test
   func `an admitted replacement revokes settled power off cleanup before session publication`() async throws {
-    try await withHarness { harness in
-      let token = try await harness.manager.powerOffCurrentLink()
+    let clock = TestClock()
+    try await withHarness(sessionClock: clock) { harness in
+      let powerOff = harness.track(Task { try await harness.manager.powerOffCurrentLink() })
+      try await waitUntil("power off reply window should elapse") {
+        if harness.manager.connectionState == .disconnected { return true }
+        advancePowerOffWindowIfParked(clock)
+        return false
+      }
+      let token = try await powerOff.value
       #expect(harness.manager.powerOffOwnsCleanup(token))
       await harness.radio.holdConnect()
       let replacement = harness.track(Task { try await harness.manager.connect(to: UUID(), forceReconnect: true) })
@@ -209,7 +222,8 @@ struct ConnectionManagerTeardownTests {
 
   @Test
   func `admitting a replacement revokes unsettled power off and drains its actual send first`() async throws {
-    try await withHarness { harness in
+    let clock = TestClock()
+    try await withHarness(sessionClock: clock) { harness in
       await harness.radio.holdNextSendCompletion()
       let powerOff = harness.track(Task { try await harness.manager.powerOffCurrentLink() })
       try await waitUntil("power off send completion should park") { await harness.radio.sendCompletionIsHeld }
@@ -219,6 +233,11 @@ struct ConnectionManagerTeardownTests {
       try await waitUntil("replacement should be admitted") { harness.manager.connectionRequestID != previous }
       #expect(await harness.radio.connectCount == baseline)
       await harness.radio.releaseSendCompletion()
+      try await waitUntil("power off should settle superseded") {
+        if harness.manager.connectionState == .ready { return true }
+        advancePowerOffWindowIfParked(clock)
+        return false
+      }
       await #expect(throws: PowerOffSuperseded.self) { try await powerOff.value }
       _ = try await replacement.value
       #expect(harness.manager.connectionState == .ready)
@@ -248,8 +267,12 @@ struct ConnectionManagerTeardownTests {
     }
   }
 
-  private func withHarness(wifi: Bool = false, _ body: (Harness) async throws -> Void) async throws {
-    let harness = try await Harness.make(wifi: wifi)
+  private func withHarness(
+    wifi: Bool = false,
+    sessionClock: TestClock? = nil,
+    _ body: (Harness) async throws -> Void
+  ) async throws {
+    let harness = try await Harness.make(wifi: wifi, sessionClock: sessionClock)
     do { try await body(harness) } catch { await harness.finish(); throw error }
     await harness.finish()
   }
@@ -260,7 +283,7 @@ struct ConnectionManagerTeardownTests {
     let radio: ConnectionTestRadioTransport
     let deviceID: UUID
     let suiteName: String
-    private var gates: [Gate] = []
+    private var gates: [MainActorTestGate] = []
     private var cancellations: [() -> Void] = []
     private var joins: [() async -> Void] = []
 
@@ -271,7 +294,7 @@ struct ConnectionManagerTeardownTests {
       self.suiteName = suiteName
     }
 
-    static func make(wifi: Bool) async throws -> Harness {
+    static func make(wifi: Bool, sessionClock: TestClock? = nil) async throws -> Harness {
       let suite = "test.teardown.\(UUID().uuidString)"
       let defaults = try #require(UserDefaults(suiteName: suite))
       let container = try PersistenceStore.createContainer(inMemory: true)
@@ -283,10 +306,20 @@ struct ConnectionManagerTeardownTests {
         modelContainer: container, defaults: defaults, stateMachine: stateMachine, transport: radio,
         pairing: AccessorySetupPairingService(accessorySetupKit: pairing), makeWiFiTransport: { radio }
       )
+      if let sessionClock { manager.enqueueSessionClockForTesting(sessionClock) }
       let deviceID = UUID()
       let harness = Harness(manager: manager, radio: radio, deviceID: deviceID, suiteName: suite)
       do {
-        if wifi {
+        if let sessionClock {
+          _ = try await resultAdvancingMatchedSessionClock(sessionClock, observation: {
+            await sessionClockObservation(radio: radio, session: manager.session)
+          }) {
+            if wifi {
+              return try await manager.connectViaWiFi(host: "radio.local", port: 4242)
+            }
+            return try await manager.connect(to: deviceID, forceReconnect: true)
+          }
+        } else if wifi {
           _ = try await manager.connectViaWiFi(host: "radio.local", port: 4242)
         } else {
           _ = try await manager.connect(to: deviceID, forceReconnect: true)
@@ -299,8 +332,8 @@ struct ConnectionManagerTeardownTests {
       }
     }
 
-    func gate() -> Gate {
-      let gate = Gate(); gates.append(gate); return gate
+    func gate() -> MainActorTestGate {
+      let gate = MainActorTestGate(); gates.append(gate); return gate
     }
 
     func track<Success: Sendable, Failure: Error>(_ task: Task<Success, Failure>) -> Task<Success, Failure> {
@@ -323,29 +356,6 @@ struct ConnectionManagerTeardownTests {
         await join()
       }
       UserDefaults().removePersistentDomain(forName: suiteName)
-    }
-  }
-
-  @MainActor
-  private final class Gate {
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-    private var isOpen = false
-    var isWaiting: Bool {
-      !waiters.isEmpty
-    }
-
-    func wait() async {
-      guard !isOpen else { return }
-      await withCheckedContinuation { waiters.append($0) }
-    }
-
-    func open() {
-      isOpen = true
-      let pending = waiters
-      waiters.removeAll()
-      for waiter in pending {
-        waiter.resume()
-      }
     }
   }
 }

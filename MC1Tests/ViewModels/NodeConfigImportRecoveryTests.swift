@@ -242,6 +242,98 @@ struct NodeConfigImportRecoveryTests {
     }
   }
 
+  @Test
+  func `prefilled raw hex recovery retries without JSON file and clears stale input on edit`() async throws {
+    try await withInterruptedImport { env, _, recovery in
+      let viewModel = NodeConfigImportViewModel()
+      configure(viewModel, environment: env)
+      let spacedKey = " \(Self.privateKey.uppercased().prefix(64))\n  \(Self.privateKey.uppercased().dropFirst(64)) "
+      #expect(viewModel.beginRecovery(recovery, prefilledKeyHex: spacedKey))
+      #expect(viewModel.recoveryKeyHex == Self.privateKey.uppercased())
+
+      viewModel.updateRecoveryKeyHex("DEAD")
+      #expect(viewModel.recoveryKeyHex == "DEAD")
+      viewModel.prepareConfirmation()
+      #expect(!viewModel.showConfirmation)
+      #expect(viewModel.errorMessage == L10n.Settings.ImportKey.Error.invalidHex)
+
+      viewModel.updateRecoveryKeyHex(Self.replacementPrivateKey)
+      viewModel.prepareConfirmation()
+      #expect(!viewModel.showConfirmation)
+      #expect(viewModel.errorMessage == L10n.Settings.ImportKey.Error.invalidKey)
+
+      viewModel.updateRecoveryKeyHex(Self.privateKey)
+      viewModel.prepareConfirmation()
+      #expect(viewModel.showConfirmation)
+      #expect(!viewModel.showFilePicker)
+
+      viewModel.cancelConfirmation()
+      viewModel.updateRecoveryKeyHex("")
+      viewModel.prepareConfirmation()
+      #expect(viewModel.showFilePicker)
+      viewModel.showFilePicker = false
+
+      viewModel.updateRecoveryKeyHex(Self.privateKey)
+      viewModel.prepareConfirmation()
+      #expect(viewModel.showConfirmation)
+      await env.bluetooth.setConnectError(nil)
+      await env.bluetooth.setPublicKey(Self.recoveredPublicKey, for: env.device.id)
+      viewModel.applyConfig()
+      try await env.waitAdvancingClock { !viewModel.isApplying }
+
+      #expect(viewModel.identityRecoveryComplete)
+      #expect(viewModel.recoveryKeyHex.isEmpty)
+    }
+  }
+
+  @Test
+  func `prefilled standalone hex survives dismissal and re-entry while switching receipts clears it`() async throws {
+    try await withInterruptedImport { env, _, recoveryA in
+      let viewModel = NodeConfigImportViewModel()
+      configure(viewModel, environment: env)
+
+      #expect(viewModel.beginRecovery(recoveryA, prefilledKeyHex: Self.privateKey))
+      #expect(viewModel.inputReceiptID == recoveryA.receiptID)
+
+      viewModel.handleDismissal()
+      #expect(viewModel.recoveryKeyHex == Self.privateKey.uppercased())
+      #expect(viewModel.inputReceiptID == recoveryA.receiptID)
+
+      #expect(viewModel.beginRecovery(recoveryA))
+      #expect(viewModel.recoveryKeyHex == Self.privateKey.uppercased())
+      viewModel.prepareConfirmation()
+      #expect(viewModel.showConfirmation)
+
+      _ = try await connectOtherRadio(env)
+      let configB = MeshCoreNodeConfig(privateKey: Self.replacementPrivateKey)
+      let otherModel = NodeConfigImportViewModel()
+      configure(otherModel, environment: env)
+      otherModel.beginImport()
+      try await selectFile(configB, model: otherModel)
+      otherModel.prepareConfirmation()
+      try await env.waitAdvancingClock { otherModel.showConfirmation || otherModel.errorMessage != nil }
+      await env.wifi.enqueueResponsePackets(for: .importPrivateKey, packets: [])
+      otherModel.applyConfig()
+      try await env.waitAdvancingClock { !otherModel.isApplying }
+      let recoveryB = try #require(otherModel.recovery)
+      #expect(recoveryB.receiptID != recoveryA.receiptID)
+
+      #expect(viewModel.beginRecovery(recoveryB))
+      #expect(viewModel.recoveryKeyHex.isEmpty)
+
+      #expect(viewModel.beginRecovery(recoveryA, prefilledKeyHex: Self.privateKey))
+      viewModel.prepareConfirmation()
+      #expect(viewModel.showConfirmation)
+      await env.bluetooth.setConnectError(nil)
+      await env.bluetooth.setPublicKey(Self.recoveredPublicKey, for: env.device.id)
+      viewModel.applyConfig()
+      try await env.waitAdvancingClock { !viewModel.isApplying }
+
+      #expect(viewModel.identityRecoveryComplete)
+      #expect(viewModel.recoveryKeyHex.isEmpty)
+    }
+  }
+
   private func withInterruptedImport(
     _ body: (ConnectionLinkSwitchHarness, NodeConfigImportViewModel, IdentityImportRecovery) async throws -> Void
   ) async throws {
