@@ -18,7 +18,11 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 - Do not edit the vendored contract files under `MECONReaderAPI/Contract/`; they are pinned and checksummed (see `MECONReaderAPI/Contract/PIN.md`).
 - Merging upstream releases follows [docs/UPSTREAM.md](docs/UPSTREAM.md) and uses a merge commit, never a squash or rebase.
 
-Every pull request gets an automated code review, posted as a comment on the pull request, before it is merged. On security, keychain, BLE pairing, authentication or release-gate code, every finding is addressed or answered before merge. A pull request is merged once its `ci / gate` check is green. A request that lacks a description, tests or a clear scope may be sent back for changes.
+Every pull request gets an automated code review, posted as a comment on the pull request, before it is merged. On security, keychain, BLE pairing, authentication or release-gate code, every finding is addressed or answered before merge. A pull request is merged once its `ci / gate` check is green and it has an approving review from a maintainer other than its author, on its latest commit: `main` requires one approval, a request for changes blocks the merge, and a new push dismisses earlier approvals. A request that lacks a description, tests or a clear scope may be sent back for changes.
+
+### Pull requests from forks
+
+CI runs on a self-hosted runner. Workflows for a pull request from a fork, opened by someone without write access, wait until a maintainer approves the run. A maintainer reads the change first, workflow files and scripts included, and then uses **Approve once**, which runs only the pending workflows. **Approve always** trusts that author on this repository from then on, so it is kept for people who are given write access anyway. Approving a run does not approve the pull request itself, which still needs its review.
 
 ### Merge rules
 
