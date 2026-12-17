@@ -14,6 +14,8 @@ struct MeconBackendChannelsView: View {
   @State private var inviteText = ""
   @State private var nameText = ""
   @State private var keyText = ""
+  /// The private channel whose visible Leave button was tapped, waiting for confirmation.
+  @State private var leaving: MECONReaderAPI.Channel?
 
   private var channels: [MECONReaderAPI.Channel] {
     (model.snapshot?.channels ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -56,6 +58,17 @@ struct MeconBackendChannelsView: View {
       }
     }
     .themedCanvas(theme)
+    .confirmationDialog(
+      leaving.map { L10n.Settings.MeconBackend.Writes.Kind.leaveChannel($0.name) } ?? "",
+      isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+      titleVisibility: .visible,
+      presenting: leaving
+    ) { channel in
+      Button(Strings.leave, role: .destructive) {
+        model.leaveChannel(channel.id, title: channel.name, as: identityID)
+      }
+      Button(L10n.Localizable.Common.cancel, role: .cancel) {}
+    }
     .navigationTitle(L10n.Settings.MeconBackend.Writes.channels)
     .navigationBarTitleDisplayMode(.inline)
     .task {
@@ -75,14 +88,32 @@ struct MeconBackendChannelsView: View {
       if model.offersWrites, channel.canShare == true {
         inviteControls(channel)
       }
+      if Self.offersLeave(channel, writable: writable) {
+        Button(Strings.leave, role: .destructive) {
+          leaving = channel
+        }
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier(Self.leaveButtonIdentifier(channelID: channel.id))
+      }
     }
     .swipeActions {
-      if writable, channel.visibility == .private {
+      if Self.offersLeave(channel, writable: writable) {
         Button(Strings.leave, role: .destructive) {
           model.leaveChannel(channel.id, title: channel.name, as: identityID)
         }
       }
     }
+  }
+
+  /// Only a private channel can be left, and only while this identity may write. The visible
+  /// button (which asks for confirmation) and the swipe shortcut share this rule; public
+  /// channels offer neither.
+  nonisolated static func offersLeave(_ channel: MECONReaderAPI.Channel, writable: Bool) -> Bool {
+    writable && channel.visibility == .private
+  }
+
+  nonisolated static func leaveButtonIdentifier(channelID: String) -> String {
+    "mecon-backend-channel-leave-\(channelID)"
   }
 
   @ViewBuilder
