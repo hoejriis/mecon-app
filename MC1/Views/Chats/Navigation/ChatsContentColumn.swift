@@ -43,8 +43,20 @@ struct ChatsContentColumn: View {
     backendModel.chats.filtered(by: selectedFilter, searchText: searchText)
   }
 
+  /// A paired radio that is switched off or out of range, with nothing stored for it: the list
+  /// says so instead of offering "start a conversation". A connection in progress is not this state.
+  private var showsRadioNotConnected: Bool {
+    appState.offlineDataStore != nil && appState.connectionState == .disconnected
+  }
+
   private var emptyStateMessage: (title: String, description: String, systemImage: String) {
     switch selectedFilter {
+    case .all where showsRadioNotConnected:
+      (
+        L10n.Chats.Chats.EmptyState.RadioNotConnected.title,
+        L10n.Chats.Chats.EmptyState.RadioNotConnected.description,
+        "antenna.radiowaves.left.and.right.slash"
+      )
     case .all:
       (L10n.Chats.Chats.EmptyState.NoConversations.title, L10n.Chats.Chats.EmptyState.NoConversations.description, "message")
     case .unread:

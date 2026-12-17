@@ -489,6 +489,53 @@ struct ChatViewModelTests {
   }
 
   @Test
+  func `paired radio with no stored radio id settles the list without a connection`() throws {
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let store = PersistenceStore(modelContainer: container)
+    let viewModel = ChatViewModel()
+    viewModel.configure(
+      dependencies: .testDefaults(dataStore: { store }, connectionState: { .disconnected }, currentRadioID: { nil }),
+      onNavigateToMap: nil,
+      linkPreviewCache: nil,
+      chatCoordinatorRegistry: nil,
+      conversation: nil
+    )
+    #expect(viewModel.requestConversationReload() == nil)
+    #expect(viewModel.hasLoadedOnce)
+  }
+
+  @Test
+  func `paired disconnected radio loads its stored conversations and ends loading`() async throws {
+    let container = try PersistenceStore.createContainer(inMemory: true)
+    let store = PersistenceStore(modelContainer: container)
+    let viewModel = ChatViewModel()
+    viewModel.configure(
+      dependencies: .testDefaults(dataStore: { store }, connectionState: { .disconnected }, currentRadioID: { UUID() }),
+      onNavigateToMap: nil,
+      linkPreviewCache: nil,
+      chatCoordinatorRegistry: nil,
+      conversation: nil
+    )
+    await viewModel.requestConversationReload()?.value
+    #expect(viewModel.hasLoadedOnce)
+    #expect(!viewModel.isLoading)
+  }
+
+  @Test
+  func `never-paired install without a store keeps the list unloaded`() {
+    let viewModel = ChatViewModel()
+    viewModel.configure(
+      dependencies: .testDefaults(dataStore: { nil }, currentRadioID: { nil }),
+      onNavigateToMap: nil,
+      linkPreviewCache: nil,
+      chatCoordinatorRegistry: nil,
+      conversation: nil
+    )
+    #expect(viewModel.requestConversationReload() == nil)
+    #expect(!viewModel.hasLoadedOnce)
+  }
+
+  @Test
   func `isLoading starts false`() {
     let viewModel = ChatViewModel()
     #expect(viewModel.isLoading == false)

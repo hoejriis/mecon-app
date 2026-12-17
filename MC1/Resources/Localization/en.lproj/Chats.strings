@@ -123,6 +123,12 @@
 /* Location: ChatsView.swift - Description when no channels */
 "chats.emptyState.noChannels.description" = "Join or create a channel";
 
+/* Location: ChatsContentColumn.swift - Title when the paired radio is not connected and nothing is stored for it */
+"chats.emptyState.radioNotConnected.title" = "Radio Not Connected";
+
+/* Location: ChatsContentColumn.swift - Description when the paired radio is not connected and nothing is stored for it */
+"chats.emptyState.radioNotConnected.description" = "Switch your radio on and bring it in range, or connect a different radio in Settings.";
+
 /* Location: ChatsView.swift - Title when no rooms exist */
 "chats.emptyState.noRooms.title" = "No Rooms";
 

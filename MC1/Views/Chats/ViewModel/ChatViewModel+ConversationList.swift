@@ -312,6 +312,9 @@ extension ChatViewModel {
     guard let radioID = currentRadioIDProvider() else {
       reloadTask = nil
       clearConversations()
+      // A paired radio with no stored radio id has nothing to load and nothing to wait for;
+      // a never-paired install (no store) keeps its own empty-list handling.
+      if dataStore != nil { hasLoadedOnce = true }
       return nil
     }
     let task = Task { @MainActor [weak self] in

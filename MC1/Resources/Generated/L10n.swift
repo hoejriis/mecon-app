@@ -597,6 +597,12 @@ public enum L10n {
           /// Location: ConversationListContent.swift - Title when neither a radio is paired nor a MECON Backend is signed in
           public static let title = L10n.tr("Chats", "chats.emptyState.notConnected.title", fallback: "Nothing Connected")
         }
+        public enum RadioNotConnected {
+          /// Location: ChatsContentColumn.swift - Description when the paired radio is not connected and nothing is stored for it
+          public static let description = L10n.tr("Chats", "chats.emptyState.radioNotConnected.description", fallback: "Switch your radio on and bring it in range, or connect a different radio in Settings.")
+          /// Location: ChatsContentColumn.swift - Title when the paired radio is not connected and nothing is stored for it
+          public static let title = L10n.tr("Chats", "chats.emptyState.radioNotConnected.title", fallback: "Radio Not Connected")
+        }
       }
       public enum Error {
         /// Location: ChatViewModel+Messages.swift - Error banner when fetching the conversation list fails
