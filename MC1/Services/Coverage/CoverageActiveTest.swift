@@ -34,6 +34,10 @@ final class CoverageActiveTest {
     var hasConsent: @MainActor () -> Bool = { false }
     var hasCompanion: @MainActor () -> Bool = { false }
     var locationAuthorized: @MainActor () -> Bool = { false }
+    /// Location was never asked for (not denied): a tap on the button asks instead of starting a test.
+    var locationNeedsRequest: @MainActor () -> Bool = { false }
+    /// Asks for When In Use access.
+    var requestLocation: @MainActor () -> Void = {}
     /// A fix taken now, or nil.
     var fix: @MainActor () async -> CoverageFix? = { nil }
     /// Sends one discovery request and collects the answers for the window.
@@ -59,7 +63,8 @@ final class CoverageActiveTest {
     var missing: [Requirement] = []
     if !dependencies.hasConsent() { missing.append(.consent) }
     if !dependencies.hasCompanion() { missing.append(.companion) }
-    if !dependencies.locationAuthorized() { missing.append(.location) }
+    // Not yet asked is not a missing requirement: the request is made on start. Only a real denial blocks.
+    if !dependencies.locationAuthorized(), !dependencies.locationNeedsRequest() { missing.append(.location) }
     return missing
   }
 
@@ -82,6 +87,10 @@ final class CoverageActiveTest {
   /// Runs one test when `canStart`; otherwise does nothing. The limit counts from the start, whatever the outcome.
   func start() async {
     guard canStart() else { return }
+    if !dependencies.locationAuthorized(), dependencies.locationNeedsRequest() {
+      dependencies.requestLocation()
+      return
+    }
     lastStartedAt = dependencies.now()
     state = .running
     state = await .finished(run())

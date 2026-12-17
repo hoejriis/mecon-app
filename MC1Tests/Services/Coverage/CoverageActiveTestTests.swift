@@ -9,6 +9,8 @@ private final class Harness {
   var consent = true
   var companion = true
   var location = true
+  var locationNeedsRequest = false
+  private(set) var locationRequests = 0
   var fix: CoverageFix? = CoverageFix(lat: 56.1, lon: 10.2, horizontalAccuracyM: 5, takenAtMs: 1_800_000_000_000)
   var answers: [CoverageDiscoveryResponse] = []
   var sentAtMs: Int64 = 1_800_000_000_500
@@ -23,6 +25,8 @@ private final class Harness {
       hasConsent: { self.consent },
       hasCompanion: { self.companion },
       locationAuthorized: { self.location },
+      locationNeedsRequest: { self.locationNeedsRequest },
+      requestLocation: { self.locationRequests += 1 },
       fix: {
         self.fixCalls += 1
         return self.fix
@@ -61,6 +65,49 @@ struct CoverageActiveTestTests {
     #expect(test.missingRequirements() == [.consent, .companion])
     h.location = false
     #expect(test.missingRequirements() == [.consent, .companion, .location])
+  }
+
+  @Test
+  func `location not determined asks for access and runs nothing`() async {
+    let h = Harness()
+    h.location = false
+    h.locationNeedsRequest = true
+    let test = h.makeTest()
+    #expect(!test.missingRequirements().contains(.location))
+    #expect(test.canStart())
+    await test.start()
+    #expect(h.locationRequests == 1)
+    #expect(h.discoverCalls == 0)
+    #expect(h.fixCalls == 0)
+    #expect(test.state == .idle)
+    #expect(test.lastStartedAt == nil)
+  }
+
+  @Test
+  func `location denied names the requirement and does not ask`() async {
+    let h = Harness()
+    h.location = false
+    h.locationNeedsRequest = false
+    let test = h.makeTest()
+    #expect(test.missingRequirements() == [.location])
+    #expect(!test.canStart())
+    await test.start()
+    #expect(h.locationRequests == 0)
+    #expect(h.discoverCalls == 0)
+    #expect(test.state == .idle)
+  }
+
+  @Test
+  func `location allowed starts the test without asking`() async {
+    let h = Harness()
+    h.location = true
+    h.locationNeedsRequest = false
+    let test = h.makeTest()
+    #expect(test.canStart())
+    await test.start()
+    #expect(h.locationRequests == 0)
+    #expect(h.discoverCalls == 1)
+    #expect(test.lastStartedAt != nil)
   }
 
   @Test(arguments: CoverageActiveTest.Requirement.allCases)

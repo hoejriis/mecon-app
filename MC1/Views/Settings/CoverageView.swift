@@ -6,6 +6,7 @@ import SwiftUI
 struct CoverageView: View {
   @Environment(\.appState) private var appState
   @Environment(\.appTheme) private var theme
+  @Environment(\.openURL) private var openURL
   @State private var consentMode: CoverageMode?
 
   private var coverage: CoverageService {
@@ -46,6 +47,7 @@ struct CoverageView: View {
     }
     .task {
       coverage.configureActiveTest(session: { [appState] in appState.services?.session })
+      coverage.requestLocationIfModeOn()
     }
     .task {
       while !Task.isCancelled {
@@ -109,7 +111,7 @@ struct CoverageView: View {
   @ViewBuilder
   private var requirementsSection: some View {
     let captureOff = !appState.connectionManager.isReceptionCaptureEnabled
-    let locationOff = !coverage.locationAuthorized
+    let locationOff = coverage.locationDenied
     if captureOff || locationOff {
       Section {
         if captureOff {
@@ -117,6 +119,7 @@ struct CoverageView: View {
         }
         if locationOff {
           Label(L10n.Settings.Coverage.Requirement.location, systemImage: "location.slash")
+          openSettingsButton
         }
       }
       .themedRowBackground(theme)
@@ -151,12 +154,22 @@ struct CoverageView: View {
     .disabled(!test.canStart(at: date))
     ForEach(missing, id: \.self) { requirement in
       Label(Self.title(for: requirement), systemImage: "exclamationmark.triangle")
+      if requirement == .location { openSettingsButton }
     }
     if case let .finished(outcome) = test.state {
       Text(Self.title(for: outcome))
         .font(.footnote)
         .foregroundStyle(.secondary)
     }
+  }
+
+  private var openSettingsButton: some View {
+    Button(L10n.Onboarding.Permissions.LocationAlert.openSettings) {
+      if let url = URL(string: UIApplication.openSettingsURLString) {
+        openURL(url)
+      }
+    }
+    .font(.subheadline)
   }
 
   static func title(for requirement: CoverageActiveTest.Requirement) -> String {

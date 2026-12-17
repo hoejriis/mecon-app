@@ -27,6 +27,8 @@ final class CoverageService {
   /// Consent is off but the outbox could not be purged.
   private(set) var purgeFailed = false
   private(set) var locationAuthorized = false
+  /// Location is denied or restricted in the system Settings (not merely not yet asked).
+  private(set) var locationDenied = false
 
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let consentStore: any CoverageConsentStore
@@ -154,13 +156,20 @@ final class CoverageService {
     mode.save(to: defaults)
     consent = true
     gate.update(mode: newMode, consent: true, locationAuthorized: locationService.isAuthorized)
+    // Asks for permission now (a no-op once decided), so neither mode waits on a prompt later.
+    locationService.requestPermissionIfNeeded()
     if newMode == .passive {
       locationService.startContinuousUpdates()
     } else {
       locationService.stopContinuousUpdates()
-      // Asks for permission now, so the first test is not held up by the prompt.
-      locationService.requestPermissionIfNeeded()
     }
+  }
+
+  /// A mode restored at launch was never applied in this run, so nothing has asked for location yet.
+  /// Asks once when the screen opens with a mode on and access not yet decided (a no-op otherwise).
+  func requestLocationIfModeOn() {
+    guard mode != .off else { return }
+    locationService.requestPermissionIfNeeded()
   }
 
   /// Wires the Active test to the connected radio. `session` is read at each test.
@@ -169,6 +178,11 @@ final class CoverageService {
       hasConsent: { [weak self] in self.map { $0.mode == .active && $0.consent } ?? false },
       hasCompanion: { session() != nil },
       locationAuthorized: { [weak self] in self?.locationAuthorized ?? false },
+      locationNeedsRequest: { [weak self] in
+        guard let locationService = self?.locationService else { return false }
+        return !locationService.isAuthorized && !locationService.isLocationDenied
+      },
+      requestLocation: { [weak self] in self?.locationService.requestPermissionIfNeeded() },
       fix: { [weak self] in await self?.freshFix() },
       discover: {
         guard let session = session() else { throw CancellationError() }
@@ -273,6 +287,7 @@ final class CoverageService {
 
   private func syncLocationAuthorization() {
     locationAuthorized = locationService.isAuthorized
+    locationDenied = locationService.isLocationDenied
     gate.update(locationAuthorized: locationAuthorized)
   }
 
