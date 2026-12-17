@@ -44,6 +44,7 @@ scripts/
 !/scripts/tests/test_push_tested_tree.py
 !/scripts/tests/test_cache_dir.py
 !/scripts/tests/test_workflow_sources.py
+!/scripts/tests/test_info_plist.py
 
 ## User settings
 xcuserdata/
