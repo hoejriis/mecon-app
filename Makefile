@@ -90,10 +90,10 @@ test: test-packages test-app ## Run package suites and app tests (iOS 27)
 
 # `make check` runs, in order, what the gating jobs of .github/workflows/ci.yml run that a
 # Mac host can run: each entry is <ci.yml job id>:<target that runs the same commands>.
-# CI_ONLY_JOBS are the other gating jobs (Linux container, backend journey or MECONReaderAPI
+# CI_ONLY_JOBS are the other gating jobs (the changed-files decision, Linux container, backend journey or MECONReaderAPI
 # on its own). scripts/tests/test_ci_check_parity.py fails when these lists and ci.yml differ.
 CHECK_JOBS := linting:lint scripts:test-scripts spm-tests:test-packages app-tests:test-app
-CI_ONLY_JOBS := reader-linux reader-journey reader-discovery-journey meshcore-linux-build
+CI_ONLY_JOBS := changes reader-linux reader-journey reader-discovery-journey meshcore-linux-build
 
 check: $(foreach j,$(CHECK_JOBS),$(word 2,$(subst :, ,$j))) ## Run the gating CI checks a Mac host can run, in CI's order
 
@@ -110,6 +110,7 @@ test-scripts: ## Run the Python script tests (the scripts job)
 	python3 scripts/tests/test_release_candidate.py -v
 	python3 scripts/tests/test_cache_dir.py -v
 	python3 scripts/tests/test_ci_check_parity.py -v
+	python3 scripts/tests/test_workflow_sources.py -v
 
 test-packages: test-meshcore test-services ## Run both Swift package suites on the macOS host
 

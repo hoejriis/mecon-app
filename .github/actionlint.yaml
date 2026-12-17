@@ -1,0 +1,5 @@
+# Labels of this repository's self-hosted runners, so actionlint knows them.
+self-hosted-runner:
+  labels:
+    - xcode-27   # the Mac runner: Xcode jobs
+    - short      # the Linux short lane: script tests, gate and release candidate (15 minutes or less)

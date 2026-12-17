@@ -8,6 +8,9 @@ name: ci
 # Each job starts with a changed-files step (ci/changed-files.sh) and skips its other
 # steps when the change touches nothing it checks, so it still reports success. The
 # filters are the ones the separate workflows had as `paths` / `paths-ignore`.
+# The Mac jobs are also skipped as a whole when the `changes` job (on the short Linux
+# lane) finds nothing for them, so a change the Mac has nothing to check passes the gate
+# without the Mac runner. A skipped job counts as passed in the gate.
 #
 # The Makefile `check` target runs the host-capable jobs locally, in the same order;
 # scripts/tests/test_ci_check_parity.py fails when the two drift apart.
@@ -35,10 +38,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    # Decides, on the short Linux lane, whether the Mac jobs have anything to check. Uses the
+    # same filters as the jobs' own changed-files steps. A push to main answers true for all.
+    # The Mac jobs skip only on an explicit 'false': an empty or missing output runs them.
+    name: Changed files
+    runs-on: short
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.code.outputs.changed }}
+      reader: ${{ steps.reader.outputs.changed }}
+    env:
+      BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: App code (linting, package tests, app suite)
+        id: code
+        run: ci/changed-files.sh ignore '^docs/' '\.md$'
+      - name: Reader package (the reader journeys)
+        id: reader
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+
   linting:
     # One Mac job: formatting, linting and the generated-code check share a checkout.
     name: Formatting, Linting and Code Generation
     runs-on: xcode-27
+    needs: changes
+    if: ${{ needs.changes.outputs.code != 'false' }}
     timeout-minutes: 20
 
     steps:
@@ -74,8 +100,10 @@ jobs:
           zip="$cache/swiftformat.zip"
           mkdir -p "$cache"
           if ! echo "${SWIFTFORMAT_SHA256}  $zip" | shasum -a 256 -c - > /dev/null 2>&1; then
+            # The release zip is mirrored on this forge's package registry (the upstream
+            # release, unchanged; the pinned hash below is what makes it trusted).
             curl -sSL --fail -o "$zip.part" \
-              "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip"
+              "${GITHUB_SERVER_URL}/api/packages/hoejriis/generic/swiftformat/${SWIFTFORMAT_VERSION}/swiftformat.zip"
             mv "$zip.part" "$zip"
           fi
           echo "${SWIFTFORMAT_SHA256}  $zip" | shasum -a 256 -c -
@@ -113,7 +141,7 @@ jobs:
 
   scripts:
     name: Script tests
-    runs-on: ubuntu-latest
+    runs-on: short
     timeout-minutes: 5
 
     steps:
@@ -150,9 +178,15 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_ci_check_parity.py -v
 
+      - name: Workflows use only this forge
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_workflow_sources.py -v
+
   spm-tests:
     name: SPM Package Tests
     runs-on: xcode-27
+    needs: changes
+    if: ${{ needs.changes.outputs.code != 'false' }}
     # A cold build takes most of this; later runs reuse the build directories (Build cache step).
     timeout-minutes: 60
 
@@ -272,6 +306,8 @@ jobs:
   app-tests:
     name: App Test Suite (iOS 27 simulator)
     runs-on: xcode-27
+    needs: changes
+    if: ${{ needs.changes.outputs.code != 'false' }}
     timeout-minutes: 90
 
     steps:
@@ -497,6 +533,8 @@ jobs:
     # synthetic world, over HTTP and the event stream (macOS: the Linux transport has no
     # streaming). One job, so MECONReaderAPI is built once. See docs/Testing.md.
     runs-on: xcode-27
+    needs: changes
+    if: ${{ needs.changes.outputs.reader != 'false' }}
     timeout-minutes: 40
     env:
       # The public mecon-backend commit whose facade and contract the journey runs against.
@@ -559,6 +597,8 @@ jobs:
     # test trusts that one certificate for this run only, through a test-only URLSession
     # delegate, and no store is touched. Needs a macOS runner (CryptoKit, Security).
     runs-on: xcode-27
+    needs: changes
+    if: ${{ needs.changes.outputs.reader != 'false' }}
     timeout-minutes: 30
     env:
       # The public mecon-backend commit whose app test endpoint and discovery contract (1.0.0-draft.3) the journey runs against.
@@ -646,6 +686,7 @@ jobs:
     name: gate
     if: ${{ always() }}
     needs:
+      - changes
       - linting
       - scripts
       - spm-tests
@@ -654,7 +695,7 @@ jobs:
       - reader-journey
       - reader-discovery-journey
       - meshcore-linux-build
-    runs-on: ubuntu-latest
+    runs-on: short
     timeout-minutes: 5
     steps:
       - name: Every job succeeded or was skipped
@@ -680,7 +721,7 @@ jobs:
     name: release-candidate
     needs: gate
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.gate.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: short
     timeout-minutes: 5
     permissions:
       contents: write

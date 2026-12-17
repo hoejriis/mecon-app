@@ -42,6 +42,7 @@ scripts/
 !/scripts/tests/test_ci_check_parity.py
 !/scripts/tests/test_release_candidate.py
 !/scripts/tests/test_cache_dir.py
+!/scripts/tests/test_workflow_sources.py
 
 ## User settings
 xcuserdata/
