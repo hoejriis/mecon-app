@@ -40,18 +40,24 @@ concurrency:
 jobs:
   changes:
     # Decides, on the short Linux lane, whether the Mac jobs have anything to check. Uses the
-    # same filters as the jobs' own changed-files steps. A push to main answers true for all.
+    # same filters as the jobs' own changed-files steps. A push to main answers true for all,
+    # except a squash merge whose tree its pull request's run already tested with a green gate
+    # (ci/push_tested_tree.py): then both answer false and the Mac and reader jobs skip.
     # The Mac jobs skip only on an explicit 'false': an empty or missing output runs them.
     name: Changed files
     runs-on: short
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.code.outputs.changed }}
-      reader: ${{ steps.reader.outputs.changed }}
+      code: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.code.outputs.changed }}
+      reader: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.reader.outputs.changed }}
     env:
       BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Already tested as its pull request (push to main)
+        id: tested
+        if: ${{ github.event_name == 'push' }}
+        run: python3 ci/push_tested_tree.py "$GITHUB_SHA"
       - name: App code (linting, package tests, app suite)
         id: code
         run: ci/changed-files.sh ignore '^docs/' '\.md$'
@@ -169,6 +175,10 @@ jobs:
       - name: Release candidate
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_release_candidate.py -v
+
+      - name: Tested-tree decision
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_push_tested_tree.py -v
 
       - name: Build cache directories
         if: ${{ steps.changes.outputs.changed == 'true' }}
