@@ -26,15 +26,34 @@ struct WelcomeView: View {
 
       Spacer()
 
-      Button {
-        appState.onboarding.onboardingPath.append(.permissions)
-      } label: {
-        Text(L10n.Onboarding.Welcome.getStarted)
-          .font(.headline)
-          .frame(maxWidth: .infinity)
-          .padding()
+      VStack(spacing: OnboardingMetrics.mediumSpacing) {
+        Button {
+          appState.completeOnboardingToBackendSignIn()
+        } label: {
+          Text(L10n.Onboarding.Welcome.signInBackend)
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding()
+        }
+        .liquidGlassProminentButtonStyle()
+
+        Button {
+          appState.onboarding.onboardingPath.append(.permissions)
+        } label: {
+          Text(L10n.Onboarding.Welcome.pairRadio)
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding()
+        }
+        .liquidGlassSecondaryButtonStyle()
+
+        Button(L10n.Onboarding.Welcome.continueWithout) {
+          appState.completeOnboardingWithoutRadio()
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .frame(minHeight: OnboardingMetrics.minHitTarget)
       }
-      .liquidGlassProminentButtonStyle()
       .padding(.horizontal)
       .padding(.bottom)
     }

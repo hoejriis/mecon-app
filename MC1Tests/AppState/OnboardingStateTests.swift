@@ -75,15 +75,90 @@ struct OnboardingStateTests {
 
   @Test
   func `onboardingPath starts empty`() {
-    let appState = AppState()
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
     #expect(appState.onboarding.onboardingPath.isEmpty)
+  }
+
+  // MARK: - Welcome choices (no radio required)
+
+  @Test
+  func `fresh install reaches Chats tab without a pairing step`() {
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
+    appState.onboarding.hasCompletedOnboarding = false
+    appState.onboarding.onboardingPath = []
+    appState.navigation.selectedTab = AppTab.settings.rawValue
+
+    appState.completeOnboardingWithoutRadio()
+
+    #expect(appState.onboarding.hasCompletedOnboarding == true)
+    #expect(appState.navigation.selectedTab == AppTab.chats.rawValue)
+    #expect(!appState.onboarding.onboardingPath.contains(.pair))
+    #expect(appState.onboarding.onboardingPath.isEmpty)
+  }
+
+  @Test
+  func `pairing during onboarding continues to the region step`() {
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
+    appState.onboarding.hasCompletedOnboarding = false
+    appState.onboarding.onboardingPath = [.permissions, .pair]
+
+    appState.routeAfterFreshPairing()
+
+    #expect(appState.onboarding.onboardingPath.last == .region)
+    #expect(appState.navigation.selectedSetting == nil)
+  }
+
+  @Test
+  func `pairing after onboarding with no region opens the radio settings`() {
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
+    appState.completeOnboardingWithoutRadio()
+    appState.regionSelection = nil
+
+    appState.routeAfterFreshPairing()
+
+    #expect(appState.navigation.selectedSetting == .radio)
+    #expect(appState.onboarding.onboardingPath.isEmpty)
+  }
+
+  @Test
+  func `pairing after onboarding with a region chosen stays where it is`() {
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
+    appState.completeOnboardingWithoutRadio()
+    appState.regionSelection = RegionSelection(countryCode: "PT", source: .manual)
+    let tab = appState.navigation.selectedTab
+
+    appState.routeAfterFreshPairing()
+
+    #expect(appState.navigation.selectedSetting == nil)
+    #expect(appState.navigation.selectedTab == tab)
+  }
+
+  @Test
+  func `signing in from the welcome step opens the MECON Backend page`() {
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
+    appState.onboarding.hasCompletedOnboarding = false
+    appState.onboarding.onboardingPath = []
+
+    appState.completeOnboardingToBackendSignIn()
+
+    #expect(appState.onboarding.hasCompletedOnboarding == true)
+    #expect(appState.navigation.selectedSetting == .meconBackend)
+    #expect(appState.navigation.selectedTab == AppTab.settings.rawValue)
+    #expect(!appState.onboarding.onboardingPath.contains(.pair))
   }
 
   // MARK: - donateDeviceMenuTipIfOnValidTab
 
   @Test
   func `donateDeviceMenuTipIfOnValidTab on Chats tab clears pending`() async {
-    let appState = AppState()
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
     appState.navigation.selectedTab = 0
     appState.navigation.pendingDeviceMenuTipDonation = true
 
@@ -94,7 +169,8 @@ struct OnboardingStateTests {
 
   @Test
   func `donateDeviceMenuTipIfOnValidTab on Contacts tab clears pending`() async {
-    let appState = AppState()
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
     appState.navigation.selectedTab = 1
     appState.navigation.pendingDeviceMenuTipDonation = true
 
@@ -105,7 +181,8 @@ struct OnboardingStateTests {
 
   @Test
   func `donateDeviceMenuTipIfOnValidTab on Map tab clears pending`() async {
-    let appState = AppState()
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
     appState.navigation.selectedTab = 2
     appState.navigation.pendingDeviceMenuTipDonation = true
 
@@ -116,7 +193,8 @@ struct OnboardingStateTests {
 
   @Test
   func `donateDeviceMenuTipIfOnValidTab on Settings tab sets pending`() async {
-    let appState = AppState()
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
     appState.navigation.selectedTab = 3
     appState.navigation.pendingDeviceMenuTipDonation = false
 
@@ -127,7 +205,8 @@ struct OnboardingStateTests {
 
   @Test
   func `donateDeviceMenuTipIfOnValidTab on Tools tab sets pending`() async {
-    let appState = AppState()
+    let appState = AppState(defaults: defaults)
+    defer { appState.shutdown() }
     appState.navigation.selectedTab = 4
     appState.navigation.pendingDeviceMenuTipDonation = false
 
@@ -159,7 +238,8 @@ struct OnboardingStateTests {
       let testDefaults = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
       let onboarding = OnboardingState(defaults: testDefaults)
       onboarding.hasCompletedOnboarding = true
-      let appState = AppState()
+      let appState = AppState(defaults: testDefaults)
+      defer { appState.shutdown() }
       let path = await onboarding.suggestedStartingPath(
         connectionManager: appState.connectionManager,
         locationAuthorizationStatus: .notDetermined,

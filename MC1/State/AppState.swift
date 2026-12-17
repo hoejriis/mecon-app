@@ -1123,6 +1123,20 @@ final class AppState {
     }
   }
 
+  /// Finishes onboarding from the welcome step without pairing a radio, landing on the Chats tab.
+  func completeOnboardingWithoutRadio() {
+    onboarding.onboardingPath = []
+    navigation.selectedTab = AppTab.chats.rawValue
+    completeOnboarding()
+  }
+
+  /// Finishes onboarding from the welcome step and opens the MECON Backend sign-in page.
+  func completeOnboardingToBackendSignIn() {
+    onboarding.onboardingPath = []
+    completeOnboarding()
+    navigation.navigateToSetting(.meconBackend)
+  }
+
   /// Donates the tip if on a valid tab, otherwise marks it pending.
   /// Thin coordinator that reads from both navigation and onboarding concerns.
   func donateDeviceMenuTipIfOnValidTab() async {

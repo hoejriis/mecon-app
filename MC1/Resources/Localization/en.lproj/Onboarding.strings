@@ -18,6 +18,15 @@
 /* Location: WelcomeView.swift - Button to proceed to next onboarding step */
 "welcome.getStarted" = "Get Started";
 
+/* Location: WelcomeView.swift - Button to skip the sign-in and pairing choices */
+"welcome.continueWithout" = "Continue without";
+
+/* Location: WelcomeView.swift - Button to start the radio pairing flow */
+"welcome.pairRadio" = "Pair a radio";
+
+/* Location: WelcomeView.swift - Button to open the MECON Backend sign-in */
+"welcome.signInBackend" = "Sign in to a MECON Backend";
+
 
 // MARK: - Permissions View
 

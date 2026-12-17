@@ -139,8 +139,18 @@ extension AppState {
     freshPairingOperation?.requestID = snapshot.requestID
     await wireServices(for: snapshot)
     guard ownsFreshPairingOperation(actionID), connectionManager.isCurrent(snapshot) else { return }
+    routeAfterFreshPairing()
+  }
+
+  /// After a radio is paired: during onboarding the region step follows. Once onboarding is
+  /// done (the user skipped pairing at first launch, or signed in first), its path is no longer
+  /// shown, so a radio paired with no region yet opens the radio settings, where the region
+  /// and preset are chosen.
+  func routeAfterFreshPairing() {
     if !onboarding.hasCompletedOnboarding {
       onboarding.onboardingPath.append(.region)
+    } else if regionSelection == nil {
+      navigation.navigateToSetting(.radio)
     }
   }
 

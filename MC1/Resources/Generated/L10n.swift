@@ -3998,8 +3998,14 @@ public enum L10n {
       }
     }
     public enum Welcome {
+      /// Location: WelcomeView.swift - Button to skip the sign-in and pairing choices
+      public static let continueWithout = L10n.tr("Onboarding", "welcome.continueWithout", fallback: "Continue without")
       /// Location: WelcomeView.swift - Button to proceed to next onboarding step
       public static let getStarted = L10n.tr("Onboarding", "welcome.getStarted", fallback: "Get Started")
+      /// Location: WelcomeView.swift - Button to start the radio pairing flow
+      public static let pairRadio = L10n.tr("Onboarding", "welcome.pairRadio", fallback: "Pair a radio")
+      /// Location: WelcomeView.swift - Button to open the MECON Backend sign-in
+      public static let signInBackend = L10n.tr("Onboarding", "welcome.signInBackend", fallback: "Sign in to a MECON Backend")
       /// Location: WelcomeView.swift - Subtitle describing the app
       public static let subtitle = L10n.tr("Onboarding", "welcome.subtitle", fallback: "Send messages through a community built network, even without internet.")
       /// Location: WelcomeView.swift - App title displayed on welcome screen
