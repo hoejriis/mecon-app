@@ -96,19 +96,19 @@ struct NodesSidebarStateTests {
   }
 
   @Test
-  func `initial Favorites choice is applied once and preserves a user's later segment`() {
-    let model = ContactsViewModel()
-    model.contacts = [makeContact(isFavorite: true)]
-    model.hasLoadedOnce = true
-    let state = ContactsSidebarState(viewModel: model)
+  func `fresh Nodes view opens on All and lists a repeater, a companion and a room together`() {
+    let state = ContactsSidebarState()
+    defer { state.end() }
+    let repeater = makeContact(name: "Hill", type: .repeater)
+    let companion = makeContact(name: "Alex", type: .chat)
+    let room = makeContact(name: "Lobby", type: .room)
+    state.viewModel.contacts = [repeater, companion, room]
 
-    state.firstLoadCompleted()
-    #expect(state.selectedSegment == .favorites)
-
-    state.selectedSegment = .contacts
-    state.prepareRenderer(revision: 1)
-    state.firstLoadCompleted()
-    #expect(state.selectedSegment == .contacts)
+    #expect(state.selectedSegment == .all)
+    let listed = state.viewModel.filteredContacts(
+      searchText: "", segment: state.selectedSegment, sortOrder: .name, userLocation: nil
+    )
+    #expect(Set(listed.map(\.id)) == [repeater.id, companion.id, room.id])
   }
 
   @Test
@@ -381,10 +381,10 @@ struct NodesSidebarStateTests {
     )
   }
 
-  private func makeContact(isFavorite: Bool) -> ContactDTO {
+  private func makeContact(isFavorite: Bool = false, name: String = "Alex", type: ContactType = .chat) -> ContactDTO {
     ContactDTO(
-      id: UUID(), radioID: UUID(), publicKey: Data(repeating: 0xAB, count: ProtocolLimits.publicKeySize),
-      name: "Alex", typeRawValue: ContactType.chat.rawValue, flags: 0,
+      id: UUID(), radioID: UUID(), publicKey: Data((0..<ProtocolLimits.publicKeySize).map { _ in UInt8.random(in: 0...255) }),
+      name: name, typeRawValue: type.rawValue, flags: 0,
       outPathLength: 0, outPath: Data(), lastAdvertTimestamp: 0,
       latitude: 0, longitude: 0, lastModified: 0, lastHeardTimestamp: nil, nickname: nil,
       isBlocked: false, isMuted: false, isFavorite: isFavorite, lastMessageDate: nil, unreadCount: 0

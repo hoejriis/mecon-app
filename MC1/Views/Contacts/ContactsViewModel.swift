@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Segment for the nodes picker
 enum NodeSegment: String, CaseIterable {
+  case all
   case favorites
   case contacts
   case repeaters
@@ -12,6 +13,7 @@ enum NodeSegment: String, CaseIterable {
 
   var localizedTitle: String {
     switch self {
+    case .all: L10n.Contacts.Contacts.Discovery.Segment.all
     case .favorites: L10n.Contacts.Contacts.Segment.favorites
     case .contacts: L10n.Contacts.Contacts.Segment.contacts
     case .repeaters: L10n.Contacts.Contacts.Segment.repeaters
@@ -423,7 +425,7 @@ final class ContactsViewModel {
 
   // MARK: - Filtering
 
-  /// True when any loaded contact is a favorite; drives the initial Nodes segment.
+  /// True when any loaded contact is a favorite.
   var hasFavorites: Bool {
     contacts.contains(where: \.isFavorite)
   }
@@ -442,6 +444,8 @@ final class ContactsViewModel {
     if searchText.isEmpty {
       // Filter by segment
       switch segment {
+      case .all:
+        break
       case .favorites:
         result = result.filter(\.isFavorite)
       case .contacts:

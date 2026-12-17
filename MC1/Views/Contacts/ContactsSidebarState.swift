@@ -6,7 +6,7 @@ import SwiftUI
 final class ContactsSidebarState {
   let viewModel: ContactsViewModel
   var searchText = ""
-  var selectedSegment: NodeSegment = .contacts
+  var selectedSegment: NodeSegment = .all
   var scrollPositionID: UUID?
   var isSearchFocused = false
   var syncSuccessTrigger = false
@@ -26,7 +26,6 @@ final class ContactsSidebarState {
   @ObservationIgnored private var loadTask: Task<Void, Never>?
   @ObservationIgnored private var syncTask: Task<Void, Never>?
   @ObservationIgnored private var hasConfigured = false
-  @ObservationIgnored private var hasAppliedInitialFavorites = false
   @ObservationIgnored private var isEnded = false
 
   init(viewModel: ContactsViewModel = ContactsViewModel()) {
@@ -95,14 +94,6 @@ final class ContactsSidebarState {
     if let selected = appState.navigation.nodesSelection?.rootContact,
        viewModel.pendingRemovalIDs.contains(selected.id) {
       appState.navigation.clearSelectedContact(matching: selected.id)
-    }
-  }
-
-  func firstLoadCompleted() {
-    guard viewModel.hasLoadedOnce, !hasAppliedInitialFavorites else { return }
-    hasAppliedInitialFavorites = true
-    if selectedSegment == .contacts, viewModel.hasFavorites {
-      selectedSegment = .favorites
     }
   }
 

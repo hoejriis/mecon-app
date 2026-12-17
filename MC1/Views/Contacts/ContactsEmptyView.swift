@@ -5,6 +5,12 @@ struct ContactsEmptyView: View {
 
   var body: some View {
     switch selectedSegment {
+    case .all:
+      ContentUnavailableView(
+        L10n.Contacts.Contacts.List.Empty.Contacts.title,
+        systemImage: "person.2",
+        description: Text(L10n.Contacts.Contacts.List.Empty.Contacts.description)
+      )
     case .favorites:
       ContentUnavailableView(
         L10n.Contacts.Contacts.List.Empty.Favorites.title,
