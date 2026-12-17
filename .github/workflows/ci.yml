@@ -50,6 +50,8 @@ jobs:
     outputs:
       code: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.code.outputs.changed }}
       reader: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.reader.outputs.changed }}
+      # 'true' only on a push to main whose tree its pull request's run already tested (the Linux jobs skip).
+      tested: ${{ steps.tested.outputs.tested == 'true' && 'true' || 'false' }}
     env:
       BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
     steps:
@@ -512,6 +514,9 @@ jobs:
           retention-days: 14
 
   reader-linux:
+    # A push to main whose tree was already tested as its pull request skips this job (the changes job).
+    needs: changes
+    if: ${{ needs.changes.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     container: swift:6.2-noble
     timeout-minutes: 20
@@ -661,6 +666,9 @@ jobs:
 
   meshcore-linux-build:
     name: Build MeshCore on Linux
+    # A push to main whose tree was already tested as its pull request skips this job (the changes job).
+    needs: changes
+    if: ${{ needs.changes.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     container:
       image: swift:6.2-noble
