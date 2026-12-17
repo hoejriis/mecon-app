@@ -1,4 +1,5 @@
 import MC1Services
+import MECONReaderAPI
 import SwiftUI
 
 /// Conversation list for the Chats split. Search, filter, and sheet state live
@@ -18,6 +19,7 @@ struct ChatsContentColumn: View {
   @State private var selectedFilter: ChatFilter = .all
   @State private var showingNewChat = false
   @State private var showingChannelOptions = false
+  @State private var showingDeviceSelection = false
 
   @State private var roomToAuthenticate: RemoteNodeSessionDTO?
   @State private var roomToDelete: RemoteNodeSessionDTO?
@@ -56,6 +58,15 @@ struct ChatsContentColumn: View {
     }
   }
 
+  /// No radio paired or connected and no Backend account signed in: nothing can fill the list.
+  /// Waits for the launch's session restore, so a signed-in user never sees it flash.
+  private var isNothingConnected: Bool {
+    guard backendModel.hasRestored else { return false }
+    guard appState.connectedDevice == nil, appState.connectionManager.lastConnectedDeviceID == nil else { return false }
+    if case .signedIn = backendModel.state { return false }
+    return true
+  }
+
   private var actions: ChatListActions {
     ChatListActions(
       viewModel: viewModel,
@@ -87,6 +98,9 @@ struct ChatsContentColumn: View {
       onSelect: { navigate(to: $0) },
       onDeleteConversation: actions.handleDeleteConversation,
       onAnnounceOfflineStateIfNeeded: actions.announceOfflineStateIfNeeded,
+      isNothingConnected: isNothingConnected,
+      onSignIn: { appState.navigation.navigateToSetting(.meconBackend) },
+      onPairRadio: { showingDeviceSelection = true },
       globalSearchState: globalSearchState,
       onSelectMessageHit: handleSelectMessageHit
     )
@@ -156,6 +170,13 @@ struct ChatsContentColumn: View {
     .onDisappear {
       hitResolutionTask?.cancel()
       globalSearchState.cancel()
+    }
+    .sheet(isPresented: $showingDeviceSelection, onDismiss: {
+      appState.handleDeviceSelectionSheetDismissed()
+    }) {
+      DeviceSelectionSheet()
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
     .modifier(ChatsConversationSheets(
       viewModel: viewModel,

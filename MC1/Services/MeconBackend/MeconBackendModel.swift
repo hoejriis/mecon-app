@@ -91,6 +91,8 @@ final class MeconBackendModel {
   private var syncTask: Task<Void, Never>?
   private var syncScope: AccountScope?
   private var loaded = false
+  /// The stored endpoint and session have been restored (or found absent) for this launch.
+  private(set) var hasRestored = false
   /// Sends from Backend conversations, oldest first. Kept here, not in a view, so a send
   /// keeps its attempt identity while the user moves around the app.
   private(set) var outgoing: [BackendOutgoing] = []
@@ -178,6 +180,7 @@ final class MeconBackendModel {
     guard !loaded else { return }
     loaded = true
     await run { await self.account.restore() }
+    hasRestored = true
   }
 
   /// Saves an endpoint. Returns false, with `errorText` set, when it is not usable.

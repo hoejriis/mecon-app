@@ -139,6 +139,41 @@ struct ChatsSearchFilterTests {
     #expect(!labels.contains(L10n.Chats.Chats.EmptyState.NoConversations.title))
   }
 
+  @Test
+  func `with no radio and no Backend the list shows what is missing instead of a spinner`() async throws {
+    let probe = ChatsFilterProbe(hasLoadedOnce: false, isNothingConnected: true)
+    let host = try mount(probe)
+    defer { host.tearDown() }
+    try await settle(host)
+    let labels = accessNodes(in: host.window).map(\.label)
+    #expect(labels.contains(L10n.Chats.Chats.EmptyState.NotConnected.title))
+    #expect(labels.contains(L10n.Chats.Chats.EmptyState.NotConnected.signIn))
+    #expect(labels.contains(L10n.Chats.Chats.EmptyState.NotConnected.pairRadio))
+    #expect(progressIndicators(in: host.window).isEmpty)
+  }
+
+  @Test
+  func `the list phase ends loading only when neither a radio nor a Backend is available`() {
+    typealias List = ConversationListContent
+    #expect(List.phase(hasLoadedOnce: false, hasBackendChats: false, hasBackendOffline: false, isNothingConnected: true) == .notConnected)
+    #expect(List.phase(hasLoadedOnce: false, hasBackendChats: false, hasBackendOffline: false, isNothingConnected: false) == .loading)
+    #expect(List.phase(hasLoadedOnce: false, hasBackendChats: true, hasBackendOffline: false, isNothingConnected: true) == .loaded)
+    #expect(List.phase(hasLoadedOnce: false, hasBackendChats: false, hasBackendOffline: true, isNothingConnected: true) == .loaded)
+    #expect(List.phase(hasLoadedOnce: true, hasBackendChats: false, hasBackendOffline: false, isNothingConnected: true) == .loaded)
+  }
+
+  private func progressIndicators(in window: UIWindow) -> [UIView] {
+    var found: [UIView] = []
+    func walk(_ view: UIView) {
+      if view is UIActivityIndicatorView || String(describing: type(of: view)).contains("ProgressView") {
+        found.append(view)
+      }
+      view.subviews.forEach(walk)
+    }
+    walk(window)
+    return found
+  }
+
   private func filterTop(in window: UIWindow) throws -> CGFloat {
     let tops = try filterOptions(in: window).map(\.frame.minY)
     return try #require(tops.min())
@@ -187,6 +222,7 @@ private final class ChatsFilterProbe {
   var hasLoadedOnce: Bool
   var conversations: [Conversation]
   var backendChats: [BackendChat]
+  var isNothingConnected: Bool
 
   init(
     searchText: String = "",
@@ -194,7 +230,8 @@ private final class ChatsFilterProbe {
     focusSearch: Bool = false,
     hasLoadedOnce: Bool = true,
     conversations: [Conversation] = [],
-    backendChats: [BackendChat] = []
+    backendChats: [BackendChat] = [],
+    isNothingConnected: Bool = false
   ) {
     self.searchText = searchText
     self.selectedFilter = selectedFilter
@@ -202,6 +239,7 @@ private final class ChatsFilterProbe {
     self.hasLoadedOnce = hasLoadedOnce
     self.conversations = conversations
     self.backendChats = backendChats
+    self.isNothingConnected = isNothingConnected
   }
 }
 
@@ -225,7 +263,10 @@ private struct ChatsFilterHost: View {
         emptyStateMessage: emptyMessage(probe.selectedFilter),
         selectedRoute: nil,
         onSelect: { _ in },
-        onDeleteConversation: { _ in }
+        onDeleteConversation: { _ in },
+        isNothingConnected: probe.isNothingConnected,
+        onSignIn: {},
+        onPairRadio: {}
       )
       .navigationTitle(L10n.Chats.Chats.title)
       .searchable(

@@ -28,6 +28,10 @@ struct ConversationListContent: View {
   private let searchText: String
   private let emptyStateMessage: (title: String, description: String, systemImage: String)
   private let onDeleteConversation: (Conversation) -> Void
+  /// Neither a radio is paired nor a Backend account is signed in.
+  private let isNothingConnected: Bool
+  private let onSignIn: (() -> Void)?
+  private let onPairRadio: (() -> Void)?
   private let globalSearchState: GlobalChatSearchState?
   private let onSelectMessageHit: ((GlobalMessageSearchHit) -> Void)?
   @Binding private var selectedFilter: ChatFilter
@@ -52,6 +56,9 @@ struct ConversationListContent: View {
     selectedRoute: ChatRoute?,
     onSelect: @escaping (ChatRoute) -> Void,
     onDeleteConversation: @escaping (Conversation) -> Void,
+    isNothingConnected: Bool = false,
+    onSignIn: (() -> Void)? = nil,
+    onPairRadio: (() -> Void)? = nil,
     globalSearchState: GlobalChatSearchState? = nil,
     onSelectMessageHit: ((GlobalMessageSearchHit) -> Void)? = nil
   ) {
@@ -68,6 +75,9 @@ struct ConversationListContent: View {
     self.hasLoadedOnce = hasLoadedOnce
     self.emptyStateMessage = emptyStateMessage
     self.onDeleteConversation = onDeleteConversation
+    self.isNothingConnected = isNothingConnected
+    self.onSignIn = onSignIn
+    self.onPairRadio = onPairRadio
     self.globalSearchState = globalSearchState
     self.onSelectMessageHit = onSelectMessageHit
   }
@@ -75,9 +85,17 @@ struct ConversationListContent: View {
   var body: some View {
     Group {
       // With no Companion the radio list never loads; the Backend's conversations still show.
-      if !hasLoadedOnce, !hasBackendChats, backendOffline == nil {
+      switch Self.phase(
+        hasLoadedOnce: hasLoadedOnce,
+        hasBackendChats: hasBackendChats,
+        hasBackendOffline: backendOffline != nil,
+        isNothingConnected: isNothingConnected
+      ) {
+      case .loading:
         loadingBody
-      } else {
+      case .notConnected:
+        notConnectedBody
+      case .loaded:
         TimelineView(ForegroundMinuteSchedule(isPaused: scenePhase == .background)) { context in
           loadedBody(referenceDate: context.date)
         }
@@ -88,6 +106,45 @@ struct ConversationListContent: View {
     .task(id: hasLoadedOnce && scenePhase == .active, priority: .utility) {
       guard hasLoadedOnce, scenePhase == .active else { return }
       await prewarmTopConversations()
+    }
+  }
+
+  /// What the list shows: the spinner only while a radio or Backend may still deliver
+  /// conversations; with neither paired nor signed in, nothing will arrive.
+  enum Phase: Equatable {
+    case loading
+    case notConnected
+    case loaded
+  }
+
+  static func phase(
+    hasLoadedOnce: Bool,
+    hasBackendChats: Bool,
+    hasBackendOffline: Bool,
+    isNothingConnected: Bool
+  ) -> Phase {
+    guard !hasLoadedOnce, !hasBackendChats, !hasBackendOffline else { return .loaded }
+    return isNothingConnected ? .notConnected : .loading
+  }
+
+  private var notConnectedBody: some View {
+    ScrollView {
+      LazyVStack(spacing: 0) {
+        Section {} header: { filterHeader }
+        ContentUnavailableView {
+          Label(L10n.Chats.Chats.EmptyState.NotConnected.title, systemImage: "antenna.radiowaves.left.and.right.slash")
+        } description: {
+          Text(L10n.Chats.Chats.EmptyState.NotConnected.description)
+        } actions: {
+          if let onSignIn {
+            Button(L10n.Chats.Chats.EmptyState.NotConnected.signIn, action: onSignIn)
+          }
+          if let onPairRadio {
+            Button(L10n.Chats.Chats.EmptyState.NotConnected.pairRadio, action: onPairRadio)
+          }
+        }
+        .containerRelativeFrame([.horizontal, .vertical])
+      }
     }
   }
 

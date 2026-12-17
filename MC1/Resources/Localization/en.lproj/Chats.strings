@@ -129,6 +129,18 @@
 /* Location: ChatsView.swift - Description when no rooms exist */
 "chats.emptyState.noRooms.description" = "Join a room from the Nodes tab";
 
+/* Location: ConversationListContent.swift - Title when neither a radio is paired nor a MECON Backend is signed in */
+"chats.emptyState.notConnected.title" = "Nothing Connected";
+
+/* Location: ConversationListContent.swift - Description when neither a radio is paired nor a MECON Backend is signed in */
+"chats.emptyState.notConnected.description" = "Sign in to a MECON Backend or pair a radio to see conversations.";
+
+/* Location: ConversationListContent.swift - Button opening the MECON Backend sign-in settings */
+"chats.emptyState.notConnected.signIn" = "Sign In to a Backend";
+
+/* Location: ConversationListContent.swift - Button opening the radio pairing sheet */
+"chats.emptyState.notConnected.pairRadio" = "Pair a Radio";
+
 /* Location: ChatsView.swift - Split view placeholder when no conversation selected */
 "chats.emptyState.selectConversation" = "Select a conversation";
 

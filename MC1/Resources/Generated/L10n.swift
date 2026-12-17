@@ -587,6 +587,16 @@ public enum L10n {
           /// Location: ChatsView.swift - Title when no unread messages
           public static let title = L10n.tr("Chats", "chats.emptyState.noUnread.title", fallback: "No Unread Messages")
         }
+        public enum NotConnected {
+          /// Location: ConversationListContent.swift - Description when neither a radio is paired nor a MECON Backend is signed in
+          public static let description = L10n.tr("Chats", "chats.emptyState.notConnected.description", fallback: "Sign in to a MECON Backend or pair a radio to see conversations.")
+          /// Location: ConversationListContent.swift - Button opening the radio pairing sheet
+          public static let pairRadio = L10n.tr("Chats", "chats.emptyState.notConnected.pairRadio", fallback: "Pair a Radio")
+          /// Location: ConversationListContent.swift - Button opening the MECON Backend sign-in settings
+          public static let signIn = L10n.tr("Chats", "chats.emptyState.notConnected.signIn", fallback: "Sign In to a Backend")
+          /// Location: ConversationListContent.swift - Title when neither a radio is paired nor a MECON Backend is signed in
+          public static let title = L10n.tr("Chats", "chats.emptyState.notConnected.title", fallback: "Nothing Connected")
+        }
       }
       public enum Error {
         /// Location: ChatViewModel+Messages.swift - Error banner when fetching the conversation list fails

@@ -20,6 +20,9 @@ struct ChatsSplitSidebarContent: View {
   let onSelect: (ChatRoute) -> Void
   let onDeleteConversation: (Conversation) -> Void
   let onAnnounceOfflineStateIfNeeded: () -> Void
+  var isNothingConnected = false
+  var onSignIn: (() -> Void)?
+  var onPairRadio: (() -> Void)?
   var globalSearchState: GlobalChatSearchState?
   var onSelectMessageHit: ((GlobalMessageSearchHit) -> Void)?
 
@@ -38,6 +41,9 @@ struct ChatsSplitSidebarContent: View {
       selectedRoute: selectedRoute,
       onSelect: onSelect,
       onDeleteConversation: onDeleteConversation,
+      isNothingConnected: isNothingConnected,
+      onSignIn: onSignIn,
+      onPairRadio: onPairRadio,
       globalSearchState: globalSearchState,
       onSelectMessageHit: onSelectMessageHit
     )
