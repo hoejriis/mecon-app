@@ -284,11 +284,20 @@ final class HookTransport: CoverageTransport {
     check(rig.transport.all.map(\.endpoint), [endpointB])
   }
 
+  /// Storage already holding `observations`, sealed as the outbox writes it. Seeding it once keeps
+  /// large-queue tests fast: recording one by one re-encodes the whole queue on every record.
+  private func seeded(_ observations: [CoverageObservation]) throws -> MemoryStorage {
+    let entries = try observations.map { try CoverageOutbox.Entry(observation: $0, bytes: CoverageOutbox.encodedSize($0)) }
+    let sealed = try TestSealer().seal(JSONEncoder().encode(CoverageOutbox.State(entries: entries)))
+    let storage = MemoryStorage()
+    storage.blob.with { $0 = sealed }
+    return storage
+  }
+
   @Test func `batches respect the count bound and the byte bound`() async throws {
-    let rig = try await Rig.accepting(limits: CoverageOutboxLimits(maxCount: 10000, maxBytes: 50_000_000))
-    for n in 1...450 {
-      _ = try await rig.uploader.record(rx(n))
-    }
+    let limits = CoverageOutboxLimits(maxCount: 10000, maxBytes: 50_000_000)
+    let rig = try await Rig(limits: limits, storage: seeded((1...450).map { rx($0) })) { req, _ in okAnswer(for: req) }
+    await check(rig.outbox.count, 450)
     var delivered = 0
     for _ in 0..<5 {
       if case let .delivered(a, _, _, _) = try await rig.uploader.flush() { delivered += a }
@@ -297,14 +306,14 @@ final class HookTransport: CoverageTransport {
     check(rig.transport.all.map { sentIDs($0).count }, [200, 200, 50])
     // Heavy records: 33 scope names of 30 bytes each.
     let names = (0..<33).map { _ in String(repeating: "a", count: 30) }
-    let heavy = try await Rig.accepting(limits: CoverageOutboxLimits(maxCount: 10000, maxBytes: 50_000_000))
-    for n in 1...200 {
-      let o = CoverageObservation(
+    let heavyRecords = (1...200).map { n in
+      CoverageObservation(
         observationID: obsID(n), kind: .scopes, capturedAt: 1_768_762_900, position: CoveragePosition(lat: 10.3, lon: 20.3),
         scopes: CoverageScopesReport(publicKey: String(repeating: "AB", count: 32), names: names)
       )
-      try await check(heavy.uploader.record(o), .queued)
     }
+    let heavy = try await Rig(limits: limits, storage: seeded(heavyRecords)) { req, _ in okAnswer(for: req) }
+    await check(heavy.outbox.count, 200)
     var rounds = 0
     while await heavy.outbox.count > 0, rounds < 10 {
       _ = try await heavy.uploader.flush(); rounds += 1
