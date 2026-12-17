@@ -1,6 +1,7 @@
 import Foundation
 import struct MC1Services.MessageDTO
 import MECONReaderAPI
+import Network
 
 /// Keeps the configured Backend endpoint in `UserDefaults`. It is not a credential;
 /// the session cookie lives in the Keychain, one item per endpoint host.
@@ -1288,10 +1289,53 @@ final class MeconBackendModel {
     }
   }
 
+  /// Whether a reconnect attempt is running; a second trigger meanwhile does nothing.
+  private var isReconnecting = false
+  private var networkTask: Task<Void, Never>?
+
+  /// When a returning network path triggers retries of an offline Backend (tests use `[.zero]`).
+  var reconnectDelays: [Duration] = [.zero, .seconds(3), .seconds(10)]
+
+  /// The system network path as a stream of "a network path is satisfied", from `NWPathMonitor`.
+  /// Ends (and stops the monitor) when its consumer stops.
+  nonisolated static func systemPathUpdates() -> AsyncStream<Bool> {
+    AsyncStream { continuation in
+      let monitor = NWPathMonitor()
+      continuation.onTermination = { _ in monitor.cancel() }
+      monitor.pathUpdateHandler = { continuation.yield($0.status == .satisfied) }
+      // NWPathMonitor requires a DispatchQueue; no Swift concurrency alternative exists.
+      monitor.start(queue: .global(qos: .utility))
+    }
+  }
+
+  /// Follows the network path: when it returns (a change to satisfied), an offline Backend is
+  /// tried again, so offline mode ends by itself. Only that change triggers a try, and
+  /// `reconnectIfOffline` runs one at a time. Starting again replaces the earlier input.
+  func startNetworkMonitoring(_ updates: AsyncStream<Bool> = MeconBackendModel.systemPathUpdates()) {
+    networkTask?.cancel()
+    networkTask = Task { [weak self] in
+      var wasSatisfied: Bool?
+      for await satisfied in updates {
+        let returned = satisfied && wasSatisfied != true
+        wasSatisfied = satisfied
+        guard returned else { continue }
+        // A path can report satisfied a moment before names resolve: try a few times, spaced out.
+        guard let delays = self?.reconnectDelays else { return }
+        for delay in delays {
+          if delay > .zero { try? await Task.sleep(for: delay) }
+          guard !Task.isCancelled, let self, self.isOffline else { break }
+          await self.reconnectIfOffline()
+        }
+      }
+    }
+  }
+
   /// Tries the Backend again while offline, from a trigger the app has anyway (return to the
   /// foreground, the user's Try again). A joined Deployment's discovery loop does this by itself.
   func reconnectIfOffline() async {
-    guard isOffline else { return }
+    guard isOffline, !isReconnecting else { return }
+    isReconnecting = true
+    defer { isReconnecting = false }
     if discovery != nil, discovery?.endpoint == nil { return }
     // One session read: while it reaches nothing, offline mode and its unlock stay as they are.
     await account.refreshSession()

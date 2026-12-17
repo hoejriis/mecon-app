@@ -299,6 +299,37 @@ struct MeconBackendOfflineModeTests {
   }
 
   @Test
+  func `the network returning ends offline mode by itself and keeps the draft`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    let model = try await offlineRun(device, backend: backend)
+    await model.unlockOffline(reason: "Synthetic reason")
+    model.setDraft("Written offline", for: "conv_1")
+    model.reconnectDelays = [.zero]
+    let (paths, input) = AsyncStream<Bool>.makeStream()
+    model.startNetworkMonitoring(paths)
+
+    // The path drops, and comes back before the Backend answers: still offline.
+    input.yield(false)
+    input.yield(true)
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(model.isOffline)
+    #expect(model.showsOfflineShell)
+
+    // The Backend answers again; the next return of the path ends offline mode.
+    backend.setOffline(false)
+    input.yield(false)
+    input.yield(true)
+    try await waitUntil("online again") { !model.isOffline && model.snapshot != nil }
+    #expect(model.showsOfflineShell == false)
+    #expect(model.offlineRead == .locked)
+    try await waitUntil("draft restored") { model.draft(for: "conv_1") == "Written offline" }
+    // Nothing kept was sent by itself.
+    #expect(backend.inner.sendRequests.isEmpty)
+    input.finish()
+  }
+
+  @Test
   func `signing out while offline purges the kept account`() async throws {
     let device = Device()
     let backend = try await firstRunOnline(device)

@@ -106,6 +106,8 @@ struct ChatsContentColumn: View {
     .task {
       // Restores a configured Backend account and starts its sync; nothing without one.
       await backendModel.loadIfNeeded()
+      // A returning network ends offline mode by itself; it does nothing while online.
+      if backendModel === MeconBackendModel.shared { backendModel.startNetworkMonitoring() }
       // A Deployment joined in an earlier run follows its endpoints again.
       if backendModel === MeconBackendModel.shared { await DeploymentJoin.shared.resumeIfEnrolled() }
     }
