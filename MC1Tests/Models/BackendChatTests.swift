@@ -41,6 +41,17 @@ struct BackendChatTests {
   }
 
   @Test
+  func `a Backend Public row is titled apart from the radio Public row`() {
+    let backend = BackendChat.sample(conversationID: "pub", title: "Public", kind: .channel)
+    let radioTitle = "Public"
+    #expect(backend.title == radioTitle)
+    #expect(backend.displayTitle != radioTitle)
+    #expect(backend.displayTitle.contains("Public"))
+    #expect(backend.displayTitle.contains("Backend"))
+    #expect(BackendChat.displayTitle(forTitle: "Public") == backend.displayTitle)
+  }
+
+  @Test
   func `filters follow the radio list's rules`() {
     let direct = BackendChat.sample(conversationID: "d", title: "Bob (synthetic)", kind: .contact, unread: 1)
     let channel = BackendChat.sample(conversationID: "c", title: "Ops (synthetic)", kind: .channel)

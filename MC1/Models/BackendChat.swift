@@ -27,6 +27,17 @@ struct BackendChat: Hashable, Sendable {
     unreadCount > 0
   }
 
+  /// The title with its source named, so a Backend conversation never reads the same as a
+  /// radio conversation of the same name (both may be called "Public") in the list or in
+  /// the conversation's own title.
+  var displayTitle: String {
+    Self.displayTitle(forTitle: title)
+  }
+
+  nonisolated static func displayTitle(forTitle title: String) -> String {
+    L10n.Chats.Chats.Backend.titled(title)
+  }
+
   /// Every conversation of the snapshot, newest activity first.
   ///
   /// - Parameter scope: the scope the ids are named under; the snapshot's own (endpoint

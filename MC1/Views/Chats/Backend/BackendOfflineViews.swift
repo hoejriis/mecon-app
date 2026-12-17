@@ -74,7 +74,7 @@ struct OfflineBackendChatView: View {
       }
     }
     .themedCanvas(theme)
-    .navigationTitle(conversation?.title ?? "")
+    .navigationTitle(conversation.map { BackendChat.displayTitle(forTitle: $0.title) } ?? "")
     .navigationBarTitleDisplayMode(.inline)
     .task(id: receiveKey) { await loadReceived() }
   }

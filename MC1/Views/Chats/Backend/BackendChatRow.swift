@@ -18,7 +18,7 @@ struct BackendChatRow: View {
 
       VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 4) {
-          Text(chat.title)
+          Text(chat.displayTitle)
             .font(.headline)
             .lineLimit(1)
 

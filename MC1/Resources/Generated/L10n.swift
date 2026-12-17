@@ -59,6 +59,10 @@ public enum L10n {
         public static let section = L10n.tr("Chats", "chats.backend.section", fallback: "MECON Backend")
         /// Location: BackendChatRow.swift - Accessibility label of the mark showing a conversation comes from the MECON Backend
         public static let source = L10n.tr("Chats", "chats.backend.source", fallback: "From the MECON Backend")
+        /// Location: BackendChatRow.swift, BackendChatView.swift - A Backend conversation's title with its source named, so it differs from a radio conversation of the same name; %@ is the title
+        public static func titled(_ p1: Any) -> String {
+          return L10n.tr("Chats", "chats.backend.titled", String(describing: p1), fallback: "%@ (Backend)")
+        }
         /// Location: BackendChatView.swift - Shown when the Backend conversation is no longer available
         public static let unavailable = L10n.tr("Chats", "chats.backend.unavailable", fallback: "This conversation is no longer available")
         /// Location: BackendChatView.swift - Sender label of a message the user sent

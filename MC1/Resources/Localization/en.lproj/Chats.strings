@@ -1623,6 +1623,9 @@
 /* Location: BackendChatView.swift - Shown above the loaded messages when the Backend holds older ones */
 "chats.backend.older_history" = "Older messages are on the Backend.";
 
+/* Location: BackendChatRow.swift, BackendChatView.swift - A Backend conversation's title with its source named, so it differs from a radio conversation of the same name; %@ is the title */
+"chats.backend.titled" = "%@ (Backend)";
+
 /* Location: BackendChatView.swift - Shown when the Backend conversation is no longer available */
 "chats.backend.unavailable" = "This conversation is no longer available";
 
