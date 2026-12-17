@@ -167,6 +167,11 @@
 /* Location: RelativeTimestampText.swift - Timestamp for messages under 1 minute old */
 "chats.timestamp.now" = "Now";
 
+// MARK: - Unread Badge
+
+/* Location: UnreadBadges.swift - Unread badge text when the count is above 999; the count is shown as a limit, not an exact number */
+"chats.unread.capped" = "999+";
+
 // MARK: - Scroll Buttons
 
 /* Location: ScrollToBottomButton.swift - Accessibility label for scroll to bottom button */

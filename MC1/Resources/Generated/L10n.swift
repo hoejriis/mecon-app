@@ -1664,6 +1664,10 @@ public enum L10n {
           public static let title = L10n.tr("Chats", "chats.tip.deviceMenu.title", fallback: "Your Device Menu")
         }
       }
+      public enum Unread {
+        /// Location: UnreadBadges.swift - Unread badge text when the count is above 999; the count is shown as a limit, not an exact number
+        public static let capped = L10n.tr("Chats", "chats.unread.capped", fallback: "999+")
+      }
     }
     public enum Reactions {
       /// Location: ReactionBadgesView.swift - Accessibility label for reaction badge - %@ is emoji, %d is count

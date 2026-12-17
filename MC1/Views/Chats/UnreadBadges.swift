@@ -6,6 +6,14 @@ struct UnreadBadges: View {
   var unreadMentionCount: Int = 0
   var notificationLevel: NotificationLevel = .all
 
+  /// The largest count shown exactly; anything above reads as a limit.
+  nonisolated static let maxExactCount = 999
+
+  /// The badge text: the exact count up to `maxExactCount`, else the capped text.
+  nonisolated static func countText(_ count: Int) -> String {
+    count > maxExactCount ? L10n.Chats.Chats.Unread.capped : count.formatted(.number)
+  }
+
   private var mentionBadgeColor: Color {
     notificationLevel == .muted ? .secondary : .blue
   }
@@ -25,7 +33,7 @@ struct UnreadBadges: View {
       }
 
       if unreadCount > 0 {
-        Text(unreadCount, format: .number)
+        Text(Self.countText(unreadCount))
           .font(.caption2)
           .bold()
           .foregroundStyle(.white)
