@@ -1,10 +1,10 @@
 """The release-candidate decision: tag v<version> from a green main, at most once per two hours."""
 
-import io
-import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "ci"))
 import release_candidate as rc  # noqa: E402
@@ -96,50 +96,106 @@ class WaitForGate(unittest.TestCase):
         self.assertIn("unreadable", reason)
 
 
-class FakeResponse(io.BytesIO):
-    def __init__(self, status):
-        super().__init__(b"{}")
-        self.status = status
+class PushTag(unittest.TestCase):
+    def calls(self, **kw):
+        seen = []
+        rc.push_tag(kw.get("url", "ssh://git@forge.example:2222/owner/repo.git"), "/tmp/k ey", "/tmp/kh",
+                    kw.get("tag", "v0.1.5"), kw.get("commit", "a" * 40),
+                    run=lambda argv, **opts: seen.append((argv, opts)))
+        return seen
 
-    def __enter__(self):
-        return self
+    def test_annotated_tag_on_the_commit_then_push_of_that_tag_only(self):
+        (tag_argv, tag_opts), (push_argv, push_opts) = self.calls()
+        self.assertEqual(tag_argv[-6:], ["tag", "-a", "v0.1.5", "-m", "Release v0.1.5", "a" * 40])
+        self.assertTrue(tag_opts["check"])
+        self.assertEqual(push_argv, ["git", "push", "ssh://git@forge.example:2222/owner/repo.git",
+                                     "refs/tags/v0.1.5:refs/tags/v0.1.5"])
+        self.assertTrue(push_opts["check"])
 
-    def __exit__(self, *exc):
-        return False
+    def test_ssh_uses_only_the_key_and_the_pinned_host(self):
+        ssh = self.calls()[1][1]["env"]["GIT_SSH_COMMAND"]
+        self.assertIn("-i '/tmp/k ey'", ssh)
+        for option in ("IdentitiesOnly=yes", "BatchMode=yes", "UserKnownHostsFile=/tmp/kh",
+                       "StrictHostKeyChecking=yes"):
+            self.assertIn(option, ssh)
 
+    def test_refuses_what_is_not_a_release_tag_full_commit_or_ssh_url(self):
+        for kw in ({"tag": "v0.1"}, {"tag": "--force"}, {"commit": "a" * 39}, {"commit": "A" * 40},
+                   {"url": "https://forge.example/owner/repo.git"}, {"url": "-oProxyCommand=x"}):
+            with self.subTest(**kw), self.assertRaises(ValueError):
+                self.calls(**kw)
 
-class CreateTag(unittest.TestCase):
-    def test_request_names_tag_commit_and_repo(self):
-        seen = {}
-
-        def opener(request, timeout):
-            seen["url"], seen["method"] = request.full_url, request.get_method()
-            seen["body"] = json.loads(request.data)
-            seen["auth"] = request.get_header("Authorization")
-            return FakeResponse(201)
-
-        rc.create_tag("https://forge.example/", "owner/repo", "secret", "v0.1.5", "a" * 40, opener=opener)
-        self.assertEqual(seen["url"], "https://forge.example/api/v1/repos/owner/repo/tags")
-        self.assertEqual(seen["method"], "POST")
-        self.assertEqual(seen["body"]["tag_name"], "v0.1.5")
-        self.assertEqual(seen["body"]["target"], "a" * 40)
-        self.assertEqual(seen["auth"], "token secret")
-
-    def test_unexpected_status_raises(self):
-        with self.assertRaises(RuntimeError):
-            rc.create_tag("https://forge.example", "o/r", "t", "v0.1.5", "a" * 40,
-                          opener=lambda request, timeout: FakeResponse(200))
-
-    def test_redirects_are_refused(self):
-        handler = rc._NoRedirect()
-        request = rc.urllib.request.Request("https://forge.example/api/v1/repos/o/r/tags", data=b"{}", method="POST")
-        with self.assertRaises(rc.urllib.error.HTTPError):
-            handler.redirect_request(request, None, 302, "Found", {}, "https://elsewhere.example/")
+    def test_a_failed_push_raises(self):
+        def run(argv, **opts):
+            if argv[1] == "push":
+                raise rc.subprocess.CalledProcessError(1, argv)
+        with self.assertRaises(rc.subprocess.CalledProcessError):
+            rc.push_tag("ssh://h/r.git", "k", "kh", "v0.1.5", "a" * 40, run=run)
 
 
 class Main(unittest.TestCase):
     def test_short_commit_is_refused(self):
         self.assertEqual(rc.main(["abc123", "--dry-run"]), 1)
+
+
+class MainSettings(unittest.TestCase):
+    """Without every setting the job tags nothing: it returns 1 before the gate wait and the push."""
+
+    COMMIT = "c" * 40
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = os.path.join(tmp.name, "project.yml")
+        with open(self.project, "w") as f:
+            f.write("MARKETING_VERSION: 0.1.6\n")
+        self.key = os.path.join(tmp.name, "key")
+        with open(self.key, "w") as f:
+            f.write("private key\n")
+        self.known_hosts = os.path.join(tmp.name, "known_hosts")
+        with open(self.known_hosts, "w") as f:
+            f.write("[forge.example]:2222 ssh-ed25519 AAAA\n")
+        self.empty = os.path.join(tmp.name, "empty")
+        with open(self.empty, "w") as f:
+            f.write("\n")
+        self.env = {"GITHUB_SERVER_URL": "https://forge.example", "GITHUB_REPOSITORY": "owner/repo",
+                    "RELEASE_TAG_SSH_URL": "ssh://git@forge.example:2222/owner/repo.git",
+                    "RELEASE_TAG_KEY_FILE": self.key, "RELEASE_TAG_KNOWN_HOSTS_FILE": self.known_hosts}
+        for target, value in (("local_tags", {}), ("main_tip", self.COMMIT)):
+            patcher = mock.patch.object(rc, target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_main(self, env):
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(rc, "wait_for_gate", return_value=None) as gate, \
+                mock.patch.object(rc, "push_tag") as push:
+            code = rc.main([self.COMMIT, "--project", self.project])
+        return code, gate, push
+
+    def test_all_settings_push_the_tag(self):
+        code, gate, push = self.run_main(self.env)
+        self.assertEqual(code, 0)
+        gate.assert_called_once()
+        push.assert_called_once_with(self.env["RELEASE_TAG_SSH_URL"], self.key, self.known_hosts, "v0.1.6",
+                                     self.COMMIT)
+
+    def test_each_unset_setting_tags_nothing(self):
+        for name in self.env:
+            with self.subTest(unset=name):
+                env = {k: v for k, v in self.env.items() if k != name}
+                code, gate, push = self.run_main(env)
+                self.assertEqual(code, 1)
+                gate.assert_not_called()
+                push.assert_not_called()
+
+    def test_an_empty_key_or_known_hosts_file_tags_nothing(self):
+        for name in ("RELEASE_TAG_KEY_FILE", "RELEASE_TAG_KNOWN_HOSTS_FILE"):
+            with self.subTest(empty=name):
+                code, gate, push = self.run_main(dict(self.env, **{name: self.empty}))
+                self.assertEqual(code, 1)
+                gate.assert_not_called()
+                push.assert_not_called()
 
 
 if __name__ == "__main__":

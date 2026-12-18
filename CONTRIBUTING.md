@@ -31,7 +31,7 @@ CI runs on a self-hosted runner. Workflows for a pull request from a fork, opene
 - Upstream merges keep a merge commit (see [docs/UPSTREAM.md](docs/UPSTREAM.md)).
 - A red `main` is fixed within the hour, or the change that broke it is reverted.
 - A test that fails twice with no cause in the code moves to the advisory set, with an issue filed the same day. CI retries a failing test once; a run is not requeued again and again.
-- Releases are tagged from a green `main`; the version change rides in the pull request that should ship. After `ci / gate` passes on `main`, the `release-candidate` job tags `v<version>` on that commit when the tag does not exist yet and the commit is still the newest on `main`, at most once every two hours; the tag starts the TestFlight upload. A version change that lands inside the two-hour window is tagged by the next green push to `main` after it, on that newer commit; there is no timer. Nobody tags by hand.
+- Releases are tagged from a green `main`; the version change rides in the pull request that should ship. After `ci / gate` passes on `main`, the `release-candidate` job tags `v<version>` on that commit when the tag does not exist yet and the commit is still the newest on `main`, at most once every two hours; the tag, pushed with the repository's release deploy key, starts the TestFlight upload. A version change that lands inside the two-hour window is tagged by the next green push to `main` after it, on that newer commit; there is no timer. Nobody tags by hand.
 
 Contributions are licensed under the repository's license (GPL-3.0; the MeshCore library is MIT).
 

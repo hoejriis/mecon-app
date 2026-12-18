@@ -14,7 +14,12 @@ It reads MARKETING_VERSION from project.yml and decides:
   waits for its next push, and the tag then lands on that newer commit);
 - otherwise wait until the commit's `ci / gate` status reads success on the forge (the
   TestFlight gate checks it again), then create the annotated tag `v<version>` on the pushed
-  commit through the forge's API. A tag that another run created meanwhile counts as done.
+  commit and push it over SSH with the repository's release deploy key. A tag that another
+  run created meanwhile counts as done.
+
+Why a deploy key: the forge starts no workflow from a push made with the job's own token, so
+a tag created through the API with it never started testflight.yml. A push with the deploy
+key is an ordinary push and starts it.
 
 Tag times are `creatordate`: the tagger date of an annotated tag, the commit date of a
 lightweight one. A tag dated more than five minutes in the future is ignored with a warning,
@@ -25,23 +30,23 @@ the commit is on `main`, has a successful `ci / gate` status and carries the tag
 
 Usage: release_candidate.py <commit> [--project project.yml] [--dry-run]
 Tag times come from `git for-each-ref` (the job fetches tags first). Creating the tag needs
-FORGEJO_TOKEN, GITHUB_SERVER_URL and GITHUB_REPOSITORY in the environment.
+GITHUB_SERVER_URL and GITHUB_REPOSITORY (the gate check), and RELEASE_TAG_SSH_URL (ssh://),
+RELEASE_TAG_KEY_FILE (the deploy key's private key) and RELEASE_TAG_KNOWN_HOSTS_FILE (the
+forge's pinned SSH host key) in the environment.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import urllib.error  # noqa: E402
 from testflight_gate import fetch_statuses, gate_status, marketing_versions  # noqa: E402
 
 RELEASE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
@@ -119,23 +124,34 @@ def wait_for_gate(server: str, repo: str, commit: str, wait: int = GATE_WAIT_SEC
     return reason
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise urllib.error.HTTPError(req.full_url, code, f"refused redirect to {newurl}", headers, fp)
+TAGGER = ("-c", "user.name=release-candidate", "-c", "user.email=release-candidate@noreply.invalid")
 
 
-_OPEN_NO_REDIRECT = urllib.request.build_opener(_NoRedirect).open
+def push_tag(ssh_url: str, key_file: str, known_hosts_file: str, tag: str, commit: str,
+             run=subprocess.run) -> None:
+    """Create the annotated tag `tag` on `commit` here and push only that tag to `ssh_url`.
+
+    The SSH command uses only `key_file`, checks the host against `known_hosts_file` and
+    never asks; a failure raises CalledProcessError."""
+    if not RELEASE_TAG.match(tag) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError(f"refused tag {tag!r} on {commit!r}")
+    if not ssh_url.startswith("ssh://"):
+        raise ValueError("RELEASE_TAG_SSH_URL is not an ssh:// URL")
+    ssh = " ".join(shlex.quote(part) for part in (
+        "ssh", "-i", key_file, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+        "-o", f"UserKnownHostsFile={known_hosts_file}", "-o", "StrictHostKeyChecking=yes"))
+    run(["git", *TAGGER, "tag", "-a", tag, "-m", f"Release {tag}", commit], check=True)
+    env = dict(os.environ, GIT_SSH_COMMAND=ssh)
+    run(["git", "push", ssh_url, f"refs/tags/{tag}:refs/tags/{tag}"], check=True, env=env)
 
 
-def create_tag(server: str, repo: str, token: str, tag: str, commit: str,
-               opener=_OPEN_NO_REDIRECT) -> None:
-    body = json.dumps({"tag_name": tag, "target": commit, "message": f"Release {tag}"}).encode()
-    request = urllib.request.Request(f"{server.rstrip('/')}/api/v1/repos/{repo}/tags", data=body, method="POST",
-                                     headers={"Authorization": "token " + token,
-                                              "Content-Type": "application/json", "Accept": "application/json"})
-    with opener(request, timeout=30) as response:
-        if response.status != 201:
-            raise RuntimeError(f"tag creation returned HTTP {response.status}")
+def _has_content(path: str) -> bool:
+    """True when `path` is a file holding more than whitespace (the step writes the secret or
+    variable into it, so an unset one leaves it empty or one newline)."""
+    try:
+        return bool(Path(path).read_text().strip())
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def main(argv: list[str]) -> int:
@@ -166,19 +182,28 @@ def main(argv: list[str]) -> int:
     if args.dry_run:
         print(f"::notice title=release candidate::would tag {detail} on {args.commit}")
         return 0
-    token = os.environ.get("FORGEJO_TOKEN", "")
     server = os.environ.get("GITHUB_SERVER_URL", "")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
-    if not (token and server and repo):
-        print("::error title=release candidate::FORGEJO_TOKEN, GITHUB_SERVER_URL or GITHUB_REPOSITORY is missing")
+    ssh_url = os.environ.get("RELEASE_TAG_SSH_URL", "")
+    key_file = os.environ.get("RELEASE_TAG_KEY_FILE", "")
+    known_hosts = os.environ.get("RELEASE_TAG_KNOWN_HOSTS_FILE", "")
+    missing = [name for name, value in (("GITHUB_SERVER_URL", server), ("GITHUB_REPOSITORY", repo),
+                                        ("RELEASE_TAG_SSH_URL", ssh_url), ("RELEASE_TAG_KEY_FILE", key_file),
+                                        ("RELEASE_TAG_KNOWN_HOSTS_FILE", known_hosts)) if not value]
+    if not missing and not _has_content(key_file):
+        missing = ["RELEASE_TAG_KEY_FILE (empty: the RELEASE_TAG_KEY secret is not set)"]
+    if not missing and not _has_content(known_hosts):
+        missing = ["RELEASE_TAG_KNOWN_HOSTS_FILE (empty: the RELEASE_TAG_KNOWN_HOSTS variable is not set)"]
+    if missing:
+        print("::error title=release candidate::not tagging: missing " + ", ".join(missing))
         return 1
     reason = wait_for_gate(server, repo, args.commit)
     if reason is not None:
         print(f"::error title=release candidate::not tagging {detail}: {reason}")
         return 1
     try:
-        create_tag(server, repo, token, detail, args.commit)
-    except (OSError, RuntimeError) as error:
+        push_tag(ssh_url, key_file, known_hosts, detail, args.commit)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         try:
             exists = remote_has_tag(detail)
         except (OSError, subprocess.CalledProcessError):

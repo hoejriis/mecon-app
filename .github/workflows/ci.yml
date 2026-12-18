@@ -746,7 +746,7 @@ jobs:
     runs-on: short
     timeout-minutes: 5
     permissions:
-      contents: write
+      contents: read
     concurrency:
       group: release-candidate
       cancel-in-progress: false
@@ -761,6 +761,26 @@ jobs:
         run: git fetch -q --force --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
 
       - name: Tag when due
+        # The tag is pushed with the repository's release deploy key (secret RELEASE_TAG_KEY,
+        # write access to this repository only): a push made with the job's own token starts no
+        # workflow on this forge, so testflight.yml would never run. The forge's SSH URL and
+        # pinned host key are the repository variables RELEASE_TAG_SSH_URL and
+        # RELEASE_TAG_KNOWN_HOSTS. The key file lives in the runner's temp directory and is
+        # removed when the step ends.
         env:
-          FORGEJO_TOKEN: ${{ github.token }}
-        run: python3 ci/release_candidate.py "$GITHUB_SHA"
+          RELEASE_TAG_KEY: ${{ secrets.RELEASE_TAG_KEY }}
+          RELEASE_TAG_SSH_URL: ${{ vars.RELEASE_TAG_SSH_URL }}
+          RELEASE_TAG_KNOWN_HOSTS: ${{ vars.RELEASE_TAG_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/release-tag-key"
+          known_hosts="$RUNNER_TEMP/release-tag-known-hosts"
+          # EXIT removes the files; a cancelled or timed-out step gets INT or TERM, which exit and so run it too.
+          trap 'rm -f "$key" "$known_hosts"' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          : > "$key"
+          if [ -n "$RELEASE_TAG_KEY" ]; then printf '%s\n' "$RELEASE_TAG_KEY" > "$key"; fi
+          printf '%s\n' "$RELEASE_TAG_KNOWN_HOSTS" > "$known_hosts"
+          env -u RELEASE_TAG_KEY RELEASE_TAG_KEY_FILE="$key" RELEASE_TAG_KNOWN_HOSTS_FILE="$known_hosts" \
+            python3 ci/release_candidate.py "$GITHUB_SHA"
