@@ -37,16 +37,29 @@ struct ChatKeyboardLiftTests {
     }
   }
 
+  /// Asks the hosted composer for focus. SwiftUI owns a `TextField`'s focus: a
+  /// `becomeFirstResponder()` on the field underneath is undone at once (the keyboard showed
+  /// for one frame and hid again, Issue #40), so the test focuses through `@FocusState`.
+  @MainActor
+  private final class ComposerFocus: ObservableObject {
+    @Published var requested = false
+  }
+
   private struct RegularChromeHost: View {
+    @ObservedObject var focus: ComposerFocus
+    @FocusState private var focused: Bool
+
     var body: some View {
       NavigationStack {
         Color.clear
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .chatBottomChrome(canvas: Color(.systemBackground)) {
             TextField("Message", text: .constant(""))
+              .focused($focused)
               .frame(height: HostedLayout.composerHeight)
               .background { LiftBarMarker() }
           }
+          .onChange(of: focus.requested) { _, requested in focused = requested }
           .navigationTitle("Regular chrome")
           .navigationBarTitleDisplayMode(.inline)
       }
@@ -149,13 +162,14 @@ struct ChatKeyboardLiftTests {
     #expect(abs((window.bounds.maxY - late.maxY) - homeIndicator) <= HostedLayout.tolerance)
   }
 
-  @Test(.disabled("Issue #40: the iPhone simulator's keyboard never lifts the guide in a regular-width window"))
+  @Test
   @MainActor
   func `regular width keeps the timeline at the window bottom and the composer flush with the keyboard`() async throws {
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
       .first { $0.activationState == .foregroundActive && $0.keyWindow != nil })
     let previousKeyWindow = scene.keyWindow
-    let controller = UIHostingController(rootView: RegularChromeHost())
+    let focus = ComposerFocus()
+    let controller = UIHostingController(rootView: RegularChromeHost(focus: focus))
     controller.traitOverrides.horizontalSizeClass = .regular
     controller.traitOverrides.verticalSizeClass = .regular
     let window = AdjustableSafeAreaWindow(windowScene: scene)
@@ -196,12 +210,13 @@ struct ChatKeyboardLiftTests {
     let input = try #require(findTextInput(in: window), "composer field did not mount")
     let restingKeyboardTop = keyboardTop(controller: controller, window: window)
     disconnectHardwareKeyboard()
-    #expect(input.becomeFirstResponder())
+    focus.requested = true
     let aligned = try await waitForComposerAlignedWithKeyboard(
       controller: controller,
       window: window,
       restingKeyboardTop: restingKeyboardTop
     )
+    #expect(input.isFirstResponder, "the composer did not keep focus")
     #expect(
       aligned.keyboardTop < restingKeyboardTop - HostedLayout.minimumKeyboardTravel,
       "keyboard stayed at \(aligned.keyboardTop); resting \(restingKeyboardTop)"
