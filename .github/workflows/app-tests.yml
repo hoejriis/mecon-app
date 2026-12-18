@@ -9,8 +9,9 @@ name: App Tests
 # branch, optionally with `only`, `iterations` or `animation_frames` (the Actions tab's
 # "Run workflow" button, or POST /api/v1/repos/{owner}/{repo}/actions/workflows/app-tests.yml/dispatches
 # with {"ref": "<branch>", "inputs": {"only": "MC1Tests/SomeTests"}}), and weekly on main.
-# It runs on the forge's Mac runner. The animation-frame suites are switched
-# off below; the switches are listed in docs/Testing.md. A failed run writes an
+# It runs on the forge's Mac runner. The animation-frame suites run in the weekly
+# run and in a dispatch with animation_frames=on, and are off otherwise; the switches
+# are listed in docs/Testing.md. A failed run writes an
 # ::error:: line with the run's URL; nothing files an Issue for it automatically.
 
 on:
@@ -149,9 +150,11 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           ITERATIONS: ${{ inputs.iterations }}
-          # Animation-frame sampling still fails intermittently here; see docs/Testing.md.
-          # A dispatch with animation_frames=on runs those suites.
-          TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: ${{ inputs.animation_frames == 'on' && '0' || '1' }}
+          # Animation-frame sampling failed once in a dozen runs here; see docs/Testing.md.
+          # The weekly run and a dispatch with animation_frames=on run those suites, so
+          # they keep running somewhere without holding up a pull request. The weekly run
+          # is tested as "not a dispatch": this forge may report a cron run's event as push.
+          TEST_RUNNER_MC1_SKIP_ANIMATION_FRAME_CHECKS: ${{ (github.event_name != 'workflow_dispatch' || inputs.animation_frames == 'on') && '0' || '1' }}
           # Allows for a cold build: the first run after an Xcode update has no build cache.
           APP_TEST_TIMEOUT_SECONDS: "2700"
         run: |
