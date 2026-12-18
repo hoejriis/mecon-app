@@ -6,7 +6,7 @@ struct FeedbackView: View {
   @State private var exportedLogFile: ExportedLogFile?
 
   private enum FeedbackContact {
-    static let issuesURL = URL(string: "https://github.com/hoejriis/mecon-app/issues")!
+    static let issuesURL = URL(string: "https://git.deimos.dk/hoejriis/mecon-app/issues")!
   }
 
   var body: some View {

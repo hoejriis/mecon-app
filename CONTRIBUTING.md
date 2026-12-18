@@ -1,6 +1,6 @@
 # Contributing to mecon-app
 
-mecon-app is an experimental native Apple client for MeshContinuum, forked from the GPL-3.0 [MeshCore One](https://github.com/Avi0n/MeshCoreOne) app. Contributions are welcome through issues and pull requests on [hoejriis/mecon-app](https://github.com/hoejriis/mecon-app).
+mecon-app is an experimental native Apple client for MeshContinuum, forked from the GPL-3.0 [MeshCore One](https://github.com/Avi0n/MeshCoreOne) app. Contributions are welcome through issues and pull requests on [hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app).
 
 Changes to code that comes from upstream and is not specific to this project may also be worth offering to the upstream project, which has its own process (see [Upstream reference](#upstream-reference-meshcore-one-guidance)). Questions about this fork belong in this repository, not with upstream.
 

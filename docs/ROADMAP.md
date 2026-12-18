@@ -25,4 +25,4 @@ This roadmap describes incremental targets, not shipped functionality. An implem
 
 Later phases require design and conformance work before implementation; no release is implied. Keep changes modular and preserve upstream compatibility. The deployment target is iOS and iPadOS 18 or later (`project.yml`). The app builds and runs on the iOS Simulator in CI; macOS support of the app itself is not verified (the MeshCore library package declares macOS 15 and its tests run on the macOS host).
 
-See the [issue tracker](https://github.com/hoejriis/mecon-app/issues) for work packages. Public contracts: [Backend](https://github.com/hoejriis/mecon-backend/tree/main/contracts), [firmware](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract).
+See the [issue tracker](https://git.deimos.dk/hoejriis/mecon-app/issues) for work packages. Public contracts: [Backend](https://git.deimos.dk/hoejriis/mecon-backend/src/branch/main/contracts), [firmware](https://git.deimos.dk/hoejriis/mecon-firmware/src/branch/main/docs/contract).

@@ -70,7 +70,7 @@ The application is licensed under the GNU General Public License v3 (`LICENSE`).
 | MessagingUI (fork of swiftui-messaging-ui) | app dependency | Apache-2.0 |
 | MECP language packs | `MC1Services/…/MECP/` | CC BY 4.0 |
 | urlhaus-filter host list | `MC1/Resources/` | CC0 1.0 |
-| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://github.com/hoejriis/MeshContinuum/tree/main/brand), [`docs/BRAND.md`](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
+| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://git.deimos.dk/hoejriis/MeshContinuum/src/branch/main/brand), [`docs/BRAND.md`](https://git.deimos.dk/hoejriis/MeshContinuum/src/branch/main/docs/BRAND.md) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
 
 The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
 

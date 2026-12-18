@@ -1,6 +1,6 @@
 # mecon-app
 
-Experimental native Apple client for [MeshContinuum (MECON)](https://github.com/hoejriis/MeshContinuum), based on [MeshCore One](https://github.com/Avi0n/MeshCoreOne).
+Experimental native Apple client for [MeshContinuum (MECON)](https://git.deimos.dk/hoejriis/MeshContinuum), based on [MeshCore One](https://github.com/Avi0n/MeshCoreOne).
 
 The target capabilities below are goals, not shipped features; the Status table says which parts are built and how each has been checked. The project aims to retain ordinary MeshCore communication while adding optional online messaging and mobile observation through a compatible MECON Backend.
 
@@ -33,7 +33,7 @@ Experimental, in initial development. There is no published app release and no s
 
 ## Appearance
 
-The app always uses the MeshContinuum palette; there is no theme selection (Settings → Appearance only sets light, dark or system, and a theme choice stored by an earlier build is ignored). The app icon is the Continuum mark. The palette and the usage rules come from the MeshContinuum [brand guide](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md); the artwork is [Apache-2.0](https://github.com/hoejriis/MeshContinuum/tree/main/brand).
+The app always uses the MeshContinuum palette; there is no theme selection (Settings → Appearance only sets light, dark or system, and a theme choice stored by an earlier build is ignored). The app icon is the Continuum mark. The palette and the usage rules come from the MeshContinuum [brand guide](https://git.deimos.dk/hoejriis/MeshContinuum/src/branch/main/docs/BRAND.md); the artwork is [Apache-2.0](https://git.deimos.dk/hoejriis/MeshContinuum/src/branch/main/brand).
 
 | Colour | Hex | Role |
 |---|---|---|
@@ -54,8 +54,8 @@ The app always uses the MeshContinuum palette; there is no theme selection (Sett
 - [Reader API package](MECONReaderAPI/README.md)
 - [Proposed interface references](docs/interface-references.md) (not approved or implemented)
 - [Documentation inventory](docs/DOCS_INVENTORY.md)
-- [Public Backend contracts](https://github.com/hoejriis/mecon-backend/tree/main/contracts)
-- [Public firmware and device contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract)
+- [Public Backend contracts](https://git.deimos.dk/hoejriis/mecon-backend/src/branch/main/contracts)
+- [Public firmware and device contracts](https://git.deimos.dk/hoejriis/mecon-firmware/src/branch/main/docs/contract)
 
 ## Licensing
 
