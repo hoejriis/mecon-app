@@ -198,6 +198,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_info_plist.py -v
 
+      - name: Privacy manifest
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_privacy_manifest.py -v
+
   spm-tests:
     name: SPM Package Tests
     runs-on: xcode-27

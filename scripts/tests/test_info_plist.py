@@ -13,6 +13,7 @@ REQUIRED = (
     "NSBluetoothAlwaysUsageDescription",
     "NSCameraUsageDescription",
     "NSLocationWhenInUseUsageDescription",
+    "NSLocalNetworkUsageDescription",
 )
 
 

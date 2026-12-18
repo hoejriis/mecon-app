@@ -310,8 +310,6 @@ The app requires Bluetooth and location permissions plus background BLE mode:
 ```xml
 <key>NSBluetoothAlwaysUsageDescription</key>
 <string>MeshCore One uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app.</string>
-<key>NSBluetoothPeripheralUsageDescription</key>
-<string>MeshCore One uses Bluetooth to connect to MeshCore radio devices for mesh messaging.</string>
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>MeshCore One uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshCore One also advertises your location to your mesh contacts.</string>
 <key>UIBackgroundModes</key>
