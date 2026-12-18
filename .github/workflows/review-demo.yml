@@ -1,0 +1,155 @@
+name: Review Demo
+
+# mecon-app: walks the App Review demo path on a fresh simulator, as a reviewer would. The UI test
+# ReviewDemoTests (target MC1ScreenshotUITests) launches the Release build WITHOUT -screenshotMode,
+# goes through onboarding, unlocks demo mode with three taps on the device scan title, connects the
+# simulated radio and opens a conversation in the Chats list, attaching a screenshot at each step.
+# The simulator is erased first, so the install is fresh. By hand only:
+#   the Actions tab's "Run workflow" button, or POST
+#   /api/v1/repos/{owner}/{repo}/actions/workflows/review-demo.yml/dispatches
+#   with {"ref": "<branch>"}
+# The step screenshots are uploaded as one artifact.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time across all refs: every run uses the same named simulator.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  review-demo:
+    name: Review demo path (iOS 27 simulator, Release)
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          brew install make
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          for tool in xcodegen swiftgen; do
+            command -v "$tool" >/dev/null 2>&1 || brew install "$tool"
+          done
+
+      - name: Toolchain and simulator
+        run: |
+          xcodebuild -version
+          # Each device on the newest iOS 27.x runtime the runner has; created if the runner has none.
+          # Arguments: device name, device type identifier.
+          find_or_create() {
+            name="$1"; type="$2"
+            udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          name = sys.argv[1]
+          devices = json.load(sys.stdin)["devices"]
+          def version(r):
+              parts = []
+              for x in r.rsplit("iOS-", 1)[1].split("-"):
+                  if not x.isdigit(): break
+                  parts.append(int(x))
+              return parts
+          runtimes = sorted((r for r in devices if "SimRuntime.iOS-27-" in r), key=version, reverse=True)
+          for runtime in runtimes:
+              for entry in devices[runtime]:
+                  if entry["name"] == name:
+                      print(entry["udid"]); sys.exit(0)
+          ' "$name")
+            if [ -z "$udid" ]; then
+              runtime=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          want = sys.argv[1]
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["version"].startswith("27.")
+                and any(d.get("identifier") == want for d in r.get("supportedDeviceTypes", []))]
+          rs.sort(key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True)
+          print(rs[0]["identifier"] if rs else "")' "$type")
+              [ -n "$runtime" ] || { echo "::error::no iOS 27 runtime for $name on this runner"; exit 1; }
+              udid=$(xcrun simctl create "$name" "$type" "$runtime")
+            fi
+            # A truly fresh install: shut down, erase every app and setting, boot again.
+            xcrun simctl shutdown "$udid" || true
+            xcrun simctl erase "$udid"
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            echo "$name: $udid"
+          }
+          # find_or_create leaves the device's UDID in $udid. The device is this workflow's own.
+          find_or_create "Review Demo iPhone 17e" "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
+          echo "$udid" > "$RUNNER_TEMP/review-demo-udid.txt"
+
+      - name: Generate the project
+        run: make generate
+
+      - name: Run the review demo test (Release)
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-demo"
+          udid=$(cat "$RUNNER_TEMP/review-demo-udid.txt")
+          set -o pipefail
+          xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots -configuration Release \
+            -destination "platform=iOS Simulator,id=$udid" \
+            -only-testing:MC1ScreenshotUITests/ReviewDemoTests \
+            -derivedDataPath .derivedData \
+            -resultBundlePath "$RUNNER_TEMP/review-demo/results.xcresult" \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO </dev/null \
+            2>&1 | tee "$RUNNER_TEMP/review-demo/xcodebuild.log" | tail -n 60
+
+      - name: Export the attachments
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/review-demo"
+          [ -d "$out/results.xcresult" ] || exit 0
+          xcrun xcresulttool export attachments --path "$out/results.xcresult" --output-path "$out/raw" </dev/null
+          mkdir -p "$out/png"
+          python3 - "$out/raw" "$out/png" <<'PY'
+          import json, os, re, shutil, sys
+          raw, png = sys.argv[1], sys.argv[2]
+          with open(f"{raw}/manifest.json") as handle:
+              manifest = json.load(handle)
+          for test in manifest:
+              for item in test["attachments"]:
+                  # The human-readable name is "<attachment name>_<n>_<uuid>.png"; the names
+                  # the test sets contain no underscore. A failure also attaches the UI hierarchy
+                  # and element descriptions (text) and a recording: those keep their extension, and characters
+                  # the artifact upload refuses (quotes, colons, ...) become dashes.
+                  name = re.sub(r"[^A-Za-z0-9 ._-]", "-", item["suggestedHumanReadableName"].split("_")[0])
+                  ext = os.path.splitext(item["exportedFileName"])[1]
+                  ext = ext if ext in (".txt", ".mp4") else ".png"
+                  shutil.copy(f"{raw}/{item['exportedFileName']}", f"{png}/{name}{ext}")
+                  print(name + ext)
+          PY
+          ls -l "$out/png"
+
+      # Shut the simulator down: the Mac runner also runs the App Tests, and a booted simulator
+      # left behind takes memory those tests need.
+      - name: Shut down the simulator
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/review-demo-udid.txt" ] || exit 0
+          udid=$(cat "$RUNNER_TEMP/review-demo-udid.txt")
+          xcrun simctl shutdown "$udid" </dev/null || true
+          echo "Review Demo iPhone 17e: shut down"
+
+      - name: Upload screenshots
+        if: always()
+        # The forge reports itself as GHES and refuses upload-artifact v4+; v3 works.
+        continue-on-error: true
+        uses: actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de # v3.2.2-node20
+        with:
+          name: review-demo-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/review-demo/png
+            ${{ runner.temp }}/review-demo/xcodebuild.log
+            ${{ runner.temp }}/review-demo/results.xcresult
+          if-no-files-found: warn
+          retention-days: 14

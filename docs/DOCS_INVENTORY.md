@@ -17,6 +17,7 @@ Every Markdown file, DocC article and extension, and issue template in the repos
 | `docs/UPSTREAM_README.md` | upstream history | upstream history kept | Original README kept, with a banner stating it is not this project's availability. |
 | `docs/interface-references.md` | website maintainers, contributors | changed | New: proposed text-only interface sketches, marked not approved or implemented. |
 | `docs/DOCS_INVENTORY.md` | contributors | changed | New: this inventory. |
+| `docs/AppReviewNotes.md` | maintainers | changed | New: draft App Review notes (demo mode steps and what the demo provides); not yet submitted. |
 | `docs/Reactions.md` | library users, contributors | no change | Describes the emoji reaction wire format; compatible with MeshCore One, still accurate. |
 | `MC1Tests/Services/OfflineMapEstimateCalibration.md` | contributors | upstream history kept | Upstream calibration record for offline map estimates; no fork-specific claims. |
 | `scripts/mcoimg/README.md` | contributors | upstream history kept | Upstream image-format verification notes; no fork-specific claims. |
