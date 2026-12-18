@@ -1484,6 +1484,59 @@
 /* Location: BlockSenderSheet.swift - Purpose: Destructive block button */
 "chats.blockSender.blockAnyway" = "Block";
 
+// MARK: - Report Sheet
+
+/* Location: ReportSheet.swift, message actions, contact menus - Purpose: Report action title */
+"chats.report.action" = "Report";
+
+/* Location: ReportSheet.swift - Purpose: Sheet title with sender name */
+"chats.report.title" = "Report \"%@\"";
+
+/* Location: ReportSheet.swift - Purpose: Header of the reason picker */
+"chats.report.reason.header" = "Reason";
+
+/* Location: ReportSheet.swift - Purpose: Report reason */
+"chats.report.reason.spam" = "Spam";
+
+/* Location: ReportSheet.swift - Purpose: Report reason */
+"chats.report.reason.abuse" = "Abuse";
+
+/* Location: ReportSheet.swift - Purpose: Report reason */
+"chats.report.reason.harassment" = "Harassment";
+
+/* Location: ReportSheet.swift - Purpose: Report reason */
+"chats.report.reason.illegal" = "Illegal content";
+
+/* Location: ReportSheet.swift - Purpose: Report reason */
+"chats.report.reason.other" = "Other";
+
+/* Location: ReportSheet.swift - Purpose: Header of the optional note field */
+"chats.report.note.header" = "Note (optional)";
+
+/* Location: ReportSheet.swift - Purpose: Character counter under the note, %1$d used, %2$d maximum */
+"chats.report.note.counter" = "%1$d of %2$d characters";
+
+/* Location: ReportSheet.swift - Purpose: Explains what reporting a radio sender does */
+"chats.report.radio.footer" = "The sender will be blocked. Radio messages have no server to report to, so nothing is sent.";
+
+/* Location: ReportSheet.swift - Purpose: Confirm button */
+"chats.report.confirm" = "Report and Block";
+
+/* Location: ReportSheet.swift - Purpose: Cancel button */
+"chats.report.cancel" = "Cancel";
+
+/* Location: ReportSheet.swift - Purpose: Done button on the confirmation */
+"chats.report.done" = "Done";
+
+/* Location: ReportSheet.swift - Purpose: Confirmation heading after a radio report */
+"chats.report.blocked.title" = "Sender Blocked";
+
+/* Location: ReportSheet.swift - Purpose: Confirmation after a radio report, %@ is the sender name */
+"chats.report.blocked.message" = "%@ was blocked. Radio messages have no server to report to, so nothing was sent.";
+
+/* Location: ReportSheet.swift - Purpose: Alert title when blocking failed */
+"chats.report.error.title" = "Could Not Block";
+
 // MARK: - Contact Match Row
 
 /* Location: ContactMatchRow.swift - Purpose: Accessibility value when contact is selected */

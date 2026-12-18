@@ -9,8 +9,22 @@ struct ActionsDestructiveSection: View {
   let onSelectAction: (MessageAction) -> Void
 
   var body: some View {
-    if availability.canBlockSender || availability.canDelete {
+    if availability.canReport || availability.canBlockSender || availability.canDelete {
       ActionsGroupedCard {
+        if availability.canReport {
+          ActionButton(
+            title: L10n.Chats.Chats.Report.action,
+            icon: "exclamationmark.bubble",
+            isDestructive: true,
+            action: { onSelectAction(.report) }
+          )
+        }
+
+        if availability.canReport, availability.canBlockSender || availability.canDelete {
+          Divider()
+            .padding(.leading, Metrics.rowDividerLeadingInset)
+        }
+
         if availability.canBlockSender {
           ActionButton(
             title: L10n.Chats.Chats.Message.Action.blockSender,

@@ -1502,6 +1502,58 @@ public enum L10n {
           }
         }
       }
+      public enum Report {
+        /// Location: ReportSheet.swift, message actions, contact menus - Purpose: Report action title
+        public static let action = L10n.tr("Chats", "chats.report.action", fallback: "Report")
+        /// Location: ReportSheet.swift - Purpose: Cancel button
+        public static let cancel = L10n.tr("Chats", "chats.report.cancel", fallback: "Cancel")
+        /// Location: ReportSheet.swift - Purpose: Confirm button
+        public static let confirm = L10n.tr("Chats", "chats.report.confirm", fallback: "Report and Block")
+        /// Location: ReportSheet.swift - Purpose: Done button on the confirmation
+        public static let done = L10n.tr("Chats", "chats.report.done", fallback: "Done")
+        /// Location: ReportSheet.swift - Purpose: Sheet title with sender name
+        public static func title(_ p1: Any) -> String {
+          return L10n.tr("Chats", "chats.report.title", String(describing: p1), fallback: "Report \"%@\"")
+        }
+        public enum Blocked {
+          /// Location: ReportSheet.swift - Purpose: Confirmation after a radio report, %@ is the sender name
+          public static func message(_ p1: Any) -> String {
+            return L10n.tr("Chats", "chats.report.blocked.message", String(describing: p1), fallback: "%@ was blocked. Radio messages have no server to report to, so nothing was sent.")
+          }
+          /// Location: ReportSheet.swift - Purpose: Confirmation heading after a radio report
+          public static let title = L10n.tr("Chats", "chats.report.blocked.title", fallback: "Sender Blocked")
+        }
+        public enum Error {
+          /// Location: ReportSheet.swift - Purpose: Alert title when blocking failed
+          public static let title = L10n.tr("Chats", "chats.report.error.title", fallback: "Could Not Block")
+        }
+        public enum Note {
+          /// Location: ReportSheet.swift - Purpose: Character counter under the note, %1$d used, %2$d maximum
+          public static func counter(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Chats", "chats.report.note.counter", p1, p2, fallback: "%1$d of %2$d characters")
+          }
+          /// Location: ReportSheet.swift - Purpose: Header of the optional note field
+          public static let header = L10n.tr("Chats", "chats.report.note.header", fallback: "Note (optional)")
+        }
+        public enum Radio {
+          /// Location: ReportSheet.swift - Purpose: Explains what reporting a radio sender does
+          public static let footer = L10n.tr("Chats", "chats.report.radio.footer", fallback: "The sender will be blocked. Radio messages have no server to report to, so nothing is sent.")
+        }
+        public enum Reason {
+          /// Location: ReportSheet.swift - Purpose: Report reason
+          public static let abuse = L10n.tr("Chats", "chats.report.reason.abuse", fallback: "Abuse")
+          /// Location: ReportSheet.swift - Purpose: Report reason
+          public static let harassment = L10n.tr("Chats", "chats.report.reason.harassment", fallback: "Harassment")
+          /// Location: ReportSheet.swift - Purpose: Header of the reason picker
+          public static let header = L10n.tr("Chats", "chats.report.reason.header", fallback: "Reason")
+          /// Location: ReportSheet.swift - Purpose: Report reason
+          public static let illegal = L10n.tr("Chats", "chats.report.reason.illegal", fallback: "Illegal content")
+          /// Location: ReportSheet.swift - Purpose: Report reason
+          public static let other = L10n.tr("Chats", "chats.report.reason.other", fallback: "Other")
+          /// Location: ReportSheet.swift - Purpose: Report reason
+          public static let spam = L10n.tr("Chats", "chats.report.reason.spam", fallback: "Spam")
+        }
+      }
       public enum Room {
         /// Location: RoomConversationRow.swift - Status when room is connected
         public static let connected = L10n.tr("Chats", "chats.room.connected", fallback: "Connected")

@@ -6,6 +6,7 @@ struct MessageActionAvailability {
   let canCopy: Bool
   let canSendAgain: Bool
   let canBlockSender: Bool
+  let canReport: Bool
   let canSendDM: Bool
   let canShowRepeatDetails: Bool
   let canViewPath: Bool
@@ -22,6 +23,7 @@ struct MessageActionAvailability {
       && !message.isOutgoing
       && !(message.senderNodeName?.isEmpty ?? true)
     canBlockSender = hasChannelSender
+    canReport = !message.isOutgoing && (!message.isChannelMessage || hasChannelSender)
     canSendDM = hasChannelSender
     canShowRepeatDetails = message.isOutgoing && message.heardRepeats > 0
     canViewPath = !message.isOutgoing

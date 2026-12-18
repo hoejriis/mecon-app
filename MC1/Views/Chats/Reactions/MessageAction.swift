@@ -9,5 +9,6 @@ enum MessageAction: Equatable {
   case sendAgain
   case sendDM
   case blockSender
+  case report
   case delete
 }

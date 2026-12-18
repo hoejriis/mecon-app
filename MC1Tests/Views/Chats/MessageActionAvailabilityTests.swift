@@ -233,6 +233,32 @@ struct MessageActionAvailabilityTests {
     #expect(availability.canReact == true)
   }
 
+  // MARK: - canReport
+
+  @Test
+  func `incoming direct message can be reported`() {
+    let message = makeMessage(contactID: UUID())
+    #expect(MessageActionAvailability(message: message).canReport)
+  }
+
+  @Test
+  func `outgoing messages cannot be reported`() {
+    let direct = makeMessage(contactID: UUID(), direction: .outgoing)
+    let channel = makeMessage(channelIndex: 0, direction: .outgoing)
+    #expect(MessageActionAvailability(message: direct).canReport == false)
+    #expect(MessageActionAvailability(message: channel).canReport == false)
+  }
+
+  @Test
+  func `incoming channel message is reportable only with a named sender`() {
+    var message = makeMessage(channelIndex: 0)
+    #expect(MessageActionAvailability(message: message).canReport)
+    message.senderNodeName = ""
+    #expect(MessageActionAvailability(message: message).canReport == false)
+    message.senderNodeName = nil
+    #expect(MessageActionAvailability(message: message).canReport == false)
+  }
+
   // MARK: - Helper
 
   private func makeMessage(

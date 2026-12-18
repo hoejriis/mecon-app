@@ -15,6 +15,13 @@ struct ContactDetailPresenter: ViewModifier {
       } message: {
         Text(L10n.Contacts.Contacts.Detail.Alert.Block.message(state?.currentContact.displayName ?? ""))
       }
+      .sheet(isPresented: binding(\.showingReportSheet, fallback: false)) {
+        if let state {
+          ReportSheet(senderName: state.currentContact.displayName) {
+            try await state.blockForReport()
+          }
+        }
+      }
       .alert(
         L10n.Contacts.Contacts.Detail.Alert.Delete.title(state?.contactTypeLabel ?? ""),
         isPresented: binding(\.showingDeleteAlert, fallback: false)

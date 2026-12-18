@@ -38,6 +38,9 @@ struct ContactRowActions: View {
       }
       if contact.type == .chat {
         blockButton
+        if !contact.isBlocked {
+          reportButton
+        }
       }
       favoriteButton
       if contact.supportsWatchlist, !(isVContact && !contact.isMyNode) {
@@ -89,6 +92,15 @@ struct ContactRowActions: View {
         contact.isBlocked ? L10n.Contacts.Contacts.Action.unblock : L10n.Contacts.Contacts.Action.block,
         systemImage: contact.isBlocked ? "hand.raised.slash" : "hand.raised"
       )
+    }
+    .disabled(!isConnected)
+  }
+
+  private var reportButton: some View {
+    Button {
+      viewModel.reportingContact = contact
+    } label: {
+      Label(L10n.Chats.Chats.Report.action, systemImage: "exclamationmark.bubble")
     }
     .disabled(!isConnected)
   }

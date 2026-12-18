@@ -1,0 +1,142 @@
+import SwiftUI
+
+/// Sheet for reporting a sender in a radio conversation. Confirming blocks the sender through
+/// `block` and then shows what happened. Nothing is sent anywhere.
+struct ReportSheet: View {
+  @Environment(\.dismiss) private var dismiss
+
+  let senderName: String
+  /// Whether the sheet asks for a reason and a note. A radio report has nowhere to send them, so
+  /// radio conversations leave this off; a Backend report turns it on.
+  var collectsDetails = false
+  /// Blocks the sender with the existing block mechanism. Throws when the block failed.
+  let block: @MainActor () async throws -> Void
+
+  @State private var reason: ReportReason = .spam
+  @State private var note = ""
+  @State private var isSubmitting = false
+  @State private var outcome: ReportOutcome?
+  @State private var errorMessage: String?
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let outcome {
+          confirmation(for: outcome)
+        } else {
+          form
+        }
+      }
+      .navigationTitle(L10n.Chats.Chats.Report.title(senderName))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if outcome == nil {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(L10n.Chats.Chats.Report.cancel) { dismiss() }
+              .disabled(isSubmitting)
+          }
+          ToolbarItem(placement: .destructiveAction) {
+            Button(L10n.Chats.Chats.Report.confirm, role: .destructive) { submit() }
+              .disabled(isSubmitting)
+          }
+        }
+      }
+      .alert(
+        L10n.Chats.Chats.Report.Error.title,
+        isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+      ) {
+        Button(L10n.Chats.Chats.Report.done, role: .cancel) {}
+      } message: {
+        Text(errorMessage ?? "")
+      }
+    }
+    .presentationDetents([.medium, .large])
+    .presentationDragIndicator(.visible)
+    .interactiveDismissDisabled(isSubmitting)
+  }
+
+  private var form: some View {
+    Form {
+      if collectsDetails {
+        details
+      } else {
+        Section {} footer: {
+          Text(L10n.Chats.Chats.Report.Radio.footer)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var details: some View {
+    Section(L10n.Chats.Chats.Report.Reason.header) {
+      Picker(L10n.Chats.Chats.Report.Reason.header, selection: $reason) {
+        ForEach(ReportReason.allCases, id: \.self) { reason in
+          Text(reason.title).tag(reason)
+        }
+      }
+      .pickerStyle(.inline)
+      .labelsHidden()
+    }
+
+    Section {
+      TextField(L10n.Chats.Chats.Report.Note.header, text: $note, axis: .vertical)
+        .lineLimit(3...8)
+        .onChange(of: note) { _, newValue in
+          if newValue.count > ReportAction.maxNoteLength {
+            note = String(newValue.prefix(ReportAction.maxNoteLength))
+          }
+        }
+    } header: {
+      Text(L10n.Chats.Chats.Report.Note.header)
+    } footer: {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(L10n.Chats.Chats.Report.Note.counter(note.count, ReportAction.maxNoteLength))
+      }
+    }
+  }
+
+  private func confirmation(for outcome: ReportOutcome) -> some View {
+    VStack(spacing: 16) {
+      Image(systemName: "hand.raised.fill")
+        .font(.largeTitle)
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+      Text(L10n.Chats.Chats.Report.Blocked.title)
+        .font(.headline)
+      Text(L10n.Chats.Chats.Report.Blocked.message(senderName))
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+      Button(L10n.Chats.Chats.Report.done) { dismiss() }
+        .buttonStyle(.borderedProminent)
+    }
+    .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private func submit() {
+    guard !isSubmitting else { return }
+    isSubmitting = true
+    Task {
+      defer { isSubmitting = false }
+      do {
+        outcome = try await ReportAction.performRadio(block: block)
+      } catch {
+        errorMessage = error.userFacingMessage
+      }
+    }
+  }
+}
+
+private extension ReportReason {
+  var title: String {
+    switch self {
+    case .spam: L10n.Chats.Chats.Report.Reason.spam
+    case .abuse: L10n.Chats.Chats.Report.Reason.abuse
+    case .harassment: L10n.Chats.Chats.Report.Reason.harassment
+    case .illegal: L10n.Chats.Chats.Report.Reason.illegal
+    case .other: L10n.Chats.Chats.Report.Reason.other
+    }
+  }
+}

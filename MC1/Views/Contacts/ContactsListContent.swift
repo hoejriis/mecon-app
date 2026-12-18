@@ -35,6 +35,15 @@ struct ContactsListContent: View {
       }
     }
     .themedCanvas(theme)
+    .sheet(item: reportingContactBinding) { contact in
+      ReportSheet(senderName: contact.displayName) {
+        try await viewModel.blockForReport(contact: contact)
+      }
+    }
+  }
+
+  private var reportingContactBinding: Binding<ContactDTO?> {
+    Binding(get: { viewModel.reportingContact }, set: { viewModel.reportingContact = $0 })
   }
 
   private var loadingBody: some View {

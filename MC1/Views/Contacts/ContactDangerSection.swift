@@ -10,6 +10,7 @@ struct ContactDangerSection: View {
   let isVContact: Bool
   let onClearMessages: () -> Void
   let onToggleBlock: () -> Void
+  let onReport: () -> Void
   let onDelete: () -> Void
   let onRowPosition: (ContactDetailRowPosition.Measurement) -> Void
 
@@ -24,6 +25,14 @@ struct ContactDangerSection: View {
         }
         .radioDisabled(for: appState.connectionState)
         .modifier(ContactDetailRowPosition(section: .danger, onPosition: onRowPosition))
+
+        if !currentContact.isBlocked {
+          Button(action: onReport) {
+            Label(L10n.Chats.Chats.Report.action, systemImage: "exclamationmark.bubble")
+          }
+          .radioDisabled(for: appState.connectionState)
+          .modifier(ContactDetailRowPosition(section: .danger, onPosition: onRowPosition))
+        }
 
         Button(role: .destructive, action: onClearMessages) {
           HStack {

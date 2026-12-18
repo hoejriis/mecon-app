@@ -77,6 +77,9 @@ final class ContactsViewModel {
 
   var togglingWatchlistID: UUID?
 
+  /// Contact whose Report sheet is showing, set from the row context menu.
+  var reportingContact: ContactDTO?
+
   /// Mask of rows hidden after a confirmed delete, held until a reload sees the row gone so a
   /// racing reload can't resurrect it. Observed because `filteredContacts` reads it during body
   /// evaluation. Distinct from `deletingIDs`, the in-flight presentation set.
@@ -356,6 +359,13 @@ final class ContactsViewModel {
     } catch {
       errorMessage = error.userFacingMessage
     }
+  }
+
+  /// Blocks a contact for the Report flow. Unlike `toggleBlocked` it never unblocks and it throws.
+  func blockForReport(contact: ContactDTO) async throws {
+    guard let contactService else { throw ContactServiceError.notConnected }
+    try await contactService.updateContactPreferences(contactID: contact.id, isBlocked: true)
+    await loadContacts(radioID: contact.radioID)
   }
 
   /// Update nickname

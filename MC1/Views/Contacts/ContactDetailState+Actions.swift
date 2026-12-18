@@ -132,6 +132,15 @@ extension ContactDetailState {
     }
   }
 
+  /// Blocks this contact for the Report flow. Unlike `toggleBlocked` it never unblocks and it throws.
+  func blockForReport() async throws {
+    guard let service = contactService else { throw ContactServiceError.notConnected }
+    let context = operationContext
+    try await service.updateContactPreferences(contactID: currentContact.id, isBlocked: true)
+    guard accepts(context) else { return }
+    await refreshContact()
+  }
+
   func deleteContact() async {
     let context = operationContext
     let contact = currentContact

@@ -44,6 +44,7 @@ struct ChatConversationView: View {
   @State private var channelInfoTask: Task<Void, Never>?
   @State private var selectedMessageForActions: MessageDTO?
   @State private var blockSenderContext: BlockSenderContext?
+  @State private var reportContext: ReportContext?
   @State private var sendDMContext: SendDMContext?
   @State private var imageViewerData: ImageViewerData?
   @State private var translationConfiguration: TranslationSession.Configuration?
@@ -300,6 +301,11 @@ struct ChatConversationView: View {
             contactIDs: blockedContactIDs
           )
         }
+      }
+    }
+    .sheet(item: $reportContext) { context in
+      ReportSheet(senderName: context.senderName) {
+        try await blockSenderForReport(context)
       }
     }
     .sheet(item: $sendDMContext) { context in
@@ -800,6 +806,8 @@ struct ChatConversationView: View {
       handleSendAgain(for: message)
     case .blockSender:
       handleBlockSender(for: message)
+    case .report:
+      handleReport(for: message)
     case .sendDM:
       handleSendDM(for: message)
     case .delete:
@@ -895,6 +903,25 @@ struct ChatConversationView: View {
     }
   }
 
+  private func handleReport(for message: MessageDTO) {
+    let context: ReportContext
+    switch conversationType {
+    case let .dm(contact):
+      context = ReportContext(
+        senderName: contact.displayName,
+        radioID: contact.radioID,
+        target: .contact(contact.id)
+      )
+    case let .channel(channel):
+      guard let name = message.senderNodeName, !name.isEmpty else { return }
+      context = ReportContext(senderName: name, radioID: channel.radioID, target: .channelSender)
+    }
+    Task {
+      try? await Task.sleep(for: MessageActionsPresentation.dismissalDelay)
+      reportContext = context
+    }
+  }
+
   private func handleSendDM(for message: MessageDTO) {
     guard case let .channel(channel) = conversationType,
           let name = message.senderNodeName else { return }
@@ -959,6 +986,39 @@ struct ChatConversationView: View {
 
     if case let .channel(channel) = conversationType {
       await chatViewModel.loadChannelMessages(for: channel, populateMode: .replace)
+    }
+    services.syncCoordinator.notifyConversationsChanged()
+  }
+}
+
+// MARK: - Reporting
+
+private extension ChatConversationView {
+  /// Blocks the reported sender with the same stores the Block Sender flow uses, and throws on failure.
+  func blockSenderForReport(_ context: ReportContext) async throws {
+    guard let services = appState.services else {
+      throw ContactServiceError.notConnected
+    }
+    switch context.target {
+    case let .contact(contactID):
+      try await services.contactService.updateContactPreferences(contactID: contactID, isBlocked: true)
+      await services.syncCoordinator.refreshBlockedContactsCache(
+        radioID: context.radioID,
+        dataStore: services.dataStore
+      )
+      services.syncCoordinator.notifyContactsChanged()
+    case .channelSender:
+      try await services.dataStore.saveBlockedChannelSender(
+        BlockedChannelSenderDTO(name: context.senderName, radioID: context.radioID)
+      )
+      try? await services.dataStore.deleteChannelMessages(fromSender: context.senderName, radioID: context.radioID)
+      await services.syncCoordinator.refreshBlockedContactsCache(
+        radioID: context.radioID,
+        dataStore: services.dataStore
+      )
+      if case let .channel(channel) = conversationType {
+        await chatViewModel.loadChannelMessages(for: channel, populateMode: .replace)
+      }
     }
     services.syncCoordinator.notifyConversationsChanged()
   }

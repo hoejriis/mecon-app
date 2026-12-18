@@ -14,6 +14,7 @@ final class ContactDetailState {
   var nicknameFocused = false
   var scrollSection: ScrollSection?
   var showingBlockAlert = false
+  var showingReportSheet = false
   var showingDeleteAlert = false
   var showingClearMessagesAlert = false
   var isClearingMessages = false

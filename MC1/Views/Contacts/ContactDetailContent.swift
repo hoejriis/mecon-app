@@ -101,6 +101,7 @@ struct ContactDetailContent: View {
               state.showingBlockAlert = true
             }
           },
+          onReport: { state.showingReportSheet = true },
           onDelete: { state.showingDeleteAlert = true },
           onRowPosition: recordRowPosition
         )

@@ -237,7 +237,7 @@ struct MessageActionsSheet: View {
   }
 
   private func performAction(_ action: MessageAction) {
-    if action == .delete || action == .blockSender {
+    if action == .delete || action == .blockSender || action == .report {
       destructiveHapticTrigger += 1
     }
     onAction(action)
