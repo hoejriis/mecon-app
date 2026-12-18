@@ -81,6 +81,11 @@ jobs:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
+          # Start from a fresh install. The App Tests share this simulator, and the app's
+          # defaults survive a reinstall. Leftover state (such as a stored "user disconnected"
+          # intent) can keep the demo radio from auto-connecting, which left the Chats list
+          # without its radio conversations.
+          xcrun simctl uninstall "$UDID" io.github.hoejriis.mecon.dev || true
           set -o pipefail
           xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots \
             -destination "platform=iOS Simulator,id=$UDID" \
@@ -100,17 +105,21 @@ jobs:
           xcrun xcresulttool export attachments --path "$out/results.xcresult" --output-path "$out/raw"
           mkdir -p "$out/png"
           python3 - "$out/raw" "$out/png" <<'PY'
-          import json, shutil, sys
+          import json, os, re, shutil, sys
           raw, png = sys.argv[1], sys.argv[2]
           with open(f"{raw}/manifest.json") as handle:
               manifest = json.load(handle)
           for test in manifest:
               for item in test["attachments"]:
                   # The human-readable name is "<attachment name>_<n>_<uuid>.png"; the names
-                  # the test sets contain no underscore.
-                  name = item["suggestedHumanReadableName"].split("_")[0]
-                  shutil.copy(f"{raw}/{item['exportedFileName']}", f"{png}/{name}.png")
-                  print(name)
+                  # the test sets contain no underscore. A failure also attaches the UI hierarchy
+                  # and element descriptions (text) and a recording: those keep their extension, and characters
+                  # the artifact upload refuses (quotes, colons, ...) become dashes.
+                  name = re.sub(r"[^A-Za-z0-9 ._-]", "-", item["suggestedHumanReadableName"].split("_")[0])
+                  ext = os.path.splitext(item["exportedFileName"])[1]
+                  ext = ext if ext in (".txt", ".mp4") else ".png"
+                  shutil.copy(f"{raw}/{item['exportedFileName']}", f"{png}/{name}{ext}")
+                  print(name + ext)
           PY
           ls -l "$out/png"
 

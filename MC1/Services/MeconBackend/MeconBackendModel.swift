@@ -49,7 +49,13 @@ struct OfflineAttemptRow: Identifiable, Equatable {
 @Observable
 @MainActor
 final class MeconBackendModel {
-  static let shared = MeconBackendModel(offlineCache: try? OfflineCache.live(keychainService: offlineKeychainService))
+  static let shared: MeconBackendModel = {
+    #if DEBUG && targetEnvironment(simulator)
+      // The demo screenshots show a signed-in account on a synthetic Backend, kept in memory.
+      if ProcessInfo.processInfo.isScreenshotMode { return ScreenshotBackend.makeModel() }
+    #endif
+    return MeconBackendModel(offlineCache: try? OfflineCache.live(keychainService: offlineKeychainService))
+  }()
 
   /// Keychain service for session cookies; the account is the endpoint host.
   nonisolated static let keychainService = "io.github.hoejriis.mecon.reader-session"

@@ -6,6 +6,8 @@ light, dark, light+increased-contrast and dark+increased-contrast, and prints th
 (MC1/Theme/Theme.swift, MC1Tests/Theme/ThemeContrastTests.swift):
 
   outgoing text on the accent       the outgoing bubble (text, 4.5:1)
+  unread badge text on the accent   the unread and mention badges in the Chats list and on the
+                                    scroll button: the same two colours, so the row is the badge's own (text, 4.5:1)
   hashtag on the incoming bubble    incoming bubble = the Card colour (text, 4.5:1)
   hashtag on the canvas             (text, 4.5:1)
   accent on canvas / card           links and tinted controls, text-sized (4.5:1)
@@ -69,6 +71,7 @@ def main():
             return resolve(theme[key], d, h)
         pairs = [
             ("outgoing text on accent (bubble)", "OutgoingText", "Accent", 4.5),
+            ("unread badge text on accent (badge)", "OutgoingText", "Accent", 4.5),
             ("hashtag on incoming bubble (card)", "Hashtag", "Card", 4.5),
             ("hashtag on canvas", "Hashtag", "Canvas", 4.5),
             ("accent on canvas (link text)", "Accent", "Canvas", 4.5),

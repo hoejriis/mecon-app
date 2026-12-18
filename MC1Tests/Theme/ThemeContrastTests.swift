@@ -71,6 +71,19 @@ struct ThemeContrastTests {
   }
 
   @Test
+  func `unread badge text clears WCAG AA 4.5:1 against the badge fill in every appearance`() {
+    for theme in Self.allThemes {
+      let palette = UnreadBadges.Palette.palette(for: theme, notificationLevel: .all)
+      for trait in Self.traits(for: theme) {
+        let text = Self.luminance(of: palette.text, trait.collection)
+        let fill = Self.luminance(of: palette.unreadFill, trait.collection)
+        let ratio = WCAGContrast.contrastRatio(text, fill)
+        #expect(ratio >= WCAGContrast.aaFloor, "\(theme.id) unread badge text vs fill in \(trait.name) is \(ratio)")
+      }
+    }
+  }
+
+  @Test
   func `incoming hashtag links clear WCAG AA 4.5:1 against the incoming bubble in every appearance`() {
     for theme in Self.allThemes {
       for trait in Self.traits(for: theme) {

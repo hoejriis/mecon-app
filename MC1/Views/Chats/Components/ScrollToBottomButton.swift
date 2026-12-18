@@ -28,7 +28,7 @@ struct ScrollToBottomButton: View {
         .buttonStyle(.plain)
         .liquidGlassInteractive(in: .circle)
         .overlay(alignment: .topTrailing) {
-          UnreadBadge(count: unreadCount, tint: .blue)
+          UnreadBadge(count: unreadCount)
         }
         .accessibilityLabel(L10n.Chats.Chats.ScrollButton.ScrollToBottom.accessibilityLabel)
         .accessibilityValue(unreadCount > 0 ? L10n.Chats.Chats.ScrollButton.ScrollToBottom.accessibilityValue(unreadCount) : "")

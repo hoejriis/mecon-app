@@ -2,7 +2,8 @@ import XCTest
 
 /// Captures the demo screenshots for the project's public page. It launches the app in
 /// `-screenshotMode`, which serves the simulator's synthetic demo data (no real names, keys,
-/// places or messages), and attaches one PNG per screen and appearance with a stable name.
+/// places or messages) and a synthetic, signed-in MECON Backend on `example.org`, and attaches one
+/// PNG per screen and appearance with a stable name.
 ///
 /// It lives in its own target, outside the `MC1` scheme's test list, so the App Test Suite never
 /// runs it. Run it with `.github/workflows/screenshots.yml` (scheme `MC1Screenshots`).
@@ -44,7 +45,22 @@ final class ScreenshotTests: XCTestCase {
     let alice = app.staticTexts["Alice Chen"].firstMatch
     XCTAssertTrue(alice.waitForExistence(timeout: Self.timeout), "demo conversations never appeared")
     dismissSystemAlerts()
+    // The synthetic Backend's conversations are listed beside the radio's (a "(Backend)" title).
+    // The row is one combined accessibility element, so any element type with that label counts.
+    let backendChat = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '(Backend)'")).firstMatch
+    // The Backend section follows the radio's and a lazy list only builds visible rows: wait for
+    // the Backend to answer, then scroll only as far as it takes to show a row.
+    _ = backendChat.waitForExistence(timeout: Self.timeout)
+    var scrolls = 0
+    while !(backendChat.exists && backendChat.isHittable), scrolls < 4 {
+      app.swipeUp()
+      scrolls += 1
+    }
+    XCTAssertTrue(backendChat.exists && backendChat.isHittable, "no MECON Backend conversation in the Chats list")
     capture(app, name: "chats-\(suffix)")
+    for _ in 0..<scrolls {
+      app.swipeDown()
+    }
 
     // A conversation with the composer.
     alice.tap()
@@ -69,6 +85,10 @@ final class ScreenshotTests: XCTestCase {
     XCTAssertTrue(backend.waitForExistence(timeout: Self.timeout), "MECON Backend row not found")
     backend.tap()
     XCTAssertTrue(app.navigationBars["MECON Backend"].waitForExistence(timeout: Self.timeout))
+    // Signed in on the synthetic Backend: the account line and the sign-out button show.
+    let signedIn = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Signed in as'")).firstMatch
+    XCTAssertTrue(signedIn.waitForExistence(timeout: Self.timeout), "the MECON Backend page is not signed in")
+    XCTAssertTrue(app.buttons["Sign Out"].exists, "no Sign Out button on the signed-in MECON Backend page")
     capture(app, name: "backend-\(suffix)")
   }
 

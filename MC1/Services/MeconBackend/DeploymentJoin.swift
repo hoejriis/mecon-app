@@ -98,7 +98,15 @@ final class AppDiscoveryDriver: DeploymentDiscoveryDriving {
 @Observable
 @MainActor
 final class DeploymentJoin {
-  static let shared = DeploymentJoin(model: .shared)
+  static let shared: DeploymentJoin = {
+    let join = DeploymentJoin(model: .shared)
+    #if DEBUG && targetEnvironment(simulator)
+      // The screenshot Backend is in-process. A Deployment this simulator joined before would
+      // start real endpoint discovery over HTTPS, so screenshot mode never resumes one.
+      if ProcessInfo.processInfo.isScreenshotMode { join.resumesEnrolment = false }
+    #endif
+    return join
+  }()
 
   /// The universal-link domain and path of an invitation.
   nonisolated static let linkHost = "mecon.cloud"
@@ -120,6 +128,9 @@ final class DeploymentJoin {
   private var driver: (any DeploymentDiscoveryDriving)?
   private var loop: Task<Void, Never>?
   private var resumed = false
+  /// Whether `resumeIfEnrolled` follows a Deployment joined in an earlier run. Off only for the
+  /// screenshot Backend, which must not reach the network.
+  var resumesEnrolment = true
   /// How often the runner is stepped.
   var stepInterval: Duration = .seconds(1)
   /// The runner's clock: whole seconds.
@@ -183,7 +194,7 @@ final class DeploymentJoin {
 
   /// Resumes a Deployment enrolled in an earlier run, once per launch.
   func resumeIfEnrolled() async {
-    guard !resumed, phase == .idle else { return }
+    guard resumesEnrolment, !resumed, phase == .idle else { return }
     resumed = true
     guard let driver = try? driver ?? makeDriver(), let deployment = await driver.enrolledDeployment() else { return }
     self.driver = driver

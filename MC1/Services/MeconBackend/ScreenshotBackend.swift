@@ -1,0 +1,174 @@
+#if DEBUG && targetEnvironment(simulator)
+  import Foundation
+  import MECONReaderAPI
+
+  /// A synthetic MECON Backend for the demo screenshots (`-screenshotMode` in the simulator).
+  ///
+  /// The model is the real `MeconBackendModel` over a real `ReaderAPIClient`; only the transport
+  /// differs: it answers the Reader API v1 reads in-process, so nothing leaves the device and no
+  /// real account, host or person is involved. The endpoint is `example.org`, the session is
+  /// signed in as an invented user, and every name and message below is invented.
+  enum ScreenshotBackend {
+    static let endpoint = URL(string: "https://example.org/api/reader/v1")!
+
+    /// The model `MeconBackendModel.shared` is in screenshot mode: signed in, nothing persisted.
+    @MainActor
+    static func makeModel() -> MeconBackendModel {
+      let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "demo-session"))
+      let account = ReaderAccount(
+        endpointStore: InMemoryEndpointStore(initial: endpoint),
+        cookieStores: { _ in cookies },
+        makeClient: { baseURL, _ in
+          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport())
+        }
+      )
+      return MeconBackendModel(account: account)
+    }
+  }
+
+  /// Serves canned Reader API v1 answers for `ScreenshotBackend`. Reads are answered by path;
+  /// a write is accepted and ignored; the event stream stays open and silent (comment lines
+  /// only, so the client's idle timeout never fires and the account reads as live).
+  struct ScreenshotBackendTransport: HTTPTransport, EventStreamTransport {
+    private static let userID = "usr_demo_1"
+    private static let identityID = "ident_demo_1"
+
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+      guard request.method == .get else { return HTTPResponse(status: 204) }
+      let now = Date()
+      let segments = Array(request.url.pathComponents.drop(while: { $0 != "v1" }).dropFirst())
+      switch segments {
+      case ["session"]:
+        return Self.json(Self.session(now))
+      case ["devices"]:
+        return Self.json(Self.page(Self.devices(now), now))
+      case ["identities"]:
+        return Self.json(Self.page(Self.identities(), now))
+      case ["conversations"]:
+        return Self.json(Self.page(Self.conversations(now), now))
+      case ["contacts"], ["channels"]:
+        return Self.json(Self.page([], now))
+      case let path where path.count == 3 && path[0] == "conversations" && path[2] == "messages":
+        return Self.json(Self.page(Self.messages(of: path[1], now), now))
+      default:
+        let error: [String: Any] = ["code": "not_found", "message": "Not found", "request_id": "req_demo_1", "retryable": false]
+        return Self.json(error, status: 404)
+      }
+    }
+
+    func openStream(_ request: HTTPRequest) async throws -> HTTPStreamResponse {
+      let bytes = AsyncThrowingStream<Data, Error> { continuation in
+        let heartbeat = Task {
+          while !Task.isCancelled {
+            continuation.yield(Data(": keep-alive\n\n".utf8))
+            try? await Task.sleep(for: .seconds(15))
+          }
+          continuation.finish()
+        }
+        continuation.onTermination = { _ in heartbeat.cancel() }
+      }
+      return HTTPStreamResponse(status: 200, headers: ["content-type": "text/event-stream"], bytes: bytes)
+    }
+
+    // MARK: Canned data
+
+    /// One conversation and its messages, newest first.
+    private struct Chat {
+      struct Line {
+        let text: String
+        let sender: String?
+        let minutesAgo: Double
+        let outbound: Bool
+      }
+
+      let id: String
+      let title: String
+      let kind: String
+      let unread: Int
+      let lines: [Line]
+    }
+
+    private static let chats: [Chat] = [
+      Chat(id: "conv_demo_1", title: "Maya Okafor", kind: "contact", unread: 2, lines: [
+        Chat.Line(text: "Are we still meeting at the trailhead at noon?", sender: "Maya Okafor", minutesAgo: 6, outbound: false),
+        Chat.Line(text: "I will bring the spare battery pack.", sender: nil, minutesAgo: 22, outbound: true)
+      ]),
+      Chat(id: "conv_demo_2", title: "Hill Walkers", kind: "channel", unread: 12, lines: [
+        Chat.Line(text: "Trail is clear past the second ridge.", sender: "Tomas Berg", minutesAgo: 41, outbound: false),
+        Chat.Line(text: "Fog is lifting on the north side.", sender: "Lena Park", minutesAgo: 58, outbound: false)
+      ]),
+      Chat(id: "conv_demo_3", title: "Priya Nair", kind: "contact", unread: 0, lines: [
+        Chat.Line(text: "Thanks, got the route.", sender: "Priya Nair", minutesAgo: 190, outbound: false)
+      ])
+    ]
+
+    private static func session(_ now: Date) -> [String: Any] {
+      [
+        "user": ["id": userID, "display_name": "alice.chen@example.org"],
+        "capabilities": [
+          "devices": "available", "messaging": "available", "send": "unavailable",
+          "events": "available", "observations": "unavailable"
+        ],
+        "contract_version": "1.0",
+        "csrf_token": String(repeating: "x", count: 24),
+        "expires_at": stamp(now.addingTimeInterval(30 * 86400))
+      ]
+    }
+
+    private static func devices(_ now: Date) -> [[String: Any]] {
+      [[
+        "id": "dev_demo_1", "role": "companion", "label": "Harbor Companion",
+        "capability_evidence": ["ble": true, "wifi": false], "battery_pct": 82,
+        "reachability": "online", "observed_at": stamp(now.addingTimeInterval(-120))
+      ]]
+    }
+
+    private static func identities() -> [[String: Any]] {
+      [[
+        "id": identityID, "display_name": "Harbor Station", "public_key_prefix": "a1b2c3d4",
+        "device_id": "dev_demo_1", "can_send": true, "primary": true, "send_authorization": "authorized",
+        "paths": ["backend": "available", "direct": "permitted"]
+      ]]
+    }
+
+    private static func conversations(_ now: Date) -> [[String: Any]] {
+      chats.map { chat -> [String: Any] in
+        [
+          "id": chat.id, "identity_id": identityID, "title": chat.title, "unread_count": chat.unread,
+          "target": ["kind": chat.kind, "id": "target_" + chat.id],
+          "last_activity_at": stamp(now.addingTimeInterval(-(chat.lines.first?.minutesAgo ?? 0) * 60))
+        ]
+      }
+    }
+
+    private static func messages(of conversationID: String, _ now: Date) -> [[String: Any]] {
+      guard let chat = chats.first(where: { $0.id == conversationID }) else { return [] }
+      return chat.lines.enumerated().map { index, line -> [String: Any] in
+        [
+          "message_id": "msg_\(conversationID)_\(index)", "conversation_id": conversationID,
+          "identity_id": chat.kind == "channel" ? (NSNull() as Any) : (identityID as Any),
+          "direction": line.outbound ? "outbound" : "inbound",
+          "sender_label": line.sender.map { $0 as Any } ?? NSNull(),
+          "source_path": "backend",
+          "observed_at": stamp(now.addingTimeInterval(-line.minutesAgo * 60)),
+          "content": ["kind": "text", "text": line.text]
+        ]
+      }
+    }
+
+    // MARK: Encoding
+
+    private static func page(_ items: [[String: Any]], _ now: Date) -> [String: Any] {
+      ["items": items, "next_cursor": NSNull(), "as_of": stamp(now)]
+    }
+
+    private static func stamp(_ date: Date) -> String {
+      date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+    }
+
+    private static func json(_ object: [String: Any], status: Int = 200) -> HTTPResponse {
+      let body = (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
+      return HTTPResponse(status: status, headers: ["content-type": "application/json"], body: body)
+    }
+  }
+#endif

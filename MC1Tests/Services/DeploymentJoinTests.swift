@@ -280,6 +280,20 @@ struct DeploymentJoinTests {
   }
 
   @Test
+  func `a join that does not resume enrolment leaves an earlier Deployment alone`() async throws {
+    let cloud = FakeBackend()
+    let model = try makeModel(endpoints: ["cloud.example.invalid": cloud])
+    let driver = FakeDiscoveryDriver(choosing: endpoint(host: "cloud.example.invalid"), previouslyEnrolled: Self.deployment)
+    let made = JoinCounter()
+    let join = makeJoin(model, driver, made: made)
+    join.resumesEnrolment = false
+    await join.resumeIfEnrolled()
+    #expect(made.value == 0, "no discovery driver is made")
+    #expect(join.phase == .idle)
+    #expect(model.discovery == nil, "nothing is followed")
+  }
+
+  @Test
   func `a universal link opens MECON Backend settings and joins through the same flow`() async throws {
     let cloud = FakeBackend()
     let model = try makeModel(endpoints: ["cloud.example.invalid": cloud])
