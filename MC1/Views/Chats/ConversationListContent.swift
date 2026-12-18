@@ -63,8 +63,21 @@ struct ConversationListContent: View {
     onSelectMessageHit: ((GlobalMessageSearchHit) -> Void)? = nil
   ) {
     self.viewModel = viewModel
-    self.pinnedConversations = pinnedConversations
-    self.otherConversations = otherConversations
+    #if DEBUG
+      // Screenshot mode lists a few of the simulator's demo conversations, so the Chats list
+      // rests at the top with the Backend section on screen on every device size.
+      if ProcessInfo.processInfo.isScreenshotMode {
+        let shown: Set = ["Alice Chen", "Bob Martinez", "Public", "Bay Area"]
+        self.pinnedConversations = pinnedConversations.filter { shown.contains($0.displayName) }
+        self.otherConversations = otherConversations.filter { shown.contains($0.displayName) }
+      } else {
+        self.pinnedConversations = pinnedConversations
+        self.otherConversations = otherConversations
+      }
+    #else
+      self.pinnedConversations = pinnedConversations
+      self.otherConversations = otherConversations
+    #endif
     self.backendChats = backendChats
     self.hasBackendChats = hasBackendChats
     self.backendOffline = backendOffline

@@ -37,45 +37,43 @@ final class ScreenshotTests: XCTestCase {
     ]
     app.launch()
 
-    let tabBar = app.tabBars.firstMatch
-    XCTAssertTrue(tabBar.waitForExistence(timeout: Self.timeout), "tab bar never appeared")
+    // iPhone shows a tab bar; iPad may show a top tab bar or a sidebar, whose entries are plain
+    // buttons. Each tab is found by its title in the tab bar, else by its symbol name (the
+    // accessibility identifier the hierarchy shows) or title anywhere in the app.
+    XCTAssertTrue(waitForNavigation(app), "tab bar or sidebar never appeared")
 
     // Chats list.
-    tabBar.buttons["Chats"].tap()
+    tabButton(app, title: "Chats", symbol: "message.fill").tap()
     let alice = app.staticTexts["Alice Chen"].firstMatch
     XCTAssertTrue(alice.waitForExistence(timeout: Self.timeout), "demo conversations never appeared")
     dismissSystemAlerts()
     // The synthetic Backend's conversations are listed beside the radio's (a "(Backend)" title).
     // The row is one combined accessibility element, so any element type with that label counts.
+    // Screenshot mode trims the radio's demo conversations so the list rests at the top with the
+    // Backend section on screen: no scrolling, the same on every device.
     let backendChat = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '(Backend)'")).firstMatch
-    // The Backend section follows the radio's and a lazy list only builds visible rows: wait for
-    // the Backend to answer, then scroll only as far as it takes to show a row.
-    _ = backendChat.waitForExistence(timeout: Self.timeout)
-    var scrolls = 0
-    while !(backendChat.exists && backendChat.isHittable), scrolls < 4 {
-      app.swipeUp()
-      scrolls += 1
-    }
-    XCTAssertTrue(backendChat.exists && backendChat.isHittable, "no MECON Backend conversation in the Chats list")
+    XCTAssertTrue(backendChat.waitForExistence(timeout: Self.timeout), "no MECON Backend conversation in the Chats list")
+    XCTAssertTrue(backendChat.isHittable, "the MECON Backend conversation is not on screen without scrolling")
     capture(app, name: "chats-\(suffix)")
-    for _ in 0..<scrolls {
-      app.swipeDown()
-    }
 
     // A conversation with the composer.
     alice.tap()
     let composer = app.textViews.firstMatch
     XCTAssertTrue(composer.waitForExistence(timeout: Self.timeout), "composer never appeared")
     capture(app, name: "conversation-\(suffix)")
-    app.navigationBars.buttons.firstMatch.tap()
+    // On iPhone the conversation is pushed over the list; on iPad it fills the detail column
+    // beside the list, so there is nothing to go back to.
+    if app.windows.firstMatch.horizontalSizeClass == .compact {
+      app.navigationBars.buttons.firstMatch.tap()
+    }
 
     // Map.
-    tabBar.buttons["Map"].tap()
+    tabButton(app, title: "Map", symbol: "map.fill").tap()
     dismissSystemAlerts()
     capture(app, name: "map-\(suffix)")
 
     // Settings, then the MECON Backend page.
-    tabBar.buttons["Settings"].tap()
+    tabButton(app, title: "Settings", symbol: "gear").tap()
     let backend = app.staticTexts["MECON Backend"].firstMatch
     var swipes = 0
     while !backend.exists || !backend.isHittable, swipes < 8 {
@@ -90,6 +88,28 @@ final class ScreenshotTests: XCTestCase {
     XCTAssertTrue(signedIn.waitForExistence(timeout: Self.timeout), "the MECON Backend page is not signed in")
     XCTAssertTrue(app.buttons["Sign Out"].exists, "no Sign Out button on the signed-in MECON Backend page")
     capture(app, name: "backend-\(suffix)")
+  }
+
+  /// The navigation (tab bar, or an iPad sidebar of buttons) is on screen.
+  private func waitForNavigation(_ app: XCUIApplication) -> Bool {
+    let deadline = Date().addingTimeInterval(Self.timeout)
+    while Date() < deadline {
+      if app.tabBars.firstMatch.exists || app.buttons["message.fill"].exists || app.buttons["Chats"].exists {
+        return true
+      }
+      Thread.sleep(forTimeInterval: 0.5)
+    }
+    return false
+  }
+
+  /// The button for a main tab, wherever the idiom puts it.
+  private func tabButton(_ app: XCUIApplication, title: String, symbol: String) -> XCUIElement {
+    let candidates = [
+      app.tabBars.buttons[title].firstMatch,
+      app.buttons[symbol].firstMatch,
+      app.buttons[title].firstMatch
+    ]
+    return candidates.first { $0.exists } ?? candidates[0]
   }
 
   /// Declines a permission prompt (location, notifications) so it does not cover a screen.

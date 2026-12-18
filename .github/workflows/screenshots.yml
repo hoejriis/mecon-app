@@ -2,11 +2,15 @@ name: Screenshots
 
 # mecon-app: captures the demo screenshots for the project's public page. The UI test
 # MC1ScreenshotUITests launches the app with -screenshotMode (synthetic simulator demo data
-# only) in light and dark appearance, on the same simulator model as App Tests. By hand only:
+# only) in light and dark appearance, one device after the other in one job on the Mac runner:
+#   iPhone 17e         the README set (png/<screen>-<appearance>.png, commit to docs/screenshots/)
+#   iPhone 17 Pro Max  App Store 6.9-inch, 1320x2868 (png/store/iphone-6.9/<screen>-<appearance>.png)
+#   iPad Pro 13-inch (M5)  App Store 13-inch, 2064x2752 (png/store/ipad-13/<screen>-<appearance>.png)
+# each on the newest iOS 27.x runtime the runner has (a simulator is created if missing). By hand only:
 #   the Actions tab's "Run workflow" button, or POST
 #   /api/v1/repos/{owner}/{repo}/actions/workflows/screenshots.yml/dispatches
 #   with {"ref": "<branch>"}
-# The PNGs (and the app icon) are uploaded as one artifact; commit them to docs/screenshots/.
+# The PNGs (and the app icon) are uploaded as one artifact.
 
 on:
   workflow_dispatch:
@@ -22,7 +26,7 @@ jobs:
   screenshots:
     name: Demo screenshots (iOS 27 simulator)
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -38,13 +42,17 @@ jobs:
             command -v "$tool" >/dev/null 2>&1 || brew install "$tool"
           done
 
-      - name: Toolchain and simulator
+      - name: Toolchain and simulators
         id: sim
         run: |
           xcodebuild -version
-          # An iPhone 17e on the newest iOS 27.x runtime the runner has; created if the runner has none.
-          udid=$(xcrun simctl list devices available -j | python3 -c '
+          # Each device on the newest iOS 27.x runtime the runner has; created if the runner has none.
+          # Arguments: device name, device type identifier.
+          find_or_create() {
+            name="$1"; type="$2"
+            udid=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
+          name = sys.argv[1]
           devices = json.load(sys.stdin)["devices"]
           def version(r):
               parts = []
@@ -55,56 +63,95 @@ jobs:
           runtimes = sorted((r for r in devices if "SimRuntime.iOS-27-" in r), key=version, reverse=True)
           for runtime in runtimes:
               for entry in devices[runtime]:
-                  if entry["name"] == "iPhone 17e":
+                  if entry["name"] == name:
                       print(entry["udid"]); sys.exit(0)
-          ')
-          if [ -z "$udid" ]; then
-            runtime=$(xcrun simctl list runtimes -j | python3 -c '
+          ' "$name")
+            if [ -z "$udid" ]; then
+              runtime=$(xcrun simctl list runtimes -j | python3 -c '
           import json, sys
-          want = "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
+          want = sys.argv[1]
           rs = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["version"].startswith("27.")
                 and any(d.get("identifier") == want for d in r.get("supportedDeviceTypes", []))]
           rs.sort(key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True)
-          print(rs[0]["identifier"] if rs else "")')
-            [ -n "$runtime" ] || { echo "::error::no iOS 27 runtime on this runner"; exit 1; }
-            udid=$(xcrun simctl create "iPhone 17e" com.apple.CoreSimulator.SimDeviceType.iPhone-17e "$runtime")
-          fi
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
+          print(rs[0]["identifier"] if rs else "")' "$type")
+              [ -n "$runtime" ] || { echo "::error::no iOS 27 runtime for $name on this runner"; exit 1; }
+              udid=$(xcrun simctl create "$name" "$type" "$runtime")
+            fi
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            # US English system-wide, so the status bar's date and clock read the same on every
+            # runner; set once, then a restart applies it. These devices are the screenshots' own.
+            if [ "$(xcrun simctl spawn "$udid" defaults read -g AppleLocale 2>/dev/null)" != "en_US" ]; then
+              xcrun simctl spawn "$udid" defaults write -g AppleLocale en_US
+              xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array en
+              xcrun simctl shutdown "$udid"
+              xcrun simctl boot "$udid"
+              xcrun simctl bootstatus "$udid" -b
+            fi
+            # The usual store status bar: a fixed time, full battery and signal.
+            xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 \
+              --wifiBars 3 --cellularMode active --cellularBars 4
+            echo "$name: $udid"
+          }
+          # find_or_create leaves the device's UDID in $udid.
+          # <slug>|<device name>|<device type identifier>. The names are the screenshots' own, so the
+          # locale set above never touches the simulators the App Tests use.
+          : > "$RUNNER_TEMP/devices.txt"
+          for spec in \
+            "iphone-17e|Screenshots iPhone 17e|com.apple.CoreSimulator.SimDeviceType.iPhone-17e" \
+            "iphone-6.9|Screenshots iPhone 17 Pro Max|com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max" \
+            "ipad-13|Screenshots iPad Pro 13-inch|com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"; do
+            slug="${spec%%|*}"; rest="${spec#*|}"
+            find_or_create "${rest%%|*}" "${rest#*|}"
+            echo "$slug|$udid" >> "$RUNNER_TEMP/devices.txt"
+          done
+          cat "$RUNNER_TEMP/devices.txt"
 
       - name: Generate the project
         run: make generate
 
       - name: Capture the screenshots
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          # Start from a fresh install. The App Tests share this simulator, and the app's
-          # defaults survive a reinstall. Leftover state (such as a stored "user disconnected"
-          # intent) can keep the demo radio from auto-connecting, which left the Chats list
-          # without its radio conversations.
-          xcrun simctl uninstall "$UDID" io.github.hoejriis.mecon.dev || true
-          set -o pipefail
-          xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -only-testing:MC1ScreenshotUITests \
-            -derivedDataPath .derivedData \
-            -resultBundlePath "$RUNNER_TEMP/shots/results.xcresult" \
-            -parallel-testing-enabled NO -collect-test-diagnostics never \
-            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            2>&1 | tee "$RUNNER_TEMP/shots/xcodebuild.log" | tail -n 60
+          # A failing device does not stop the next: all three are tried, then the step fails.
+          failed=0
+          while IFS='|' read -r slug udid; do
+            mkdir -p "$RUNNER_TEMP/shots/$slug"
+            # Start from a fresh install: these simulators are the screenshots' own, but the app's
+            # defaults from an earlier capture survive a reinstall. Leftover state (such as a stored "user disconnected"
+            # intent) can keep the demo radio from auto-connecting, which left the Chats list
+            # without its radio conversations.
+            # Nothing in the loop reads stdin, which is the device list.
+            xcrun simctl uninstall "$udid" io.github.hoejriis.mecon.dev </dev/null || true
+            set -o pipefail
+            xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots \
+              -destination "platform=iOS Simulator,id=$udid" \
+              -only-testing:MC1ScreenshotUITests \
+              -derivedDataPath .derivedData \
+              -resultBundlePath "$RUNNER_TEMP/shots/$slug/results.xcresult" \
+              -parallel-testing-enabled NO -collect-test-diagnostics never \
+              CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+              COMPILER_INDEX_STORE_ENABLE=NO </dev/null \
+              2>&1 | tee "$RUNNER_TEMP/shots/$slug/xcodebuild.log" | tail -n 60 || failed=1
+            set +o pipefail
+          done < "$RUNNER_TEMP/devices.txt"
+          exit "$failed"
 
       - name: Export the attachments
         if: always()
         run: |
           out="$RUNNER_TEMP/shots"
-          [ -d "$out/results.xcresult" ] || exit 0
-          xcrun xcresulttool export attachments --path "$out/results.xcresult" --output-path "$out/raw"
-          mkdir -p "$out/png"
-          python3 - "$out/raw" "$out/png" <<'PY'
+          while IFS='|' read -r slug _; do
+            [ -d "$out/$slug/results.xcresult" ] || continue
+            xcrun xcresulttool export attachments --path "$out/$slug/results.xcresult" --output-path "$out/$slug/raw" </dev/null
+            # The iPhone 17e set is the README's: png/<screen>-<appearance>.png. The store sizes
+            # go in a folder per device under png/store/.
+            case "$slug" in
+              iphone-17e) dest="$out/png" ;;
+              *) dest="$out/png/store/$slug" ;;
+            esac
+            mkdir -p "$dest"
+            python3 - "$out/$slug/raw" "$dest" <<'PY'
           import json, os, re, shutil, sys
           raw, png = sys.argv[1], sys.argv[2]
           with open(f"{raw}/manifest.json") as handle:
@@ -121,7 +168,8 @@ jobs:
                   shutil.copy(f"{raw}/{item['exportedFileName']}", f"{png}/{name}{ext}")
                   print(name + ext)
           PY
-          ls -l "$out/png"
+            ls -l "$dest"
+          done < "$RUNNER_TEMP/devices.txt"
 
       # The icon, from the same artwork actool compiled into the built app (a 120 px fallback
       # PNG) and a 1024 px render of AppIcon.icon's layers.
@@ -138,6 +186,17 @@ jobs:
           done
           true
 
+      # Shut the three simulators down: the Mac runner also runs the App Tests, and booted
+      # simulators left behind take memory those tests need.
+      - name: Shut down the simulators
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/devices.txt" ] || exit 0
+          while IFS='|' read -r slug udid; do
+            xcrun simctl shutdown "$udid" </dev/null || true
+            echo "$slug: shut down"
+          done < "$RUNNER_TEMP/devices.txt"
+
       - name: Upload screenshots
         if: always()
         # The forge reports itself as GHES and refuses upload-artifact v4+; v3 works.
@@ -147,7 +206,7 @@ jobs:
           name: screenshots-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/shots/png
-            ${{ runner.temp }}/shots/xcodebuild.log
-            ${{ runner.temp }}/shots/results.xcresult
+            ${{ runner.temp }}/shots/*/xcodebuild.log
+            ${{ runner.temp }}/shots/*/results.xcresult
           if-no-files-found: warn
           retention-days: 14
