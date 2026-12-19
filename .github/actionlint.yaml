@@ -3,3 +3,4 @@ self-hosted-runner:
   labels:
     - xcode-27   # the Mac runner: Xcode jobs
     - short      # the Linux short lane: script tests, gate and release candidate (15 minutes or less)
+    - mecon-public  # the shared public pool: Linux container jobs that use no secret

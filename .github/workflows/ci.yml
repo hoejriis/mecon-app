@@ -529,7 +529,7 @@ jobs:
     # A push to main whose tree was already tested as its pull request skips this job (the changes job).
     needs: changes
     if: ${{ needs.changes.outputs.tested != 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: mecon-public
     container: swift:6.2-noble
     timeout-minutes: 20
     steps:
@@ -681,7 +681,7 @@ jobs:
     # A push to main whose tree was already tested as its pull request skips this job (the changes job).
     needs: changes
     if: ${{ needs.changes.outputs.tested != 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: mecon-public
     container:
       image: swift:6.2-noble
     timeout-minutes: 15
