@@ -1,22 +1,33 @@
+import MC1Services
+import OSLog
 import SwiftUI
+
+private let logger = Logger(subsystem: "com.mc1", category: "ReportSheet")
 
 /// Sheet for reporting a sender in a radio conversation. Confirming blocks the sender through
 /// `block` and then shows what happened. Nothing is sent anywhere.
 struct ReportSheet: View {
+  @Environment(\.appState) private var appState
   @Environment(\.dismiss) private var dismiss
 
   let senderName: String
   /// Whether the sheet asks for a reason and a note. A radio report has nowhere to send them, so
   /// radio conversations leave this off; a Backend report turns it on.
   var collectsDetails = false
-  /// Blocks the sender with the existing block mechanism. Throws when the block failed.
-  let block: @MainActor () async throws -> Void
+  /// Set for a channel sender, who is blocked by name: the sheet then explains the name matching and
+  /// offers the same-name contacts of this radio, as Block Sender does.
+  var nameMatchRadioID: UUID?
+  /// Blocks the sender with the existing block mechanism, plus the chosen same-name contacts.
+  /// Throws when the block failed.
+  let block: @MainActor (_ alsoBlocking: Set<UUID>) async throws -> Void
 
   @State private var reason: ReportReason = .spam
   @State private var note = ""
   @State private var isSubmitting = false
   @State private var outcome: ReportOutcome?
   @State private var errorMessage: String?
+  @State private var matchingContacts: [ContactDTO] = []
+  @State private var selectedContactIDs: Set<UUID> = []
 
   var body: some View {
     NavigationStack {
@@ -41,6 +52,7 @@ struct ReportSheet: View {
           }
         }
       }
+      .task { await loadMatchingContacts() }
       .alert(
         L10n.Chats.Chats.Report.Error.title,
         isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -64,6 +76,34 @@ struct ReportSheet: View {
           Text(L10n.Chats.Chats.Report.Radio.footer)
         }
       }
+      if nameMatchRadioID != nil {
+        nameMatching
+      }
+    }
+  }
+
+  private var nameMatching: some View {
+    Section {
+      Text(L10n.Chats.Chats.BlockSender.limitation)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+      if !matchingContacts.isEmpty {
+        ContactMatchSection(
+          contacts: matchingContacts,
+          selectedIDs: $selectedContactIDs,
+          userLocation: appState.bestAvailableLocation
+        )
+      }
+    }
+  }
+
+  private func loadMatchingContacts() async {
+    guard let radioID = nameMatchRadioID, let store = appState.offlineDataStore else { return }
+    do {
+      let allContacts = try await store.fetchContacts(radioID: radioID)
+      matchingContacts = ReportAction.sameNameContacts(in: allContacts, senderName: senderName)
+    } catch {
+      logger.error("Failed to fetch contacts for matching: \(error)")
     }
   }
 
@@ -121,7 +161,10 @@ struct ReportSheet: View {
     Task {
       defer { isSubmitting = false }
       do {
-        outcome = try await ReportAction.performRadio(block: block)
+        let contactIDs = ReportAction.contactIDsToBlock(selected: selectedContactIDs, offered: matchingContacts)
+        // Main-actor typed like the block it wraps, so it may cross into `performRadio` under Swift 6.
+        let blockChosen: @MainActor () async throws -> Void = { [block] in try await block(contactIDs) }
+        outcome = try await ReportAction.performRadio(block: blockChosen)
       } catch {
         errorMessage = error.userFacingMessage
       }

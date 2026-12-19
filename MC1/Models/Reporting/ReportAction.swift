@@ -1,4 +1,5 @@
 import Foundation
+import MC1Services
 
 /// Why a sender is being reported. The list is closed: a report carries one of these.
 enum ReportReason: String, CaseIterable, Sendable {
@@ -56,6 +57,16 @@ enum ReportAction {
     case let .backend(supportsReports):
       supportsReports ? .reportedAndBlocked : .blockedBackendUnsupported
     }
+  }
+
+  /// Contacts a channel report offers to block as well: same name as the sender, not yet blocked.
+  static func sameNameContacts(in contacts: [ContactDTO], senderName: String) -> [ContactDTO] {
+    SenderContactMatcher.filter(contacts: contacts, senderName: senderName, excludeBlocked: true)
+  }
+
+  /// The selected contact IDs that were actually offered, so a stale selection never blocks anyone else.
+  static func contactIDsToBlock(selected: Set<UUID>, offered: [ContactDTO]) -> Set<UUID> {
+    selected.intersection(offered.map(\.id))
   }
 
   /// Blocks the sender first and returns the outcome only once the block succeeded.

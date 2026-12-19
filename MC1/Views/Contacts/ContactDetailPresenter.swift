@@ -17,7 +17,7 @@ struct ContactDetailPresenter: ViewModifier {
       }
       .sheet(isPresented: binding(\.showingReportSheet, fallback: false)) {
         if let state {
-          ReportSheet(senderName: state.currentContact.displayName) {
+          ReportSheet(senderName: state.currentContact.displayName) { _ in
             try await state.blockForReport()
           }
         }

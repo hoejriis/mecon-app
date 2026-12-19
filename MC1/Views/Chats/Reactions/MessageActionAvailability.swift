@@ -15,7 +15,9 @@ struct MessageActionAvailability {
   /// True when the actions sheet shows the path disclosure.
   let showsPathDetail: Bool
 
-  init(message: MessageDTO) {
+  /// - Parameter isDirectContactBlocked: True when the message is from a direct-chat contact who is
+  ///   already blocked; there is nothing left to report then.
+  init(message: MessageDTO, isDirectContactBlocked: Bool = false) {
     canReply = !message.isOutgoing
     canCopy = true
     canSendAgain = message.isOutgoing
@@ -23,7 +25,8 @@ struct MessageActionAvailability {
       && !message.isOutgoing
       && !(message.senderNodeName?.isEmpty ?? true)
     canBlockSender = hasChannelSender
-    canReport = !message.isOutgoing && (!message.isChannelMessage || hasChannelSender)
+    canReport = !message.isOutgoing && !isDirectContactBlocked
+      && (!message.isChannelMessage || hasChannelSender)
     canSendDM = hasChannelSender
     canShowRepeatDetails = message.isOutgoing && message.heardRepeats > 0
     canViewPath = !message.isOutgoing

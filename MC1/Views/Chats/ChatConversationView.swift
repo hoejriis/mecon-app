@@ -304,8 +304,11 @@ struct ChatConversationView: View {
       }
     }
     .sheet(item: $reportContext) { context in
-      ReportSheet(senderName: context.senderName) {
-        try await blockSenderForReport(context)
+      ReportSheet(
+        senderName: context.senderName,
+        nameMatchRadioID: context.target == .channelSender ? context.radioID : nil
+      ) { contactIDs in
+        try await blockSenderForReport(context, alsoBlocking: contactIDs)
       }
     }
     .sheet(item: $sendDMContext) { context in
@@ -412,8 +415,12 @@ struct ChatConversationView: View {
     }
     .onChange(of: appState.contactsVersion) { _, _ in
       // Keep the mention-resolution snapshot fresh: a contact added after the
-      // chat opened must be tappable without reopening the screen.
-      Task { await chatViewModel.loadAllContacts(radioID: conversationType.radioID) }
+      // chat opened must be tappable without reopening the screen. The open contact is reread too,
+      // so a block or unblock made elsewhere updates what the message actions offer.
+      Task {
+        await chatViewModel.loadAllContacts(radioID: conversationType.radioID)
+        await refreshContact()
+      }
     }
     .chatErrorAlerts(chatViewModel: chatViewModel)
     // Inherit themedChrome from the stack to avoid navigation appearance changes reflowing the timeline.
@@ -772,9 +779,11 @@ struct ChatConversationView: View {
     case .channel:
       message.senderNodeName
     }
+    let isDirectContactBlocked: Bool = if case let .dm(contact) = conversationType { contact.isBlocked } else { false }
     return MessageActionsSheet(
       message: message,
       wireSenderName: wireSenderName,
+      isDirectContactBlocked: isDirectContactBlocked,
       activeRegionName: conversationType.effectiveRegionName(
         deviceDefaultFloodScopeName: appState.connectedDevice?.defaultFloodScopeName
       ),
@@ -995,7 +1004,7 @@ struct ChatConversationView: View {
 
 private extension ChatConversationView {
   /// Blocks the reported sender with the same stores the Block Sender flow uses, and throws on failure.
-  func blockSenderForReport(_ context: ReportContext) async throws {
+  func blockSenderForReport(_ context: ReportContext, alsoBlocking contactIDs: Set<UUID>) async throws {
     guard let services = appState.services else {
       throw ContactServiceError.notConnected
     }
@@ -1007,17 +1016,28 @@ private extension ChatConversationView {
         dataStore: services.dataStore
       )
       services.syncCoordinator.notifyContactsChanged()
+      await refreshContact()
     case .channelSender:
       try await services.dataStore.saveBlockedChannelSender(
         BlockedChannelSenderDTO(name: context.senderName, radioID: context.radioID)
       )
       try? await services.dataStore.deleteChannelMessages(fromSender: context.senderName, radioID: context.radioID)
+      for contactID in contactIDs {
+        do {
+          try await services.contactService.updateContactPreferences(contactID: contactID, isBlocked: true)
+        } catch {
+          logger.error("Failed to block contact \(contactID): \(error)")
+        }
+      }
       await services.syncCoordinator.refreshBlockedContactsCache(
         radioID: context.radioID,
         dataStore: services.dataStore
       )
       if case let .channel(channel) = conversationType {
         await chatViewModel.loadChannelMessages(for: channel, populateMode: .replace)
+      }
+      if !contactIDs.isEmpty {
+        services.syncCoordinator.notifyContactsChanged()
       }
     }
     services.syncCoordinator.notifyConversationsChanged()

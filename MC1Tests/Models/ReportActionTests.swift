@@ -1,5 +1,6 @@
 import Foundation
 @testable import MC1
+@testable import MC1Services
 import Testing
 
 struct ReportActionTests {
@@ -69,5 +70,48 @@ struct ReportActionTests {
   func `submission carries the reason and normalised note`() {
     let submission = ReportAction.submission(reason: .harassment, note: " hi ")
     #expect(submission == ReportSubmission(reason: .harassment, note: "hi"))
+  }
+
+  @Test
+  func `same-name offer lists unblocked contacts matching case-insensitively`() {
+    let match = makeContact(name: "Alice")
+    let matchLower = makeContact(name: "alice")
+    let blocked = makeContact(name: "Alice", isBlocked: true)
+    let other = makeContact(name: "Bob")
+    let offered = ReportAction.sameNameContacts(in: [match, matchLower, blocked, other], senderName: "ALICE")
+    #expect(Set(offered.map(\.id)) == Set([match.id, matchLower.id]))
+  }
+
+  @Test
+  func `only offered contacts are blocked from a selection`() {
+    let offered = makeContact(name: "Alice")
+    let stale = UUID()
+    let result = ReportAction.contactIDsToBlock(selected: [offered.id, stale], offered: [offered])
+    #expect(result == [offered.id])
+    #expect(ReportAction.contactIDsToBlock(selected: [], offered: [offered]).isEmpty)
+  }
+
+  private func makeContact(name: String, isBlocked: Bool = false) -> ContactDTO {
+    ContactDTO(
+      id: UUID(),
+      radioID: UUID(),
+      publicKey: Data(repeating: 0, count: 32),
+      name: name,
+      typeRawValue: ContactType.chat.rawValue,
+      flags: 0,
+      outPathLength: 0,
+      outPath: Data(),
+      lastAdvertTimestamp: 0,
+      latitude: 0,
+      longitude: 0,
+      lastModified: 0,
+      lastHeardTimestamp: nil,
+      nickname: nil,
+      isBlocked: isBlocked,
+      isMuted: false,
+      isFavorite: false,
+      lastMessageDate: nil,
+      unreadCount: 0
+    )
   }
 }

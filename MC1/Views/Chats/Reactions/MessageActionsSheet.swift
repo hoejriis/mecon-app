@@ -24,6 +24,7 @@ struct MessageActionsSheet: View {
 
   let message: MessageDTO
   let wireSenderName: String?
+  let isDirectContactBlocked: Bool
   let activeRegionName: String?
   let recentEmojis: [String]
   let onAction: (MessageAction) -> Void
@@ -31,12 +32,14 @@ struct MessageActionsSheet: View {
   init(
     message: MessageDTO,
     wireSenderName: String? = nil,
+    isDirectContactBlocked: Bool = false,
     activeRegionName: String? = nil,
     recentEmojis: [String],
     onAction: @escaping (MessageAction) -> Void
   ) {
     self.message = message
     self.wireSenderName = wireSenderName
+    self.isDirectContactBlocked = isDirectContactBlocked
     self.activeRegionName = activeRegionName
     self.recentEmojis = recentEmojis
     self.onAction = onAction
@@ -52,7 +55,7 @@ struct MessageActionsSheet: View {
   @State private var pathViewModel = MessagePathViewModel()
 
   private var availability: MessageActionAvailability {
-    MessageActionAvailability(message: message)
+    MessageActionAvailability(message: message, isDirectContactBlocked: isDirectContactBlocked)
   }
 
   private var arrivals: [MessagePathArrival] {

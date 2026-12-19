@@ -259,6 +259,23 @@ struct MessageActionAvailabilityTests {
     #expect(MessageActionAvailability(message: message).canReport == false)
   }
 
+  @Test
+  func `direct message from a blocked contact cannot be reported`() {
+    let message = makeMessage(contactID: UUID())
+    #expect(MessageActionAvailability(message: message, isDirectContactBlocked: true).canReport == false)
+    #expect(MessageActionAvailability(message: message, isDirectContactBlocked: false).canReport)
+  }
+
+  @Test
+  func `blocked direct contact flag leaves other actions unchanged`() {
+    let message = makeMessage(contactID: UUID())
+    let blocked = MessageActionAvailability(message: message, isDirectContactBlocked: true)
+    let normal = MessageActionAvailability(message: message)
+    #expect(blocked.canReply == normal.canReply)
+    #expect(blocked.canDelete == normal.canDelete)
+    #expect(blocked.canBlockSender == normal.canBlockSender)
+  }
+
   // MARK: - Helper
 
   private func makeMessage(

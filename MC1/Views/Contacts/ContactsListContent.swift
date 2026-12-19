@@ -36,7 +36,7 @@ struct ContactsListContent: View {
     }
     .themedCanvas(theme)
     .sheet(item: reportingContactBinding) { contact in
-      ReportSheet(senderName: contact.displayName) {
+      ReportSheet(senderName: contact.displayName) { _ in
         try await viewModel.blockForReport(contact: contact)
       }
     }

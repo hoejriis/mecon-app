@@ -82,7 +82,7 @@ struct BlockSenderSheet: View {
 
 // MARK: - Contact Match Section
 
-private struct ContactMatchSection: View {
+struct ContactMatchSection: View {
   let contacts: [ContactDTO]
   @Binding var selectedIDs: Set<UUID>
   let userLocation: CLLocation?
