@@ -3,7 +3,7 @@
 Vendored copy of mecon-backend's endpoint-discovery v1 contract. Do not edit these files by hand;
 the test suite fails when a vendored file no longer matches its checksum below.
 
-- Source repository: https://github.com/hoejriis/mecon-backend
+- Source repository: https://git.deimos.dk/hoejriis/mecon-backend
 - Source path: `contracts/endpoint-discovery/v1/` (the whole directory: profile, schemas, fixtures and cases)
 - Commit: `931f5af8c4af442e32bbe81a222bc109f246c350`
 - Contract version (`profile.json` `version`): `1.0.0-draft.3`

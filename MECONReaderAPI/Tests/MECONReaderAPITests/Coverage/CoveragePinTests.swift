@@ -55,7 +55,7 @@ enum CoverageContract {
   @Test func `pin names the commit, the source and the contract version`() throws {
     let pin = try pinText()
     expectTrue(pin.contains(CoverageContract.commit))
-    expectTrue(pin.contains("https://github.com/hoejriis/mecon-backend"))
+    expectTrue(pin.contains("https://git.deimos.dk/hoejriis/mecon-backend"))
     let spec = try String(contentsOf: CoverageContract.v1.appendingPathComponent("openapi.yaml"), encoding: .utf8)
     let version = try unwrap(spec.split(separator: "\n").first { $0.hasPrefix("  version: ") })
       .replacingOccurrences(of: "  version: ", with: "")

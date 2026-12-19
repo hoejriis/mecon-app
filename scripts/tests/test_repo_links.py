@@ -7,9 +7,6 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 OLD = re.compile(r"github\.com/hoejriis/")
-# Contract pins record the repository a contract was copied from, at the time it was
-# pinned; they and the tests that read them keep that record as it was.
-KEEP = re.compile(r"^MECONReaderAPI/(Contract/PIN[^/]*\.md|Tests/.*PinTests\.swift)$")
 SUFFIXES = (".swift", ".md", ".plist", ".yml", ".yaml", ".json", ".strings", ".xcstrings")
 
 
@@ -22,7 +19,7 @@ class RepoLinks(unittest.TestCase):
     def test_no_link_to_the_old_github_pages(self):
         found = []
         for path in tracked_files():
-            if KEEP.match(path) or path == "scripts/tests/test_repo_links.py":
+            if path == "scripts/tests/test_repo_links.py":
                 continue
             with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
                 for number, line in enumerate(handle, 1):

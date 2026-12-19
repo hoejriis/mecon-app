@@ -3,7 +3,7 @@
 Vendored copy of mecon-backend's coverage-ingestion v1 contract. Do not edit these files by hand;
 the test suite fails when a vendored file no longer matches its checksum below.
 
-- Source repository: https://github.com/hoejriis/mecon-backend
+- Source repository: https://git.deimos.dk/hoejriis/mecon-backend
 - Source path: `contracts/coverage-ingestion/v1/` (the whole directory: README, OpenAPI document, rules, cases and fixtures)
 - Commit: `c17227f7a757723b0d42021a2e758f05f8fbb3df`
 - Contract version (`info.version`): `1.0.0-draft.2`

@@ -3,7 +3,7 @@
 Vendored copy of the public Reader API v1 contract. Do not edit these files by hand;
 the test suite fails when a vendored file no longer matches its checksum below.
 
-- Source repository: https://github.com/hoejriis/mecon-backend
+- Source repository: https://git.deimos.dk/hoejriis/mecon-backend
 - Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json` and `cases/native.json`)
 - Commit: `9fad76947892f79710f7d19b39df0ea83657b2c2`
 - Contract version (`info.version`): `1.0.0-draft.22`

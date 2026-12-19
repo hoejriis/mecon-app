@@ -22,4 +22,4 @@ Out of scope:
 
 ## Supported versions
 
-There is no published release. Fixes go into `main`.
+There is no App Store release; internal TestFlight builds exist. Fixes go into `main`.
