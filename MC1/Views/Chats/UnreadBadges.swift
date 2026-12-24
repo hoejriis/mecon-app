@@ -5,15 +5,19 @@ struct UnreadBadges: View {
   @Environment(\.appTheme) private var theme
 
   let unreadCount: Int
+  /// The source capped `unreadCount` (a MECON Backend may): the true count is higher.
+  var unreadCountCapped = false
   var unreadMentionCount: Int = 0
   var notificationLevel: NotificationLevel = .all
 
   /// The largest count shown exactly; anything above reads as a limit.
   nonisolated static let maxExactCount = 999
 
-  /// The badge text: the exact count up to `maxExactCount`, else the capped text.
-  nonisolated static func countText(_ count: Int) -> String {
-    count > maxExactCount ? L10n.Chats.Chats.Unread.capped : count.formatted(.number)
+  /// The badge text: the exact count up to `maxExactCount`, else the capped text. A count its
+  /// source capped reads as "N+", since the true count is higher.
+  nonisolated static func countText(_ count: Int, capped: Bool = false) -> String {
+    if count > maxExactCount { return L10n.Chats.Chats.Unread.capped }
+    return capped ? L10n.Chats.Chats.Unread.atLeast(count) : count.formatted(.number)
   }
 
   /// The fills and text colour of the badges for a notification level. An active badge is the
@@ -49,7 +53,7 @@ struct UnreadBadges: View {
       }
 
       if unreadCount > 0 {
-        Text(Self.countText(unreadCount))
+        Text(Self.countText(unreadCount, capped: unreadCountCapped))
           .font(.caption2)
           .bold()
           .foregroundStyle(palette.text)

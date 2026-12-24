@@ -111,6 +111,20 @@ import Testing
     try expectNoThrow(decode(Device.self, device))
   }
 
+  @Test func `unread_count_capped is optional and false when absent`() throws {
+    var conversation = try Contract.fixtureObject("conversation-one")
+    conversation["unread_count_capped"] = nil
+    #expect(try decode(Conversation.self, conversation).unreadCountCapped == false)
+    conversation["unread_count_capped"] = false
+    #expect(try decode(Conversation.self, conversation).unreadCountCapped == false)
+    conversation["unread_count_capped"] = true
+    let capped = try decode(Conversation.self, conversation)
+    #expect(capped.unreadCountCapped == true)
+    #expect(capped.unreadCount == 2)
+    conversation["unread_count_capped"] = "true"
+    assertRejected(Conversation.self, conversation, "string for boolean")
+  }
+
   @Test func `additional capability members are kept`() throws {
     var session = try Contract.fixtureObject("session-device-user")
     var caps = try unwrap(session["capabilities"] as? [String: Any])

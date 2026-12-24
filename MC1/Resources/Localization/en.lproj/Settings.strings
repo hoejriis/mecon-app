@@ -2570,6 +2570,9 @@
 /* MECON Backend: unread count of a conversation */
 "mecon_backend.conversations.unread" = "%d unread";
 
+/* MECON Backend: unread count of a conversation that the Backend capped; the true count is higher */
+"mecon_backend.conversations.unread_capped" = "%d+ unread";
+
 /* MECON Backend: identities section header */
 "mecon_backend.identities.header" = "Identities";
 

@@ -178,6 +178,9 @@
 /* Location: UnreadBadges.swift - Unread badge text when the count is above 999; the count is shown as a limit, not an exact number */
 "chats.unread.capped" = "999+";
 
+/* Location: UnreadBadges.swift - Unread badge text for a count the MECON Backend capped; the true count is higher. %d is the capped count */
+"chats.unread.at_least" = "%d+";
+
 // MARK: - Scroll Buttons
 
 /* Location: ScrollToBottomButton.swift - Accessibility label for scroll to bottom button */

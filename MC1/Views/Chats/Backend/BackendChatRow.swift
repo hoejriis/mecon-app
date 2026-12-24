@@ -48,7 +48,7 @@ struct BackendChatRow: View {
 
           Spacer()
 
-          UnreadBadges(unreadCount: chat.unreadCount)
+          UnreadBadges(unreadCount: chat.unreadCount, unreadCountCapped: chat.unreadCountCapped)
         }
       }
     }

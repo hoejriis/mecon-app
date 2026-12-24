@@ -19,6 +19,8 @@ struct BackendChat: Hashable, Sendable {
   /// The identity the conversation belongs to, as the Backend names it.
   let identityName: String?
   let unreadCount: Int
+  /// The Backend capped `unreadCount`: the true count is higher, so it reads as "N+".
+  var unreadCountCapped = false
   let lastActivity: Date
   /// The newest message's text, when the first history page holds one.
   let preview: String?
@@ -55,6 +57,7 @@ struct BackendChat: Hashable, Sendable {
         targetKind: conversation.target.kind,
         identityName: names[conversation.identityID],
         unreadCount: conversation.unreadCount,
+        unreadCountCapped: conversation.unreadCountCapped,
         lastActivity: conversation.lastActivityAt.date,
         preview: snapshot.history(of: conversation.id).first?.content.text
       )

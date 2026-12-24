@@ -1723,6 +1723,10 @@ public enum L10n {
         }
       }
       public enum Unread {
+        /// Location: UnreadBadges.swift - Unread badge text for a count the MECON Backend capped; the true count is higher. %d is the capped count
+        public static func atLeast(_ p1: Int) -> String {
+          return L10n.tr("Chats", "chats.unread.at_least", p1, fallback: "%d+")
+        }
         /// Location: UnreadBadges.swift - Unread badge text when the count is above 999; the count is shown as a limit, not an exact number
         public static let capped = L10n.tr("Chats", "chats.unread.capped", fallback: "999+")
       }
@@ -6302,6 +6306,10 @@ public enum L10n {
         /// MECON Backend: unread count of a conversation
         public static func unread(_ p1: Int) -> String {
           return L10n.tr("Settings", "mecon_backend.conversations.unread", p1, fallback: "%d unread")
+        }
+        /// MECON Backend: unread count of a conversation that the Backend capped; the true count is higher
+        public static func unreadCapped(_ p1: Int) -> String {
+          return L10n.tr("Settings", "mecon_backend.conversations.unread_capped", p1, fallback: "%d+ unread")
         }
       }
       public enum Email {

@@ -318,7 +318,7 @@ struct MeconBackendView: View {
       HStack {
         Text(conversation.lastActivityAt.date.formatted(date: .abbreviated, time: .shortened))
         if conversation.unreadCount > 0 {
-          Text(L10n.Settings.MeconBackend.Conversations.unread(conversation.unreadCount))
+          Text(Self.unreadText(conversation))
         }
       }
       .font(.caption)
@@ -337,6 +337,12 @@ struct MeconBackendView: View {
     case .receiveOnly: L10n.Settings.MeconBackend.Role.receiveOnly
     case .deviceAbsent: L10n.Settings.MeconBackend.Role.deviceAbsent
     }
+  }
+
+  /// A conversation's unread count; a count the Backend capped reads as "N+ unread".
+  static func unreadText(_ conversation: MECONReaderAPI.Conversation) -> String {
+    let strings = L10n.Settings.MeconBackend.Conversations.self
+    return conversation.unreadCountCapped ? strings.unreadCapped(conversation.unreadCount) : strings.unread(conversation.unreadCount)
   }
 
   private static func message(for reason: ReaderAccount.EndReason) -> String {

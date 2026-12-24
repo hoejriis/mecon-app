@@ -285,12 +285,16 @@ public struct Conversation: Codable, Sendable, Equatable {
   public var target: Target
   public var title: String
   public var unreadCount: Int
+  /// True when the Backend capped `unreadCount` and the true count is higher (Reader API draft 25):
+  /// show it as "N+". False when absent.
+  public var unreadCountCapped: Bool
   public var lastActivityAt: Timestamp
 
   enum CodingKeys: String, CodingKey {
     case id, target, title
     case identityID = "identity_id"
     case unreadCount = "unread_count"
+    case unreadCountCapped = "unread_count_capped"
     case lastActivityAt = "last_activity_at"
   }
 
@@ -301,6 +305,7 @@ public struct Conversation: Codable, Sendable, Equatable {
     target = try c.decode(Target.self, forKey: .target)
     title = try c.decode(String.self, forKey: .title)
     unreadCount = try c.decode(Int.self, forKey: .unreadCount)
+    unreadCountCapped = try c.decodeIfPresent(Bool.self, forKey: .unreadCountCapped) ?? false
     lastActivityAt = try c.decode(Timestamp.self, forKey: .lastActivityAt)
     if unreadCount < 0 { throw invalid(decoder, "unread_count below 0") }
   }
