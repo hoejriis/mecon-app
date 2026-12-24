@@ -24,7 +24,7 @@ The app talks to documented public interfaces. MQTT, internal service ports, dat
 | Packet capture | [raw-capture/v1](https://git.deimos.dk/hoejriis/mecon-backend/src/branch/main/contracts/raw-capture/v1), [observation-subscription/v1](https://git.deimos.dk/hoejriis/mecon-backend/src/branch/main/contracts/observation-subscription/v1) — internal ingestion references, not an authorized mobile HTTP interface |
 | Coverage upload | [coverage-ingestion/v1](https://git.deimos.dk/hoejriis/mecon-backend/src/branch/main/contracts/coverage-ingestion/v1) |
 
-Pin contract revisions in client tests. The app's Reader API pin is `1.0.0-draft.22`, which adds the native coverage credential routes (M10). The coverage-ingestion and endpoint-discovery pins are separate (coverage-ingestion `1.0.0-draft.2`, endpoint-discovery `1.0.0-draft.3`); see the pin files under `MECONReaderAPI/Contract/`. Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
+Pin contract revisions in client tests. The app's Reader API pin is `1.0.0-draft.26` (the native coverage credential routes (M10) came with draft.22). The coverage-ingestion and endpoint-discovery pins are separate (coverage-ingestion `1.0.0-draft.2`, endpoint-discovery `1.0.0-draft.3`); see the pin files under `MECONReaderAPI/Contract/`. Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
 
 ## Messaging and trust
 
@@ -44,10 +44,10 @@ Multi-endpoint operation follows the signed catalogue and preference local trust
 
 What each path gives a client to recognise the same message:
 
-| | Local Companion (MeshCore frames) | Backend (Reader API `1.0.0-draft.22`) |
+| | Local Companion (MeshCore frames) | Backend (Reader API `1.0.0-draft.26`) |
 | --- | --- | --- |
-| Direct message received | Sender key prefix (6 bytes), sender timestamp (the sender's clock, seconds), text type, text, path length, SNR, optional signature. No packet hash and no message id in the frame. | `message_id`, `conversation_id`, `identity_id`, `direction`, `source_path`, `observed_at` (the Backend's clock), text. `packet_hash` is defined only for outbound messages, so an inbound one carries none. No sender timestamp, no sender key prefix on the message (the contact is the conversation's target). |
-| Channel message received | Local slot index, sender timestamp, `"sender: body"` text, path length, SNR. No sender key, no hash. | As above, with `identity_id: null` and `sender_label`; no `packet_hash`. |
+| Direct message received | Sender key prefix (6 bytes), sender timestamp (the sender's clock, seconds), text type, text, path length, SNR, optional signature. No packet hash and no message id in the frame. | `message_id`, `conversation_id`, `identity_id`, `direction`, `source_path`, `observed_at` (the Backend's clock), text. `packet_hash` (since draft 26 also on inbound messages; absent when the Backend holds no packet). No sender timestamp, no sender key prefix on the message (the contact is the conversation's target). |
+| Channel message received | Local slot index, sender timestamp, `"sender: body"` text, path length, SNR. No sender key, no hash. | As above, with `identity_id: null` and `sender_label`; `packet_hash` as above. |
 | Own send | `expected_ack` and a timeout from the send response; no packet hash. The app's later echo of a channel send is matched on slot, sender timestamp and text. | A Backend-path send is listed with `attempt_id` (the attempt's id), `packet_hash` and `heard`. A local-send report gets a record whose `message_id` names the one history message, and an unmatched report is listed with `attempt_id` set to the record's id. |
 | Raw packet (optional RX log push) | The app hashes the packet payload to 16 hex digits (SHA-256 of the payload, first 8 bytes) and joins it to a decoded message by slot, sender timestamp and text, or for a direct message by timestamp and sender prefix byte. | Not exposed. |
 
@@ -59,9 +59,9 @@ What each path gives a client to recognise the same message:
 A key that names more than one candidate proves nothing and joins nothing.
 
 **What that means today.**
-- **Received messages (direct and channel):** the pinned contract gives no packet hash on inbound messages, so a message both the Companion and the Backend received cannot be recognised as one. Both copies are shown. The pinned draft (draft.22) is unchanged here.
+- **Received messages (direct and channel):** since draft 26 the pinned contract defines `packet_hash` on inbound messages, computed from the packet bytes, so a message both the Companion and the Backend received can be recognised as one when both sides carry the hash. The app decodes the field and reconciles on it, but does not compute the hash from a Companion frame, so until it does, a copy without a supplied hash is still shown twice.
 - **Own sends:** a reported local send is joined through its record. A send whose report has not been answered, or whose outcome is not known, stays its own entry, shown as not confirmed, and is never sent again.
-- **Packet hash definition:** the contract does not say how the 16 hex digits are computed. The app's RX-log hash covers only the payload, and MeshCore firmware's own packet hash also covers the payload type. A hash join between the two paths needs one stated definition.
+- **Packet hash definition:** since draft 26 the contract states it: the first 8 bytes of SHA-256 over the payload type byte, then (TRACE only) the path length byte, then the payload, as 16 uppercase hex digits. The app's RX-log hash covers only the payload, so it does not equal the contract's hash; a join between the two paths needs the app to compute the contract's definition from the Companion frame.
 
 The core never merges on text, sender or time; distinct messages with identical text stay distinct. It never merges across accounts or identities, never takes a message from an unassigned Companion, and does not import local messages from before the account was linked.
 

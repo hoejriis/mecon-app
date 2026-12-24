@@ -237,6 +237,21 @@ import Testing
     bad = base; bad["send_authorization"] = "sometimes"; assertRejected(Identity.self, bad, "enum")
   }
 
+  @Test func `an inbound message carries a packet hash`() throws {
+    // Draft 26: `packet_hash` is defined for inbound messages as well; same pattern, no outbound-only restriction.
+    var message = try unwrap(((Contract.fixtureObject("messages-channel-null-identity"))["items"] as? [[String: Any]])?.last)
+    message["packet_hash"] = "A1B2C3D4E5F60718"
+    try expectEqual(decode(Message.self, message).packetHash, "A1B2C3D4E5F60718")
+    message["packet_hash"] = NSNull()
+    try expectNil(decode(Message.self, message).packetHash)
+    message["packet_hash"] = nil
+    try expectNil(decode(Message.self, message).packetHash)
+    message["packet_hash"] = "A1B2C3D4E5F6071"
+    assertRejected(Message.self, message, "15 digits")
+    message["packet_hash"] = "G1B2C3D4E5F60718"
+    assertRejected(Message.self, message, "non-hex digit")
+  }
+
   @Test func `packet hash pattern and heard`() throws {
     var message = try unwrap(((Contract.fixtureObject("messages-channel-null-identity"))["items"] as? [[String: Any]])?.last)
     message["packet_hash"] = "0123456789ABCDEF"

@@ -22,6 +22,15 @@ import Testing
     expectEqual(SHA256.hex(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
   }
 
+  @Test func `the pinned contract version is the vendored document's own`() throws {
+    let pinned = try pinText().split(separator: "\n").first { $0.contains("Contract version (`info.version`)") }
+    let openapi = try String(contentsOf: Contract.v1.appendingPathComponent("openapi.yaml"), encoding: .utf8)
+    let version = openapi.split(separator: "\n").first { $0.hasPrefix("  version: ") }?.dropFirst("  version: ".count)
+    let served = try #require(version.map(String.init))
+    #expect(served.hasPrefix("1.0.0-draft."))
+    #expect(pinned?.contains("`\(served)`") == true, "PIN.md names \(pinned ?? "no version"), openapi.yaml \(served)")
+  }
+
   @Test func `every vendored file matches its pinned checksum`() throws {
     let pinned = try checksums()
     expectGreater(pinned.count, 30)
@@ -44,7 +53,7 @@ import Testing
 
   @Test func `pin names commit and the contract version of the spec`() throws {
     let pin = try pinText()
-    expectTrue(pin.contains("9fad76947892f79710f7d19b39df0ea83657b2c2"))
+    expectTrue(pin.contains("7f791fa0ea48cb4abcdff85b6588c22f1f559b9b"))
     expectTrue(pin.contains("https://git.deimos.dk/hoejriis/mecon-backend"))
     let spec = try String(contentsOf: Contract.v1.appendingPathComponent("openapi.yaml"), encoding: .utf8)
     let version = try unwrap(spec.split(separator: "\n").first { $0.hasPrefix("  version: ") })

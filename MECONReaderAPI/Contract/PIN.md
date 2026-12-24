@@ -5,8 +5,8 @@ the test suite fails when a vendored file no longer matches its checksum below.
 
 - Source repository: https://git.deimos.dk/hoejriis/mecon-backend
 - Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json` and `cases/native.json`)
-- Commit: `9fad76947892f79710f7d19b39df0ea83657b2c2`
-- Contract version (`info.version`): `1.0.0-draft.22`
+- Commit: `7f791fa0ea48cb4abcdff85b6588c22f1f559b9b`
+- Contract version (`info.version`): `1.0.0-draft.26`
 
 ## Updating
 
@@ -18,8 +18,8 @@ new compatibility gaps in the README.
 ## Checksums (sha256)
 
 ```
-0688075c0a136d7c62d334537e6d9f8993ca98645ab00e0f52a319b2aca7117d  reader-api-v1/cases/leases.json
-ba088cf1404f4e114651cf28028af4ebb28ea8f7187a6459ec56926b2fb6964c  reader-api-v1/cases/native.json
+9ef1ac5a23867dc82bb6c69a391bd7c5503034eff6edaa2a6c40db8ca0f8917e  reader-api-v1/cases/leases.json
+2c0287d1b7f7046f386ed762a5458543cf0c3963e85e6ec5d822817a5bc66049  reader-api-v1/cases/native.json
 045a59591a7bcd4aa1de9369724c88e7f6c60219447fb86be68bebcfaadd1ac6  reader-api-v1/fixtures/README.md
 4a103a9d2e28d703a13c7ea027830379a5b567ddcd649beed982e351f861b1ae  reader-api-v1/fixtures/assignment-offers.json
 8df76b6ecd76fab33ee0e1fdad5017c0004c69f077db9f94131268602407bcef  reader-api-v1/fixtures/channel-catalogue.json
@@ -61,5 +61,5 @@ cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/
 0243833a843feb2eac92cebcc3c80fa444f42bb6c6e3f58f63ce2804441431b6  reader-api-v1/fixtures/session-agent-token.json
 35f42d46e1b4798793fad1f67bc067194ae271f46b2d81d28224eaee7d28e073  reader-api-v1/fixtures/session-device-user.json
 0efe7ab0a0fbf2d6b0181a3415691873f7d6816692d2dc6cb76227c02ffa76f2  reader-api-v1/fixtures/session-no-devices.json
-4ace89df346e17498886b4750c2d090da088967f1cf1870139cac45e66140a76  reader-api-v1/openapi.yaml
+287b3b36ce9c74c9f388223a005cb782ac81d66401c9eacd8989a464045ca377  reader-api-v1/openapi.yaml
 ```
