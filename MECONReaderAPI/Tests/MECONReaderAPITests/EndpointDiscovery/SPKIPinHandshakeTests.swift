@@ -32,7 +32,22 @@ import Testing
 
     static let openssl = "/usr/bin/openssl"
 
-    static func make() throws -> ThrowawayTLSIdentity {
+    /// `SecPKCS12Import` occasionally answers `errSecSuccess` with no identity item inside the
+    /// test process (never in a standalone loop of the same steps), so a fresh key is made up to
+    /// `attempts` times before the setup fails.
+    static func make(attempts: Int = 5) throws -> ThrowawayTLSIdentity {
+      var lastError: Error?
+      for _ in 0..<attempts {
+        do {
+          return try makeOnce()
+        } catch let error as SetupError where error.retryable {
+          lastError = error
+        }
+      }
+      throw lastError ?? SetupError("PKCS#12 import made no attempt")
+    }
+
+    private static func makeOnce() throws -> ThrowawayTLSIdentity {
       let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tls-\(UUID().uuidString)", isDirectory: true)
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       defer { try? FileManager.default.removeItem(at: dir) }
@@ -51,8 +66,11 @@ import Testing
       let options: [String: Any] = [kSecImportExportPassphrase as String: "throwaway", kSecImportToMemoryOnly as String: true]
       var items: CFArray?
       let status = SecPKCS12Import(p12 as CFData, options as CFDictionary, &items)
-      guard status == errSecSuccess, let first = (items as? [[String: Any]])?.first, let found = first[kSecImportItemIdentity as String] else {
-        throw SetupError("PKCS#12 import failed: \(status)")
+      guard status == errSecSuccess else { throw SetupError("PKCS#12 import failed: \(status)") }
+      let imported = (items as? [[String: Any]]) ?? []
+      guard let found = imported.first?[kSecImportItemIdentity as String] else {
+        let keys = imported.first.map { $0.keys.sorted().joined(separator: ",") } ?? "none"
+        throw SetupError("PKCS#12 import gave no identity: \(imported.count) item(s), keys \(keys)", retryable: true)
       }
       // swiftlint:disable:next force_cast
       let identity = found as! SecIdentity
@@ -75,8 +93,10 @@ import Testing
 
   struct SetupError: Error, CustomStringConvertible {
     let description: String
-    init(_ description: String) {
+    let retryable: Bool
+    init(_ description: String, retryable: Bool = false) {
       self.description = description
+      self.retryable = retryable
     }
   }
 
