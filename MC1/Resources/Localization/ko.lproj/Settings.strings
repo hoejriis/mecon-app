@@ -2421,44 +2421,10 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "백업이 %@(으)로 저장되었습니다";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "MeshCore One 지원";
-"Support.Header.Body" = "MeshCore One은 무료 오픈 소스 앱입니다. 지속적인 개발을 지원하려면 추가 테마를 잠금 해제하거나 팁을 남기십시오.";
-"Support.Row.Subtitle" = "선택 사항인 테마와 팁";
-"Support.Row.SupporterSubtitle" = "지원해 주셔서 감사합니다.";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "팁";
-"Support.Contributions.Footer" = "팁은 감사의 표시이며 MC1 개발을 지원합니다. 상품, 서비스 또는 멤버십 혜택은 포함되지 않습니다.";
-"Support.Contributions.HighValueConfirm" = "%@을(를) 보내겠습니까?";
-"Support.Contributions.ConfirmButton" = "%@ 후원";
-"Support.Restore.Button" = "구입 항목 복원";
-"Support.Restore.Syncing" = "복원 중…";
-"Support.Refund.Link" = "환불 요청";
-"Support.Pending.Banner" = "승인 대기 중입니다. 승인되는 즉시 구입 항목이 잠금 해제됩니다.";
-"Support.Pending.Button" = "승인 대기 중";
-"Support.Contact.Link" = "개발자에게 이메일 보내기";
-"Support.ThankYou.Title" = "감사합니다!";
-"Support.ThankYou.Body" = "지원해 주셔서 정말 감사합니다. 앞으로도 MC1을 더 좋게 만들기 위해 노력하겠습니다!";
-
 /* MARK: Feedback screen */
 "Feedback.Title" = "피드백";
 "Feedback.Header.Body" = "버그와 아이디어는 GitHub Issue로 알려 주세요.";
 "Feedback.GitHub.Link" = "GitHub 이슈 열기";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "제품을 불러올 수 없습니다.";
-"Support.Error.ProductNotFound" = "제품을 찾을 수 없습니다.";
-"Support.Error.PurchaseFailed" = "구입 실패: %@";
-"Support.Error.NetworkUnavailable" = "네트워크를 사용할 수 없습니다.";
-"Support.Error.VerificationFailed" = "구입을 확인할 수 없습니다.";
-"Support.Error.NotEntitled" = "이 기기에서는 구입이 제한되어 있습니다. 스크린 타임 콘텐츠 제한을 확인하십시오.";
-"Support.Error.StorefrontUnavailable" = "이 제품은 사용자의 지역에서 제공되지 않습니다.";
-"Support.Error.Unsupported" = "이 기기에서는 앱 내 구입을 지원하지 않습니다.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "감사의 팁을 보냅니다";
-"Support.Accessibility.TipConfirmAnnouncement" = "팁을 보내 주셔서 감사합니다.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "화면 모드";

@@ -56,6 +56,7 @@ enum BackendReconciliation {
         localID: message.id.uuidString, authority: authority, destination: target, direction: .inbound,
         text: message.text, senderLabel: message.senderNodeName, receivedAt: message.createdAt,
         senderTimestamp: message.senderTimestamp.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+        packetHash: message.readerPacketHash,
         path: LocalPathEvidence(pathLength: message.pathLength, snr: message.snr)
       )
     }

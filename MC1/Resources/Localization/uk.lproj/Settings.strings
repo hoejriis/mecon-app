@@ -2416,45 +2416,11 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Резервну копію збережено як %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "Підтримати MeshCore One";
-"Support.Header.Body" = "MeshCore One — безкоштовний і з відкритим кодом. Розблокуйте додаткові теми або залиште чайові, щоб підтримати подальшу роботу.";
-"Support.Row.Subtitle" = "Необов’язкові теми та чайові";
-"Support.Row.SupporterSubtitle" = "Дякуємо за вашу підтримку";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "Внески";
-"Support.Contributions.Footer" = "Подяка-чайові на підтримку розробки MC1. Жодних фізичних товарів, жодних переваг членства.";
-"Support.Contributions.HighValueConfirm" = "Надіслати %@?";
-"Support.Contributions.ConfirmButton" = "Зробити внесок %@";
-"Support.Restore.Button" = "Відновити покупки";
-"Support.Restore.Syncing" = "Відновлення…";
-"Support.Refund.Link" = "Запросити повернення коштів";
-"Support.Pending.Banner" = "Очікує схвалення — ваша покупка активується після схвалення.";
-"Support.Pending.Button" = "Очікує схвалення";
-"Support.Contact.Link" = "Звернутися до підтримки";
-"Support.ThankYou.Title" = "Дякую!";
-"Support.ThankYou.Body" = "Дякую за вашу підтримку — це дуже багато для мене. Я й далі працюватиму над покращенням MC1!";
-
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Зворотний зв’язок";
 "Feedback.Header.Body" = "Повідомляйте про помилки та ідеї через GitHub Issues.";
 "Feedback.GitHub.Link" = "Відкрити issue на GitHub";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "Не вдалося завантажити товари.";
-"Support.Error.ProductNotFound" = "Товар не знайдено.";
-"Support.Error.PurchaseFailed" = "Не вдалося здійснити покупку: %@";
-"Support.Error.NetworkUnavailable" = "Мережа недоступна.";
-"Support.Error.VerificationFailed" = "Не вдалося підтвердити вашу покупку.";
-"Support.Error.NotEntitled" = "Покупки на цьому пристрої обмежено. Перевірте обмеження вмісту в «Екранному часі».";
-"Support.Error.StorefrontUnavailable" = "Цей товар недоступний у вашому регіоні.";
-"Support.Error.Unsupported" = "Покупки в застосунку не підтримуються на цьому пристрої.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "Надсилає подяку-чайові";
-"Support.Accessibility.TipConfirmAnnouncement" = "Дякуємо за ваші чайові.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Зовнішній вигляд";

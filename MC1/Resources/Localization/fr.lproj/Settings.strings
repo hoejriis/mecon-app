@@ -2416,45 +2416,11 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Sauvegarde enregistrée sous %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "Soutenir MeshCore One";
-"Support.Header.Body" = "MeshCore One est gratuit et open source. Débloquez d'autres thèmes ou laissez un pourboire pour soutenir le développement en cours.";
-"Support.Row.Subtitle" = "Thèmes et pourboires facultatifs";
-"Support.Row.SupporterSubtitle" = "Merci pour votre soutien";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "Contributions";
-"Support.Contributions.Footer" = "Un pourboire de remerciement qui soutient le développement de MC1. Aucun bien physique, aucun avantage d'adhésion.";
-"Support.Contributions.HighValueConfirm" = "Envoyer un %@ ?";
-"Support.Contributions.ConfirmButton" = "Contribuer %@";
-"Support.Restore.Button" = "Restaurer les achats";
-"Support.Restore.Syncing" = "Restauration…";
-"Support.Refund.Link" = "Demander un remboursement";
-"Support.Pending.Banner" = "En attente d'approbation — votre achat sera activé une fois approuvé.";
-"Support.Pending.Button" = "En attente d'approbation";
-"Support.Contact.Link" = "Contacter l'assistance";
-"Support.ThankYou.Title" = "Merci !";
-"Support.ThankYou.Body" = "Merci pour votre soutien, ça compte beaucoup. Je continue de travailler pour améliorer MC1 !";
-
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Commentaires";
 "Feedback.Header.Body" = "Merci de signaler les bugs et les idées dans une GitHub Issue.";
 "Feedback.GitHub.Link" = "Ouvrir une GitHub Issue";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "Impossible de charger les produits.";
-"Support.Error.ProductNotFound" = "Produit introuvable.";
-"Support.Error.PurchaseFailed" = "Échec de l'achat : %@";
-"Support.Error.NetworkUnavailable" = "Réseau indisponible.";
-"Support.Error.VerificationFailed" = "Impossible de vérifier votre achat.";
-"Support.Error.NotEntitled" = "Les achats sont restreints sur cet appareil. Vérifiez les restrictions de contenu de Temps d'écran.";
-"Support.Error.StorefrontUnavailable" = "Ce produit n'est pas disponible dans votre région.";
-"Support.Error.Unsupported" = "Les achats intégrés ne sont pas pris en charge sur cet appareil.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "Envoie un pourboire de remerciement";
-"Support.Accessibility.TipConfirmAnnouncement" = "Merci pour votre pourboire.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Apparence";

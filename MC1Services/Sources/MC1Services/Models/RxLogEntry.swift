@@ -155,6 +155,16 @@ public struct RxLogEntryDTO: Sendable, Identifiable, Equatable, Hashable {
   /// HMAC input). Persisted alongside region fields for back-fill replay.
   public let payloadTypeBits: UInt8
 
+  /// Packet hash as the Reader API contract defines it, derived from the stored payload,
+  /// payload-type nibble and path length (no stored column). Rows written before
+  /// `payloadTypeBits` was persisted hold 0; for those the mapped `payloadType` stands in.
+  public var readerPacketHash: String {
+    let bits = payloadTypeBits != 0 || payloadType == .request
+      ? payloadTypeBits
+      : (payloadType == .unknown ? 0 : payloadType.rawValue)
+    return ParsedRxLogData.readerPacketHash(payloadType: bits, pathLength: pathLength, payload: packetPayload)
+  }
+
   /// Transient - set by UI layer after decryption
   public var decodedText: String?
 

@@ -9,6 +9,8 @@ extension SyncCoordinator {
     let pathLength: UInt8
     let rssi: Int?
     let packetHash: String?
+    /// Reader API contract hash of the correlated RX entry.
+    let readerPacketHash: String?
     let routeType: RouteType?
     let regionScope: String?
     let regionScopeMatches: [String]
@@ -29,7 +31,7 @@ extension SyncCoordinator {
     // GROUP_DATA has no sender timestamp and cannot join timestamp-indexed text packets.
     guard let senderTimestamp else {
       return RxLogLookupResult(
-        pathNodes: nil, pathLength: defaultPathLength, rssi: nil, packetHash: nil,
+        pathNodes: nil, pathLength: defaultPathLength, rssi: nil, packetHash: nil, readerPacketHash: nil,
         routeType: nil, regionScope: nil, regionScopeMatches: []
       )
     }
@@ -60,6 +62,7 @@ extension SyncCoordinator {
             pathLength: pathLength,
             rssi: rxEntry.rssi,
             packetHash: rxEntry.packetHash,
+            readerPacketHash: rxEntry.readerPacketHash,
             routeType: rxEntry.routeType,
             regionScope: rxEntry.regionScope,
             regionScopeMatches: rxEntry.regionScopeMatches
@@ -74,11 +77,18 @@ extension SyncCoordinator {
         let pathLength = rxEntry.pathLength
         let pathNodes = rxEntry.pathNodes
         logger.debug("Correlated incoming direct message to RxLogEntry, pathLength: \(pathLength), pathNodes: \(pathNodes.count) bytes")
+        // The timestamp alone can match another sender's packet from the same second. The
+        // contract hash joins this message to a Backend copy, so it is kept only when the
+        // packet's source hash (payload byte 1) is the sender's first key byte as well.
+        let sameSender = senderPublicKeyPrefix?.first.map { first in
+          rxEntry.packetPayload.count >= 2 && rxEntry.packetPayload[1] == first
+        } ?? false
         return RxLogLookupResult(
           pathNodes: pathNodes,
           pathLength: pathLength,
           rssi: rxEntry.rssi,
           packetHash: rxEntry.packetHash,
+          readerPacketHash: sameSender ? rxEntry.readerPacketHash : nil,
           routeType: rxEntry.routeType,
           regionScope: rxEntry.regionScope,
           regionScopeMatches: rxEntry.regionScopeMatches
@@ -94,11 +104,15 @@ extension SyncCoordinator {
           receivedSince: lookbackWindow
         ) {
           logger.debug("Correlated DM to RxLogEntry via sender prefix fallback, pathLength: \(rxEntry.pathLength)")
+          // One prefix byte within 30 s can pick another packet from the same sender. Its path
+          // is fine to show, but its contract hash could join this message to a different
+          // Backend message, so the fallback carries none.
           return RxLogLookupResult(
             pathNodes: rxEntry.pathNodes,
             pathLength: rxEntry.pathLength,
             rssi: rxEntry.rssi,
             packetHash: rxEntry.packetHash,
+            readerPacketHash: nil,
             routeType: rxEntry.routeType,
             regionScope: rxEntry.regionScope,
             regionScopeMatches: rxEntry.regionScopeMatches
@@ -121,6 +135,7 @@ extension SyncCoordinator {
       pathLength: defaultPathLength,
       rssi: nil,
       packetHash: nil,
+      readerPacketHash: nil,
       routeType: nil,
       regionScope: nil,
       regionScopeMatches: []

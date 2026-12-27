@@ -2416,45 +2416,11 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "备份已保存为 %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "支持 MeshCore One";
-"Support.Header.Body" = "MeshCore One 是免费且开源的。解锁额外主题或打赏，以支持持续开发。";
-"Support.Row.Subtitle" = "可选主题和打赏";
-"Support.Row.SupporterSubtitle" = "感谢你的支持";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "捐助";
-"Support.Contributions.Footer" = "支持 MC1 开发的感谢式打赏。无实物商品，无会员权益。";
-"Support.Contributions.HighValueConfirm" = "发送 %@？";
-"Support.Contributions.ConfirmButton" = "捐助 %@";
-"Support.Restore.Button" = "恢复购买";
-"Support.Restore.Syncing" = "正在恢复…";
-"Support.Refund.Link" = "申请退款";
-"Support.Pending.Banner" = "等待批准——你的购买将在获批后生效。";
-"Support.Pending.Button" = "等待批准";
-"Support.Contact.Link" = "联系支持";
-"Support.ThankYou.Title" = "谢谢你！";
-"Support.ThankYou.Body" = "感谢你的支持，这对我很重要。我会继续努力让 MC1 变得更好！";
-
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "反馈";
 "Feedback.Header.Body" = "请通过 GitHub Issue 报告问题和建议。";
 "Feedback.GitHub.Link" = "打开 GitHub Issue";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "无法加载商品。";
-"Support.Error.ProductNotFound" = "未找到商品。";
-"Support.Error.PurchaseFailed" = "购买失败：%@";
-"Support.Error.NetworkUnavailable" = "网络不可用。";
-"Support.Error.VerificationFailed" = "无法验证你的购买。";
-"Support.Error.NotEntitled" = "此设备上的购买已受限。请检查屏幕使用时间的内容限制。";
-"Support.Error.StorefrontUnavailable" = "此商品在你所在的地区不可用。";
-"Support.Error.Unsupported" = "此设备不支持应用内购买。";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@，%2$@";
-"Support.Accessibility.ContributionRow.Hint" = "发送感谢式打赏";
-"Support.Accessibility.TipConfirmAnnouncement" = "感谢你的打赏。";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "外观";

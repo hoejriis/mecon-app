@@ -37,20 +37,24 @@ private enum Fixture {
     ] as [String: Any]))
   }
 
-  static func message(_ id: String, _ text: String, at seconds: TimeInterval) throws -> MECONReaderAPI.Message {
-    try JSONDecoder().decode(MECONReaderAPI.Message.self, from: JSONSerialization.data(withJSONObject: [
+  static func message(_ id: String, _ text: String, at seconds: TimeInterval,
+                      packetHash: String? = nil) throws -> MECONReaderAPI.Message {
+    var json: [String: Any] = [
       "message_id": id, "conversation_id": "cnv_1", "identity_id": "idn_alice", "direction": "inbound",
       "source_path": "backend", "observed_at": iso(at(seconds)), "content": ["kind": "text", "text": text],
-    ] as [String: Any]))
+    ]
+    if let packetHash { json["packet_hash"] = packetHash }
+    return try JSONDecoder().decode(MECONReaderAPI.Message.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
-  static func stored(_ text: String, at seconds: TimeInterval, outgoing: Bool = false) -> MessageDTO {
+  static func stored(_ text: String, at seconds: TimeInterval, outgoing: Bool = false,
+                     readerPacketHash: String? = nil) -> MessageDTO {
     MessageDTO(
       id: UUID(), radioID: UUID(), contactID: UUID(), channelIndex: nil, text: text, timestamp: 1,
       createdAt: at(seconds), direction: outgoing ? .outgoing : .incoming, status: outgoing ? .sent : .delivered,
       textType: .plain, ackCode: nil, pathLength: 2, snr: 6.5, senderKeyPrefix: nil, senderNodeName: "Peer",
       isRead: false, replyToID: nil, roundTripTime: nil, heardRepeats: 0, retryAttempt: 0, maxRetryAttempts: 0,
-      senderTimestamp: 1_799_999_990
+      senderTimestamp: 1_799_999_990, readerPacketHash: readerPacketHash
     )
   }
 
@@ -163,6 +167,35 @@ struct BackendReconciliationTests {
     #expect(timeline.entries.map(\.id).first == "backend:msg_1")
     #expect(timeline.entries.count == 2)
     #expect(timeline.entries.first?.hasCompanionCopy == false)
+  }
+
+  @Test
+  func `a local reception carries the message's contract packet hash`() {
+    let authority = CompanionAuthority.assigned(account: Fixture.account, identityID: "idn_alice")
+    let hashed = Fixture.stored("hello", at: 10, readerPacketHash: "7513DB074D65C222")
+    let receptions = BackendReconciliation.receptions([hashed], authority: authority, target: Fixture.peer)
+    #expect(receptions.first?.packetHash == "7513DB074D65C222")
+  }
+
+  @Test
+  func `a local copy with the Backend copy's packet hash joins it`() throws {
+    let history = try [Fixture.message("msg_1", "same", at: 5, packetHash: "7513DB074D65C222")]
+    let local = Fixture.stored("same", at: 6, readerPacketHash: "7513DB074D65C222")
+    let timeline = try Fixture.run(local: [local], history: history)
+    #expect(timeline.entries.count == 1)
+    #expect(timeline.entries.first?.backendMessageID == "msg_1")
+    #expect(timeline.entries.first?.localIDs == [local.id.uuidString])
+    #expect(timeline.entries.first?.correlations == [.packetHash])
+  }
+
+  @Test
+  func `a local copy with a different packet hash stays its own entry`() throws {
+    let history = try [Fixture.message("msg_1", "same", at: 5, packetHash: "7513DB074D65C222")]
+    let local = Fixture.stored("same", at: 6, readerPacketHash: "5353B646009147A1")
+    let timeline = try Fixture.run(local: [local], history: history)
+    #expect(timeline.entries.count == 2)
+    let noneJoined = timeline.entries.allSatisfy(\.correlations.isEmpty)
+    #expect(noneJoined)
   }
 
   @Test

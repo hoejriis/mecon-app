@@ -2414,44 +2414,10 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Backup guardado como %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "Apoiar o MeshCore One";
-"Support.Header.Body" = "O MeshCore One é gratuito e de código aberto. Desbloqueie temas extra ou deixe um donativo para apoiar o trabalho contínuo.";
-"Support.Row.Subtitle" = "Temas e donativos opcionais";
-"Support.Row.SupporterSubtitle" = "Obrigado pelo seu apoio";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "Donativos";
-"Support.Contributions.Footer" = "Os donativos são um agradecimento e apoiam o desenvolvimento do MC1. Não incluem bens, serviços nem benefícios de associação.";
-"Support.Contributions.HighValueConfirm" = "Enviar %@?";
-"Support.Contributions.ConfirmButton" = "Contribuir %@";
-"Support.Restore.Button" = "Restaurar compras";
-"Support.Restore.Syncing" = "A restaurar…";
-"Support.Refund.Link" = "Pedir um reembolso";
-"Support.Pending.Banner" = "A aguardar aprovação. A compra é desbloqueada assim que for aprovada.";
-"Support.Pending.Button" = "A aguardar aprovação";
-"Support.Contact.Link" = "Enviar e-mail ao programador";
-"Support.ThankYou.Title" = "Obrigado!";
-"Support.ThankYou.Body" = "Obrigado pelo apoio, significa muito. Vou continuar a trabalhar para melhorar o MC1!";
-
 /* MARK: Feedback screen */
 "Feedback.Title" = "Feedback";
 "Feedback.Header.Body" = "Comunique erros e ideias numa GitHub Issue.";
 "Feedback.GitHub.Link" = "Abrir um GitHub Issue";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "Não foi possível carregar os produtos.";
-"Support.Error.ProductNotFound" = "Produto não encontrado.";
-"Support.Error.PurchaseFailed" = "A compra falhou: %@";
-"Support.Error.NetworkUnavailable" = "Rede indisponível.";
-"Support.Error.VerificationFailed" = "Não foi possível verificar a compra.";
-"Support.Error.NotEntitled" = "As compras estão restringidas neste dispositivo. Verifique as restrições de conteúdo em Tempo de Ecrã.";
-"Support.Error.StorefrontUnavailable" = "Este produto não está disponível na sua região.";
-"Support.Error.Unsupported" = "As compras na app não são suportadas neste dispositivo.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "Envie um donativo de agradecimento";
-"Support.Accessibility.TipConfirmAnnouncement" = "Obrigado pelo donativo.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Aspeto";

@@ -4,7 +4,7 @@ Vendored copy of the public Reader API v1 contract. Do not edit these files by h
 the test suite fails when a vendored file no longer matches its checksum below.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
-- Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json` and `cases/native.json`)
+- Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json`, `cases/native.json` and `packet-hash-vectors.json`)
 - Commit: `7f791fa0ea48cb4abcdff85b6588c22f1f559b9b`
 - Contract version (`info.version`): `1.0.0-draft.26`
 
@@ -62,4 +62,5 @@ cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/
 35f42d46e1b4798793fad1f67bc067194ae271f46b2d81d28224eaee7d28e073  reader-api-v1/fixtures/session-device-user.json
 0efe7ab0a0fbf2d6b0181a3415691873f7d6816692d2dc6cb76227c02ffa76f2  reader-api-v1/fixtures/session-no-devices.json
 287b3b36ce9c74c9f388223a005cb782ac81d66401c9eacd8989a464045ca377  reader-api-v1/openapi.yaml
+fcb08d0446f1bfbcee76191f497e673a263c40950382003471ba761bb03d34ee  reader-api-v1/packet-hash-vectors.json
 ```

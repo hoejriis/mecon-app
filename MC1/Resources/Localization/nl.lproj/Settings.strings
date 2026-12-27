@@ -2416,45 +2416,11 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Back-up opgeslagen als %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "Steun MeshCore One";
-"Support.Header.Body" = "MeshCore One is gratis en open source. Ontgrendel extra thema's of geef een fooi om het werk te blijven steunen.";
-"Support.Row.Subtitle" = "Optionele thema's en fooien";
-"Support.Row.SupporterSubtitle" = "Bedankt voor je steun";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "Bijdragen";
-"Support.Contributions.Footer" = "Een fooi als bedankje die de ontwikkeling van MC1 steunt. Geen fysieke goederen, geen lidmaatschapsvoordelen.";
-"Support.Contributions.HighValueConfirm" = "Een %@ sturen?";
-"Support.Contributions.ConfirmButton" = "%@ bijdragen";
-"Support.Restore.Button" = "Aankopen herstellen";
-"Support.Restore.Syncing" = "Herstellen…";
-"Support.Refund.Link" = "Terugbetaling aanvragen";
-"Support.Pending.Banner" = "Wacht op goedkeuring — je aankoop wordt geactiveerd zodra deze is goedgekeurd.";
-"Support.Pending.Button" = "Wacht op goedkeuring";
-"Support.Contact.Link" = "Contact opnemen met support";
-"Support.ThankYou.Title" = "Bedankt!";
-"Support.ThankYou.Body" = "Dank je voor je steun, het betekent veel. Ik blijf hard werken om MC1 beter te maken!";
-
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Feedback";
 "Feedback.Header.Body" = "Meld fouten en ideeën als GitHub Issue.";
 "Feedback.GitHub.Link" = "Open een GitHub Issue";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "Producten konden niet worden geladen.";
-"Support.Error.ProductNotFound" = "Product niet gevonden.";
-"Support.Error.PurchaseFailed" = "Aankoop mislukt: %@";
-"Support.Error.NetworkUnavailable" = "Netwerk niet beschikbaar.";
-"Support.Error.VerificationFailed" = "Kon je aankoop niet verifiëren.";
-"Support.Error.NotEntitled" = "Aankopen zijn beperkt op dit apparaat. Controleer de inhoudsbeperkingen van Schermtijd.";
-"Support.Error.StorefrontUnavailable" = "Dit product is niet beschikbaar in jouw regio.";
-"Support.Error.Unsupported" = "In-app-aankopen worden niet ondersteund op dit apparaat.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "Stuurt een fooi als bedankje";
-"Support.Accessibility.TipConfirmAnnouncement" = "Bedankt voor je fooi.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Weergave";

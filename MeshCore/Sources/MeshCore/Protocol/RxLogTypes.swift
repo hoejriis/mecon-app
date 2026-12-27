@@ -117,6 +117,12 @@ public struct ParsedRxLogData: Sendable, Equatable {
   /// Correlation hash for "heard repeats" detection
   public let packetHash: String
 
+  /// Packet hash as the Reader API contract and the MeshCore firmware define it
+  /// (`Packet::calculatePacketHash`): 16 uppercase hex digits. Joins a message heard on
+  /// the radio to the same message from the Backend. Unlike `packetHash`, it covers the
+  /// payload type, and for TRACE packets the path length.
+  public let readerPacketHash: String
+
   public init(
     snr: Double?,
     rssi: Int?,
@@ -146,11 +152,33 @@ public struct ParsedRxLogData: Sendable, Equatable {
     self.senderPubkeyPrefix = senderPubkeyPrefix
     self.recipientPubkeyPrefix = recipientPubkeyPrefix
     packetHash = Self.computePacketHash(from: packetPayload)
+    readerPacketHash = Self.readerPacketHash(
+      payloadType: payloadTypeBits, pathLength: pathLength, payload: packetPayload
+    )
   }
 
   /// Compute SHA256 hash of packetPayload, return first 8 bytes as hex.
   public static func computePacketHash(from packetPayload: Data) -> String {
     let hash = SHA256.hash(data: packetPayload)
     return hash.prefix(8).map { String(format: "%02x", $0) }.joined()
+  }
+
+  /// Payload type value of a TRACE packet, the only type whose hash covers the path length.
+  private static let tracePayloadType: UInt8 = 9
+
+  /// Packet hash per the Reader API contract: SHA-256 over the payload type as one byte,
+  /// then (TRACE only) the raw path-length byte as heard, then the payload bytes; the
+  /// first 8 bytes of the digest as 16 uppercase hex digits.
+  /// - Parameters:
+  ///   - payloadType: The header's raw 4-bit payload-type field (0-15).
+  ///   - pathLength: The raw path-length byte; used only when `payloadType` is 9.
+  ///   - payload: The packet payload, without header, transport codes or path.
+  public static func readerPacketHash(payloadType: UInt8, pathLength: UInt8, payload: Data) -> String {
+    var input = Data([payloadType & 0x0F])
+    if payloadType & 0x0F == tracePayloadType {
+      input.append(pathLength)
+    }
+    input.append(payload)
+    return SHA256.hash(data: input).prefix(8).map { String(format: "%02X", $0) }.joined()
   }
 }

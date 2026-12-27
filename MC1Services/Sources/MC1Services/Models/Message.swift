@@ -174,6 +174,11 @@ public final class Message {
   /// Empty, one name, or two-plus for multi-match. Defaults to `[]`.
   public var regionScopeMatches: [String] = []
 
+  /// Reader API contract packet hash (16 uppercase hex digits) of the RX log entry this
+  /// received message was correlated to. Nil for outgoing, uncorrelated and older messages.
+  /// Joins the radio copy of a message to its Backend copy.
+  public var readerPacketHash: String?
+
   /// Heard repeats for this message (cascade delete)
   @Relationship(deleteRule: .cascade, inverse: \MessageRepeat.message)
   var repeats: [MessageRepeat]?
@@ -220,7 +225,8 @@ public final class Message {
     reactionSenderName: String? = nil,
     routeTypeRawValue: Int = Message.unknownRouteTypeRawValue,
     regionScope: String? = nil,
-    regionScopeMatches: [String] = []
+    regionScopeMatches: [String] = [],
+    readerPacketHash: String? = nil
   ) {
     self.id = id
     self.radioID = radioID
@@ -264,6 +270,7 @@ public final class Message {
     self.routeTypeRawValue = routeTypeRawValue
     self.regionScope = regionScope
     self.regionScopeMatches = regionScopeMatches
+    self.readerPacketHash = readerPacketHash
   }
 
   /// Builds a model instance directly from a DTO. Shared by backup batch-insert
@@ -313,7 +320,8 @@ public final class Message {
       reactionSenderName: dto.reactionSenderName,
       routeTypeRawValue: dto.routeType.map { Int($0.rawValue) } ?? Message.unknownRouteTypeRawValue,
       regionScope: dto.regionScope,
-      regionScopeMatches: dto.regionScopeMatches
+      regionScopeMatches: dto.regionScopeMatches,
+      readerPacketHash: dto.readerPacketHash
     )
   }
 }
@@ -425,6 +433,8 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
   public var regionScope: String?
   /// Sorted multi-match set. Empty when the backup key is missing.
   public var regionScopeMatches: [String]
+  /// Contract packet hash; nil when the backup predates the field.
+  public var readerPacketHash: String?
 
   /// Explicit Codable so backups predating ``sortDate`` decode cleanly.
   /// Legacy envelopes have no `sortDate` key; it falls back to `createdAt`,
@@ -439,7 +449,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
          linkPreviewIconData, linkPreviewFetched, containsSelfMention, mentionSeen,
          failureSeen, timestampCorrected, senderTimestamp, reactionSummary,
          reactionTargetMessageID, reactionSenderName, routeType,
-         regionScope, regionScopeMatches
+         regionScope, regionScopeMatches, readerPacketHash
   }
 
   public init(from decoder: Decoder) throws {
@@ -488,6 +498,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     regionScope = try container.decodeIfPresent(String.self, forKey: .regionScope)
     // Missing key → []; do not invent matches from regionScope.
     regionScopeMatches = try container.decodeIfPresent([String].self, forKey: .regionScopeMatches) ?? []
+    readerPacketHash = try container.decodeIfPresent(String.self, forKey: .readerPacketHash)
   }
 
   public init(from message: Message, includeLinkPreviewBlobs: Bool = true) {
@@ -542,6 +553,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     routeType = message.routeType
     regionScope = message.regionScope
     regionScopeMatches = message.regionScopeMatches
+    readerPacketHash = message.readerPacketHash
   }
 
   /// Memberwise initializer for creating DTOs directly
@@ -587,7 +599,8 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     reactionSenderName: String? = nil,
     routeType: RouteType? = nil,
     regionScope: String? = nil,
-    regionScopeMatches: [String] = []
+    regionScopeMatches: [String] = [],
+    readerPacketHash: String? = nil
   ) {
     self.id = id
     self.radioID = radioID
@@ -631,6 +644,7 @@ public struct MessageDTO: Sendable, Equatable, Hashable, Identifiable, Codable {
     self.routeType = routeType
     self.regionScope = regionScope
     self.regionScopeMatches = regionScopeMatches
+    self.readerPacketHash = readerPacketHash
   }
 
   public var isOutgoing: Bool {

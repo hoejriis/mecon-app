@@ -2422,44 +2422,10 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Backup saved as %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "Support MeshCore One";
-"Support.Header.Body" = "MeshCore One is free and open source. Unlock extra themes or leave a tip to support ongoing work.";
-"Support.Row.Subtitle" = "Optional themes and tips";
-"Support.Row.SupporterSubtitle" = "Thank you for your support";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "Tips";
-"Support.Contributions.Footer" = "Tips are a thank-you and support MC1's development. They don't include any goods, services, or membership benefits.";
-"Support.Contributions.HighValueConfirm" = "Send a %@?";
-"Support.Contributions.ConfirmButton" = "Contribute %@";
-"Support.Restore.Button" = "Restore Purchases";
-"Support.Restore.Syncing" = "Restoring…";
-"Support.Refund.Link" = "Request a refund";
-"Support.Pending.Banner" = "Waiting for approval. Your purchase unlocks as soon as it's approved.";
-"Support.Pending.Button" = "Awaiting approval";
-"Support.Contact.Link" = "Email the developer";
-"Support.ThankYou.Title" = "Thank you!";
-"Support.ThankYou.Body" = "Thanks for your support, it means a lot. I'll keep working on making MC1 better!";
-
 /* MARK: Feedback screen */
 "Feedback.Title" = "Feedback";
 "Feedback.Header.Body" = "Please report bugs and ideas as a GitHub Issue.";
 "Feedback.GitHub.Link" = "Open a GitHub Issue";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "Products could not be loaded.";
-"Support.Error.ProductNotFound" = "Product not found.";
-"Support.Error.PurchaseFailed" = "Purchase failed: %@";
-"Support.Error.NetworkUnavailable" = "Network unavailable.";
-"Support.Error.VerificationFailed" = "Could not verify your purchase.";
-"Support.Error.NotEntitled" = "Purchases are restricted on this device. Check Screen Time content restrictions.";
-"Support.Error.StorefrontUnavailable" = "This product isn't available in your region.";
-"Support.Error.Unsupported" = "In-app purchases aren't supported on this device.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "Sends a thank-you tip";
-"Support.Accessibility.TipConfirmAnnouncement" = "Thank you for your tip.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Appearance";

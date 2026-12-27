@@ -2414,45 +2414,11 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Backup salvato come %@";
 
-/* MARK: Support (purchase) screen */
-"Support.Title" = "Supporta MeshCore One";
-"Support.Header.Body" = "MeshCore One è gratuito e open source. Sblocca altri temi o lascia una mancia per supportare il lavoro in corso.";
-"Support.Row.Subtitle" = "Temi opzionali e mance";
-"Support.Row.SupporterSubtitle" = "Grazie per il tuo supporto";
-"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
-"Support.Contributions.Title" = "Mance";
-"Support.Contributions.Footer" = "Le mance sono un ringraziamento e supportano lo sviluppo di MC1. Non includono beni, servizi o vantaggi di membership.";
-"Support.Contributions.HighValueConfirm" = "Inviare %@?";
-"Support.Contributions.ConfirmButton" = "Contribuisci %@";
-"Support.Restore.Button" = "Ripristina acquisti";
-"Support.Restore.Syncing" = "Ripristino…";
-"Support.Refund.Link" = "Richiedi un rimborso";
-"Support.Pending.Banner" = "In attesa di approvazione. L’acquisto si sblocca non appena viene approvato.";
-"Support.Pending.Button" = "In attesa di approvazione";
-"Support.Contact.Link" = "Scrivi allo sviluppatore";
-"Support.ThankYou.Title" = "Grazie!";
-"Support.ThankYou.Body" = "Grazie per il tuo supporto, per me significa molto. Continuerò a lavorare per migliorare MC1!";
-
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Feedback";
 "Feedback.Header.Body" = "Segnala bug e idee aprendo una GitHub Issue.";
 "Feedback.GitHub.Link" = "Apri una issue su GitHub";
-
-/* MARK: Support error messages (mapped from StoreServiceError) */
-"Support.Error.ProductsNotLoaded" = "Impossibile caricare i prodotti.";
-"Support.Error.ProductNotFound" = "Prodotto non trovato.";
-"Support.Error.PurchaseFailed" = "Acquisto non riuscito: %@";
-"Support.Error.NetworkUnavailable" = "Rete non disponibile.";
-"Support.Error.VerificationFailed" = "Impossibile verificare l’acquisto.";
-"Support.Error.NotEntitled" = "Gli acquisti sono limitati su questo dispositivo. Controlla le restrizioni dei contenuti in Tempo di utilizzo.";
-"Support.Error.StorefrontUnavailable" = "Questo prodotto non è disponibile nella tua regione.";
-"Support.Error.Unsupported" = "Gli acquisti in-app non sono supportati su questo dispositivo.";
-
-/* MARK: Support accessibility (label = identity+state, hint = action) */
-"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
-"Support.Accessibility.ContributionRow.Hint" = "Invia una mancia di ringraziamento";
-"Support.Accessibility.TipConfirmAnnouncement" = "Grazie per la mancia.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Aspetto";

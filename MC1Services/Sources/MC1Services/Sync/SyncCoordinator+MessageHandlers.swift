@@ -465,7 +465,8 @@ extension SyncCoordinator {
       senderTimestamp: timestampCorrected ? timestamp : nil,
       routeType: rxResult.routeType,
       regionScope: rxResult.regionScope,
-      regionScopeMatches: rxResult.regionScopeMatches
+      regionScopeMatches: rxResult.regionScopeMatches,
+      readerPacketHash: rxResult.readerPacketHash
     )
 
     switch resolvedKind {
