@@ -40,7 +40,7 @@ Translation files use a simple format:
 
 You can fix a translation directly on GitHub — no tools needed.
 
-1. Go to the [Localization folder](https://git.deimos.dk/hoejriis/mecon-app/src/branch/main/MC1/Resources/Localization) and open your language's folder (e.g., `de.lproj` for German).
+1. Go to the [Localization folder](https://github.com/hoejriis/mecon-app/tree/main/MC1/Resources/Localization) and open your language's folder (e.g., `de.lproj` for German).
 2. Click the `.strings` file you want to edit (e.g., `Settings.strings`).
 3. Click the **pencil icon** (Edit this file) near the top-right of the file.
 4. GitHub will ask you to **fork the repository** — click **"Fork this repository"**. This creates your own copy so you can make changes.

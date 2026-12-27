@@ -42,7 +42,7 @@ version="$(sed -n '/^info:/,/^[a-z]/{s/^  version: *//p;}' "$dest/openapi.yaml" 
   echo "Vendored copy of mecon-backend's coverage-ingestion v1 contract. Do not edit these files by hand;"
   echo "the test suite fails when a vendored file no longer matches its checksum below."
   echo
-  echo "- Source repository: https://git.deimos.dk/hoejriis/mecon-backend"
+  echo "- Source repository: https://github.com/hoejriis/mecon-backend"
   echo "- Source path: \`$src_path/\` (the whole directory: README, OpenAPI document, rules, cases and fixtures)"
   echo "- Commit: \`$commit\`"
   echo "- Contract version (\`info.version\`): \`$version\`"

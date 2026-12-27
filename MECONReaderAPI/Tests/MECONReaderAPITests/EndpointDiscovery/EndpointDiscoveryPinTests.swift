@@ -46,7 +46,7 @@ enum DiscoveryContract {
   @Test func `pin names the commit, the source and the contract version`() throws {
     let pin = try pinText()
     expectTrue(pin.contains("931f5af8c4af442e32bbe81a222bc109f246c350"))
-    expectTrue(pin.contains("https://git.deimos.dk/hoejriis/mecon-backend"))
+    expectTrue(pin.contains("https://github.com/hoejriis/mecon-backend"))
     let profile = try String(contentsOf: DiscoveryContract.v1.appendingPathComponent("profile.json"), encoding: .utf8)
     let line = try unwrap(profile.split(separator: "\n").first { $0.contains("\"version\"") })
     let version = try unwrap(line.split(separator: "\"").dropFirst(3).first).description

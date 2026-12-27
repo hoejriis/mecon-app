@@ -1,4 +1,9 @@
-"""Links to this project's repositories point to the forge that hosts them, not the old GitHub pages."""
+"""Documentation links to this owner's repositories use GitHub, which mirrors each forge repository.
+
+Tracker links (Issues, new Issue, releases) and the in-app Feedback link stay on the forge, where Issues, pull
+requests, CI and releases live. No forge ``src/branch`` documentation link may remain in tracked
+text files, except in the vendored contract copies, which are never edited here.
+"""
 
 import os
 import re
@@ -6,34 +11,73 @@ import subprocess
 import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
-OLD = re.compile(r"github\.com/hoejriis/")
-SUFFIXES = (".swift", ".md", ".plist", ".yml", ".yaml", ".json", ".strings", ".xcstrings")
+FORGE_DOC = re.compile(r"git\.deimos\.dk/[^\s)\]\"'`]*/src/branch/")
+FORGE_LINK = re.compile(r"git\.deimos\.dk/hoejriis/[^\s)\]\"'`]*")
+SUFFIXES = (".swift", ".md", ".yml", ".yaml", ".json", ".strings", ".xcstrings")
+SELF = "scripts/tests/test_repo_links.py"
+DOC_FILES = (
+    "README.md",
+    "docs/ARCHITECTURE.md",
+    "docs/ROADMAP.md",
+    "docs/UPSTREAM.md",
+    "CONTRIBUTING.md",
+    "TRANSLATIONS.md",
+)
+
+
+def vendored(path):
+    return path.startswith("MECONReaderAPI/Contract/") and path.count("/") >= 3
 
 
 def tracked_files():
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [p for p in out.splitlines() if p.endswith(SUFFIXES)]
+    return [p for p in out.splitlines() if p.endswith(SUFFIXES) and p != SELF and not vendored(p)]
+
+
+def lines(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
+        yield from enumerate(handle, 1)
 
 
 class RepoLinks(unittest.TestCase):
-    def test_no_link_to_the_old_github_pages(self):
-        found = []
-        for path in tracked_files():
-            if path == "scripts/tests/test_repo_links.py":
-                continue
-            with open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
-                for number, line in enumerate(handle, 1):
-                    if OLD.search(line):
-                        found.append(f"{path}:{number}")
+    def test_no_forge_source_link_is_left(self):
+        found = [f"{p}:{n}" for p in tracked_files() for n, line in lines(p) if FORGE_DOC.search(line)]
         self.assertEqual(found, [])
 
-    def test_the_in_app_links_open_the_forge(self):
+    def test_documentation_links_use_github(self):
+        count = 0
+        for path in DOC_FILES:
+            for number, line in lines(path):
+                for link in FORGE_LINK.findall(line):
+                    self.assertTrue(
+                        link.endswith(("/issues", "/releases")) or link.rstrip("/.") == "git.deimos.dk/hoejriis/mecon-app",
+                        f"{path}:{number}: {link}",
+                    )
+                count += line.count("github.com/hoejriis/")
+        self.assertGreater(count, 0)
+
+    def test_tracker_links_use_the_forge(self):
+        for path in tracked_files():
+            if path == "CONTRIBUTING.md":  # names the mirror's Issues for people without a forge account
+                continue
+            for number, line in lines(path):
+                self.assertNotRegex(line, r"github\.com/hoejriis/[^\s)\]\"'`]*/issues", f"{path}:{number}")
+
+    def test_the_in_app_links(self):
         for path, needle in (
             ("MC1/Views/Settings/FeedbackView.swift", "https://git.deimos.dk/hoejriis/mecon-app/issues"),
             (
                 "MC1/Views/Settings/Sections/AboutSection.swift",
-                "https://git.deimos.dk/hoejriis/mecon-app/src/branch/main/docs/PRIVACY.md",
+                "https://github.com/hoejriis/mecon-app/blob/main/docs/PRIVACY.md",
             ),
+        ):
+            with self.subTest(path=path), open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+                self.assertIn(needle, handle.read())
+
+    def test_security_and_contributing_name_the_github_channels(self):
+        for path, needle in (
+            ("SECURITY.md", "https://github.com/hoejriis/mecon-app/security/advisories/new"),
+            ("CONTRIBUTING.md", "https://github.com/hoejriis/mecon-app/issues"),
         ):
             with self.subTest(path=path), open(os.path.join(ROOT, path), encoding="utf-8") as handle:
                 self.assertIn(needle, handle.read())

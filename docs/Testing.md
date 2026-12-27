@@ -84,11 +84,35 @@ python3 -m unittest discover -s scripts/tests -v
 
 Sign-in ends in a typed confirmation code. The endpoint approves each login itself; `run.sh` starts a relay (`relay_codes.py`, one long-lived process) that, every 0.3 s, asks the endpoint's control socket for the newest unconfirmed code of each of the world's addresses and writes it to `$MECON_READER_JOURNEY_CODES/<address>` (a temporary file, then a rename; removed when none is left). The tests read that file and type the code in, as a user would from the link's page. A code is never printed. Without `MECON_READER_JOURNEY_CODES` (a hosted endpoint), journeys that have to sign in are skipped, unless the Backend still signs in on the poll. The app suite runs on a busy runner, so its journey retries a sign-in that timed out (up to three tries, each error printed) and waits up to 30 s for a screen.
 
-The package journey also covers the coverage-sources routes (issue, replay, consent, list, rotate, revoke, a foreign source, and sign-out revoke) through the typed client and the stored-credential provider on its in-memory store; CI pins the Backend at v0.9.35 for it.
+The package journey also covers the coverage-sources routes (issue, replay, consent, list, rotate, revoke, a foreign source, and sign-out revoke) through the typed client and the stored-credential provider on its in-memory store; CI pins the Backend release for it in `ci.yml`; that release can serve an older Reader API revision than the pin.
 
-The endpoint-discovery journey (`EndpointDiscoveryJourneyTests`, CI job `reader-discovery-journey`) runs the same script with `JOURNEY_HOST=localhost`, because endpoint discovery's public catalogue lists no address literal, and the endpoint served over https with its throwaway certificate; the test trusts that certificate for the run only. CI pins that job to mecon-backend commit `931f5af8c4af442e32bbe81a222bc109f246c350`, separately from the pin above.
+The endpoint-discovery journey (`EndpointDiscoveryJourneyTests`, CI job `reader-discovery-journey`) runs the same script with `JOURNEY_HOST=localhost`, because endpoint discovery's public catalogue lists no address literal, and the endpoint served over https with its throwaway certificate; the test trusts that certificate for the run only. CI pins that job to its own mecon-backend commit in `ci.yml`, separately from the pin above.
 
 `MeconBackendJourneyTests` in the app suite does the same for the app's screens. Two synthetic users of different fleets sign in through `MeconBackendModel`. The MECON Backend page and the conversation view are rendered in a window. Each user's own conversations and messages must show, and the other user's must not. The suite is skipped unless the endpoint is running. The `app-tests` job starts the endpoint with `run.sh <checkout> <python> -- <command>`, which runs the command with `MECON_READER_JOURNEY_URL`, `_CA`, `_DOMAIN`, `_ALICE_TEXT` and `_CODES` set, together with their `TEST_RUNNER_` copies for the simulator test host. The session cookie is kept in memory there, because Keychain writes block on the unsigned CI simulator.
+
+## CI scripts and the release flow
+
+The scripts under `ci/` are called by the workflows in `.github/workflows/`. Python tests for them are in `scripts/tests/`; run them all with `python3 -m unittest discover -s scripts/tests` (see Command Line above).
+
+| Path | Purpose |
+|---|---|
+| `ci/changed-files.sh` | Decides from the changed files whether a job has anything to do. It answers "run" when it cannot tell. |
+| `ci/push_tested_tree.py` | On a push to `main`, detects a tree that the pull request's own run already tested, so the Mac jobs are not repeated. |
+| `ci/cache-dir.sh` | Prints the per-job build-cache directory on the runner and removes stale ones. |
+| `ci/backend-journey/run.sh`, `relay_codes.py` | Start mecon-backend's app test endpoint and run the Backend journey against it (see above). |
+| `ci/release_candidate.py` | Tags a release candidate from a green `main`, at most once per two hours, when the version in `project.yml` has no tag yet. |
+| `ci/testflight_gate.py` | Refuses a TestFlight build unless the tag is `vX.Y.Z`, the commit is on `main`, every `MARKETING_VERSION` equals the tag and the commit has a green `ci / gate` status. |
+| `ci/theme-contrast.py` | Prints the WCAG contrast of every colour pair the theme draws; each text pair must reach 4.5:1. |
+| `ci/render-app-icon.sh` | Renders the app icon artwork to a 1024 px PNG. |
+| `ci/sideload.xcconfig` | Defines the `SIDELOAD` compilation condition for an unsigned sideload build. No workflow in this repository uses it now. |
+| `scripts/test-app-ci.py` | Runs the hosted app suite with a time limit, heartbeats and retained Xcode output; the simulator and the cache directories come from environment variables the workflow sets. |
+
+The release flow:
+
+1. Raise `MARKETING_VERSION` in `project.yml` (every target) in a pull request.
+2. When that is merged and `main` is green, `release_candidate.py` pushes the tag `vX.Y.Z`.
+3. The tag runs `testflight.yml`, which runs `testflight_gate.py` before it reads any signing secret, then builds a signed Release build and uploads it to TestFlight for internal testing.
+4. Releases are on the [releases page](https://git.deimos.dk/hoejriis/mecon-app/releases). Nothing goes to the App Store.
 
 ## Test Targets
 

@@ -1,6 +1,10 @@
 # Contributing to mecon-app
 
-mecon-app is an experimental native Apple client for MeshContinuum, forked from the GPL-3.0 [MeshCore One](https://github.com/Avi0n/MeshCoreOne) app. Contributions are welcome through issues and pull requests on [hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app).
+mecon-app is an experimental native Apple client for MeshContinuum, forked from the GPL-3.0 [MeshCore One](https://github.com/MeshCore-One/MeshCoreOne) app. Contributions are welcome through issues and pull requests on [hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app).
+
+Documentation and the source mirror are on GitHub ([github.com/hoejriis/mecon-app](https://github.com/hoejriis/mecon-app)); Issues, pull requests, CI and TestFlight builds are on the forge ([git.deimos.dk/hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app)). Please file Issues and open pull requests on the forge.
+
+If you have no forge account, send problems, questions and beta interest as a [GitHub Issue on the mirror](https://github.com/hoejriis/mecon-app/issues). The project refiles anything actionable on the forge and closes the GitHub Issue with a pointer.
 
 Changes to code that comes from upstream and is not specific to this project may also be worth offering to the upstream project, which has its own process (see [Upstream reference](#upstream-reference-meshcore-one-guidance)). Questions about this fork belong in this repository, not with upstream.
 
@@ -94,4 +98,4 @@ The text below is the upstream project's own contribution guidance, kept for ref
 >
 > **Branches (upstream):** development on `dev`, `main` reserved for releases, branches named `{type}/short-descriptive-name`.
 
-Upstream repository: https://github.com/Avi0n/MeshCoreOne
+Upstream repository: https://github.com/MeshCore-One/MeshCoreOne

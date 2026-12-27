@@ -42,7 +42,7 @@ version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$dest/profile.json" | h
   echo "Vendored copy of mecon-backend's endpoint-discovery v1 contract. Do not edit these files by hand;"
   echo "the test suite fails when a vendored file no longer matches its checksum below."
   echo
-  echo "- Source repository: https://git.deimos.dk/hoejriis/mecon-backend"
+  echo "- Source repository: https://github.com/hoejriis/mecon-backend"
   echo "- Source path: \`$src_path/\` (the whole directory: profile, schemas, fixtures and cases)"
   echo "- Commit: \`$commit\`"
   echo "- Contract version (\`profile.json\` \`version\`): \`$version\`"

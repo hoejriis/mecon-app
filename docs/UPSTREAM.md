@@ -7,7 +7,7 @@ mecon-app is based on [MeshCore One](https://github.com/MeshCore-One/MeshCoreOne
 | | |
 |---|---|
 | Upstream repository | https://github.com/MeshCore-One/MeshCoreOne |
-| Tag | `v1.9.0` (released 2026-12-13) |
+| Tag | `v1.9.0` |
 | Commit | `afbd9d9a08e1484a87087f64da26ab54115239b9` |
 | Import method | `git merge --allow-unrelated-histories --no-ff`, so upstream's full history and authorship are kept |
 
@@ -43,8 +43,8 @@ Only tagged upstream releases are merged, never an upstream branch head.
 | Factory reset reboot grace has a test seam: `ConnectionManager.testFactoryResetRebootGrace` (DEBUG only) replaces the one-second sleep after the reset command when set; release builds and tests that leave it unset still sleep one second. `DangerZoneRemovalOverlapTests` holds the reset on it until the overlapping forget is admitted. | The test assumed the reset was still inside its one-second grace when it checked `isResetting`; on a loaded hosted runner that second could pass first, and the test failed. |
 | `.gitignore` and `MeshCore/.gitignore`: the `Package.resolved` rule removed | Swift package lock files are committed (supply-chain hardening). |
 | Chats lists the MECON Backend account's conversations: `ChatRoute` gains `.backend` (and `Kind.backend`; `toConversation()` returns nil for it, and `refreshedPayload` keeps it); `NavigationCoordinator.refreshBackendSelection`; `ChatsContentColumn`, `ChatsSplitSidebarContent` and `ConversationListContent` take the Backend conversations as a separate section (the list leaves its loading state when there are any, so they show with no Companion); `ChatsSplitDetailContent` opens `BackendChatView`; new `BackendChat`, `BackendChatRow`, strings `chats.backend.*` in `Chats.strings`; the route-switch helpers in `AdaptiveNavigationTests` and `ChatNativeSplitLayoutTests` cover the new case | Backend conversations in the ordinary Chats navigation, kept apart from radio conversations; radio conversations and standalone operation are unchanged. |
-| Feedback and privacy links: Settings › Feedback links to this repository's Issues, with no email (the upstream address and its `Feedback.Email.Link` string removed, and `Feedback.Header.Body` reworded in every language); Settings › About › Privacy Policy opens [docs/PRIVACY.md](PRIVACY.md). Upstream's About links and credits are kept. | Feedback and privacy questions go to this project, not upstream (owner decision, 2026-12-11). |
-| `MARKETING_VERSION` on this project's own 0.1.x line (was upstream's 1.9.0) in every target | This project's own version line (owner decision, 2026-12-11). |
+| Feedback and privacy links: Settings › Feedback links to this repository's Issues, with no email (the upstream address and its `Feedback.Email.Link` string removed, and `Feedback.Header.Body` reworded in every language); Settings › About › Privacy Policy opens [docs/PRIVACY.md](PRIVACY.md). Upstream's About links and credits are kept. | Feedback and privacy questions go to this project, not upstream. |
+| `MARKETING_VERSION` on this project's own 0.1.x line (was upstream's 1.9.0) in every target | This project's own version line. |
 | `fastlane/` removed (`Fastfile`, `Appfile`, `Matchfile`) | It carried upstream's release setup: `match` with a git certificate repository, and its own API-key variable names. Nothing in this project used it, and this project keeps no certificate repository. |
 | `.github/workflows/testflight.yml` (this project's own) runs only on a pushed `vX.Y.Z` tag, in the GitHub environment `testflight`, after `ci/testflight_gate.py` checks that the tagged commit is on `main`, that every `MARKETING_VERSION` in `project.yml` equals the tag, and that the commit has a successful `ci / gate` status. Signing is Xcode's cloud-managed signing with an App Store Connect API key held in that environment. | Signed builds go to TestFlight for internal testing only, from merged code, with no pull-request or hand-run path to the signing key. |
 | `ChatShareMenu` takes an `actions` set (default: every entry, including quick messages, so native chats are unchanged) and a static `inserting(_:into:)` | The MECON Backend conversation composer reuses the menu for the phone's location only. The connected radio may hold another identity than the conversation, so its own info, contacts, coordinate and pixel painting are not offered there. |
@@ -70,7 +70,7 @@ The application is licensed under the GNU General Public License v3 (`LICENSE`).
 | MessagingUI (fork of swiftui-messaging-ui) | app dependency | Apache-2.0 |
 | MECP language packs | `MC1Services/…/MECP/` | CC BY 4.0 |
 | urlhaus-filter host list | `MC1/Resources/` | CC0 1.0 |
-| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://git.deimos.dk/hoejriis/MeshContinuum/src/branch/main/brand), [`docs/BRAND.md`](https://git.deimos.dk/hoejriis/MeshContinuum/src/branch/main/docs/BRAND.md) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
+| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://github.com/hoejriis/MeshContinuum/tree/main/brand), [`docs/BRAND.md`](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
 
 The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
 
