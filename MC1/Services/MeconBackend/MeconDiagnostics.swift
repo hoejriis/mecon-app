@@ -142,6 +142,7 @@ enum MeconDiagnostics {
     switch status {
     case nil: "none"
     case .connecting: "connecting"
+    case .loading: "loading"
     case let .live(since): "live since \(timestamp(since))"
     case let .reconnecting(attempt, lastSyncedAt):
       "reconnecting (attempt \(attempt), last synced \(lastSyncedAt.map(timestamp) ?? "never"))"
