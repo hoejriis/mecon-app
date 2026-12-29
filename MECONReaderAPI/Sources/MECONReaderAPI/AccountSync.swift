@@ -70,6 +70,8 @@ public actor AccountSync {
   private var seen: [String] = []
   private var seenSet = Set<String>()
   private var reloadPending = false
+  /// An event's change is being read.
+  private var applying = false
   private var lastSyncedAt: Date?
   private let prefetchLimit: Int
   /// Grows with every full read, so a history read that started before it is not filed.
@@ -82,6 +84,12 @@ public actor AccountSync {
   public private(set) var status: SyncStatus = .connecting
   /// The id of the last event applied, for resuming after a relaunch.
   public private(set) var cursor: String?
+
+  /// The cursor a new sync may resume from: nil when the change of an event up to
+  /// `cursor` was never read, so that the lists are read again instead of skipping it.
+  public var resumeCursor: String? {
+    applying || reloadPending ? nil : cursor
+  }
 
   public init(
     client: ReaderAPIClient, scope: AccountScope, cache: ReadModelCache, resumeFrom cursor: String? = nil,
@@ -175,6 +183,8 @@ public actor AccountSync {
     }
     guard remember(envelope.eventID) else { return true }
     cursor = envelope.eventID
+    applying = true
+    defer { applying = false }
     do {
       if reloadPending {
         guard await reload() else { return false }
@@ -188,6 +198,8 @@ public actor AccountSync {
         try await refreshDevices()
       case .authorizationChanged, .resyncRequired:
         set(.reloading)
+        // Still owed if this read is cut off.
+        reloadPending = true
         guard await reload() else { return false }
         set(.live(since: now()))
         startPrefetch()

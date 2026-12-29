@@ -75,8 +75,10 @@ struct EventStreamRunner: Sendable {
         reason = .transport("stream ended")
       } catch {
         let mapped = mapTransportError(error)
-        if mapped is CancellationError { throw mapped }
-        guard let api = mapped as? ReaderAPIError else { throw mapped }
+        // A request the system cancelled (not the consumer) is a lost connection.
+        if mapped is CancellationError { try Task.checkCancellation() }
+        let dropped = mapped is CancellationError ? ReaderAPIError.transport("request cancelled") : mapped
+        guard let api = dropped as? ReaderAPIError else { throw dropped }
         switch api {
         case let .rateLimited(retryAfter, _):
           extraDelay = retryAfter.map { .seconds($0) }
@@ -123,8 +125,9 @@ struct EventStreamRunner: Sendable {
   ) async throws -> Bool {
     let activity = Activity()
     let idle = configuration.idleTimeout
+    let firstByte = configuration.firstByteTimeout
     let sleeper = self.sleeper
-    return try await withThrowingTaskGroup(of: Bool.self) { group in
+    return try await withThrowingTaskGroup(of: Bool?.self) { group in
       group.addTask {
         for try await chunk in response.bytes {
           await activity.bump()
@@ -143,6 +146,11 @@ struct EventStreamRunner: Sendable {
         return false
       }
       group.addTask {
+        try await sleeper.sleep(for: firstByte)
+        if await activity.value == 0 { throw ReaderAPIError.timeout }
+        return nil // bytes arrived: the idle watchdog takes it from here
+      }
+      group.addTask {
         while true {
           let seen = await activity.value
           try await sleeper.sleep(for: idle)
@@ -150,7 +158,10 @@ struct EventStreamRunner: Sendable {
         }
       }
       defer { group.cancelAll() }
-      return try await group.next() ?? false
+      while let result = try await group.next() {
+        if let result { return result }
+      }
+      return false
     }
   }
 }

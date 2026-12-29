@@ -111,14 +111,15 @@ import Testing
 
   static func make(_ server: Server, scripts: [StreamScript], cache: ReadModelCache = ReadModelCache(),
                    resumeFrom: String? = nil, perConversation: Int = 50, prefetch: Int = 0,
+                   sleeper: any Sleeper = SystemSleeper(), stream: EventStreamConfiguration? = nil,
                    handler: MockTransport.Handler? = nil) -> (AccountSync, MockTransport) {
     let transport = MockTransport(scripts: scripts, handler: handler ?? server.handler)
     let client = ReaderAPIClient(
       baseURL: URL(string: "https://\(host)/api/reader/v1")!, transport: transport, eventTransport: transport,
-      sleeper: SystemSleeper(), backoffSleeper: RecordingSleeper()
+      sleeper: sleeper, backoffSleeper: RecordingSleeper()
     )
     let sync = AccountSync(client: client, scope: alice, cache: cache, resumeFrom: resumeFrom, messagesPerConversation: perConversation,
-                           prefetch: prefetch)
+                           prefetch: prefetch, streamConfiguration: stream)
     return (sync, transport)
   }
 
@@ -823,6 +824,142 @@ import Testing
     }
     let updates = await Self.run(sync) { _ in false }
     expectEqual(Self.statuses(updates).last, .ended(.revoked))
+  }
+
+  // MARK: Cut off
+
+  /// Returns for the first-byte bound only once `release` is set; every other sleep waits.
+  private struct GatedSleeper: Sleeper {
+    let bound: Duration
+    let release: Lock<Bool>
+    let returned = Lock(false)
+
+    func sleep(for duration: Duration) async throws {
+      guard duration == bound else { return try await Task.sleep(for: .seconds(3600)) }
+      while !release.with({ $0 }) {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      returned.with { $0 = true }
+    }
+  }
+
+  private static func firstByteBound(_ bound: Duration) -> EventStreamConfiguration {
+    var configuration = EventStreamConfiguration()
+    configuration.firstByteTimeout = bound
+    return configuration
+  }
+
+  /// Runs until the stream is live for the second time, or the run ends, or the limit.
+  private static func untilLiveTwice(_ sync: AccountSync) async -> [SyncStatus] {
+    let task = Task { await sync.run() }
+    let limit = deadline(task)
+    var statuses: [SyncStatus] = []
+    var live = 0
+    for await update in sync.updates {
+      guard case let .status(status) = update else { continue }
+      statuses.append(status)
+      if case .live = status { live += 1 }
+      if live == 2 { break }
+    }
+    limit.cancel()
+    task.cancel()
+    await task.value
+    return statuses
+  }
+
+  @Test func `an opened stream that sends nothing is dropped and reconnected`() async {
+    let server = Server()
+    let bound = Duration.seconds(7)
+    let (sync, transport) = Self.make(server, scripts: [StreamScript(endsCleanly: false)],
+                                      sleeper: SelectiveSleeper(instantFor: bound), stream: Self.firstByteBound(bound))
+    let statuses = await Self.untilLiveTwice(sync)
+    expectTrue(statuses.contains { if case .reconnecting(attempt: 1, _) = $0 { true } else { false } })
+    expectEqual(Self.count(transport, "/events"), 2)
+  }
+
+  @Test func `a stream that has sent a heartbeat outlives the first-byte bound`() async {
+    let server = Server()
+    let bound = Duration.seconds(7)
+    let sleeper = GatedSleeper(bound: bound, release: Lock(false))
+    let script = StreamScript.frames([": heartbeat\n", Self.event("e1", "device_status", "dev_x_1")], ends: false)
+    let (sync, transport) = Self.make(server, scripts: [script], sleeper: sleeper, stream: Self.firstByteBound(bound))
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    var snapshots = 0
+    for await update in sync.updates {
+      // The lists, then the event's: the bytes are read by now.
+      if case .snapshot = update { snapshots += 1 }
+      if snapshots == 2 { break }
+    }
+    sleeper.release.with { $0 = true }
+    await waitUntil { sleeper.returned.with { $0 } }
+    try? await Task.sleep(for: .milliseconds(100))
+    let status = await sync.status
+    let live = if case .live = status { true } else { false }
+    expectTrue(live)
+    expectEqual(Self.count(transport, "/events"), 1)
+    task.cancel()
+    await task.value
+  }
+
+  @Test func `a stream request cancelled by the system is reconnected`() async {
+    let server = Server()
+    let (sync, transport) = Self.make(server, scripts: [
+      StreamScript(), StreamScript(openError: URLError(.cancelled)),
+    ])
+    let statuses = await Self.untilLiveTwice(sync)
+    expectTrue(statuses.contains { if case .reconnecting = $0 { true } else { false } })
+    expectEqual(Self.count(transport, "/events"), 3)
+  }
+
+  @Test func `the cursor resumes a new sync only when its changes were read`() async {
+    let server = Server()
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "device_status", "dev_x_1")], ends: false)])
+    _ = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let read = await sync.resumeCursor
+    expectEqual(read, "e1")
+
+    server.set { $0.conversationFailures = [503] }
+    let (failing, transport) = Self.make(server, scripts: [.frames([Self.event("e2", "message")], ends: false)])
+    let task = Task { await failing.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    await waitUntil { Self.count(transport, "/conversations/conv_1") == 1 }
+    try? await Task.sleep(for: .milliseconds(100))
+    let cursor = await failing.cursor
+    expectEqual(cursor, "e2")
+    let unread = await failing.resumeCursor
+    expectNil(unread)
+    task.cancel()
+    await task.value
+  }
+
+  @Test(arguments: ["message", "resync_required"])
+  func `a cut off change leaves no cursor to resume from`(kind: String) async {
+    let server = Server()
+    let lists = Lock(0)
+    let asked = Lock(false)
+    let base = server.handler
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", kind)], ends: false)]) { request in
+      let isEventRead = request.url.path.hasSuffix("/conversations/conv_1")
+        || (request.url.path.hasSuffix("/identities") && lists.with { $0 += 1; return $0 } == 2)
+      if isEventRead {
+        asked.with { $0 = true }
+        try await Task.sleep(for: .seconds(3600))
+      }
+      return try await base(request)
+    }
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    await waitUntil { asked.with { $0 } }
+    let during = await sync.resumeCursor
+    expectNil(during)
+    task.cancel()
+    await task.value
+    let after = await sync.resumeCursor
+    expectNil(after)
   }
 
   // MARK: Bounds and merge

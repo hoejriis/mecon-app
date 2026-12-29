@@ -149,6 +149,10 @@ public struct EventStreamConfiguration: Sendable {
   public var maxConsecutiveFailures: Int = 8
   /// Time without any bytes after which a stream counts as dead (two heartbeat intervals).
   public var idleTimeout: Duration = .seconds(50)
+  /// Time an opened stream has to send its first byte before it counts as dropped. The
+  /// Backend's facade sends a `: heartbeat` at once on open (after the backlog), then every
+  /// 25 s. The contract promises only the 25 s beat, so the bound is that plus 5 s.
+  public var firstByteTimeout: Duration = .seconds(30)
   /// Bound for receiving the response head.
   public var connectTimeout: Duration = .seconds(30)
   /// Size caps for the stream (line length and event data).

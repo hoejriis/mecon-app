@@ -239,6 +239,10 @@ struct MC1App: App {
       source: "scenePhase",
       scene: "\(scenePhaseName(oldPhase))->\(scenePhaseName(newPhase))"
     )
+    // `oldPhase` too: an app launched in the background never changes to it.
+    if oldPhase == .background || newPhase == .background {
+      MeconBackendModel.shared.enteredBackground()
+    }
     if newPhase != .background {
       Self.configureTipsIfNeeded()
     }
@@ -247,9 +251,9 @@ struct MC1App: App {
       Task {
         await appState.handleReturnToForeground()
       }
-      // A MECON Backend offline mode tries its endpoint again on return; nothing otherwise.
+      // The MECON Backend restarts a sync that was cut off, or tries an offline endpoint again.
       Task {
-        await MeconBackendModel.shared.reconnectIfOffline()
+        await MeconBackendModel.shared.returnedToForeground()
       }
     case .background:
       appState.handleEnterBackground()

@@ -44,6 +44,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
   struct Staging {
     /// While set, `GET /conversations` waits before it answers.
     var holdingLists = false
+    /// While set, `GET /conversations` answers 503.
+    var failingLists = false
     /// While set, `GET /messages` waits before it answers.
     var holdingMessages = false
     /// The conversation's history holds `m2` above `m1`.
@@ -109,6 +111,16 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
   /// The `POST /send-attempts` requests, in order.
   var sendRequests: [HTTPRequest] {
     lock.withLock { requests.filter { $0.method == .post && $0.url.path.hasSuffix("/send-attempts") } }
+  }
+
+  /// The `GET /conversations` requests: one per read of the lists.
+  var listReads: Int {
+    lock.withLock { requests.filter { $0.url.path.hasSuffix("/conversations") }.count }
+  }
+
+  /// Ends the open event stream, as a lost connection does.
+  func dropStream() {
+    lock.withLock { stream }?.finish()
   }
 
   /// The `GET /events` requests (each opening of the stream), in order.
@@ -229,6 +241,7 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       ]])
     }
     if path.hasSuffix("/conversations") {
+      if staged.failingLists { return HTTPResponse(status: 503) }
       while staged.holdingLists {
         try await Task.sleep(for: .milliseconds(5))
       }

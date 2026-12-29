@@ -105,6 +105,12 @@ final class MeconBackendModel {
   private var signInTask: Task<Void, Never>?
   private var syncTask: Task<Void, Never>?
   private var syncScope: AccountScope?
+  /// The sync step under way or waiting last; the next one waits for it.
+  private var syncStep: Task<Void, Never>?
+  /// Tests hold a sync here, between its session read and its start.
+  var syncWillStart: @MainActor () async -> Void = {}
+  /// How a pause reads where to resume from; tests hold it.
+  var readResumeCursor: @MainActor (AccountSync) async -> String? = { await $0.resumeCursor }
   private var loaded = false
   /// The stored endpoint and session have been restored (or found absent) for this launch.
   private(set) var hasRestored = false
@@ -357,8 +363,7 @@ final class MeconBackendModel {
     if sessionUnreachable { return .failed }
     // A read only just started (a launch for this push) is not restarted.
     if syncScope != nil, syncStatus != .connecting, syncStatus != .loading {
-      await pauseSync()
-      await sync(switching: true)
+      await restartSync()
     }
     var liveSince: ContinuousClock.Instant?
     while true {
@@ -1027,13 +1032,40 @@ final class MeconBackendModel {
 
   /// Starts the read-only sync again after it stopped on an error.
   func retrySync() async {
-    await stopSync()
-    await sync()
+    await serialized {
+      await self.stopSync()
+      await self.performSync(switching: false)
+    }
+  }
+
+  /// Runs one sync step at a time, in the order asked for: a step reads what the one before
+  /// it left, never a half-made change.
+  private func serialized(_ step: @escaping @MainActor () async -> Void) async {
+    let previous = syncStep
+    let next = Task {
+      await previous?.value
+      await step()
+    }
+    syncStep = next
+    await next.value
+  }
+
+  private func sync(switching: Bool = false) async {
+    await serialized { await self.performSync(switching: switching) }
+  }
+
+  /// Follows the same account again, keeping drafts and sends. The pause and the start are
+  /// one step, so no other sync sees the account paused and drops them.
+  private func restartSync() async {
+    await serialized {
+      await self.pauseSync()
+      await self.performSync(switching: true)
+    }
   }
 
   /// - Parameter switching: an endpoint switch within the enrolled Deployment. Then the
   ///   same user's drafts, sends and snapshot are kept; another user's session drops them.
-  private func sync(switching: Bool = false) async {
+  private func performSync(switching: Bool) async {
     state = await account.state
     endpoint = await account.baseURL
     sessionUnreachable = await account.sessionUnreachable
@@ -1050,6 +1082,7 @@ final class MeconBackendModel {
         session: NativePushSession(host: client.host, userID: session.user.id, csrfToken: session.csrfToken),
         api: client
       )
+      await syncWillStart()
       guard scope != syncScope else { return }
       if switching, discoveryUserID == nil || discoveryUserID == session.user.id {
         await pauseSync()
@@ -1403,6 +1436,8 @@ final class MeconBackendModel {
     }
   }
 
+  /// Set when the app leaves the foreground, until the next return to it.
+  private var wasBackgrounded = false
   /// Whether a reconnect attempt is running; a second trigger meanwhile does nothing.
   private var isReconnecting = false
   private var networkTask: Task<Void, Never>?
@@ -1457,10 +1492,37 @@ final class MeconBackendModel {
     if syncScope != nil {
       // The stream stopped or is still backing off: start it again now, keeping what is on
       // screen, drafts and sends.
-      await pauseSync()
-      await sync(switching: true)
+      await restartSync()
     } else {
       await sync()
+    }
+  }
+
+  /// The app left the foreground, where iOS may suspend it and cut a sync off.
+  func enteredBackground() {
+    wasBackgrounded = true
+  }
+
+  /// The app is in the foreground again. Offline, the Backend is tried as above. A sync that
+  /// is not live (a read failed or was cut off, or the stream was lost) is started again from
+  /// its cursor, or with the staged load when it has none. A live stream is left alone.
+  func returnedToForeground() async {
+    let returned = wasBackgrounded
+    wasBackgrounded = false
+    if isOffline { return await reconnectIfOffline() }
+    guard returned, !isReconnecting else { return }
+    isReconnecting = true
+    defer { isReconnecting = false }
+    guard syncScope != nil else {
+      // The session read itself got no answer: nothing was started.
+      if sessionUnreachable { await refresh() }
+      return
+    }
+    switch syncStatus {
+    case .connecting, .loading, .reloading, .reconnecting, .ended(.failed):
+      await restartSync()
+    case .live, .ended, nil:
+      break
     }
   }
 
@@ -1562,7 +1624,7 @@ final class MeconBackendModel {
       let runner = Task { await sync.run() }
       defer { runner.cancel() }
       for await update in sync.updates {
-        guard let self, self.syncScope == scope else { return }
+        guard !Task.isCancelled, let self, self.syncScope == scope else { return }
         switch update {
         case let .snapshot(snapshot):
           self.snapshot = snapshot
@@ -1573,7 +1635,8 @@ final class MeconBackendModel {
           self.updateOfflineMode()
         }
       }
-      guard let self, self.syncScope == scope, case let .ended(reason)? = self.syncStatus else { return }
+      // A sync that was paused or replaced leaves the status of its successor alone.
+      guard let self, self.currentSync === sync, case let .ended(reason)? = self.syncStatus else { return }
       // A failed sync keeps its last snapshot on screen, marked stopped, with Retry.
       if case .failed = reason { return }
       // A confirmed revocation ends offline use too: the account's cache and its key go.
@@ -1615,10 +1678,13 @@ final class MeconBackendModel {
   /// Stops following the endpoint left, at a switch within the Deployment, keeping what the
   /// same user still needs: the snapshot on screen, drafts, sends, and the endpoint's cached
   /// snapshot and cursor for a return to it.
-  private func pauseSync() async {
+  func pauseSync() async {
     syncTask?.cancel()
     syncTask = nil
-    if let scope = syncScope, let sync = currentSync, let cursor = await sync.cursor {
+    if let scope = syncScope, let sync = currentSync {
+      let cursor = await readResumeCursor(sync)
+      // Stopped or replaced meanwhile: what is there now is not this pause's to clear.
+      guard currentSync === sync else { return }
       resumeCursors[scope] = cursor
     }
     currentSync = nil
