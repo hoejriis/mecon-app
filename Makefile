@@ -117,6 +117,7 @@ test-scripts: ## Run the Python script tests (the scripts job)
 	python3 scripts/tests/test_info_plist.py -v
 	python3 scripts/tests/test_privacy_manifest.py -v
 	python3 scripts/tests/test_upstream_delta.py -v
+	python3 scripts/tests/test_sitting_sheet.py -v
 	python3 scripts/tests/test_contracts.py -v
 
 test-packages: test-meshcore test-services ## Run both Swift package suites on the macOS host

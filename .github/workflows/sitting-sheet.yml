@@ -1,0 +1,40 @@
+name: sitting sheet
+
+# Rewrites the sitting sheet comment on the acceptance grouping Issue (scripts/sitting_sheet.py) by
+# hand, after owner steps change. After each TestFlight upload, testflight.yml's own sitting-sheet
+# job does it with the build number; give that number here to keep it on the sheet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: TestFlight build number (optional)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  # Two runs at once could each find no sheet comment and add one.
+  group: sitting-sheet
+  cancel-in-progress: false
+
+jobs:
+  sheet:
+    name: Write the sitting sheet
+    runs-on: short
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Post the sheet
+        env:
+          FORGE_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: python3 scripts/sitting_sheet.py --api "$GITHUB_SERVER_URL/api/v1" --post --issue 14 ${BUILD:+--build "$BUILD"}

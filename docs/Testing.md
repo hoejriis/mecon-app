@@ -104,6 +104,7 @@ The scripts under `ci/` are called by the workflows in `.github/workflows/`. Pyt
 | `ci/backend-journey/run.sh`, `relay_codes.py` | Start mecon-backend's app test endpoint and run the Backend journey against it (see above). |
 | `ci/release_candidate.py` | Tags a release candidate from a green `main`, at most once per two hours, when the version in `project.yml` has no tag yet. |
 | `ci/testflight_gate.py` | Refuses a TestFlight build unless the tag is `vX.Y.Z`, the commit is on `main`, every `MARKETING_VERSION` equals the tag and the commit has a green `ci / gate` status. |
+| `scripts/sitting_sheet.py` | Collects the owner steps of the open `Awaiting UAT` Issues into one comment (see [CONTRIBUTING.md](../CONTRIBUTING.md)); run by the `sitting-sheet` job of `testflight.yml` after each upload, with the build number, and by `sitting-sheet.yml` by hand. |
 | `ci/theme-contrast.py` | Prints the WCAG contrast of every colour pair the theme draws; each text pair must reach 4.5:1. |
 | `ci/render-app-icon.sh` | Renders the app icon artwork to a 1024 px PNG. |
 | `ci/sideload.xcconfig` | Defines the `SIDELOAD` compilation condition for an unsigned sideload build. No workflow in this repository uses it now. |

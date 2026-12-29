@@ -226,6 +226,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_upstream_delta.py -v
 
+      - name: Sitting sheet
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_sitting_sheet.py -v
+
       # No `if`: the register and the table it names live in docs/, which the filter ignores.
       - name: Upstream delta
         run: |

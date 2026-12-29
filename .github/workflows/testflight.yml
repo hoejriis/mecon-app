@@ -179,3 +179,24 @@ jobs:
       - name: Remove the key file
         if: always()
         run: rm -f "$RUNNER_TEMP/asc-key.p8"
+
+  sitting-sheet:
+    # After the upload: the owner's sitting sheet names this build (scripts/sitting_sheet.py). No
+    # secret and no environment; a failure here does not undo the upload.
+    name: Sitting sheet for this build
+    needs: upload
+    runs-on: short
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Post the sheet
+        env:
+          FORGE_TOKEN: ${{ github.token }}
+        run: python3 scripts/sitting_sheet.py --api "$GITHUB_SERVER_URL/api/v1" --post --issue 14 --build "${{ github.run_number }}"
