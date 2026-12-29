@@ -13,12 +13,12 @@ This roadmap says, phase by phase, what is shipped and what is not. An implement
 ## Decided
 
 - **Sign-in (built, simulated).** The native app signs in to the Backend the same way the web Reader does, with a browser-model session: an e-mailed link and its confirmation code, login polling, and the session cookie kept in the Keychain per endpoint host. Built and tested against mocks and the public facade's synthetic world. It has not been accepted against a real Backend or tried on a real device (see the compatibility findings in the [package README](../MECONReaderAPI/README.md)).
-- **Push notifications.** Notifications to the app will carry minimal content: a conversation reference and an unread count. The app reads the message from the Backend after the notification arrives. Planned, not built; the pinned Reader API contract has no native push registration. Also not done: a coverage map and reporting offline sends to the Backend afterwards. Offline mode, endpoint discovery and failover are implemented and simulated (row 3); acceptance on a device and against a deployed Backend is outstanding.
+- **Push notifications.** Notifications to the app will carry minimal content: a conversation reference and an unread count. The app reads the message from the Backend after the notification arrives. The app side (token registration and removal, refresh on a push) is built and simulated; no push has been received on a device. Also not done: a coverage map and reporting offline sends to the Backend afterwards. Offline mode, endpoint discovery and failover are implemented and simulated (row 3); acceptance on a device and against a deployed Backend is outstanding.
 
 ## Waiting on other work
 
 - **Public App Store release.** Waits on Backend work, and App Store submission is also on hold for a licensing question (GPL-3.0 and the App Store terms).
-- **Native push notifications.** Wait on Backend work: the pinned contract has no native push registration.
+- **Native push notifications.** The app side is built; acceptance on a device against a Backend that sends pushes is outstanding.
 - **Backend abuse reporting.** Waits on Backend support; today a report on a radio sender only blocks the sender on the device.
 - **Unified native and Backend messaging.** Built, simulated: a message heard on both the radio and the Backend path is joined by the contract packet hash; not verified on a device or against a deployed Backend.
 

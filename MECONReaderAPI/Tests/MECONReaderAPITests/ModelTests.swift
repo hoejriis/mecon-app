@@ -42,6 +42,7 @@ import Testing
       "session-agent-token": d(Session.self),
       "coverage-sources": d(CoverageSourceList.self), "coverage-credential-issued": d(IssuedCoverageCredential.self),
       "coverage-consent": d(CoverageConsent.self),
+      "native-push-registration": d(NativePushRegistration.self),
     ]
   }
 

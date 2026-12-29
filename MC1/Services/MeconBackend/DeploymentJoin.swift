@@ -207,6 +207,8 @@ final class DeploymentJoin {
   func leave() async {
     stopLoop()
     if case let .joined(deployment) = phase { model.forgetOfflineCache(deploymentID: deployment) }
+    // Removed before the driver signs the Deployment's sessions out.
+    await model.nativePush.deregister()
     if let driver { await driver.leave() }
     driver = nil
     phase = .idle

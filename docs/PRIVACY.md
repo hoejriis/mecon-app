@@ -42,7 +42,7 @@ This data is linked to your account, is used only to provide the service, and is
 | Radio preset suggestion | Apple's geocoding service | Your device's location, to find your region | When the app suggests a radio preset for your area |
 | Link safety list | `malware-filter.gitlab.io` (fallback `curbengh.github.io`) | A plain download of a public list of malicious web domains; nothing about you | At most once every 7 days |
 | Link previews | The website named in a message, and Giphy (`media.giphy.com`, `i.giphy.com`) for GIF messages | A normal web request for that page or image, and your IP address | Off unless you turn on link previews (Settings); then for links in messages you view |
-| MECON Backend | The Backend address you enter, or one named in an invitation you accept | Your e-mail address, sign-in, user ID, and the reads and sends you make in the app's Backend pages (see above) | Only after you add a Backend and sign in |
+| MECON Backend | The Backend address you enter, or one named in an invitation you accept | Your e-mail address, sign-in, user ID, the device's push token (if that Backend offers push), and the reads and sends you make in the app's Backend pages (see above) | Only after you add a Backend and sign in |
 
 Each service's own privacy policy applies to what it receives. The app sends none of these services an identifier for you beyond what a web request carries. The app contains no analytics or crash-reporting service and no advertising or attribution code.
 
@@ -54,7 +54,7 @@ Each service's own privacy policy applies to what it receives. The app sends non
 - **Camera:** to scan QR codes for channels, contacts and MECON Deployment invitations.
 - **Face ID:** only to unlock the offline Backend store on this device, as described above. The check is done by iOS; nothing about it leaves the device.
 - **Background activity:** Bluetooth background mode keeps the connection to your radio. A periodic background refresh task reads your radio's battery level over that connection, so the app can warn you with a local notification when it is low; it contacts no server.
-- **Notifications:** local notifications for new messages and low radio battery. Push notifications are not used yet; the app does not register with Apple's push service and no push token is collected. This page changes when that does.
+- **Notifications:** local notifications for new messages and low radio battery. If you are signed in to a MECON Backend that offers push to the app, the app registers with Apple's push service and sends that Backend the device's push token, the app's identifier and whether it is a sandbox or production token; it asks the Backend to remove the token when you sign out, remove the Backend or switch to another Backend address. The app keeps the token in memory only. Without such a Backend it does not register and no token is sent.
 
 ## Questions
 

@@ -5,8 +5,8 @@ the test suite fails when a vendored file no longer matches its checksum below.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
 - Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json`, `cases/native.json` and `packet-hash-vectors.json`)
-- Commit: `7f791fa0ea48cb4abcdff85b6588c22f1f559b9b`
-- Contract version (`info.version`): `1.0.0-draft.26`
+- Commit: `dc1ac38df08b00caeee5eec29f47047fd44ea570`
+- Contract version (`info.version`): `1.0.0-draft.28`
 
 ## Updating
 
@@ -18,8 +18,8 @@ new compatibility gaps in the README.
 ## Checksums (sha256)
 
 ```
-9ef1ac5a23867dc82bb6c69a391bd7c5503034eff6edaa2a6c40db8ca0f8917e  reader-api-v1/cases/leases.json
-2c0287d1b7f7046f386ed762a5458543cf0c3963e85e6ec5d822817a5bc66049  reader-api-v1/cases/native.json
+bca9bb761a8d71f90a3d5bd13b077eb0344813d3ee4e11c06b544734602d3393  reader-api-v1/cases/leases.json
+95fd44ee419693e85cd70a86e8832ff8c55c87d4670caff9891acc44c7e721c4  reader-api-v1/cases/native.json
 045a59591a7bcd4aa1de9369724c88e7f6c60219447fb86be68bebcfaadd1ac6  reader-api-v1/fixtures/README.md
 4a103a9d2e28d703a13c7ea027830379a5b567ddcd649beed982e351f861b1ae  reader-api-v1/fixtures/assignment-offers.json
 8df76b6ecd76fab33ee0e1fdad5017c0004c69f077db9f94131268602407bcef  reader-api-v1/fixtures/channel-catalogue.json
@@ -50,6 +50,7 @@ fd306a24cb12b22050630e496a9640b8ca3d8089a2bc284a63c803f43a9befcd  reader-api-v1/
 054986dc031a8c575845e93af0e11f76a8d67164ce7c15ca131bffb9e1d1a1b4  reader-api-v1/fixtures/login-pending.json
 26282d1259f6620bd63d832b6b5b101be3c904231fbb604892246dcc9f7acd9f  reader-api-v1/fixtures/login-started.json
 15342230da06b4a5cf10a621e7a86420e7f6c28bb1dbc0ee2c45f8ea4da04bc2  reader-api-v1/fixtures/messages-channel-null-identity.json
+2683e4adfd5245ab19ff75e265dc66ee3af43e729180db32e3cb0891d0dfa5d3  reader-api-v1/fixtures/native-push-registration.json
 9cb8bd0ced794e161a0fdd89f57064318fd03d1e27bd05b948b9fc8346a3139b  reader-api-v1/fixtures/push-key.json
 cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/fixtures/push-subscription.json
 0df73e7fe0351686bc0a4032e11f46370db0cab1810ce2bb732e69ead4fe3880  reader-api-v1/fixtures/send-attempt-device-unknown.json
@@ -61,6 +62,6 @@ cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/
 0243833a843feb2eac92cebcc3c80fa444f42bb6c6e3f58f63ce2804441431b6  reader-api-v1/fixtures/session-agent-token.json
 35f42d46e1b4798793fad1f67bc067194ae271f46b2d81d28224eaee7d28e073  reader-api-v1/fixtures/session-device-user.json
 0efe7ab0a0fbf2d6b0181a3415691873f7d6816692d2dc6cb76227c02ffa76f2  reader-api-v1/fixtures/session-no-devices.json
-287b3b36ce9c74c9f388223a005cb782ac81d66401c9eacd8989a464045ca377  reader-api-v1/openapi.yaml
-fcb08d0446f1bfbcee76191f497e673a263c40950382003471ba761bb03d34ee  reader-api-v1/packet-hash-vectors.json
+837f15714a816450a79c2a548109782e38559477089722d219a64cd1a637ea19  reader-api-v1/openapi.yaml
+a0583b1b94eb2285fc43b2c15f02502ca35029a67f592c0486f6465200542100  reader-api-v1/packet-hash-vectors.json
 ```

@@ -10,6 +10,7 @@ private let logger = Logger(subsystem: "com.mc1", category: "MC1App")
 
 @main
 struct MC1App: App {
+  @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
   @State private var appState: AppState
   @State private var awaitingDataProtection = false
   @Environment(\.scenePhase) private var scenePhase

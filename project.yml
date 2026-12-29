@@ -86,6 +86,7 @@ targets:
         UIBackgroundModes:
           - bluetooth-central
           - fetch
+          - remote-notification
         BGTaskSchedulerPermittedIdentifiers:
           - "$(PRODUCT_BUNDLE_IDENTIFIER).battery-refresh"
         NSBluetoothAlwaysUsageDescription: "MeshContinuum uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app."

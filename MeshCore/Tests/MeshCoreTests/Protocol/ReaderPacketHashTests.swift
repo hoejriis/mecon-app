@@ -26,7 +26,7 @@ struct ReaderPacketHashTests {
 
   /// Copy of `vectors` in MECONReaderAPI/Contract/reader-api-v1/packet-hash-vectors.json
   /// (mecon-backend contracts/reader-api/v1, pinned in MECONReaderAPI/Contract/PIN.md at
-  /// 7f791fa0ea48cb4abcdff85b6588c22f1f559b9b). MeshCore cannot reach that directory as a
+  /// dc1ac38df08b00caeee5eec29f47047fd44ea570). MeshCore cannot reach that directory as a
   /// resource, so the vectors are embedded; `embedded copy matches the vendored file` checks it.
   private static let embeddedVectors = """
   [

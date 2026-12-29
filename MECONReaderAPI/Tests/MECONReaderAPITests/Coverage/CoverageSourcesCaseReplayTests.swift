@@ -424,7 +424,7 @@ enum Project {
 }
 
 @Suite(.timeLimit(.minutes(2))) struct CoverageSourcesCaseReplayTests {
-  static let expectedContract = "mecon-reader-api/1.0.0-draft.26"
+  static let expectedContract = "mecon-reader-api/1.0.0-draft.28"
 
   static func load() throws -> (root: [String: Any], cases: [[String: Any]]) {
     let url = Contract.v1.appendingPathComponent("cases/native.json")

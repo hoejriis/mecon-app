@@ -54,7 +54,8 @@ final class MeconBackendModel {
       // The demo screenshots show a signed-in account on a synthetic Backend, kept in memory.
       if ProcessInfo.processInfo.isScreenshotMode { return ScreenshotBackend.makeModel() }
     #endif
-    return MeconBackendModel(offlineCache: try? OfflineCache.live(keychainService: offlineKeychainService))
+    return MeconBackendModel(offlineCache: try? OfflineCache.live(keychainService: offlineKeychainService),
+                             nativePush: .live())
   }()
 
   /// Keychain service for session cookies; the account is the endpoint host.
@@ -127,6 +128,10 @@ final class MeconBackendModel {
   private let offlineCache: OfflineCache?
   /// The upload credential of the signed-in account for coverage; set by the app state, nil in tests that do not ask for it.
   var coverageCredentials: CoverageCredentialCoordinator?
+  /// Registers this install's push token for the signed-in session, and removes it at sign-out.
+  let nativePush: NativePushRegistrar
+  /// How long a refresh asked for by a push waits for a change once the stream is live again.
+  var pushSettleDelay: Duration = .seconds(3)
   /// When each account was linked on this device; local messages before it are not imported.
   private let integrations: BackendIntegrationStore
   /// The account the integration time is kept under; nil when not signed in.
@@ -163,8 +168,11 @@ final class MeconBackendModel {
   ///     the discovery store, not this model, persists it.
   ///   - offlineCache: where the signed-in account's history and lease are kept encrypted.
   ///   - integrations: where the time each account was linked is kept.
+  ///   - nativePush: the default never asks the system for a push token.
   init(account: ReaderAccount? = nil, discoveredAccount: ((DiscoveredEndpoint, URL) -> ReaderAccount)? = nil,
-       offlineCache: OfflineCache? = nil, integrations: BackendIntegrationStore = BackendIntegrationStore()) {
+       offlineCache: OfflineCache? = nil, integrations: BackendIntegrationStore = BackendIntegrationStore(),
+       nativePush: NativePushRegistrar? = nil) {
+    self.nativePush = nativePush ?? NativePushRegistrar()
     self.offlineCache = offlineCache
     self.integrations = integrations
     let manual = account ?? ReaderAccount(
@@ -199,6 +207,9 @@ final class MeconBackendModel {
       errorText = L10n.Settings.MeconBackend.Endpoint.invalid
       return false
     }
+    // Another Backend: the session at this one stays alive (no logout is sent), so the push
+    // token is removed from it first, or it would keep waking this device for that account.
+    if url.host != endpoint?.host { await nativePush.release() }
     await run { try await self.account.configure(baseURL: url) }
     return errorText == nil
   }
@@ -209,6 +220,8 @@ final class MeconBackendModel {
     // The endpoint's offline cache goes with it.
     forgetOfflineCache(namespace: endpoint?.host.map(OfflineCacheScope.hostNamespace))
     await coverageCredentials?.signOut()
+    // Removing the endpoint sends no logout, so the push token is removed here.
+    await nativePush.deregister()
     await run { try await self.account.removeEndpoint() }
   }
 
@@ -298,6 +311,8 @@ final class MeconBackendModel {
     forgetOfflineCache(namespace: offlineAccount?.namespace ?? offlineNamespace)
     // The Backend does not revoke the coverage credential when a session ends: revoke it while the session still stands.
     await coverageCredentials?.signOut()
+    // Removed while the session still stands, before the logout.
+    await nativePush.deregister()
     await run { await self.account.signOut() }
   }
 
@@ -306,6 +321,50 @@ final class MeconBackendModel {
   func refresh() async {
     await run { await self.account.refreshSession() }
     await renewLeaseIfSignedIn()
+  }
+
+  /// Reads again after a push that named a conversation. A push carries no content, and
+  /// there is no reload of one conversation: the event stream is opened again from its
+  /// cursor, which brings what changed (or, with no cursor yet, the snapshot is read again).
+  /// In the foreground a live stream already brings it and is left alone.
+  func refreshForPush(conversationID: String, inForeground: Bool) async -> PushRefreshOutcome {
+    await loadIfNeeded()
+    // Another caller's restore may still be running.
+    while !hasRestored {
+      guard await pause(.milliseconds(100)) else { return .failed }
+    }
+    guard case .signedIn = state else { return .nothing }
+    let before = snapshot?.history(of: conversationID).first?.messageID
+    let isLive = if case .live = syncStatus { true } else { false }
+    if inForeground, isLive { return .nothing }
+    await refresh()
+    guard case .signedIn = state else { return .nothing }
+    if sessionUnreachable { return .failed }
+    // A read only just started (a launch for this push) is not restarted.
+    if syncScope != nil, syncStatus != .connecting {
+      await pauseSync()
+      await sync(switching: true)
+    }
+    var liveSince: ContinuousClock.Instant?
+    while true {
+      if snapshot?.history(of: conversationID).first?.messageID != before { return .refreshed }
+      switch syncStatus {
+      case .live:
+        let since = liveSince ?? .now
+        liveSince = since
+        if since.duration(to: .now) >= pushSettleDelay { return .refreshed }
+      case .ended, nil:
+        return .failed
+      case .connecting, .reconnecting, .reloading:
+        liveSince = nil
+      }
+      guard await pause(.milliseconds(100)) else { return .failed }
+    }
+  }
+
+  /// False when the task was cancelled.
+  private func pause(_ duration: Duration) async -> Bool {
+    await (try? Task.sleep(for: duration)) != nil
   }
 
   private func run(_ body: @escaping @Sendable () async throws -> Void) async {
@@ -950,6 +1009,12 @@ final class MeconBackendModel {
         scope: offlineScope(userID: session.user.id, host: client.host), api: client,
         offered: ReaderCapabilities(session: session).isAvailable(.coverageSources)
       )
+      // Before the guard: a failed registration is tried again at any later sync.
+      nativePush.sessionSynced(
+        available: ReaderCapabilities(session: session).isAvailable(.pushNative),
+        session: NativePushSession(host: client.host, userID: session.user.id, csrfToken: session.csrfToken),
+        api: client
+      )
       guard scope != syncScope else { return }
       if switching, discoveryUserID == nil || discoveryUserID == session.user.id {
         await pauseSync()
@@ -972,7 +1037,10 @@ final class MeconBackendModel {
     } else {
       // A session that ended (revoked, expired) or was removed: no credential stays on this device. Not when the Backend
       // simply could not be reached: the stored session is kept for a later try, and so is the credential.
-      if !sessionUnreachable { await coverageCredentials?.sessionEnded() }
+      if !sessionUnreachable {
+        await coverageCredentials?.sessionEnded()
+        nativePush.sessionEnded()
+      }
       await stopSync()
     }
   }

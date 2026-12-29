@@ -40,11 +40,15 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
   private var stream: AsyncThrowingStream<Data, Error>.Continuation?
   /// The signed-in user's id.
   let userID: String
+  /// Whether the session offers `push_native`.
+  let pushNative: Bool
 
   init(streamFrames: [String] = [], revokeAfterStream: Bool = false, sendCapability: String = "unavailable",
        sendAnswers: [SendAnswer] = [], polledStatus: String = "transmitted", extensions: Bool = false,
-       reportAnswers: [SendAnswer] = [], userID: String = "usr_synthetic_alice", signedIn: Bool = true) {
+       reportAnswers: [SendAnswer] = [], userID: String = "usr_synthetic_alice", signedIn: Bool = true,
+       pushNative: Bool = false) {
     self.userID = userID
+    self.pushNative = pushNative
     sessionValid = signedIn
     self.streamFrames = streamFrames
     self.revokeAfterStream = revokeAfterStream
@@ -100,6 +104,14 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     ])
   }
 
+  /// The method of each push token call and logout, in order.
+  var pushAndLogoutCalls: [String] {
+    lock.withLock {
+      requests.filter { $0.url.path.hasSuffix("/push/native") || $0.url.path.hasSuffix("/logout") }
+        .map { "\($0.method) \($0.url.lastPathComponent)" }
+    }
+  }
+
   var methods: [HTTPMethod] {
     lock.withLock { requests.map(\.method) }
   }
@@ -124,6 +136,13 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     }
     let path = request.url.path
     if path.hasSuffix("/logout") { return HTTPResponse(status: 204) }
+    if path.hasSuffix("/push/native"), valid {
+      if request.method == .delete { return HTTPResponse(status: 204) }
+      return Self.json([
+        "platform": "apns", "app_id": "com.example.reader", "environment": "sandbox",
+        "registered_at": "2030-01-15T10:00:00Z",
+      ])
+    }
     if path.hasSuffix("/read"), valid { return HTTPResponse(status: 204) }
     guard valid else {
       return HTTPResponse(status: 401, body: Data(#"{"code":"unauthenticated","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
@@ -170,6 +189,7 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
         "capabilities": [
           "devices": "available", "messaging": "available", "send": sendCapability, "events": "available", "observations": "unavailable",
           "send_extensions": extensions ? "available" : "unavailable",
+          "push_native": pushNative ? "available" : "unavailable",
         ],
         "contract_version": "1.0", "csrf_token": "synthetic-csrf-not-a-secret", "expires_at": "2030-01-31T00:00:00Z",
       ])
