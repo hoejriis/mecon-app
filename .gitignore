@@ -53,6 +53,7 @@ scripts/
 !/scripts/tests/test_contracts.py
 !/MECONReaderAPI/scripts/
 !/scripts/tests/test_sitting_sheet.py
+!/scripts/tests/test_test_summary.py
 
 ## User settings
 xcuserdata/

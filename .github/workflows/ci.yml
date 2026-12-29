@@ -241,6 +241,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_contracts.py -v
 
+      - name: Failed test summary tests
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_test_summary.py -v
+
       - name: Changed files (vendored contracts)
         # A filter of its own: the one above leaves out .md files, and the contracts and their pin hold some.
         id: contracts
@@ -290,14 +294,22 @@ jobs:
         run: |
           # The 8 minute kill starts after the build, so compile time is not part of the test budget.
           swift build --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --build-tests
+          # The test output goes to a file, followed live by tail, so TEST_PID stays swift's own and a
+          # failed run can repeat its failures at the end of the log (ci/test-summary.sh).
+          LOG="$RUNNER_TEMP/meshcore-test.log"
           run_tests() {
             rm -f "$RUNNER_TEMP/watchdog-fired"
-            swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --no-parallel --skip-build &
+            # A new file each attempt: a helper the watchdog left running writes to the old one.
+            rm -f "$LOG"; : > "$LOG"
+            tail -n +1 -f "$LOG" &
+            TAIL_PID=$!
+            swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --no-parallel --skip-build > "$LOG" 2>&1 &
             TEST_PID=$!
             (
               # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
               # `kill $WATCHDOG` and held the step's output open, so a passing step waited 8 minutes.
-              trap 'kill "${nap:-}" 2>/dev/null; exit 0' TERM
+              # Every background job, not just $nap: TERM can arrive after `sleep &` but before `nap=$!`.
+              trap 'kill $(jobs -p) 2>/dev/null; exit 0' TERM
               sleep 480 & nap=$!
               wait "$nap"
               touch "$RUNNER_TEMP/watchdog-fired"
@@ -309,14 +321,14 @@ jobs:
               kill -9 $TEST_PID 2>/dev/null || true
             ) &
             WATCHDOG=$!
-            if wait $TEST_PID; then
-              kill $WATCHDOG 2>/dev/null || true
-              return 0
-            else
-              STATUS=$?
-              kill $WATCHDOG 2>/dev/null || true
-              return $STATUS
-            fi
+            RESULT=0
+            wait $TEST_PID || RESULT=$?
+            kill $WATCHDOG 2>/dev/null || true
+            # tail polls once a second: let it show the end of the file before it stops.
+            sleep 2
+            kill $TAIL_PID 2>/dev/null || true
+            wait $TAIL_PID 2>/dev/null || true
+            return $RESULT
           }
           STATUS=0
           run_tests || STATUS=$?
@@ -325,24 +337,33 @@ jobs:
           fi
           if [ -f "$RUNNER_TEMP/watchdog-fired" ]; then
             echo "::warning::first attempt hung - retrying once"
-            run_tests
-          else
-            exit "$STATUS"
+            STATUS=0
+            run_tests || STATUS=$?
           fi
+          [ "$STATUS" -eq 0 ] || ci/test-summary.sh print "$LOG"
+          exit "$STATUS"
 
       - name: Test MC1Services
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: |
           # The 8 minute kill starts after the build, so compile time is not part of the test budget.
           swift build --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --build-tests
+          # The test output goes to a file, followed live by tail, so TEST_PID stays swift's own and a
+          # failed run can repeat its failures at the end of the log (ci/test-summary.sh).
+          LOG="$RUNNER_TEMP/services-test.log"
           run_tests() {
             rm -f "$RUNNER_TEMP/watchdog-fired"
-            swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build &
+            # A new file each attempt: a helper the watchdog left running writes to the old one.
+            rm -f "$LOG"; : > "$LOG"
+            tail -n +1 -f "$LOG" &
+            TAIL_PID=$!
+            swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build > "$LOG" 2>&1 &
             TEST_PID=$!
             (
               # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
               # `kill $WATCHDOG` and held the step's output open, so a passing step waited 8 minutes.
-              trap 'kill "${nap:-}" 2>/dev/null; exit 0' TERM
+              # Every background job, not just $nap: TERM can arrive after `sleep &` but before `nap=$!`.
+              trap 'kill $(jobs -p) 2>/dev/null; exit 0' TERM
               sleep 480 & nap=$!
               wait "$nap"
               touch "$RUNNER_TEMP/watchdog-fired"
@@ -354,14 +375,14 @@ jobs:
               kill -9 $TEST_PID 2>/dev/null || true
             ) &
             WATCHDOG=$!
-            if wait $TEST_PID; then
-              kill $WATCHDOG 2>/dev/null || true
-              return 0
-            else
-              STATUS=$?
-              kill $WATCHDOG 2>/dev/null || true
-              return $STATUS
-            fi
+            RESULT=0
+            wait $TEST_PID || RESULT=$?
+            kill $WATCHDOG 2>/dev/null || true
+            # tail polls once a second: let it show the end of the file before it stops.
+            sleep 2
+            kill $TAIL_PID 2>/dev/null || true
+            wait $TAIL_PID 2>/dev/null || true
+            return $RESULT
           }
           STATUS=0
           run_tests || STATUS=$?
@@ -370,10 +391,11 @@ jobs:
           fi
           if [ -f "$RUNNER_TEMP/watchdog-fired" ]; then
             echo "::warning::first attempt hung - retrying once"
-            run_tests
-          else
-            exit "$STATUS"
+            STATUS=0
+            run_tests || STATUS=$?
           fi
+          [ "$STATUS" -eq 0 ] || ci/test-summary.sh print "$LOG"
+          exit "$STATUS"
 
   app-tests:
     name: App Test Suite (iOS 27 simulator)

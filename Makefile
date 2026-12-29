@@ -119,6 +119,7 @@ test-scripts: ## Run the Python script tests (the scripts job)
 	python3 scripts/tests/test_upstream_delta.py -v
 	python3 scripts/tests/test_sitting_sheet.py -v
 	python3 scripts/tests/test_contracts.py -v
+	python3 scripts/tests/test_test_summary.py -v
 
 test-packages: test-meshcore test-services ## Run both Swift package suites on the macOS host
 
@@ -133,10 +134,10 @@ SERVICES_TEST_FLAGS ?=
 # SwiftPM's --no-parallel does not serialize Swift Testing suites on this toolchain.
 # Width one also isolates suites that use process-wide state, including the persistent logger.
 test-meshcore: ## Run MeshCore protocol/session tests on the macOS host
-	$(SWIFT) test --package-path MeshCore --no-parallel --experimental-maximum-parallelization-width 1 $(MESHCORE_TEST_FLAGS)
+	ci/test-summary.sh run $(SWIFT) test --package-path MeshCore --no-parallel --experimental-maximum-parallelization-width 1 $(MESHCORE_TEST_FLAGS)
 
 test-services: ## Run MC1Services transport/lifecycle tests on the macOS host
-	$(SWIFT) test --package-path MC1Services --no-parallel --experimental-maximum-parallelization-width 1 $(SERVICES_TEST_FLAGS)
+	ci/test-summary.sh run $(SWIFT) test --package-path MC1Services --no-parallel --experimental-maximum-parallelization-width 1 $(SERVICES_TEST_FLAGS)
 
 # Skip sysdiagnose collection. xcodebuild can spawn simctl diagnose after the
 # suite and block the recipe for minutes even when every test passed.

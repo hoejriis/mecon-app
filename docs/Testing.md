@@ -53,6 +53,8 @@ make test-services 2>&1 | xcsift -f toon
 make test-meshcore 2>&1 | xcsift -f toon
 ```
 
+A failed package run repeats its failures (test, location and message) under `Failed tests` at the end of its output, both in `make` and in the `spm-tests` job (`ci/test-summary.sh`).
+
 Use `xcsift` to get structured output. Add `-c` for code coverage or `-w` for a detailed warnings list. Run `xcsift --help` for the full flag reference.
 
 The service-only `SettingsServiceRadioWiFi` suites run in `MC1ServicesTests`; app presentation tests share their configuration-session and firmware helpers through `project.yml`.
