@@ -17,12 +17,14 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 - Describe the change and why it is made.
 - Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
 - Run `swiftlint lint` and fix warnings and errors. CI also checks formatting and generated code.
-- State how you tested it and on which simulator or device. CI runs lint, the package tests and the full app suite on every pull request (see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
+- State how you tested it and on which simulator or device. CI runs lint and the package tests on every pull request, and the full app suite on an approved head (below; see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
 - Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.
 - Do not edit the vendored contract files under `MECONReaderAPI/Contract/`; they are pinned and checksummed (see `MECONReaderAPI/Contract/PIN.md`).
 - Merging upstream releases follows [docs/UPSTREAM.md](docs/UPSTREAM.md) and uses a merge commit, never a squash or rebase.
 
 Every pull request gets an automated code review, posted as a comment on the pull request, before it is merged. On security, keychain, BLE pairing, authentication or release-gate code, every finding is addressed or answered before merge. A pull request is merged once its `ci / gate` check is green and it has an approving review from a maintainer other than its author, on its latest commit: `main` requires one approval, a request for changes blocks the merge, and a new push dismisses earlier approvals. A request that lacks a description, tests or a clear scope may be sent back for changes.
+
+Push freely and ask for review: the slow app suite (`app-tests`) runs on a pull request only on a head that has an approving review from a maintainer other than the author. Once the head is approved, the author adds the `app-tests` label (or removes and adds it) to start that run; until it has run, `ci / gate` is red. A new push needs a new approval. A pull request labelled `full-ci` runs the suite on every head. A change the suite does not check (only `docs/` or Markdown files) needs neither. A run that needs the Mac runner while it is offline waits for it, so app pull requests prepared overnight are best bundled for the morning.
 
 ### Pull requests from forks
 
@@ -75,7 +77,7 @@ make test-services   # MC1Services package, macOS host
 make test-app        # full app suite, iPhone 17e on an iOS 27 simulator
 ```
 
-The full app suite runs on every pull request but is slow (about 35 to 50 minutes); while developing, prefer the package suites and targeted `-only-testing` filters. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
+The full app suite runs on approved pull request heads but is slow (about 35 to 50 minutes); while developing, prefer the package suites and targeted `-only-testing` filters. The standalone `MECONReaderAPI` package is tested with `swift test --package-path MECONReaderAPI`.
 
 ### Branches
 

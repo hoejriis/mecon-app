@@ -19,6 +19,10 @@ on:
   pull_request:
     branches:
       - main
+    # `labeled`: the app suite runs only on an approved head (the `changes` job), and adding a
+    # label after the approval is how the author starts that run. Reviews start no run here:
+    # a review event posts its status under another context than `ci / gate (pull_request)`.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches:
       - main
@@ -32,7 +36,8 @@ env:
   CI_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
 concurrency:
-  # A new push to a pull request cancels the superseded run. A push to main has its own
+  # A new push to a pull request cancels the superseded run. So does adding a label (any
+  # label): the new run of the same head takes over. A push to main has its own
   # group per commit and is never cancelled, so every main commit gets a gate status.
   group: ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -52,6 +57,9 @@ jobs:
       reader: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.reader.outputs.changed }}
       # 'true' only on a push to main whose tree its pull request's run already tested (the Linux jobs skip).
       tested: ${{ steps.tested.outputs.tested == 'true' && 'true' || 'false' }}
+      # 'false' skips the app suite: a pull request whose head is not approved and has no `full-ci`
+      # label (ci/app_tests_due.py), or a tree already tested. A push to main otherwise answers 'true'.
+      app_tests: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.app_tests.outputs.due || 'true' }}
     env:
       BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
     steps:
@@ -66,6 +74,10 @@ jobs:
       - name: Reader package (the reader journeys)
         id: reader
         run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+      - name: App suite due (approved head or `full-ci` label)
+        id: app_tests
+        if: ${{ github.event_name == 'pull_request' }}
+        run: python3 ci/app_tests_due.py
 
   linting:
     # One Mac job: formatting, linting and the generated-code check share a checkout.
@@ -181,6 +193,10 @@ jobs:
       - name: Tested-tree decision
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_push_tested_tree.py -v
+
+      - name: App suite decision
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_app_tests_due.py -v
 
       - name: Build cache directories
         if: ${{ steps.changes.outputs.changed == 'true' }}
@@ -359,7 +375,9 @@ jobs:
     name: App Test Suite (iOS 27 simulator)
     runs-on: xcode-27
     needs: changes
-    if: ${{ needs.changes.outputs.code != 'false' }}
+    # On a pull request, only for an approved head or with the `full-ci` label; the gate job fails
+    # while it waits.
+    if: ${{ needs.changes.outputs.code != 'false' && needs.changes.outputs.app_tests != 'false' }}
     timeout-minutes: 90
 
     steps:
@@ -740,7 +758,8 @@ jobs:
 
   gate:
     # The one required result. `if: always()` makes it run (and fail) when a job it needs
-    # failed or was cancelled; a skipped job counts as passed.
+    # failed or was cancelled; a skipped job counts as passed, except an app suite that a pull
+    # request's change needs and that still waits for an approval.
     name: gate
     if: ${{ always() }}
     needs:
@@ -759,6 +778,7 @@ jobs:
       - name: Every job succeeded or was skipped
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import json, os, sys
@@ -768,6 +788,11 @@ jobs:
               print(f"{name}: {job['result']}")
           if bad or not needs:
               print("::error title=ci gate::not green: " + ", ".join(f"{n}={r}" for n, r in sorted(bad.items())))
+              sys.exit(1)
+          outputs = needs.get("changes", {}).get("outputs") or {}
+          if os.environ["EVENT"] == "pull_request" and outputs.get("code") != "false" and outputs.get("app_tests") == "false":
+              print("::error title=ci gate::app tests wait for an approval of this head; once approved, "
+                    "add the app-tests label (or remove and add it) to run them")
               sys.exit(1)
           PY
 
