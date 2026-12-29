@@ -48,6 +48,8 @@ scripts/
 !/scripts/tests/test_info_plist.py
 !/scripts/tests/test_privacy_manifest.py
 !/scripts/tests/test_upstream_delta.py
+!/scripts/tests/test_contracts.py
+!/MECONReaderAPI/scripts/
 
 ## User settings
 xcuserdata/

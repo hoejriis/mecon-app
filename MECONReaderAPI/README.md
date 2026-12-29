@@ -6,9 +6,9 @@ Everything here is tested against mock HTTP and server-sent-event transports wit
 
 ## Pinned contract
 
-The Reader API pin is in [`Contract/PIN.md`](Contract/PIN.md): the contract revision and the mecon-backend commit it was vendored from. What the package gained at each pin move is in the compatibility findings below. A pin is not evidence that any deployed Backend serves that revision, and the Backend's own `main` may have moved on. The coverage-ingestion and endpoint-discovery pins are separate: [`Contract/PIN-coverage-ingestion.md`](Contract/PIN-coverage-ingestion.md) and [`Contract/PIN-endpoint-discovery.md`](Contract/PIN-endpoint-discovery.md).
+The pin is in [`Contract/PIN.md`](Contract/PIN.md): the mecon-backend release tag and commit that the Reader API, coverage-ingestion and endpoint-discovery contracts are all vendored from, and the revision of each. What the package gained at each pin move is in the compatibility findings below. A pin is not evidence that any deployed Backend serves that revision, and the Backend's own `main` may have moved on.
 
-The contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document, its synthetic fixtures and the replayable case groups `cases/leases.json` and `cases/native.json`) and pinned to a mecon-backend commit in `Contract/PIN.md`, together with sha256 checksums. A test fails when a vendored file no longer matches its checksum, so an accidental edit is caught. To move the pin run `scripts/sync-contract.sh <commit>`. The coverage-ingestion contract has its own pin (`Contract/PIN-coverage-ingestion.md`, `scripts/sync-coverage-ingestion-contract.sh`). The endpoint discovery contract has its own pin file and script (`Contract/PIN-endpoint-discovery.md`, `scripts/sync-endpoint-discovery-contract.sh`).
+The Reader API contract is vendored under `Contract/reader-api-v1/` (the OpenAPI document, its synthetic fixtures and the replayable case groups `cases/leases.json` and `cases/native.json`); the other two contracts are vendored whole. `Contract/PIN.md` holds a sha256 checksum of every vendored file, and a test fails when a file no longer matches. To move the pin run `scripts/contracts.py sync vX.Y.Z` with a backend release tag: it takes all three contracts from it. On a pull request CI also runs `scripts/contracts.py check`, which compares the vendored copy and the pin file with the tag itself. Every night `scripts/contracts.py drift` compares the copy with the backend's newest release and, on a difference, opens or updates one Issue that names the changed operations and schemas; it blocks nothing.
 
 ## What is implemented
 
@@ -34,7 +34,7 @@ Models decode strictly: a missing required member, a wrong type, a value outside
 
 ## Endpoint discovery and failover
 
-`Sources/MECONReaderAPI/EndpointDiscovery/` ports the client of mecon-backend's endpoint-discovery v1 contract (pinned in `Contract/PIN-endpoint-discovery.md`, vendored under `Contract/endpoint-discovery-v1/`). The contract is a draft. No production Backend serves it; the only server that does is mecon-backend's app test endpoint, a synthetic Deployment with public keys (see the journey below).
+`Sources/MECONReaderAPI/EndpointDiscovery/` ports the client of mecon-backend's endpoint-discovery v1 contract (pinned in `Contract/PIN.md`, vendored under `Contract/endpoint-discovery-v1/`). The contract is a draft. No production Backend serves it; the only server that does is mecon-backend's app test endpoint, a synthetic Deployment with public keys (see the journey below).
 
 Implemented, and checked only against fake endpoints:
 
@@ -80,7 +80,7 @@ Not implemented: the event stream and the send in `URLSessionEndpointTransport` 
 
 ## Coverage upload (implemented and simulated)
 
-`Sources/MECONReaderAPI/Coverage/` is the native client side of mecon-backend's coverage-ingestion v1 contract (pinned in `Contract/PIN-coverage-ingestion.md`, vendored whole under `Contract/coverage-ingestion-v1/`). Only the native upload route is used; the compatibility route and the federation catch-up are vendored but not implemented. The contract is a draft and no Backend serves it yet.
+`Sources/MECONReaderAPI/Coverage/` is the native client side of mecon-backend's coverage-ingestion v1 contract (pinned in `Contract/PIN.md`, vendored whole under `Contract/coverage-ingestion-v1/`). Only the native upload route is used; the compatibility route and the federation catch-up are vendored but not implemented. The contract is a draft and no Backend serves it yet.
 
 Implemented and simulated: checked only against the contract's fixtures and scripted fakes. The app's Coverage page and the Passive and Active modes sit on top of it (see the app README), and the app obtains the credential through the next section's client when the user turns coverage on while signed in; nothing here has uploaded to a real Backend. There is no upload acceptance against a Backend, and nothing here has been verified on a device.
 

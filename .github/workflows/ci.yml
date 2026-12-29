@@ -217,6 +217,23 @@ jobs:
           git fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$pin"
           python3 ci/upstream_delta.py
 
+      - name: Vendored contracts tool
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_contracts.py -v
+
+      - name: Changed files (vendored contracts)
+        # A filter of its own: the one above leaves out .md files, and the contracts and their pin hold some.
+        id: contracts
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+        run: ci/changed-files.sh only '^MECONReaderAPI/(Contract|scripts)/' '^\.github/workflows/ci\.yml$'
+
+      - name: Vendored contracts match the pinned Backend release
+        if: ${{ steps.contracts.outputs.changed == 'true' }}
+        env:
+          SOURCE_REPO: ${{ github.server_url }}/hoejriis/mecon-backend.git
+        run: python3 MECONReaderAPI/scripts/contracts.py check
+
   spm-tests:
     name: SPM Package Tests
     runs-on: xcode-27

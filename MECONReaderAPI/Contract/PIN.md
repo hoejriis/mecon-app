@@ -1,23 +1,71 @@
-# Pinned Reader API contract
+# Pinned mecon-backend contracts
 
-Vendored copy of the public Reader API v1 contract. Do not edit these files by hand;
-the test suite fails when a vendored file no longer matches its checksum below.
+The three contracts vendored in this directory come from one mecon-backend release. Do not edit them or this file
+by hand: `MECONReaderAPI/scripts/contracts.py` writes both, and CI compares them with the release.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
-- Source path: `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures/`, `cases/leases.json`, `cases/native.json` and `packet-hash-vectors.json`)
-- Commit: `dc1ac38df08b00caeee5eec29f47047fd44ea570`
-- Contract version (`info.version`): `1.0.0-draft.28`
+- Release tag: `v0.9.64`
+- Commit: `3de2653202fb79cb53826a5f13eba4b1ff96ce28`
+
+| Contract | Source | Version |
+| --- | --- | --- |
+| `reader-api-v1/` | `contracts/reader-api/v1/` (`openapi.yaml`, `fixtures`, `cases/leases.json`, `cases/native.json`, `packet-hash-vectors.json`) | `1.0.0-draft.28` |
+| `coverage-ingestion-v1/` | `contracts/coverage-ingestion/v1/` (the whole directory) | `1.0.0-draft.2` |
+| `endpoint-discovery-v1/` | `contracts/endpoint-discovery/v1/` (the whole directory) | `1.0.0-draft.5` |
 
 ## Updating
 
-Run `MECONReaderAPI/scripts/sync-contract.sh <new-40-hex-commit>` from a checkout of this
-repository. It fetches that commit, replaces `Contract/reader-api-v1/` and rewrites this file.
-Then run `swift test --package-path MECONReaderAPI`, review the diff and record any
-new compatibility gaps in the README.
+Run `MECONReaderAPI/scripts/contracts.py sync vX.Y.Z` with a newer release tag. It replaces the three directories and
+rewrites this file. Then run `swift test --package-path MECONReaderAPI`, review the diff and record any new
+compatibility gaps in the README.
 
 ## Checksums (sha256)
 
 ```
+0848a00fa94c5b09c83a94ee9f26f8f33dfabe074a7665bc3e88c56f3402259b  coverage-ingestion-v1/README.md
+b83d1ece856ef9a281ae48492ac980cc6bb1d8e54af5b3b66876b386ffb94be5  coverage-ingestion-v1/cases/adapter.json
+30cc5fe96488ea36891b335b1723eb578b3fdad924b694a38cf1abfb13e06267  coverage-ingestion-v1/cases/cases.schema.json
+3e266aaa3d42f5aaacbeae4a2bed62a12d073afc86937a45c930e1873f6d943d  coverage-ingestion-v1/cases/federation.json
+f282bf06b32b97618a930308fbc245131188c18898654b58930a873a1e765f9b  coverage-ingestion-v1/cases/ingestion.json
+450e4c2e94bfb14da629f66bd2091c9341c79a116cb48a5c2018341ab273057f  coverage-ingestion-v1/cases/world.json
+3fab8dd0a26080515f9aa9bb1212df97ca0ce8b8f22bbb690cbf91ad01e565bc  coverage-ingestion-v1/fixtures/adapter-request-edge.json
+7b77b94df1e70032bd9124c2c1762f01217701beebb2d56ff1ccf48d0206cb75  coverage-ingestion-v1/fixtures/adapter-request-mixed.json
+f7564aff68fb224af558e429fbd6e7aa1253173d32d9b0f9485b9c18d8e74b9e  coverage-ingestion-v1/fixtures/adapter-response-edge.json
+f1ffc718a8f9411031fba81ba291423821edb2b5e7ec7f32b148210a2e87e513  coverage-ingestion-v1/fixtures/adapter-response-mixed.json
+fa4a3bebaf4b37215ae2421f9b17427da01f6026fd85ad2e4de2a226bfe047fd  coverage-ingestion-v1/fixtures/error-401.json
+54a4f383cacbd9afa1a8bfdb14e21dc8ddff85ec42223408d1be778b5079f387  coverage-ingestion-v1/fixtures/error-403.json
+2a2e4cba61f3c07a87239b50aa1a632e7ab9a6bbe690551d332c1048e920bf99  coverage-ingestion-v1/fixtures/error-410-cursor-expired.json
+1212b6a12dd61f69772066cbd0edb79aa5a9d0f98e541d9264eceaaf8246f381  coverage-ingestion-v1/fixtures/error-413.json
+b28a4b2d37f403538fcec18dbc4e033eed44060e3eb242c8a3b15ef0e28b77e3  coverage-ingestion-v1/fixtures/error-429.json
+30dfe1a6a03f46e50229bf5072388b42efb4a6c1b0248973672d1d0b37523369  coverage-ingestion-v1/fixtures/federation-page-last.json
+cfa2513767742e1c5bfac722eed78db42d32d52293a0614aebdc7f7229cfaa0a  coverage-ingestion-v1/fixtures/federation-page.json
+7359bf7f4c4ded315876b5e666792804e678563f2a420e4faa8add50a31294da  coverage-ingestion-v1/fixtures/native-request.json
+7f51f12a2af54b7cee7a573b917144c34fc7fc2ffd77a088cc03f800552e9071  coverage-ingestion-v1/fixtures/native-response-partial.json
+485222a77efdc8f434e5c4eeff214990bc0ef2993e77b51839ae67db983cd6c7  coverage-ingestion-v1/fixtures/native-response.json
+b3b4806ebdfbdafee4f9d528adb4663178bc910c183a67e6a1e5bc3c110193b4  coverage-ingestion-v1/openapi.yaml
+0d7d2cc6e0bcfe536fd7d9e19c09dbe273c45a2a1878946b2b191b7b51ad853c  coverage-ingestion-v1/rules.json
+d8949fea2a78e33aa3a63de5697634bdd39595a6fb0bed65fbdf668751020ffa  endpoint-discovery-v1/README.md
+3da4dd35df333fe3eff24d99c16d51569dc0ff7ecc773d7522ab43bc2462ba59  endpoint-discovery-v1/cases/cases.schema.json
+a235b6c12e5a2700694c163ae6a4806befa658fc3041f01192cd339d57b5cb17  endpoint-discovery-v1/cases/catalogue.json
+467cbd34fd0189af5719dd509d138ab00257e89f7c352870976213514de69c13  endpoint-discovery-v1/cases/commands.json
+a468997e944339b3d36cf0b4c91af999de6aed22ff0f14d1e9cb0ee8b28cb60d  endpoint-discovery-v1/cases/invitation.json
+8c06d4c35b453b538bea9004f51c012c61f7fe40ffc0690e928e222197ae63f5  endpoint-discovery-v1/cases/negative.json
+49dfd8cca9e023ea60c6abf550b2c0759a73e49c1222a12bc366f1a8451a37b0  endpoint-discovery-v1/cases/reconcile.json
+8e650478f644c32fe5d001630e351d4d9b7f652af09e4e394f409c7bc67c2456  endpoint-discovery-v1/cases/selection.json
+bfe92a43b50ea75447e3cc8c8dcbe37f9e7f55027e8677fd2c59fb6a168ba9bc  endpoint-discovery-v1/cases/sessions.json
+09ca599cde3a089eb57eeb377a827c8a0c25acc6cfe4b351562af0f977972181  endpoint-discovery-v1/cases/switching.json
+7f336663f63534ae8b918bbef1592e75e2c3a06e611417c7cc86e9f15e4b5914  endpoint-discovery-v1/cases/trust.json
+7384dc1f63fe5ecf9665d802fadeb8ca01b7059acf1f2d3311e3c2f545be0d04  endpoint-discovery-v1/fixtures/examples.json
+4dce4d8211dca449fcbababf47457fef31a500522dfe471082ab2d1e93ddd6c1  endpoint-discovery-v1/fixtures/wire.json
+e5c916f14a77a4ac02da0b6f2f564ed904fac48b8ba26ebe1d29fecd86847506  endpoint-discovery-v1/fixtures/world.json
+846dbb8e041490b12dfa6f112c941469cb1e1b89115f4be1d2b4e3c455d884fa  endpoint-discovery-v1/profile.json
+2095359dc807d5ecf50d8626a7b887c59d17f028a967b7c053dfe4f2604253d7  endpoint-discovery-v1/profile.schema.json
+f1d387ddb061c5a8c98e8ffd97660eaeff5f53af19b72f26f78242fc733f92d2  endpoint-discovery-v1/schemas/catalogue.schema.json
+b901dff7f5d67ec81bef94998a450096816b0f10cc95f4ec901e5c5dde831da6  endpoint-discovery-v1/schemas/grant.schema.json
+f1c383276eec71a46f29b8124f6c0cd4740cfd0511c904cb648504b5eb8ae303  endpoint-discovery-v1/schemas/handoff.schema.json
+8eaf339a6a9448a145d57756ff431ece582c8b2eb75f35da85fe4185fbc89482  endpoint-discovery-v1/schemas/identity.schema.json
+3cbc417183d52a8ce552902f1a4058072ae25d6e4fabbc161dde776b7af197ba  endpoint-discovery-v1/schemas/invitation.schema.json
+659466214557be154a7c94f68319de6e46bdda3f833627a9dc2f16d70d5a6532  endpoint-discovery-v1/schemas/wire.schema.json
 bca9bb761a8d71f90a3d5bd13b077eb0344813d3ee4e11c06b544734602d3393  reader-api-v1/cases/leases.json
 95fd44ee419693e85cd70a86e8832ff8c55c87d4670caff9891acc44c7e721c4  reader-api-v1/cases/native.json
 045a59591a7bcd4aa1de9369724c88e7f6c60219447fb86be68bebcfaadd1ac6  reader-api-v1/fixtures/README.md

@@ -39,7 +39,7 @@ The app talks to documented public interfaces. MQTT, internal service ports, dat
 | Packet capture | [raw-capture/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/raw-capture/v1), [observation-subscription/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/observation-subscription/v1) — internal ingestion references, not an authorized mobile HTTP interface |
 | Coverage upload | [coverage-ingestion/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/coverage-ingestion/v1) |
 
-Pin contract revisions in client tests. The app's Reader API pin, the coverage-ingestion pin and the endpoint-discovery pin are separate; see the pin files under `MECONReaderAPI/Contract/` ([Reader API](../MECONReaderAPI/Contract/PIN.md), [coverage ingestion](../MECONReaderAPI/Contract/PIN-coverage-ingestion.md), [endpoint discovery](../MECONReaderAPI/Contract/PIN-endpoint-discovery.md)). Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
+Pin contract revisions in client tests. The Reader API, coverage-ingestion and endpoint-discovery contracts have one pin, a Backend release tag ([PIN.md](../MECONReaderAPI/Contract/PIN.md)). Draft contracts and synthetic conformance do not establish deployed availability. Discover advertised capabilities and handle unsupported operations explicitly.
 
 ## Messaging and trust
 

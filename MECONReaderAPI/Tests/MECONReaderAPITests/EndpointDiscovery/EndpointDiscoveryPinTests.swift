@@ -2,7 +2,6 @@ import Foundation
 import Testing
 
 enum DiscoveryContract {
-  static let pin = Contract.directory.appendingPathComponent("PIN-endpoint-discovery.md")
   static let v1 = Contract.directory.appendingPathComponent("endpoint-discovery-v1")
   static let cases = v1.appendingPathComponent("cases")
   static let fixtures = v1.appendingPathComponent("fixtures")
@@ -10,47 +9,11 @@ enum DiscoveryContract {
 }
 
 @Suite(.timeLimit(.minutes(1))) struct EndpointDiscoveryPinTests {
-  private func pinText() throws -> String {
-    try String(contentsOf: DiscoveryContract.pin, encoding: .utf8)
-  }
-
-  private func checksums() throws -> [String: String] {
-    var result = [String: String]()
-    for line in try pinText().split(separator: "\n") {
-      let parts = line.components(separatedBy: "  ")
-      if parts.count == 2, parts[0].count == 64, parts[0].allSatisfy({ "0123456789abcdef".contains($0) }) { result[parts[1]] = parts[0] }
-    }
-    return result
-  }
-
-  @Test func `every vendored file matches its pinned checksum`() throws {
-    let pinned = try checksums()
-    expectEqual(pinned.count, 22)
-    for (path, expected) in pinned {
-      let data = try Data(contentsOf: Contract.directory.appendingPathComponent(path))
-      expectEqual(SHA256.hex(data), expected, "\(path) differs from PIN-endpoint-discovery.md")
-    }
-  }
-
-  @Test func `no vendored file is missing from the pin`() throws {
-    let pinned = try Set(checksums().keys)
-    var onDisk = Set<String>()
-    let enumerator = FileManager.default.enumerator(at: DiscoveryContract.v1, includingPropertiesForKeys: [.isRegularFileKey])
-    while let url = enumerator?.nextObject() as? URL {
-      guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
-      onDisk.insert("endpoint-discovery-v1/" + url.path.replacingOccurrences(of: DiscoveryContract.v1.path + "/", with: ""))
-    }
-    expectEqual(onDisk, pinned)
-  }
-
-  @Test func `pin names the commit, the source and the contract version`() throws {
-    let pin = try pinText()
-    expectTrue(pin.contains("4a6b67da164cea9eaeb8f806d67d69e44cde8a3e"))
-    expectTrue(pin.contains("https://github.com/hoejriis/mecon-backend"))
+  @Test func `the pinned version is the vendored profile's own`() throws {
     let profile = try String(contentsOf: DiscoveryContract.v1.appendingPathComponent("profile.json"), encoding: .utf8)
     let line = try unwrap(profile.split(separator: "\n").first { $0.contains("\"version\"") })
-    let version = try unwrap(line.split(separator: "\"").dropFirst(3).first).description
-    expectTrue(pin.contains("`\(version)`"), "the pin must state the profile version \(version)")
+    let version = try String(unwrap(line.split(separator: "\"").dropFirst(3).first))
+    try expectEqual(ContractPin.version("endpoint-discovery-v1"), version)
   }
 
   @Test func `the nine case files hold 109 cases`() throws {

@@ -1,0 +1,39 @@
+name: Contract drift
+
+# Compares the contracts vendored under MECONReaderAPI/Contract/ with those of mecon-backend's newest
+# release tag. On a difference it opens one Issue, or updates the open one, naming the changed operations
+# and schemas. Advisory: a difference is not a failed run, and no pull request waits for this. The
+# pull-request check (the vendored copy against its own pinned tag) is a step of ci.yml's scripts job.
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One at a time, so two runs never open two Issues.
+  group: contract-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Newest Backend release
+    runs-on: short
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare and report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ github.server_url }}/hoejriis/mecon-backend.git
+        run: python3 MECONReaderAPI/scripts/contracts.py drift --repo "$GITHUB_REPOSITORY" --api "$GITHUB_SERVER_URL/api/v1"

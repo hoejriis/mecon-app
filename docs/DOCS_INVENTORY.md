@@ -23,9 +23,7 @@ Every Markdown file in the repository, with its purpose. The DocC articles of th
 | `.github/ISSUE_TEMPLATE/bug_report.md` | Bug report template. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | Feature request template. |
 | `MECONReaderAPI/README.md` | The Reader API package: what it implements, its journeys, compatibility findings. |
-| `MECONReaderAPI/Contract/PIN.md` | Pin and checksums of the vendored Reader API contract. |
-| `MECONReaderAPI/Contract/PIN-coverage-ingestion.md` | Pin and checksums of the vendored coverage-ingestion contract. |
-| `MECONReaderAPI/Contract/PIN-endpoint-discovery.md` | Pin and checksums of the vendored endpoint-discovery contract. |
+| `MECONReaderAPI/Contract/PIN.md` | The one pin (Backend release tag and commit) and the checksums of the three vendored contracts. |
 | `MECONReaderAPI/Contract/coverage-ingestion-v1/README.md` | Vendored contract text; never edited here. |
 | `MECONReaderAPI/Contract/endpoint-discovery-v1/README.md` | Vendored contract text; never edited here. |
 | `MECONReaderAPI/Contract/reader-api-v1/fixtures/README.md` | Vendored fixture notes; never edited here. |
