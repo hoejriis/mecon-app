@@ -9,7 +9,7 @@ path	status	change
 .github/workflows/meshcore-portability.yml	D	ci-workflows
 .github/workflows/pr-checklist.yml	D	pr-checklist
 .github/workflows/test.yml	D	ci-workflows
-.github/workflows/testflight.yml	M	testflight-workflow
+.github/workflows/testflight.yml	M	testflight-workflow,build-identity
 .gitignore	M	ci-tooling,package-resolved
 AppIcon.icon/Assets/app-icon.png	D	brand
 AppIcon.icon/Assets/background.png	D	brand
@@ -18,8 +18,8 @@ CLA.md	D	upstream-release-workflows
 CONTRIBUTING.md	M	project-docs
 MC1/Extensions/Errors/Error+UserFacingMessage.swift	M	iap-removal
 MC1/Extensions/Errors/StoreServiceError+UserFacingMessage.swift	D	iap-removal
-MC1/Info-Debug.plist	M	identity-rename,privacy-manifest,join-links,push,coverage,offline,testflight-workflow
-MC1/Info.plist	M	identity-rename,privacy-manifest,join-links,push,coverage,offline,testflight-workflow
+MC1/Info-Debug.plist	M	identity-rename,privacy-manifest,join-links,push,coverage,offline,testflight-workflow,build-identity
+MC1/Info.plist	M	identity-rename,privacy-manifest,join-links,push,coverage,offline,testflight-workflow,build-identity
 MC1/Intents/IntentError.swift	M	identity-rename
 MC1/Intents/MC1AppShortcutsProvider.swift	M	identity-rename
 MC1/MC1App.swift	M	offline,iap-removal,identity-rename,join-links,push
@@ -160,7 +160,7 @@ MC1/Resources/Localization/zh-Hans.lproj/WhatsNew.strings	M	theme-removal
 MC1/Resources/PrivacyInfo.xcprivacy	M	privacy-manifest
 MC1/Services/LocationManagerControlling.swift	M	coverage
 MC1/Services/LocationService.swift	M	coverage
-MC1/Services/LogExportService.swift	M	identity-rename
+MC1/Services/LogExportService.swift	M	identity-rename,build-identity
 MC1/Settings.bundle/Acknowledgements.plist	M	theme-removal
 MC1/Settings.bundle/Packages/Catppuccin.plist	D	theme-removal
 MC1/Settings.bundle/Packages/Nord.plist	D	theme-removal
@@ -239,7 +239,7 @@ MC1/Views/Settings/Sections/AppearanceSection.swift	M	theme-removal
 MC1/Views/Settings/Sections/SupportSettingsSection.swift	D	iap-removal
 MC1/Views/Settings/SettingsDetail.swift	M	backend-settings,coverage,reception-capture,iap-removal
 MC1/Views/Settings/SettingsDetailView.swift	M	backend-settings,coverage,reception-capture,iap-removal
-MC1/Views/Settings/SettingsListContent.swift	M	backend-settings,coverage,reception-capture
+MC1/Views/Settings/SettingsListContent.swift	M	backend-settings,coverage,reception-capture,build-identity
 MC1/Views/Settings/SettingsSubpage.swift	M	iap-removal
 MC1/Views/Support/Components/ContributionRow.swift	D	iap-removal
 MC1/Views/Support/Components/ThemeBundleCard.swift	D	iap-removal

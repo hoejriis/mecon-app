@@ -47,6 +47,9 @@ enum LogExportService {
       sections.append(generateBatterySection(battery: battery))
     }
 
+    // MECON Backend and build identity
+    await sections.append(MeconDiagnostics.section(appState: appState))
+
     // Logs
     await sections.append(generateLogsSection(persistenceStore: persistenceStore))
 

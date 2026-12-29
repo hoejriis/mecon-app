@@ -92,6 +92,16 @@ The endpoint-discovery journey (`EndpointDiscoveryJourneyTests`, CI job `reader-
 
 `MeconBackendJourneyTests` in the app suite does the same for the app's screens. Two synthetic users of different fleets sign in through `MeconBackendModel`. The MECON Backend page and the conversation view are rendered in a window. Each user's own conversations and messages must show, and the other user's must not. The suite is skipped unless the endpoint is running. The `app-tests` job starts the endpoint with `run.sh <checkout> <python> -- <command>`, which runs the command with `MECON_READER_JOURNEY_URL`, `_CA`, `_DOMAIN`, `_ALICE_TEXT` and `_CODES` set, together with their `TEST_RUNNER_` copies for the simulator test host. The session cookie is kept in memory there, because Keychain writes block on the unsigned CI simulator.
 
+## Acceptance steps
+
+Every acceptance step on a device starts by confirming the build identity line, in the footer of Settings (and in the `=== Backend ===` section of the diagnostics export, Settings > Feedback > Diagnostics):
+
+```
+0.1.9 (42, 0123abcd) · contract 1.0.0-draft.28 · mecon.cloud (signed in)
+```
+
+It is version (build, commit) · the Reader API contract the app was built against · the configured Backend's host with its state (`signed in`, `offline`, `signing in` or `signed out`), or `no Backend`. A build other than a TestFlight build shows `dev` for the commit unless `MECON_COMMIT` was passed to `xcodebuild`. If the line differs from the one the step names, stop and report the line.
+
 ## CI scripts and the release flow
 
 The scripts under `ci/` are called by the workflows in `.github/workflows/`. Python tests for them are in `scripts/tests/`; run them all with `python3 -m unittest discover -s scripts/tests` (see Command Line above).

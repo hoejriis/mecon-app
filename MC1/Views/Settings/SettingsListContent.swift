@@ -186,6 +186,7 @@ struct SettingsListContent: View {
       VStack {
         Text(L10n.Settings.version(version))
         Text(L10n.Settings.build(build))
+        MeconBuildIdentityLine()
       }
       .padding(.top, -8)
       .padding(.bottom)

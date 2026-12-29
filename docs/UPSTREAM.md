@@ -69,6 +69,7 @@ Each row has a key. [upstream-delta.tsv](upstream-delta.tsv) lists every upstrea
 | `test-timing` | Further test-only fixes for timing and environment: the test clock no longer fires a timeout parked after its observation, the composer is focused through SwiftUI, Settings search is activated after the push settles, and the image redirect test picks a host the filter blocks now. | Test-only; the tests were flaky or wrong on CI. |
 | `ci-tooling` | `Makefile` (the `check` and script-test targets), `scripts/test-app-ci.py` (simulator and timeout from the environment) and `.gitignore` (tracked script tests). | This project's own CI and local checks. |
 | `project-docs` | `CONTRIBUTING.md`, `TRANSLATIONS.md`, `docs/Development.md`, `docs/Testing.md` and the issue templates rewritten for this project. | Upstream's process and links do not apply here. |
+| `build-identity` | The Settings footer adds a build identity line (version, build, commit, Reader API contract, Backend host; `MeconBuildIdentityLine`); the diagnostics export (`LogExportService`) adds a Backend section (`MeconDiagnostics`); `Info.plist` and `Info-Debug.plist` take `MECONCommit` from the `MECON_COMMIT` build setting, which the TestFlight workflow sets to the tagged commit. | Acceptance steps and reports need to state what is being run. |
 
 Upstream's GPLv3 `LICENSE` is this repository's license.
 

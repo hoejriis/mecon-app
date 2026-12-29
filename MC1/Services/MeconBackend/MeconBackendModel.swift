@@ -71,6 +71,14 @@ final class MeconBackendModel {
   private(set) var snapshot: ReadSnapshot?
   /// Freshness of `snapshot`; nil when not signed in.
   private(set) var syncStatus: SyncStatus?
+  /// What last stopped synchronization, with the host it happened on; dropped at sign-out and
+  /// when the Backend changes.
+  private var syncError: (host: String, summary: BackendErrorSummary)?
+  /// What last stopped synchronization at the current Backend, for the diagnostics export.
+  var lastSyncError: BackendErrorSummary? {
+    guard let syncError, syncError.host == endpoint?.host?.lowercased() else { return nil }
+    return syncError.summary
+  }
 
   /// The account in use: the manual one, or the one of the discovered endpoint.
   private var account: ReaderAccount
@@ -209,7 +217,10 @@ final class MeconBackendModel {
     }
     // Another Backend: the session at this one stays alive (no logout is sent), so the push
     // token is removed from it first, or it would keep waking this device for that account.
-    if url.host != endpoint?.host { await nativePush.release() }
+    if url.host != endpoint?.host {
+      syncError = nil
+      await nativePush.release()
+    }
     await run { try await self.account.configure(baseURL: url) }
     return errorText == nil
   }
@@ -217,6 +228,7 @@ final class MeconBackendModel {
   func removeEndpoint() async {
     await leaveDiscovery()
     cancelSignIn()
+    syncError = nil
     // The endpoint's offline cache goes with it.
     forgetOfflineCache(namespace: endpoint?.host.map(OfflineCacheScope.hostNamespace))
     await coverageCredentials?.signOut()
@@ -306,6 +318,7 @@ final class MeconBackendModel {
 
   func signOut() async {
     cancelSignIn()
+    syncError = nil
     // Signing out ends the link: a later sign-in is a new link, with a new cut-off.
     if let integrationScope { integrations.forget(integrationScope) }
     forgetOfflineCache(namespace: offlineAccount?.namespace ?? offlineNamespace)
@@ -314,6 +327,8 @@ final class MeconBackendModel {
     // Removed while the session still stands, before the logout.
     await nativePush.deregister()
     await run { await self.account.signOut() }
+    // Again: the sync could still end (a revocation, a 401) while the awaits above ran.
+    syncError = nil
   }
 
   /// Re-reads the session, e.g. when the page appears again, and renews the offline lease
@@ -1082,6 +1097,7 @@ final class MeconBackendModel {
     if !within {
       cancelSignIn()
       await stopSync()
+      syncError = nil
       discoveryUserID = nil
       resumeCursors = [:]
     } else {
@@ -1137,6 +1153,7 @@ final class MeconBackendModel {
   func leaveDiscovery() async {
     guard discovery != nil else { return }
     await stopSync()
+    syncError = nil
     discovery = nil
     discoveryUserID = nil
     resumeCursors = [:]
@@ -1532,6 +1549,7 @@ final class MeconBackendModel {
           self.recordOffline(snapshot)
         case let .status(status):
           self.syncStatus = status
+          if case let .ended(end) = status { self.syncError = (scope.host, BackendErrorSummary(end: end)) }
           self.updateOfflineMode()
         }
       }

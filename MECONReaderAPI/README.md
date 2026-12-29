@@ -4,6 +4,8 @@ A standalone Swift package: the transport and service boundary for the MECON Rea
 
 Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against mecon-backend's app test endpoint on its synthetic world, on loopback in CI; the contact and channel writes are verified there too. No test touches a real Backend, a token or a real account. The app's MECON Backend screens use the package (sign-in, the read-only snapshot, sends, and contact and channel writes); they are simulated only, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
 
+A contract sync also updates `ReaderContract.version` (`Sources/MECONReaderAPI/ContractVersion.swift`); `ContractVersionTests` fails until it does.
+
 ## Pinned contract
 
 The pin is in [`Contract/PIN.md`](Contract/PIN.md): the mecon-backend release tag and commit that the Reader API, coverage-ingestion and endpoint-discovery contracts are all vendored from, and the revision of each. What the package gained at each pin move is in the compatibility findings below. A pin is not evidence that any deployed Backend serves that revision, and the Backend's own `main` may have moved on.

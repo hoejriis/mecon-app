@@ -116,6 +116,20 @@ final class NativePushRegistrar {
     self.requestDeviceToken = requestDeviceToken
   }
 
+  /// The registration in words, for the diagnostics export; never the token.
+  var diagnosticState: String {
+    let status = if registered != nil {
+      "registered"
+    } else if pending != nil {
+      "pending"
+    } else if refused != nil {
+      "refused"
+    } else {
+      "not registered"
+    }
+    return "\(status) (\(environment.rawValue), device token \(deviceToken() == nil ? "absent" : "present"))"
+  }
+
   /// Called at every sync of a signed-in session.
   func sessionSynced(available: Bool, session: NativePushSession, api: any NativePushAPI) {
     context = (available, session, api)

@@ -96,7 +96,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/MC1.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            MECON_COMMIT="$(git rev-parse --short=8 HEAD)"
 
       - name: Carry the entitlements into the archive
         # An unsigned archive holds no entitlements, and the export signs with what the archived app's
