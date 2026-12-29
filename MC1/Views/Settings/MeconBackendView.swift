@@ -289,6 +289,8 @@ struct MeconBackendView: View {
     switch model.syncStatus {
     case .connecting, nil:
       Text(L10n.Settings.MeconBackend.Sync.connecting).foregroundStyle(.secondary)
+    case .loading:
+      Text(L10n.Settings.MeconBackend.Sync.loading).foregroundStyle(.secondary)
     case .live:
       Text(L10n.Settings.MeconBackend.Sync.live).foregroundStyle(.secondary)
     case .reconnecting:

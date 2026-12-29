@@ -24,6 +24,14 @@ struct BackendChat: Hashable, Sendable {
   let lastActivity: Date
   /// The newest message's text, when the first history page holds one.
   let preview: String?
+  /// False while the history is not read: no preview then does not mean no messages.
+  var isHistoryLoaded = true
+
+  /// The row's second line.
+  var previewText: String {
+    if let preview { return preview }
+    return isHistoryLoaded ? L10n.Chats.Chats.Row.noMessages : L10n.Chats.Chats.Backend.Row.loading
+  }
 
   var isUnread: Bool {
     unreadCount > 0
@@ -59,7 +67,8 @@ struct BackendChat: Hashable, Sendable {
         unreadCount: conversation.unreadCount,
         unreadCountCapped: conversation.unreadCountCapped,
         lastActivity: conversation.lastActivityAt.date,
-        preview: snapshot.history(of: conversation.id).first?.content.text
+        preview: snapshot.history(of: conversation.id).first?.content.text,
+        isHistoryLoaded: snapshot.isHistoryLoaded(conversation.id)
       )
     }
     .sorted { $0.lastActivity == $1.lastActivity ? $0.conversationID < $1.conversationID : $0.lastActivity > $1.lastActivity }

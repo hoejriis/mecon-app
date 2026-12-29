@@ -1702,6 +1702,18 @@
 /* Location: BackendChatView.swift - Shown above the loaded messages when the Backend holds older ones */
 "chats.backend.older_history" = "Older messages are on the Backend.";
 
+/* MECON Backend conversation: its messages are being read */
+"chats.backend.history.loading" = "Loading messages…";
+
+/* MECON Backend conversation: its messages could not be read */
+"chats.backend.history.failed" = "Messages could not be loaded.";
+
+/* MECON Backend conversation: button that reads the messages again */
+"chats.backend.history.retry" = "Try Again";
+
+/* Location: BackendChat.swift - Preview line of a Backend conversation whose messages are not read yet */
+"chats.backend.row.loading" = "Loading…";
+
 /* Location: BackendChatRow.swift, BackendChatView.swift - A Backend conversation's title with its source named, so it differs from a radio conversation of the same name; %@ is the title */
 "chats.backend.titled" = "%@ (Backend)";
 

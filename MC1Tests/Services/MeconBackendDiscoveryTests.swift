@@ -224,7 +224,7 @@ struct MeconBackendDiscoveryTests {
 
     await model.followDiscovery(deploymentID: deployment, endpoint: endpoint("ep-cloud", instance: "i-cloud", host: "cloud.example.invalid"))
     #expect(model.snapshot?.scope.host == "local.example.invalid", "kept on screen until the new one is read")
-    #expect(model.syncStatus == .connecting)
+    #expect(model.syncStatus == .connecting || model.syncStatus == .loading)
     #expect(model.chats.map(\.id) == before)
     try await loaded(model, host: "cloud.example.invalid")
     #expect(model.chats.map(\.id) == before, "an open chat stays open across the switch")

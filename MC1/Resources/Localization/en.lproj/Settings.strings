@@ -2528,7 +2528,7 @@
 "mecon_backend.conversations.header" = "Backend Conversations";
 
 /* MECON Backend: footer under the Backend conversations */
-"mecon_backend.conversations.footer" = "Read-only. This app does not send through the Backend yet.";
+"mecon_backend.conversations.footer" = "Read-only here. To send, open the conversation in Chats.";
 
 /* MECON Backend: no conversations on the Backend */
 "mecon_backend.conversations.empty" = "No conversations.";
@@ -2556,6 +2556,9 @@
 
 /* MECON Backend: sync status, connecting */
 "mecon_backend.sync.connecting" = "Connecting…";
+
+/* MECON Backend: sync status, reading the account's lists for the first time */
+"mecon_backend.sync.loading" = "Loading conversations…";
 
 /* MECON Backend: sync status, live */
 "mecon_backend.sync.live" = "Up to date";

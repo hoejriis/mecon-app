@@ -34,7 +34,7 @@ struct BackendChatRow: View {
 
         HStack {
           VStack(alignment: .leading, spacing: 2) {
-            Text(chat.preview ?? L10n.Chats.Chats.Row.noMessages)
+            Text(chat.previewText)
               .font(.subheadline)
               .foregroundStyle(.secondary)
               .lineLimit(1)

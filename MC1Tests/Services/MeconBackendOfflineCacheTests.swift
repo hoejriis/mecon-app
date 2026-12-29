@@ -65,7 +65,7 @@ struct MeconBackendOfflineCacheTests {
     let world = OfflineCacheTestWorld()
     let model = try makeModel(FakeBackend(), cache: world)
     await model.loadIfNeeded()
-    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }
     #expect(model.offlineScope == Self.alice)
     try await world.waitUntilHeld(Self.alice, model: model)
     let sealed = try world.files.read(name: world.cache.storageName(for: Self.alice))

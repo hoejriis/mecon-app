@@ -38,6 +38,30 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
   /// While set, `POST /send-attempts` waits before it answers.
   private var holdingSends = false
   private var stream: AsyncThrowingStream<Data, Error>.Continuation?
+  private var staging = Staging()
+
+  /// What the staged-load tests change.
+  struct Staging {
+    /// While set, `GET /conversations` waits before it answers.
+    var holdingLists = false
+    /// While set, `GET /messages` waits before it answers.
+    var holdingMessages = false
+    /// The conversation's history holds `m2` above `m1`.
+    var secondMessage = false
+    /// Empty conversations more recent than `conv_1`.
+    var extraConversations = 0
+    var identityPrefix = "ab12"
+    var contactPrefix: String?
+  }
+
+  func stage(_ change: (inout Staging) -> Void) {
+    lock.withLock { change(&staging) }
+  }
+
+  private var staged: Staging {
+    lock.withLock { staging }
+  }
+
   /// The signed-in user's id.
   let userID: String
   /// Whether the session offers `push_native`.
@@ -194,24 +218,44 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
         "contract_version": "1.0", "csrf_token": "synthetic-csrf-not-a-secret", "expires_at": "2030-01-31T00:00:00Z",
       ])
     }
+    if path.hasSuffix("/contacts"), let prefix = staged.contactPrefix {
+      return Self.list([["id": "contact_1", "display_name": "Peer", "public_key_prefix": prefix, "last_heard_at": NSNull()]])
+    }
     if path.hasSuffix("/devices") || path.hasSuffix("/contacts") || path.hasSuffix("/channels") { return Self.list([]) }
     if path.hasSuffix("/identities") {
       if identitiesRevoked { return Self.list([]) }
       return Self.list([[
-        "id": "ident_1", "display_name": "Alice primary", "public_key_prefix": "ab12", "device_id": "dev_1", "can_send": true, "primary": true,
+        "id": "ident_1", "display_name": "Alice primary", "public_key_prefix": staged.identityPrefix, "device_id": "dev_1", "can_send": true, "primary": true,
       ]])
     }
     if path.hasSuffix("/conversations") {
+      while staged.holdingLists {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      let extras: [[String: Any]] = (0..<staged.extraConversations).map { n in
+        [
+          "id": "conv_extra_\(n)", "identity_id": "ident_1", "target": ["kind": "contact", "id": "contact_1"],
+          "title": "Extra \(n)", "unread_count": 0, "last_activity_at": "2030-01-15T09:30:00Z",
+        ]
+      }
       return Self.list([[
         "id": "conv_1", "identity_id": "ident_1", "target": ["kind": "contact", "id": "contact_1"], "title": "Synthetic chat",
         "unread_count": 1, "last_activity_at": "2030-01-15T09:00:00Z",
-      ]])
+      ]] + extras)
     }
     if path.hasSuffix("/messages") {
-      return Self.list([[
-        "message_id": "m1", "conversation_id": "conv_1", "identity_id": "ident_1", "direction": "inbound", "sender_label": "Peer",
-        "source_path": "backend", "observed_at": "2030-01-15T09:00:00Z", "content": ["kind": "text", "text": "Synthetic hello"],
-      ]])
+      while staged.holdingMessages {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      let message = { (id: String, at: String, text: String) -> [String: Any] in
+        [
+          "message_id": id, "conversation_id": "conv_1", "identity_id": "ident_1", "direction": "inbound", "sender_label": "Peer",
+          "source_path": "backend", "observed_at": at, "content": ["kind": "text", "text": text],
+        ]
+      }
+      let first = message("m1", "2030-01-15T09:00:00Z", "Synthetic hello")
+      let second = message("m2", "2030-01-15T09:01:00Z", "Synthetic again")
+      return Self.list(staged.secondMessage ? [second, first] : [first])
     }
     return HTTPResponse(status: 500)
   }
@@ -262,7 +306,7 @@ struct MeconBackendSyncTests {
     let backend = FakeBackend()
     let model = try makeModel(backend)
     await model.loadIfNeeded()
-    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }
     let snapshot = try #require(model.snapshot)
     #expect(snapshot.conversations.map(\.title) == ["Synthetic chat"])
     #expect(snapshot.history(of: "conv_1").map(\.content.text) == ["Synthetic hello"])
@@ -281,7 +325,7 @@ struct MeconBackendSyncTests {
     let backend = FakeBackend()
     let model = try makeModel(backend)
     await model.loadIfNeeded()
-    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }
     let chats = model.chats
     #expect(chats.count == 1)
     let chat = try #require(chats.first)
@@ -304,7 +348,7 @@ struct MeconBackendSyncTests {
     let backend = FakeBackend()
     let model = try makeModel(backend)
     await model.loadIfNeeded()
-    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }
     await model.markRead(conversationID: "conv_1")
     let read = try #require(backend.posts.first { $0.path.hasSuffix("/conversations/conv_1/read") })
     let body = try #require(read.body.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })

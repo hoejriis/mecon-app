@@ -20,6 +20,8 @@ import Testing
       /// From this many session reads on, the session belongs to Bob.
       var bobAfterSessionReads: Int?
       var sessionReads = 0
+      /// `last_activity_at` per conversation, for those that differ from the common one.
+      var activity: [String: String] = [:]
     }
 
     let state = Lock(State())
@@ -35,7 +37,7 @@ import Testing
     static func conversation(_ id: String, _ s: State) -> [String: Any] {
       [
         "id": id, "identity_id": "ident_x_1", "target": ["kind": "contact", "id": "contact_x_1"], "title": "Chat \(s.secret)",
-        "unread_count": 0, "last_activity_at": "2030-01-15T09:00:00Z",
+        "unread_count": 0, "last_activity_at": s.activity[id] ?? "2030-01-15T09:00:00Z",
       ]
     }
 
@@ -108,14 +110,33 @@ import Testing
   static let alice = AccountScope(host: host, userID: "usr_synthetic_alice")
 
   static func make(_ server: Server, scripts: [StreamScript], cache: ReadModelCache = ReadModelCache(),
-                   resumeFrom: String? = nil, perConversation: Int = 50) -> (AccountSync, MockTransport) {
-    let transport = MockTransport(scripts: scripts, handler: server.handler)
+                   resumeFrom: String? = nil, perConversation: Int = 50, prefetch: Int = 0,
+                   handler: MockTransport.Handler? = nil) -> (AccountSync, MockTransport) {
+    let transport = MockTransport(scripts: scripts, handler: handler ?? server.handler)
     let client = ReaderAPIClient(
       baseURL: URL(string: "https://\(host)/api/reader/v1")!, transport: transport, eventTransport: transport,
       sleeper: SystemSleeper(), backoffSleeper: RecordingSleeper()
     )
-    let sync = AccountSync(client: client, scope: alice, cache: cache, resumeFrom: resumeFrom, messagesPerConversation: perConversation)
+    let sync = AccountSync(client: client, scope: alice, cache: cache, resumeFrom: resumeFrom, messagesPerConversation: perConversation,
+                           prefetch: prefetch)
     return (sync, transport)
+  }
+
+  /// A cache that already holds the lists and every history, as after the user opened each
+  /// conversation. A sync over it resumes from a cursor and reads no lists first.
+  static func held(_ server: Server, perConversation: Int = 50) async -> ReadModelCache {
+    let cache = ReadModelCache()
+    let (sync, _) = make(server, scripts: [], cache: cache, perConversation: perConversation)
+    let task = Task { await sync.run() }
+    for await update in sync.updates {
+      if case .snapshot = update { break }
+    }
+    for conversation in await sync.snapshot?.conversations ?? [] {
+      await sync.loadHistory(of: conversation.id)
+    }
+    task.cancel()
+    await task.value
+    return cache
   }
 
   static func event(_ id: String, _ kind: String, _ resource: String? = "conv_1") -> String {
@@ -155,10 +176,13 @@ import Testing
 
   @Test func `a message event refetches the conversation and merges the new message`() async {
     let server = Server()
+    let cache = await Self.held(server)
+    let before = await cache.snapshot(for: Self.alice)
+    expectEqual(Self.ids(before), ["m1"])
     server.set { $0.onConversationRead = { $0.history["conv_1"] = [2, 1] } }
-    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)])
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
-    expectEqual(Self.ids(Self.snapshots(updates).first), ["m1"])
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)],
+                                      cache: cache, resumeFrom: "c0")
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 1 }
     expectEqual(Self.ids(Self.snapshots(updates).last), ["m2", "m1"])
     let cursor = await sync.cursor
     expectEqual(cursor, "e1")
@@ -182,38 +206,41 @@ import Testing
   @Test func `the same message delivered by two events, or twice on a page, is held once`() async {
     let server = Server()
     // Two event ids for one change, and a page that lists the new message twice.
+    let cache = await Self.held(server)
     server.set { $0.onConversationRead = { $0.history["conv_1"] = [2, 2, 1] } }
     let (sync, _) = Self.make(server, scripts: [.frames([
       Self.event("e1", "message"), Self.event("e2", "message"),
-    ], ends: false)])
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 3 }
+    ], ends: false)], cache: cache, resumeFrom: "c0")
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
     expectEqual(Self.ids(Self.snapshots(updates).last), ["m2", "m1"])
   }
 
   @Test func `events out of order end in the Backend's current state`() async {
     let server = Server()
+    let cache = await Self.held(server)
     server.set { $0.history["conv_1"] = [3, 2, 1] }
     let (sync, _) = Self.make(server, scripts: [.frames([
       Self.event("e3", "message"), Self.event("e1", "message"), Self.event("e2", "conversation"),
-    ], ends: false)])
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 4 }
+    ], ends: false)], cache: cache, resumeFrom: "c0")
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 3 }
     expectEqual(Self.ids(Self.snapshots(updates).last), ["m3", "m2", "m1"])
   }
 
   @Test func `a lost stream reconnects from the last event and keeps the snapshot`() async {
     let server = Server()
+    let cache = await Self.held(server)
     let (sync, transport) = Self.make(server, scripts: [
       .frames([Self.event("e1", "message")]),
       .frames([Self.event("e2", "device_status", "dev_x_1")], ends: false),
-    ])
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 3 }
+    ], cache: cache, resumeFrom: "c0")
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
     let statuses = Self.statuses(updates)
     let reconnecting = statuses.firstIndex { if case .reconnecting(attempt: 1, _) = $0 { true } else { false } }
     let liveAgain = statuses.lastIndex { if case .live = $0 { true } else { false } }
     expectNotNil(reconnecting)
     expectTrue((reconnecting ?? 99) < (liveAgain ?? -1))
     let streams = transport.requests.filter { $0.url.path.hasSuffix("/events") }
-    expectEqual(streams.map { $0.header("Last-Event-ID") }, [nil, "e1"])
+    expectEqual(streams.map { $0.header("Last-Event-ID") }, ["c0", "e1"])
     let stored = await sync.snapshot
     expectEqual(Self.ids(stored), ["m1"])
   }
@@ -226,17 +253,18 @@ import Testing
       .frames([Self.event("e9", "message")], ends: false),
     ], cache: cache, resumeFrom: "cursor_old")
     // A snapshot from an earlier launch.
-    let (seed, _) = Self.make(server, scripts: [])
-    _ = await Self.run(seed) { Self.snapshots($0).count == 1 }
-    try await cache.store(#require(await seed.snapshot), for: Self.alice)
+    let earlier = await Self.held(server)
+    try await cache.store(#require(await earlier.snapshot(for: Self.alice)), for: Self.alice)
     server.set { $0.history["conv_1"] = [5, 1] }
 
+    // The reload's snapshot, then the one from the event.
     let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
     expectTrue(Self.statuses(updates).contains(.reloading))
     let streams = transport.requests.filter { $0.url.path.hasSuffix("/events") }
     expectEqual(streams.map { $0.header("Last-Event-ID") }, ["cursor_old", nil])
     expectEqual(Self.count(transport, "/identities"), 1)
-    expectEqual(Self.ids(Self.snapshots(updates).first), ["m5", "m1"])
+    // The lists were read anew: the old history is not shown as current.
+    expectEqual(Self.snapshots(updates).first?.isHistoryLoaded("conv_1"), false)
   }
 
   // MARK: Ending
@@ -326,10 +354,13 @@ import Testing
   @Test func `a conversation the user can no longer read is dropped with its history`() async throws {
     let server = Server()
     server.set { $0.history["conv_2"] = [7] }
+    let cache = await Self.held(server)
+    let before = await cache.snapshot(for: Self.alice)
+    expectEqual(before?.conversations.map(\.id), ["conv_1", "conv_2"])
     server.set { $0.onConversationRead = { $0.conversationStatus["conv_2"] = 403 } }
-    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "conversation", "conv_2")], ends: false)])
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
-    expectEqual(Self.snapshots(updates).first?.conversations.map(\.id), ["conv_1", "conv_2"])
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "conversation", "conv_2")], ends: false)],
+                              cache: cache, resumeFrom: "c0")
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 1 }
     let last = try unwrap(Self.snapshots(updates).last)
     expectEqual(last.conversations.map(\.id), ["conv_1"])
     expectNil(last.messages["conv_2"])
@@ -337,35 +368,39 @@ import Testing
 
   @Test func `a gap is read back until a held message`() async throws {
     let server = Server()
+    let cache = await Self.held(server, perConversation: 5)
     server.set { $0.onConversationRead = { $0.history["conv_1"] = Array(1...28) } }
-    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 5)
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)],
+                                      cache: cache, resumeFrom: "c0", perConversation: 5)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 1 }
     let last = try unwrap(Self.snapshots(updates).last)
     expectEqual(Self.ids(last), (1...28).reversed().map { "m\($0)" })
     expectFalse(last.moreHistory.contains("conv_1"))
-    expectEqual(Self.count(transport, "/messages"), 1 + 6)
+    expectEqual(Self.count(transport, "/messages"), 6)
   }
 
   @Test func `a gap too long to close leaves no hole`() async throws {
     let server = Server()
+    let cache = await Self.held(server, perConversation: 5)
     server.set { $0.onConversationRead = { $0.history["conv_1"] = Array(1...100) } }
-    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 5)
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)],
+                                      cache: cache, resumeFrom: "c0", perConversation: 5)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 1 }
     let last = try unwrap(Self.snapshots(updates).last)
     // Ten pages of five: the newest 50, without the old m1 below the gap.
     expectEqual(Self.ids(last), (51...100).reversed().map { "m\($0)" })
     expectTrue(last.moreHistory.contains("conv_1"))
-    expectEqual(Self.count(transport, "/messages"), 1 + AccountSync.maximumGapPages)
+    expectEqual(Self.count(transport, "/messages"), AccountSync.maximumGapPages)
   }
 
   @Test func `history is capped per conversation`() async throws {
     let server = Server()
-    server.set {
-      $0.history["conv_1"] = Array(1...200)
-      $0.onConversationRead = { $0.history["conv_1"] = Array(1...600) }
-    }
-    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 200)
-    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    server.set { $0.history["conv_1"] = Array(1...200) }
+    let cache = await Self.held(server, perConversation: 200)
+    server.set { $0.onConversationRead = { $0.history["conv_1"] = Array(1...600) } }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)],
+                              cache: cache, resumeFrom: "c0", perConversation: 200)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 1 }
     let last = try unwrap(Self.snapshots(updates).last)
     expectEqual(last.history(of: "conv_1").count, AccountSync.maximumMessagesPerConversation)
     expectEqual(last.history(of: "conv_1").first?.messageID, "m600")
@@ -380,6 +415,414 @@ import Testing
     ], ends: false)])
     _ = await Self.run(sync) { Self.snapshots($0).count == 3 }
     expectEqual(Self.count(transport, "/identities"), 2)
+  }
+
+  // MARK: Staged load
+
+  static func conversationIDs(_ count: Int) -> [String: [Int]] {
+    Dictionary(uniqueKeysWithValues: (1...count).map { ("conv_\($0)", [$0]) })
+  }
+
+  /// The server's answers, except that history reads never come back.
+  static func withoutHistories(_ server: Server) -> MockTransport.Handler {
+    let base = server.handler
+    return { request in
+      if request.url.path.hasSuffix("/messages") { try await Task.sleep(for: .seconds(3600)) }
+      return try await base(request)
+    }
+  }
+
+  @Test func `the lists are published while no history has been answered`() async throws {
+    let server = Server()
+    server.set { $0.history = Self.conversationIDs(3) }
+    let (sync, transport) = Self.make(server, scripts: [], prefetch: 10, handler: Self.withoutHistories(server))
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    var updates: [SyncUpdate] = []
+    for await update in sync.updates {
+      updates.append(update)
+      if case .status(.live) = update { break }
+    }
+    task.cancel()
+    limit.cancel()
+    await task.value
+
+    let first = try unwrap(Self.snapshots(updates).first)
+    expectEqual(first.conversations.count, 3)
+    expectTrue(first.messages.isEmpty)
+    let statuses = Self.statuses(updates)
+    expectEqual(Array(statuses.prefix(3)), [.connecting, .loading, .connecting])
+    let paths = transport.requests.map(\.url.path)
+    let stream = try unwrap(paths.firstIndex { $0.hasSuffix("/events") })
+    expectTrue(paths[..<stream].allSatisfy { !$0.hasSuffix("/messages") })
+  }
+
+  @Test func `the requests before the stream opens do not grow with the conversations`() async throws {
+    var counts: [Int] = []
+    for count in [1, 40] {
+      let server = Server()
+      server.set { $0.history = Self.conversationIDs(count) }
+      let (sync, transport) = Self.make(server, scripts: [], prefetch: 10)
+      _ = await Self.run(sync) { Self.statuses($0).contains { if case .live = $0 { true } else { false } } }
+      let paths = transport.requests.map(\.url.path)
+      try counts.append(unwrap(paths.firstIndex { $0.hasSuffix("/events") }))
+    }
+    expectEqual(counts[0], counts[1])
+  }
+
+  @Test func `the most recent histories are read in the background, a few at a time`() async {
+    let server = Server()
+    server.set { $0.history = Self.conversationIDs(30) }
+    let flight = Lock((now: 0, most: 0))
+    let base = server.handler
+    let (sync, transport) = Self.make(server, scripts: [], prefetch: 10) { request in
+      guard request.url.path.hasSuffix("/messages") else { return try await base(request) }
+      flight.with { $0.now += 1; $0.most = max($0.most, $0.now) }
+      try await Task.sleep(for: .milliseconds(20))
+      flight.with { $0.now -= 1 }
+      return try await base(request)
+    }
+    let run = Task { await sync.run() }
+    let limit = Self.deadline(run)
+    var updates: [SyncUpdate] = []
+    for await update in sync.updates {
+      updates.append(update)
+      if Self.snapshots(updates).last?.messages.count == 10 { break }
+    }
+    limit.cancel()
+    run.cancel()
+    await run.value
+    expectEqual(Self.snapshots(updates).last?.messages.count, 10)
+    expectEqual(Self.count(transport, "/messages"), 10)
+    expectEqual(flight.with { $0.most }, AccountSync.maximumConcurrentPrefetches)
+  }
+
+  /// Cancels a run that has not ended by itself, so a broken one fails a test instead of
+  /// hanging it.
+  static func deadline(_ run: Task<Void, Never>) -> Task<Void, any Error> {
+    Task {
+      try await Task.sleep(for: .seconds(10))
+      run.cancel()
+    }
+  }
+
+  /// Runs `body` against a live sync.
+  static func live(_ sync: AccountSync, _ body: () async throws -> Void) async rethrows {
+    let task = Task { await sync.run() }
+    let limit = deadline(task)
+    defer { limit.cancel() }
+    for await update in sync.updates {
+      if case .status(.live) = update { break }
+    }
+    try await body()
+    task.cancel()
+    await task.value
+  }
+
+  @Test func `opening a conversation reads its messages once`() async {
+    let server = Server()
+    server.set { $0.history["conv_1"] = [3, 2, 1] }
+    let (sync, transport) = Self.make(server, scripts: [], perConversation: 2)
+    await Self.live(sync) {
+      async let first = sync.loadHistory(of: "conv_1")
+      async let second = sync.loadHistory(of: "conv_1")
+      let both = await [first, second]
+      expectEqual(both, [true, true])
+      let again = await sync.loadHistory(of: "conv_1")
+      expectTrue(again)
+      let held = await sync.snapshot
+      expectEqual(Self.ids(held), ["m3", "m2"])
+      expectEqual(held?.moreHistory, ["conv_1"])
+      expectEqual(Self.count(transport, "/messages"), 1)
+      let unknown = await sync.loadHistory(of: "conv_unknown")
+      expectFalse(unknown)
+    }
+  }
+
+  @Test func `a failed history read leaves it unloaded and can be asked again`() async {
+    let server = Server()
+    let failures = Lock(1)
+    let base = server.handler
+    let (sync, _) = Self.make(server, scripts: []) { request in
+      if request.url.path.hasSuffix("/messages"), failures.with({ let n = $0; $0 = 0; return n }) == 1 {
+        return jsonResponse(503, errorBody("synthetic", retryable: true))
+      }
+      return try await base(request)
+    }
+    await Self.live(sync) {
+      let failed = await sync.loadHistory(of: "conv_1")
+      expectFalse(failed)
+      let held = await sync.snapshot
+      expectEqual(held?.isHistoryLoaded("conv_1"), false)
+      let retried = await sync.loadHistory(of: "conv_1")
+      expectTrue(retried)
+    }
+  }
+
+  @Test func `a user change found by a history read discards the account`() async {
+    let server = Server()
+    let cache = ReadModelCache()
+    // The lists' two session reads are Alice; the one after the history is Bob.
+    server.set { $0.bobAfterSessionReads = 2 }
+    let (sync, _) = Self.make(server, scripts: [], cache: cache)
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    var updates: [SyncUpdate] = []
+    for await update in sync.updates {
+      updates.append(update)
+      if case .status(.live) = update {
+        let loaded = await sync.loadHistory(of: "conv_1")
+        expectFalse(loaded)
+      }
+    }
+    // The stream stays open by itself: the ending ended the run.
+    await task.value
+    expectEqual(Self.statuses(updates).last, .ended(.accountChanged))
+    expectTrue(Self.snapshots(updates).allSatisfy(\.messages.isEmpty))
+    let scopes = await cache.scopes
+    expectTrue(scopes.isEmpty)
+  }
+
+  @Test func `a message event for an unloaded conversation reads its whole latest page`() async throws {
+    let server = Server()
+    server.set { $0.onConversationRead = { $0.history["conv_1"] = [4, 3, 2, 1] } }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "message")], ends: false)], perConversation: 2)
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    expectEqual(Self.snapshots(updates).first?.isHistoryLoaded("conv_1"), false)
+    let last = try unwrap(Self.snapshots(updates).last)
+    expectEqual(Self.ids(last), ["m4", "m3"])
+    expectTrue(last.moreHistory.contains("conv_1"))
+  }
+
+  @Test func `a conversation event for an unloaded conversation reads no messages`() async throws {
+    let server = Server()
+    let (sync, transport) = Self.make(server, scripts: [.frames([Self.event("e1", "conversation")], ends: false)])
+    let updates = await Self.run(sync) { Self.snapshots($0).count == 2 }
+    let last = try unwrap(Self.snapshots(updates).last)
+    expectFalse(last.isHistoryLoaded("conv_1"))
+    expectEqual(Self.count(transport, "/messages"), 0)
+    expectEqual(Self.count(transport, "/conversations/conv_1"), 1)
+  }
+
+  @Test func `a history read during an event's refetch is not overwritten by it`() async {
+    let server = Server()
+    server.set { $0.history = Self.conversationIDs(2) }
+    let asked = Lock(false)
+    let release = Lock(false)
+    let base = server.handler
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "conversation", "conv_2")], ends: false)]) { request in
+      if request.url.path.hasSuffix("/conversations/conv_2") {
+        asked.with { $0 = true }
+        await waitUntil { release.with { $0 } }
+      }
+      return try await base(request)
+    }
+    await Self.live(sync) {
+      await waitUntil { asked.with { $0 } }
+      let loaded = await sync.loadHistory(of: "conv_1")
+      expectTrue(loaded)
+      release.with { $0 = true }
+      for await update in sync.updates {
+        if case let .snapshot(snapshot) = update {
+          expectEqual(Self.ids(snapshot), ["m1"])
+          break
+        }
+      }
+      let held = await sync.snapshot
+      expectEqual(Self.ids(held), ["m1"])
+    }
+  }
+
+  /// Holds the first `GET /messages`, answered with what the Backend held before, until
+  /// `release` is set. `before` sees every other request first.
+  static func holdingFirstHistory(
+    _ server: Server, asked: Lock<Bool>, release: Lock<Bool>,
+    before: @escaping @Sendable (HTTPRequest) async -> Void = { _ in }
+  ) -> MockTransport.Handler {
+    let base = server.handler
+    let reads = Lock(0)
+    return { request in
+      guard request.url.path.hasSuffix("/messages") else {
+        await before(request)
+        return try await base(request)
+      }
+      let answer = try await base(request)
+      if reads.with({ $0 += 1; return $0 }) == 1 {
+        asked.with { $0 = true }
+        await waitUntil { release.with { $0 } }
+      }
+      return answer
+    }
+  }
+
+  /// A `message` event files the newer page while the read is under way (the read must not
+  /// overwrite it); a `conversation` event must not lose its change to that read.
+  @Test(arguments: ["message", "conversation"])
+  func `an event during a history read is not lost to it`(kind: String) async {
+    let server = Server()
+    let asked = Lock(false)
+    let release = Lock(false)
+    let handler = Self.holdingFirstHistory(server, asked: asked, release: release) { request in
+      if request.url.path.hasSuffix("/conversations/conv_1") {
+        await waitUntil { asked.with { $0 } }
+        server.set { $0.history["conv_1"] = [2, 1] }
+      }
+    }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", kind)], ends: false)], handler: handler)
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    var read: Task<Bool, Never>?
+    var snapshots = 0
+    for await update in sync.updates {
+      if case .status(.live) = update { read = Task { await sync.loadHistory(of: "conv_1") } }
+      if case .snapshot = update {
+        snapshots += 1
+        // The first is the lists, the second the event's.
+        if snapshots == 2 { break }
+      }
+    }
+    release.with { $0 = true }
+    let loaded = await read?.value
+    expectEqual(loaded, true)
+    let held = await sync.snapshot
+    expectEqual(Self.ids(held), ["m2", "m1"])
+    task.cancel()
+    await task.value
+  }
+
+  @Test func `a history read begun before the lists were read again is read once more`() async {
+    let server = Server()
+    let asked = Lock(false)
+    let release = Lock(false)
+    let lists = Lock(0)
+    let handler = Self.holdingFirstHistory(server, asked: asked, release: release) { request in
+      if request.url.path.hasSuffix("/identities"), lists.with({ $0 += 1; return $0 }) == 2 {
+        await waitUntil { asked.with { $0 } }
+        server.set { $0.history["conv_1"] = [2, 1] }
+      }
+    }
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "resync_required", nil)], ends: false)],
+                              handler: handler)
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    var read: Task<Bool, Never>?
+    var snapshots = 0
+    for await update in sync.updates {
+      if read == nil, case .status(.live) = update { read = Task { await sync.loadHistory(of: "conv_1") } }
+      if case .snapshot = update {
+        snapshots += 1
+        if snapshots == 2 { break }
+      }
+    }
+    release.with { $0 = true }
+    let loaded = await read?.value
+    expectEqual(loaded, true)
+    let held = await sync.snapshot
+    expectEqual(Self.ids(held), ["m2", "m1"])
+    task.cancel()
+    await task.value
+  }
+
+  @Test func `a prefetch started again keeps to the limit of reads in flight`() async {
+    let server = Server()
+    server.set {
+      $0.history = Self.conversationIDs(6)
+      for n in 1...3 {
+        $0.activity["conv_\(n)"] = "2030-01-15T09:30:00Z"
+      }
+    }
+    let flight = Lock((now: 0, most: 0))
+    let release = Lock(false)
+    let lists = Lock(0)
+    let base = server.handler
+    let (sync, _) = Self.make(server, scripts: [.frames([Self.event("e1", "resync_required", nil)], ends: false)],
+                              prefetch: 3) { request in
+      if request.url.path.hasSuffix("/identities"), lists.with({ $0 += 1; return $0 }) == 2 {
+        // Read again with the first three under way, and the other three now the most recent.
+        await waitUntil { flight.with { $0.now } == 3 }
+        server.set { for n in 4...6 {
+          $0.activity["conv_\(n)"] = "2030-01-15T09:45:00Z"
+        } }
+      }
+      guard request.url.path.hasSuffix("/messages") else { return try await base(request) }
+      flight.with { $0.now += 1; $0.most = max($0.most, $0.now) }
+      await waitUntil { release.with { $0 } }
+      flight.with { $0.now -= 1 }
+      return try await base(request)
+    }
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    var live = 0
+    for await update in sync.updates {
+      if case .status(.live) = update {
+        live += 1
+        // The stream's opening, then the end of the reload.
+        if live == 2 { break }
+      }
+    }
+    try? await Task.sleep(for: .milliseconds(200))
+    expectEqual(flight.with { $0.most }, AccountSync.maximumConcurrentPrefetches)
+    release.with { $0 = true }
+    for await update in sync.updates {
+      if case let .snapshot(snapshot) = update, (4...6).allSatisfy({ snapshot.isHistoryLoaded("conv_\($0)") }) { break }
+    }
+    let held = await sync.snapshot
+    expectTrue((4...6).allSatisfy { held?.isHistoryLoaded("conv_\($0)") == true })
+    expectEqual(flight.with { $0.most }, AccountSync.maximumConcurrentPrefetches)
+    task.cancel()
+    await task.value
+  }
+
+  @Test func `asking for a held history publishes it again`() async {
+    let server = Server()
+    let cache = await Self.held(server)
+    let (sync, transport) = Self.make(server, scripts: [], cache: cache, resumeFrom: "c0")
+    let task = Task { await sync.run() }
+    let limit = Self.deadline(task)
+    defer { limit.cancel() }
+    var published: ReadSnapshot?
+    for await update in sync.updates {
+      if case .status(.live) = update {
+        let loaded = await sync.loadHistory(of: "conv_1")
+        expectTrue(loaded)
+      }
+      if case let .snapshot(snapshot) = update {
+        published = snapshot
+        break
+      }
+    }
+    expectEqual(Self.ids(published), ["m1"])
+    expectEqual(Self.count(transport, "/messages"), 0)
+    task.cancel()
+    await task.value
+  }
+
+  /// A background read's plain 401 can arrive before the stream's `session_revoked`. It
+  /// must not end the sync as a sign-out, which would keep what a revocation purges.
+  @Test func `a background read's 401 leaves a revocation to the stream`() async {
+    let server = Server()
+    let refused = Lock(false)
+    let devices = Lock(0)
+    let base = server.handler
+    let (sync, _) = Self.make(server, scripts: [.frames([
+      Self.event("e1", "device_status", "dev_x_1"), Self.event("e2", "session_revoked", nil),
+    ])], prefetch: 1) { request in
+      if request.url.path.hasSuffix("/messages") {
+        refused.with { $0 = true }
+        return jsonResponse(401, errorBody("unauthenticated"))
+      }
+      if request.url.path.hasSuffix("/devices"), devices.with({ $0 += 1; return $0 }) == 2 {
+        await waitUntil { refused.with { $0 } }
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      return try await base(request)
+    }
+    let updates = await Self.run(sync) { _ in false }
+    expectEqual(Self.statuses(updates).last, .ended(.revoked))
   }
 
   // MARK: Bounds and merge

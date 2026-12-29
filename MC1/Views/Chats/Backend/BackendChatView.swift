@@ -23,6 +23,8 @@ struct BackendChatView: View {
   /// Whether the newest message is in view. A new message scrolls into view only then,
   /// so reading older messages is never interrupted.
   @State private var isAtBottom = true
+  @State private var historyFailed = false
+  @State private var historyAttempt = 0
 
   /// What the connected Companion holds for this conversation's contact or channel, and the
   /// mapping that found it. Read only when the Companion is assigned to the conversation's
@@ -37,6 +39,10 @@ struct BackendChatView: View {
   /// Oldest first, so the newest is at the bottom.
   private var messages: [MECONReaderAPI.Message] {
     (model.snapshot?.history(of: conversationID) ?? []).reversed()
+  }
+
+  private var isHistoryLoaded: Bool {
+    model.snapshot?.isHistoryLoaded(conversationID) == true
   }
 
   /// The Backend's history and the Companion's own copies as one timeline, oldest first.
@@ -127,6 +133,7 @@ struct BackendChatView: View {
       await model.markRead(conversationID: conversationID)
     }
     .task(id: localKey) { await loadLocal() }
+    .loadsBackendHistory(model: model, conversationID: conversationID, failed: $historyFailed, attempt: historyAttempt)
   }
 
   private func history(_ conversation: MECONReaderAPI.Conversation) -> some View {
@@ -140,6 +147,10 @@ struct BackendChatView: View {
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity)
           }
+          if !isHistoryLoaded {
+            BackendHistoryStatus(failed: historyFailed) { historyAttempt += 1 }
+          }
+          // Until the history is read these are the Companion's copies alone, under the status above.
           ForEach(entries) { entry in
             if let message = entry.backendMessageID.flatMap({ messagesByID[$0] }) {
               BackendMessageRow(message: message, send: send(for: message), checkAgain: model.checkAgain,
@@ -185,7 +196,7 @@ struct BackendChatView: View {
       banner(Strings.Status.reconnecting, systemImage: "arrow.triangle.2.circlepath")
     case .ended:
       banner(Strings.Status.stopped, systemImage: "exclamationmark.triangle")
-    case .connecting, .live, .none:
+    case .connecting, .loading, .live, .none:
       EmptyView()
     }
   }

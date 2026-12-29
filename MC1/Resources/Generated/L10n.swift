@@ -67,6 +67,14 @@ public enum L10n {
         public static let unavailable = L10n.tr("Chats", "chats.backend.unavailable", fallback: "This conversation is no longer available")
         /// Location: BackendChatView.swift - Sender label of a message the user sent
         public static let you = L10n.tr("Chats", "chats.backend.you", fallback: "You")
+        public enum History {
+          /// MECON Backend conversation: its messages could not be read
+          public static let failed = L10n.tr("Chats", "chats.backend.history.failed", fallback: "Messages could not be loaded.")
+          /// MECON Backend conversation: its messages are being read
+          public static let loading = L10n.tr("Chats", "chats.backend.history.loading", fallback: "Loading messages…")
+          /// MECON Backend conversation: button that reads the messages again
+          public static let retry = L10n.tr("Chats", "chats.backend.history.retry", fallback: "Try Again")
+        }
         public enum Offline {
           /// Location: BackendOfflineViews.swift - Banner of a Backend conversation read from the offline cache
           public static let banner = L10n.tr("Chats", "chats.backend.offline.banner", fallback: "Offline: showing what this device kept")
@@ -140,6 +148,10 @@ public enum L10n {
           public static let companion = L10n.tr("Chats", "chats.backend.path.companion", fallback: "Received by your Companion")
           /// Location: BackendChatView.swift - Accessibility label: how the message arrived is not known
           public static let unknown = L10n.tr("Chats", "chats.backend.path.unknown", fallback: "Path not known")
+        }
+        public enum Row {
+          /// Location: BackendChat.swift - Preview line of a Backend conversation whose messages are not read yet
+          public static let loading = L10n.tr("Chats", "chats.backend.row.loading", fallback: "Loading…")
         }
         public enum Send {
           /// Location: BackendComposer.swift - Send button
@@ -6212,7 +6224,7 @@ public enum L10n {
         /// MECON Backend: no conversations on the Backend
         public static let empty = L10n.tr("Settings", "mecon_backend.conversations.empty", fallback: "No conversations.")
         /// MECON Backend: footer under the Backend conversations
-        public static let footer = L10n.tr("Settings", "mecon_backend.conversations.footer", fallback: "Read-only. This app does not send through the Backend yet.")
+        public static let footer = L10n.tr("Settings", "mecon_backend.conversations.footer", fallback: "Read-only here. To send, open the conversation in Chats.")
         /// MECON Backend: read-only conversations from the Backend
         public static let header = L10n.tr("Settings", "mecon_backend.conversations.header", fallback: "Backend Conversations")
         /// MECON Backend: unread count of a conversation
@@ -6353,6 +6365,8 @@ public enum L10n {
         public static let connecting = L10n.tr("Settings", "mecon_backend.sync.connecting", fallback: "Connecting…")
         /// MECON Backend: sync status, live
         public static let live = L10n.tr("Settings", "mecon_backend.sync.live", fallback: "Up to date")
+        /// MECON Backend: sync status, reading the account's lists for the first time
+        public static let loading = L10n.tr("Settings", "mecon_backend.sync.loading", fallback: "Loading conversations…")
         /// Location: MeconBackendView.swift - Sync status while no MECON Backend endpoint answers
         public static let offline = L10n.tr("Settings", "mecon_backend.sync.offline", fallback: "Offline: no MECON Backend endpoint answers. Chats can show what this device kept.")
         /// MECON Backend: sync status, reconnecting

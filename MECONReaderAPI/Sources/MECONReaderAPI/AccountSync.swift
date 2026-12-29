@@ -2,8 +2,10 @@ import Foundation
 
 /// How fresh the read model is, for the app to show.
 public enum SyncStatus: Sendable, Equatable {
-  /// Reading the snapshot or opening the stream.
+  /// Opening the event stream.
   case connecting
+  /// Reading the account's lists, before there is a snapshot to show.
+  case loading
   /// The stream is open; changes arrive as they happen.
   case live(since: Date)
   /// The stream was lost; the snapshot is kept and a reconnect follows.
@@ -38,6 +40,10 @@ public enum SyncUpdate: Sendable, Equatable {
 /// Envelopes carry no content, only which resource changed, so every event refetches
 /// that resource's current state: replayed events are dropped by `event_id`, and events
 /// out of order are harmless because the refetch reads what the Backend holds now.
+///
+/// The load is staged: the account's lists are published first, then the stream opens.
+/// A conversation's messages are read when asked for (`loadHistory(of:)`); the most
+/// recent few are also read in the background once the stream is live.
 /// Read-only: it never sends, and it never takes an observation as proof of delivery.
 public actor AccountSync {
   /// Event ids remembered for dropping replays.
@@ -46,6 +52,10 @@ public actor AccountSync {
   public static let maximumMessagesPerConversation = 500
   /// Pages read back after an event to find a message already held.
   public static let maximumGapPages = 10
+  /// Conversations whose history is read in the background, by default.
+  public static let prefetchedConversations = 10
+  /// Background history reads in flight at once.
+  public static let maximumConcurrentPrefetches = 3
 
   public let scope: AccountScope
   public nonisolated let updates: AsyncStream<SyncUpdate>
@@ -61,19 +71,29 @@ public actor AccountSync {
   private var seenSet = Set<String>()
   private var reloadPending = false
   private var lastSyncedAt: Date?
+  private let prefetchLimit: Int
+  /// Grows with every full read, so a history read that started before it is not filed.
+  private var generation = 0
+  private var publishedRevision = 0
+  private var following: Task<Void, Never>?
+  private var prefetching: Task<Void, Never>?
+  private var historyLoads: [String: Task<Bool, Never>] = [:]
+  private var finished = false
   public private(set) var status: SyncStatus = .connecting
   /// The id of the last event applied, for resuming after a relaunch.
   public private(set) var cursor: String?
 
   public init(
     client: ReaderAPIClient, scope: AccountScope, cache: ReadModelCache, resumeFrom cursor: String? = nil,
-    messagesPerConversation: Int = 50, streamConfiguration: EventStreamConfiguration? = nil,
+    messagesPerConversation: Int = 50, prefetch: Int = AccountSync.prefetchedConversations,
+    streamConfiguration: EventStreamConfiguration? = nil,
     now: @escaping @Sendable () -> Date = Date.init
   ) {
     self.client = client
     self.scope = scope
     self.cache = cache
     self.cursor = cursor
+    prefetchLimit = max(prefetch, 0)
     self.streamConfiguration = streamConfiguration
     self.now = now
     loader = ReadModelLoader(client: client, messagesPerConversation: messagesPerConversation, now: now)
@@ -84,13 +104,31 @@ public actor AccountSync {
     get async { await cache.snapshot(for: scope) }
   }
 
-  /// Reads the snapshot if none is held, then follows the event stream until the
+  /// Reads the account's lists if none are held, then follows the event stream until the
   /// session ends, the account changes, an error stops it, or the task is cancelled.
   public func run() async {
-    defer { continuation.finish() }
     continuation.yield(.status(status))
+    // A task of its own, so that a history read that ends the account also ends the stream.
+    let task = Task { await follow() }
+    following = task
+    await withTaskCancellationHandler {
+      await task.value
+    } onCancel: {
+      task.cancel()
+    }
+    finished = true
+    prefetching?.cancel()
+    for load in historyLoads.values {
+      load.cancel()
+    }
+    continuation.finish()
+  }
+
+  private func follow() async {
     if await cache.snapshot(for: scope) == nil || cursor == nil {
+      set(.loading)
       guard await reload() else { return }
+      set(.connecting)
     }
     var resume = cursor
     while !Task.isCancelled {
@@ -101,6 +139,7 @@ public actor AccountSync {
             if reloadPending { guard await reload() else { return } }
             lastSyncedAt = now()
             set(.live(since: now()))
+            startPrefetch()
           case let .reconnecting(attempt, _, _):
             set(.reconnecting(attempt: attempt, lastSyncedAt: lastSyncedAt))
           case let .envelope(envelope):
@@ -137,17 +176,21 @@ public actor AccountSync {
     guard remember(envelope.eventID) else { return true }
     cursor = envelope.eventID
     do {
-      if reloadPending { guard await reload() else { return false } }
+      if reloadPending {
+        guard await reload() else { return false }
+        startPrefetch()
+      }
       switch envelope.kind {
       case .message, .conversation:
         guard let id = envelope.resourceID else { return true }
-        try await refreshConversation(id)
+        try await refreshConversation(id, newMessage: envelope.kind == .message)
       case .deviceStatus:
         try await refreshDevices()
       case .authorizationChanged, .resyncRequired:
         set(.reloading)
         guard await reload() else { return false }
         set(.live(since: now()))
+        startPrefetch()
       case .sessionRevoked, .attemptStatus, .unknown:
         return true
       }
@@ -174,66 +217,182 @@ public actor AccountSync {
     return true
   }
 
-  private func refreshConversation(_ id: String) async throws {
-    guard var snapshot = await cache.snapshot(for: scope) else { return }
+  // MARK: History
+
+  /// Reads the latest page of a conversation whose history is not held yet; asked again
+  /// while a read is under way, it waits for that one. True once the history is held.
+  @discardableResult
+  public func loadHistory(of conversationID: String) async -> Bool {
+    await loadHistory(of: conversationID, inBackground: false)
+  }
+
+  private func loadHistory(of conversationID: String, inBackground: Bool) async -> Bool {
+    if let running = historyLoads[conversationID] { return await running.value }
+    let task = Task { await readHistory(conversationID, inBackground: inBackground) }
+    historyLoads[conversationID] = task
+    let loaded = await task.value
+    historyLoads[conversationID] = nil
+    return loaded
+  }
+
+  private func readHistory(_ id: String, inBackground: Bool) async -> Bool {
+    // Once `run` has returned nothing more is published, so nothing is read either.
+    while !finished, !hasEnded, !Task.isCancelled {
+      guard let held = await cache.snapshot(for: scope), held.conversations.contains(where: { $0.id == id })
+      else { return false }
+      if held.isHistoryLoaded(id) {
+        // Published again: whoever asked may be showing a snapshot without it.
+        await commit { _ in }
+        return true
+      }
+      let started = generation
+      do {
+        let history = try await loader.history(of: id)
+        try await loader.confirm(userID: scope.userID)
+        guard !hasEnded, !Task.isCancelled else { return false }
+        // The lists were read again meanwhile: what was just read may predate them.
+        guard started == generation else { continue }
+        await commit { snapshot in
+          // An event may have filed a newer page meanwhile.
+          guard snapshot.messages[id] == nil, snapshot.conversations.contains(where: { $0.id == id }) else { return }
+          snapshot.messages[id] = history.messages
+          if history.more { snapshot.moreHistory.insert(id) }
+        }
+        return await cache.snapshot(for: scope)?.isHistoryLoaded(id) == true
+      } catch let error as ReaderAPIError where error.meansNoAccess {
+        await drop(id)
+        return false
+      } catch ReadModelError.accountChanged {
+        await end(.accountChanged, discard: true)
+        return false
+      } catch {
+        if case ReaderAPIError.unauthenticated = error {
+          if OfflineCache.isConfirmedRevocation(error) {
+            await end(.revoked, discard: true)
+          } else if !inBackground {
+            await end(.signedOut, discard: true)
+          }
+          // A plain 401 on a read nobody asked for is left to the stream, which may still
+          // bring `session_revoked`: ending as signed out would keep what that purges.
+        }
+        return false
+      }
+    }
+    return false
+  }
+
+  /// Reads the histories of the most recently active conversations, a few at a time.
+  private func startPrefetch() {
+    guard prefetchLimit > 0 else { return }
+    let previous = prefetching
+    previous?.cancel()
+    prefetching = Task {
+      // Its reads under way count against the limit, so they end first.
+      await previous?.value
+      await prefetch()
+    }
+  }
+
+  private func prefetch() async {
+    guard let held = await cache.snapshot(for: scope), !Task.isCancelled else { return }
+    var ids = held.conversations.sorted { $0.lastActivityAt.date > $1.lastActivityAt.date }
+      .prefix(prefetchLimit).map(\.id).filter { !held.isHistoryLoaded($0) }.makeIterator()
+    await withTaskGroup(of: Void.self) { group in
+      for _ in 0..<Self.maximumConcurrentPrefetches {
+        guard let id = ids.next() else { break }
+        group.addTask { await self.loadHistory(of: id, inBackground: true) }
+      }
+      while await group.next() != nil {
+        guard !Task.isCancelled, let id = ids.next() else { continue }
+        group.addTask { await self.loadHistory(of: id, inBackground: true) }
+      }
+    }
+  }
+
+  // MARK: Refetch
+
+  /// Gone or no longer readable by this user: drop it with its history.
+  private func drop(_ id: String) async {
+    await commit { snapshot in
+      snapshot.conversations.removeAll { $0.id == id }
+      snapshot.messages[id] = nil
+      snapshot.moreHistory.remove(id)
+    }
+  }
+
+  /// Reads the conversation again. Its messages are read too when its history is held or
+  /// being read, or when the event announced a message: an unloaded history then gets the
+  /// whole latest page, never the new message alone.
+  private func refreshConversation(_ id: String, newMessage: Bool) async throws {
+    guard await cache.snapshot(for: scope) != nil else { return }
+    let started = generation
     let conversation: Conversation
     do {
       conversation = try await client.conversation(id: id)
     } catch let error as ReaderAPIError where error.meansNoAccess {
-      // Gone or no longer readable by this user: drop it with its history.
-      snapshot.conversations.removeAll { $0.id == id }
-      snapshot.messages[id] = nil
-      snapshot.moreHistory.remove(id)
-      try await publish(snapshot)
+      await drop(id)
       return
     }
     guard conversation.id == id else { throw ReaderAPIError.decoding("conversation id mismatch") }
 
-    let held = snapshot.messages[id] ?? []
+    // Looked at only now: a history read may have started or ended during the refetch.
+    guard let now = await cache.snapshot(for: scope) else { return }
+    let held = now.messages[id] ?? []
     let heldIDs = Set(held.map(\.messageID))
-    var fetched: [Message] = []
-    var cursor: String?
-    var reachedHeld = false
+    var fetched: [Message]?
     var lastPageHadMore = false
-    for _ in 0..<Self.maximumGapPages {
-      let page = try await client.messages(conversationID: id, cursor: cursor, limit: loader.messagesPerConversation)
-      fetched += page.items.filter { $0.conversationID == id }
-      lastPageHadMore = page.nextCursor != nil
-      if held.isEmpty || page.items.contains(where: { heldIDs.contains($0.messageID) }) { reachedHeld = true }
-      guard !reachedHeld, let next = page.nextCursor else { break }
-      cursor = next
+    // A read under way may have been answered before this change.
+    if newMessage || now.isHistoryLoaded(id) || historyLoads[id] != nil {
+      var items: [Message] = []
+      var cursor: String?
+      for _ in 0..<Self.maximumGapPages {
+        let page = try await client.messages(conversationID: id, cursor: cursor, limit: loader.messagesPerConversation)
+        items += page.items.filter { $0.conversationID == id }
+        lastPageHadMore = page.nextCursor != nil
+        let reached = held.isEmpty || page.items.contains { heldIDs.contains($0.messageID) }
+        guard !reached, let next = page.nextCursor else { break }
+        cursor = next
+      }
+      fetched = items
     }
-    // Older history exists when the held messages had more behind them, when nothing was
-    // held and the Backend has more pages, or when a gap could not be closed. An unclosed
-    // gap leaves no hole: only what was just read is kept.
-    let more: Bool
-    let base: [Message]
-    if !reachedHeld, lastPageHadMore {
-      (more, base) = (true, [])
-    } else if held.isEmpty {
-      (more, base) = (lastPageHadMore, [])
-    } else {
-      (more, base) = (snapshot.moreHistory.contains(id), held)
-    }
-    var merged = mergeNewestFirst(fetched, base)
-    var trimmed = false
-    if merged.count > Self.maximumMessagesPerConversation {
-      merged.removeLast(merged.count - Self.maximumMessagesPerConversation)
-      trimmed = true
-    }
+    guard !hasEnded, started == generation else { return }
 
-    if let index = snapshot.conversations.firstIndex(where: { $0.id == id }) {
-      snapshot.conversations[index] = conversation
-    } else {
-      snapshot.conversations.append(conversation)
+    await commit { [fetched, lastPageHadMore] snapshot in
+      if let index = snapshot.conversations.firstIndex(where: { $0.id == id }) {
+        snapshot.conversations[index] = conversation
+      } else {
+        snapshot.conversations.append(conversation)
+      }
+      guard let fetched else { return }
+      // Merged with what is held now, which a history read may have filled meanwhile.
+      let current = snapshot.messages[id] ?? []
+      let currentIDs = Set(current.map(\.messageID))
+      let reachedHeld = current.isEmpty || fetched.contains { currentIDs.contains($0.messageID) }
+      // Older history exists when the held messages had more behind them, when nothing was
+      // held and the Backend has more pages, or when a gap could not be closed. An unclosed
+      // gap leaves no hole: only what was just read is kept.
+      let more: Bool
+      let base: [Message]
+      if !reachedHeld, lastPageHadMore {
+        (more, base) = (true, [])
+      } else if current.isEmpty {
+        (more, base) = (lastPageHadMore, [])
+      } else {
+        (more, base) = (snapshot.moreHistory.contains(id), current)
+      }
+      var merged = mergeNewestFirst(fetched, base)
+      var trimmed = false
+      if merged.count > Self.maximumMessagesPerConversation {
+        merged.removeLast(merged.count - Self.maximumMessagesPerConversation)
+        trimmed = true
+      }
+      snapshot.messages[id] = merged
+      if more || trimmed { snapshot.moreHistory.insert(id) } else { snapshot.moreHistory.remove(id) }
     }
-    snapshot.messages[id] = merged
-    if more || trimmed { snapshot.moreHistory.insert(id) } else { snapshot.moreHistory.remove(id) }
-    try await publish(snapshot)
   }
 
   private func refreshDevices() async throws {
-    guard var snapshot = await cache.snapshot(for: scope), snapshot.capabilities.isAvailable(.devices) else { return }
+    guard await cache.snapshot(for: scope)?.capabilities.isAvailable(.devices) == true else { return }
     var devices: [Device] = []
     var cursor: String?
     for _ in 0..<ReadModelLoader.maximumPages {
@@ -243,13 +402,17 @@ public actor AccountSync {
       cursor = next
     }
     var seen = Set<String>()
-    snapshot.devices = devices.filter { seen.insert($0.id).inserted }
-    try await publish(snapshot)
+    let unique = devices.filter { seen.insert($0.id).inserted }
+    await commit { $0.devices = unique }
   }
 
-  private func publish(_ snapshot: ReadSnapshot) async throws {
-    try await cache.store(snapshot, for: scope)
-    continuation.yield(.snapshot(snapshot))
+  /// Applies a change to the held snapshot and publishes the result, unless a later one
+  /// was published already.
+  private func commit(_ change: @Sendable (inout ReadSnapshot) -> Void) async {
+    guard !hasEnded, let result = await cache.update(for: scope, change), result.revision > publishedRevision
+    else { return }
+    publishedRevision = result.revision
+    continuation.yield(.snapshot(result.snapshot))
   }
 
   // MARK: Reload and stop
@@ -258,11 +421,14 @@ public actor AccountSync {
   private func reload() async -> Bool {
     do {
       let snapshot = try await loader.load()
+      guard !hasEnded else { return false }
       guard snapshot.scope == scope else {
         await end(.accountChanged, discard: true)
         return false
       }
-      try await publish(snapshot)
+      generation += 1
+      try await cache.store(snapshot, for: scope)
+      continuation.yield(.snapshot(snapshot))
       reloadPending = false
       lastSyncedAt = now()
       return true
@@ -288,10 +454,16 @@ public actor AccountSync {
       cursor = nil
     }
     set(.ended(reason))
+    following?.cancel()
   }
 
+  private var hasEnded: Bool {
+    if case .ended = status { true } else { false }
+  }
+
+  /// `ended` is final.
   private func set(_ status: SyncStatus) {
-    guard self.status != status else { return }
+    guard !hasEnded, self.status != status else { return }
     self.status = status
     continuation.yield(.status(status))
   }

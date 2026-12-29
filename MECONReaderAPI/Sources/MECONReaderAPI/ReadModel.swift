@@ -30,8 +30,8 @@ public enum IdentityRole: Sendable, Equatable {
 }
 
 /// A read-only picture of one account at one moment: the session, its devices,
-/// identities, conversations, contacts and channels, and the first page of each
-/// conversation's history.
+/// identities, conversations, contacts and channels, and the history of the conversations
+/// read so far.
 public struct ReadSnapshot: Sendable, Equatable {
   public var scope: AccountScope
   public var user: Session.User
@@ -41,7 +41,8 @@ public struct ReadSnapshot: Sendable, Equatable {
   public var conversations: [Conversation]
   public var contacts: [Contact]
   public var channels: [Channel]
-  /// Messages per conversation id, newest first (as the Backend lists them).
+  /// Messages per conversation id, newest first (as the Backend lists them). A conversation
+  /// with no entry has not had its history read: that is not an empty history.
   public var messages: [String: [Message]]
   /// Conversations with more history than was loaded.
   public var moreHistory: Set<String>
@@ -81,6 +82,11 @@ public struct ReadSnapshot: Sendable, Equatable {
   public func history(of conversationID: String) -> [Message] {
     messages[conversationID] ?? []
   }
+
+  /// False until the conversation's latest page was read.
+  public func isHistoryLoaded(_ conversationID: String) -> Bool {
+    messages[conversationID] != nil
+  }
 }
 
 /// Builds a `ReadSnapshot` from one client. Read-only: it sends nothing but GETs.
@@ -99,6 +105,8 @@ public struct ReadModelLoader: Sendable {
     self.now = now
   }
 
+  /// Reads the account's lists. No messages are read here: there is one request per
+  /// conversation, so each history is read when it is wanted (`history(of:)`).
   public func load() async throws -> ReadSnapshot {
     let session = try await client.session()
     let capabilities = ReaderCapabilities(session: session)
@@ -112,32 +120,36 @@ public struct ReadModelLoader: Sendable {
     var conversations: [Conversation] = []
     var contacts: [Contact] = []
     var channels: [Channel] = []
-    var messages: [String: [Message]] = [:]
-    var more = Set<String>()
 
     if capabilities.isAvailable(.messaging) {
       identities = try await all { _ in try await client.identities() }
       conversations = try await all { try await client.conversations(cursor: $0, limit: 200) }
       contacts = try await draft("contacts", &unserved) { try await all { try await client.contacts(cursor: $0, limit: 200) } }
       channels = try await draft("channels", &unserved) { try await all { _ in try await client.channels() } }
-      for conversation in conversations {
-        let page = try await client.messages(conversationID: conversation.id, limit: messagesPerConversation)
-        // A message filed under another conversation is dropped, never shown here.
-        messages[conversation.id] = dedupe(page.items.filter { $0.conversationID == conversation.id }, by: \.messageID)
-        if page.nextCursor != nil { more.insert(conversation.id) }
-      }
     }
 
-    // The session must still be the same user after the reads: a sign-in as someone
-    // else in between would otherwise file their data under this scope.
-    let after = try await client.session()
-    guard after.user.id == session.user.id else { throw ReadModelError.accountChanged }
+    try await confirm(userID: session.user.id)
 
     return ReadSnapshot(
       scope: scope, user: session.user, capabilities: capabilities, devices: devices,
       identities: identities, conversations: conversations, contacts: contacts, channels: channels,
-      messages: messages, moreHistory: more, unservedLists: unserved, loadedAt: now()
+      messages: [:], moreHistory: [], unservedLists: unserved, loadedAt: now()
     )
+  }
+
+  /// The latest page of one conversation, and whether older messages exist.
+  public func history(of conversationID: String) async throws -> (messages: [Message], more: Bool) {
+    let page = try await client.messages(conversationID: conversationID, limit: messagesPerConversation)
+    // A message filed under another conversation is dropped, never shown here.
+    let messages = dedupe(page.items.filter { $0.conversationID == conversationID }, by: \.messageID)
+    return (messages, page.nextCursor != nil)
+  }
+
+  /// The session must still be the same user after the reads: a sign-in as someone
+  /// else in between would otherwise file their data under this scope.
+  func confirm(userID: String) async throws {
+    let after = try await client.session()
+    guard after.user.id == userID else { throw ReadModelError.accountChanged }
   }
 
   /// Follows `next_cursor` until it ends (or `maximumPages`), dropping repeated ids.
@@ -180,6 +192,7 @@ public enum ReadModelError: Error, Sendable, Equatable {
 /// Signing out or a session ending discards that account's snapshot.
 public actor ReadModelCache {
   private var snapshots: [AccountScope: ReadSnapshot] = [:]
+  private var revision = 0
 
   public init() {}
 
@@ -190,6 +203,21 @@ public actor ReadModelCache {
 
   public func snapshot(for scope: AccountScope) -> ReadSnapshot? {
     snapshots[scope]
+  }
+
+  /// Changes the held snapshot in one step, so two readers that finish at once cannot
+  /// overwrite each other's result. Nil, with nothing stored, when none is held. The
+  /// revision grows with every change.
+  @discardableResult
+  public func update(
+    for scope: AccountScope, _ change: @Sendable (inout ReadSnapshot) -> Void
+  ) -> (snapshot: ReadSnapshot, revision: Int)? {
+    guard var snapshot = snapshots[scope] else { return nil }
+    change(&snapshot)
+    guard snapshot.scope == scope else { return nil }
+    snapshots[scope] = snapshot
+    revision += 1
+    return (snapshot, revision)
   }
 
   public func discard(_ scope: AccountScope) {

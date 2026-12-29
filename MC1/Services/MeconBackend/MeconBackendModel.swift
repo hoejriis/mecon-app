@@ -356,13 +356,22 @@ final class MeconBackendModel {
     guard case .signedIn = state else { return .nothing }
     if sessionUnreachable { return .failed }
     // A read only just started (a launch for this push) is not restarted.
-    if syncScope != nil, syncStatus != .connecting {
+    if syncScope != nil, syncStatus != .connecting, syncStatus != .loading {
       await pauseSync()
       await sync(switching: true)
     }
     var liveSince: ContinuousClock.Instant?
     while true {
-      if snapshot?.history(of: conversationID).first?.messageID != before { return .refreshed }
+      // A reload brings the lists alone: the pushed conversation's history is read here.
+      if case .live = syncStatus, let snapshot, !snapshot.isHistoryLoaded(conversationID),
+         snapshot.conversations.contains(where: { $0.id == conversationID }) {
+        guard await loadHistory(conversationID: conversationID) else { return .failed }
+      }
+      // A history not read yet says nothing about a change.
+      if let snapshot, snapshot.isHistoryLoaded(conversationID),
+         snapshot.history(of: conversationID).first?.messageID != before {
+        return .refreshed
+      }
       switch syncStatus {
       case .live:
         let since = liveSince ?? .now
@@ -370,7 +379,7 @@ final class MeconBackendModel {
         if since.duration(to: .now) >= pushSettleDelay { return .refreshed }
       case .ended, nil:
         return .failed
-      case .connecting, .reconnecting, .reloading:
+      case .connecting, .loading, .reconnecting, .reloading:
         liveSince = nil
       }
       guard await pause(.milliseconds(100)) else { return .failed }
@@ -411,6 +420,13 @@ final class MeconBackendModel {
     var host = discovery.deploymentID
     if let endpoint = discovery.endpoint, endpoint.idScope != "deployment" { host += "/" + endpoint.instanceId }
     return AccountScope(host: host, userID: snapshot.scope.userID)
+  }
+
+  /// Reads a conversation's latest messages when they are not held yet. False when they
+  /// could not be read; the snapshot then still has no history for it.
+  @discardableResult
+  func loadHistory(conversationID: String) async -> Bool {
+    await currentSync?.loadHistory(of: conversationID) ?? false
   }
 
   /// Marks a conversation read up to its newest loaded message, when it has unread
@@ -916,7 +932,11 @@ final class MeconBackendModel {
   private func publishLists(_ changed: ReadSnapshot, scope: AccountScope) async {
     snapshot = changed
     recordOffline(changed)
-    try? await cache.store(changed, for: scope)
+    // Only the lists: a history read meanwhile stays.
+    await cache.update(for: scope) {
+      $0.contacts = changed.contacts
+      $0.channels = changed.channels
+    }
   }
 
   /// Reads the channels the account may join.

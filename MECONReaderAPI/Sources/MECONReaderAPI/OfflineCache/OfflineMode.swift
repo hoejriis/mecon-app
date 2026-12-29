@@ -36,7 +36,7 @@ public enum OfflineDetector {
   public static func isOffline(_ reachability: BackendReachability) -> Bool {
     guard reachability.hasBackend else { return false }
     switch reachability.sync {
-    case .live, .connecting, .reloading:
+    case .live, .connecting, .loading, .reloading:
       // A session read answered and the sync is running.
       return false
     case let .reconnecting(attempt, _):

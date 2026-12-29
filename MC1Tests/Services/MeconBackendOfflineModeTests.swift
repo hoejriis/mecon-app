@@ -182,7 +182,7 @@ struct MeconBackendOfflineModeTests {
     let cache = device.cache()
     let model = try makeModel(backend, cache: cache)
     await model.loadIfNeeded()
-    try await waitUntil("snapshot loaded") { model.snapshot != nil }
+    try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }
     try await waitUntil("lease renewed") { if case .renewed? = model.leaseRefresh { true } else { false } }
     if let draft {
       model.setDraft(draft, for: "conv_1")

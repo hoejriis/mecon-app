@@ -220,7 +220,9 @@ struct MeconBackendJourneyTests {
     #expect(!Self.shows(carolPage, Self.aliceConversation))
     for other in carolSnapshot.conversations {
       // Wait for her own messages, so the absence of Alice's is read from a rendered page.
-      let own = carolSnapshot.history(of: other.id).map(\.content.text)
+      _ = await carol.loadHistory(conversationID: other.id)
+      _ = try await Self.wait("her history is read") { carol.snapshot?.isHistoryLoaded(other.id) == true }
+      let own = carol.snapshot?.history(of: other.id).map(\.content.text) ?? []
       #expect(!own.isEmpty)
       let labels = try await rendered(MeconConversationView(model: carol, conversationID: other.id)) { labels in
         own.allSatisfy { Self.shows(labels, $0) }
@@ -254,6 +256,8 @@ struct MeconBackendJourneyTests {
 
     // Opening an unread conversation shows its history, newest last, and marks it read.
     let unread = try #require(alice.chats.first { $0.unreadCount > 0 }, "the world gives each account an unread conversation")
+    _ = await alice.loadHistory(conversationID: unread.conversationID)
+    _ = try await Self.wait("the history is read") { alice.snapshot?.isHistoryLoaded(unread.conversationID) == true }
     let newest = try #require(alice.snapshot?.history(of: unread.conversationID).first)
     // Wait while the view is on screen: its mark-read task ends when it disappears.
     let history = try await rendered(BackendChatView(model: alice, conversationID: unread.conversationID)) {

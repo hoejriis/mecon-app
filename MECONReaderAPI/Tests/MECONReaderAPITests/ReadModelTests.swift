@@ -91,7 +91,18 @@ import Testing
   }
 
   static func load(_ host: String, _ handler: @escaping MockTransport.Handler) async throws -> ReadSnapshot {
-    try await ReadModelLoader(client: client(host, MockTransport(handler: handler))).load()
+    try await load(ReadModelLoader(client: client(host, MockTransport(handler: handler))))
+  }
+
+  /// The lists, then every conversation's history, as opening each of them would.
+  static func load(_ loader: ReadModelLoader) async throws -> ReadSnapshot {
+    var snapshot = try await loader.load()
+    for conversation in snapshot.conversations {
+      let history = try await loader.history(of: conversation.id)
+      snapshot.messages[conversation.id] = history.messages
+      if history.more { snapshot.moreHistory.insert(conversation.id) }
+    }
+    return snapshot
   }
 
   /// Every string a snapshot would show a user.
@@ -193,12 +204,21 @@ import Testing
 
   @Test func `the load sends only GETs`() async throws {
     let transport = MockTransport(handler: Self.backend(Self.alice))
-    _ = try await ReadModelLoader(client: Self.client("reader-a.example.invalid", transport)).load()
+    _ = try await Self.load(ReadModelLoader(client: Self.client("reader-a.example.invalid", transport)))
     let requests = transport.requests
     let paths = Set(requests.map(\.url.lastPathComponent))
     expectEqual(paths, ["session", "devices", "identities", "conversations", "contacts", "channels", "messages"])
     expectTrue(requests.allSatisfy { $0.method == .get })
     expectTrue(requests.allSatisfy { $0.header("X-CSRF-Token") == nil })
+  }
+
+  @Test func `the load reads the lists and no messages`() async throws {
+    let transport = MockTransport(handler: Self.backend(Self.alice))
+    let s = try await ReadModelLoader(client: Self.client("reader-a.example.invalid", transport)).load()
+    expectFalse(s.conversations.isEmpty)
+    expectFalse(s.contacts.isEmpty)
+    expectFalse(s.isHistoryLoaded("conv_x_1"))
+    expectEqual(transport.requests.count { $0.url.path.hasSuffix("/messages") }, 0)
   }
 
   @Test func `unavailable capabilities are not read`() async throws {

@@ -146,8 +146,8 @@
       let (carol, carolClient, carolSession) = try await signedIn(Self.carol)
       #expect(aliceSession.user.id != carolSession.user.id)
 
-      let a = try await ReadModelLoader(client: aliceClient).load()
-      let c = try await ReadModelLoader(client: carolClient).load()
+      let a = try await ReadModelTests.load(ReadModelLoader(client: aliceClient))
+      let c = try await ReadModelTests.load(ReadModelLoader(client: carolClient))
       #expect(a.scope != c.scope)
       #expect(!a.conversations.isEmpty)
       #expect(Self.texts(a).contains(Self.aliceOnly))
@@ -231,7 +231,10 @@
       let unread = try #require(
         snapshot.conversations.first { $0.unreadCount > 0 }, "no unread conversation: start a fresh facade, this test marks one read"
       )
-      let newest = try unwrap(snapshot.history(of: unread.id).first)
+      let loaded = await sync.loadHistory(of: unread.id)
+      #expect(loaded)
+      let held = await sync.snapshot
+      let newest = try unwrap(held?.history(of: unread.id).first)
 
       // Marking it read is a change the Backend announces on the stream.
       try await client.markConversationRead(conversationID: unread.id, upTo: newest.messageID)
