@@ -35,9 +35,9 @@ enum DiscoveryCases {
     expectTrue(errors.isEmpty, "\(ref.id) did not replay")
   }
 
-  @Test func `there are 104 distinct cases in the 9 files`() {
-    expectEqual(DiscoveryCases.refs.count, 104)
-    expectEqual(Set(DiscoveryCases.refs.map(\.id)).count, 104)
+  @Test func `there are 109 distinct cases in the 9 files`() {
+    expectEqual(DiscoveryCases.refs.count, 109)
+    expectEqual(Set(DiscoveryCases.refs.map(\.id)).count, 109)
   }
 
   @Test func `every case ends on an assertion and cites a rule`() throws {

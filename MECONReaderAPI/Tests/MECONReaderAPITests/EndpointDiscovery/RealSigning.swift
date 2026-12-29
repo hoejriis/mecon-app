@@ -36,7 +36,7 @@
   }
 
   enum RealWorld {
-    static let contract = "mecon-endpoint-discovery/1.0.0-draft.3"
+    static let contract = "mecon-endpoint-discovery/1.0.0-draft.5"
     static let genesis = RealKey("genesis")
     static let root2 = RealKey("root-2")
     static let root3 = RealKey("root-3")

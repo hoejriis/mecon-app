@@ -59,9 +59,9 @@ enum DiscoveryCaseRunner {
       EndpointRef(id: ep, origin: world.endpoints[ep]?.origin ?? "")
     }
 
-    func enrol(via: String, deployment: String) async -> JSONValue {
+    func enrol(via: String, deployment: String, invitationGenesis: String? = nil) async -> JSONValue {
       // "The invitation" of the cases entitles the fetch to the full form, which takes its invite token (cat-forms, inv-token).
-      let r = await client.enrol(Invitation(deploymentId: world.deploymentID(deployment), bootstrap: ref(via), inviteToken: Self.syntheticToken))
+      let r = await client.enrol(Invitation(deploymentId: world.deploymentID(deployment), bootstrap: ref(via), inviteToken: Self.syntheticToken, genesisKey: invitationGenesis.map(FakeCrypto.pub)))
       var o: [String: JSONValue] = ["accepted": .bool(r.accepted)]
       if let v = r.version { o["version"] = .int(v) }
       if let why = r.reason { o["reason"] = .string(why) }
@@ -85,7 +85,9 @@ enum DiscoveryCaseRunner {
     func run(_ verb: String, _ st: JSONValue) async -> JSONValue? {
       let ep = st["endpoint"]?.stringValue ?? st["target"]?.stringValue ?? ""
       switch verb {
-      case "enrol": return await enrol(via: st["via"]?.stringValue ?? "", deployment: st["deployment"]?.stringValue ?? "")
+      case "enrol": return await enrol(
+          via: st["via"]?.stringValue ?? "", deployment: st["deployment"]?.stringValue ?? "", invitationGenesis: st["invitation_genesis"]?.stringValue
+        )
       case "advance":
         await advance(st["s"]?.intValue ?? 0)
         return view()
@@ -314,7 +316,7 @@ enum InvitationSteps {
     case let .success(p):
       var o: [String: JSONValue] = [
         "accepted": .bool(true), "deployment_id": .string(p.deploymentId), "bootstrap_origin": .string(p.bootstrapOrigin),
-        "invite_token": p.inviteToken.map { .string($0) } ?? .null,
+        "invite_token": p.inviteToken.map { .string($0) } ?? .null, "genesis_key": p.genesisKey.map { .string($0) } ?? .null,
       ]
       if let mode { o["mode"] = .string(mode) }
       return .object(o)

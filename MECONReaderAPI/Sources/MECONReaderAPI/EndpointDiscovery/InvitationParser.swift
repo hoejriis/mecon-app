@@ -21,11 +21,14 @@ public struct ParsedInvitation: Sendable, Equatable, CustomStringConvertible, Cu
   public var bootstrapOrigin: String
   /// Base64url, 22 to 86 characters; nil when the invitation carries none.
   public var inviteToken: String?
+  /// The Deployment's genesis public key, base64url without padding (43 characters); nil when the invitation carries none.
+  public var genesisKey: String?
 
-  public init(deploymentId: String, bootstrapOrigin: String, inviteToken: String?) {
+  public init(deploymentId: String, bootstrapOrigin: String, inviteToken: String?, genesisKey: String? = nil) {
     self.deploymentId = deploymentId
     self.bootstrapOrigin = bootstrapOrigin
     self.inviteToken = inviteToken
+    self.genesisKey = genesisKey
   }
 
   /// The id the bootstrap endpoint is known by before the catalogue names any endpoint.
@@ -34,12 +37,13 @@ public struct ParsedInvitation: Sendable, Equatable, CustomStringConvertible, Cu
   /// What `EndpointDiscoveryClient.enrol` takes.
   public var invitation: Invitation {
     Invitation(
-      deploymentId: deploymentId, bootstrap: EndpointRef(id: Self.bootstrapEndpointID, origin: bootstrapOrigin), inviteToken: inviteToken
+      deploymentId: deploymentId, bootstrap: EndpointRef(id: Self.bootstrapEndpointID, origin: bootstrapOrigin), inviteToken: inviteToken,
+      genesisKey: genesisKey
     )
   }
 
   public var description: String {
-    "ParsedInvitation(\(deploymentId), \(bootstrapOrigin), token: \(inviteToken == nil ? "none" : "<redacted>"))"
+    "ParsedInvitation(\(deploymentId), \(bootstrapOrigin), genesis: \(genesisKey ?? "none"), token: \(inviteToken == nil ? "none" : "<redacted>"))"
   }
 
   public var debugDescription: String {
@@ -47,7 +51,7 @@ public struct ParsedInvitation: Sendable, Equatable, CustomStringConvertible, Cu
   }
 
   public var customMirror: Mirror {
-    Mirror(self, children: ["deploymentId": deploymentId, "bootstrapOrigin": bootstrapOrigin, "inviteToken": inviteToken == nil ? "none" : "<redacted>"])
+    Mirror(self, children: ["deploymentId": deploymentId, "bootstrapOrigin": bootstrapOrigin, "genesisKey": genesisKey ?? "none", "inviteToken": inviteToken == nil ? "none" : "<redacted>"])
   }
 }
 
@@ -61,10 +65,10 @@ public enum TypedBackendURL: Sendable, Equatable {
 /// Reads invitations as endpoint-discovery v1 defines them (rules `inv-format` to `inv-result`).
 ///
 /// An invitation is an https URL of at most 2048 characters whose fields sit in the fragment as `&` separated `name=value` pairs,
-/// values percent-encoded: `v=1`, `d=dep_<32 hex>`, `o=<https origin>` and optionally `i=<invite token>`. The host and path of the link
+/// values percent-encoded: `v=1`, `d=dep_<32 hex>`, `o=<https origin>` and optionally `i=<invite token>` and `g=<genesis key>`. The host and path of the link
 /// are not read, and the query is ignored. Names are matched as they are written (a percent-encoded name is not a known name); a
 /// known name that appears twice is refused, an unknown one is ignored. The checks run in the contract's order: https, length,
-/// version, repeats, `d`, `o`, `i`.
+/// version, repeats, `d`, `o`, `i`, `g`.
 public enum InvitationParser {
   public static let formatVersion = "1"
   public static let maxLength = 2048
@@ -82,7 +86,7 @@ public enum InvitationParser {
     guard let versions = seen["v"] else { return .failure(.missingField) }
     guard versions.count == 1 else { return .failure(.repeatedField) }
     guard decode(versions[0]) == formatVersion else { return .failure(.unsupportedVersion) }
-    for name in ["d", "o", "i"] where (seen[name]?.count ?? 0) > 1 {
+    for name in ["d", "o", "i", "g"] where (seen[name]?.count ?? 0) > 1 {
       return .failure(.repeatedField)
     }
     guard let rawD = seen["d"]?.first else { return .failure(.missingField) }
@@ -95,7 +99,12 @@ public enum InvitationParser {
       guard let i = decode(rawI), isInviteToken(i) else { return .failure(.badField) }
       token = i
     }
-    return .success(ParsedInvitation(deploymentId: d, bootstrapOrigin: o, inviteToken: token))
+    var genesis: String?
+    if let rawG = seen["g"]?.first {
+      guard let g = decode(rawG), isGenesisKey(g) else { return .failure(.badField) }
+      genesis = g
+    }
+    return .success(ParsedInvitation(deploymentId: d, bootstrapOrigin: o, inviteToken: token, genesisKey: genesis))
   }
 
   /// The payload of a QR code for an invitation: the invitation URL itself, as text (`inv-qr`).
@@ -140,6 +149,16 @@ public enum InvitationParser {
     return s.hasPrefix("dep_") && s.utf8.count == 36 && s.dropFirst(4).allSatisfy { lowerHex.contains($0) }
   }
 
+  /// A public key: base64url without padding, exactly 43 characters.
+  /// Bytes, not characters: a `Character` comparison is by canonical equivalence (the Kelvin sign equals "K").
+  static func isGenesisKey(_ s: String) -> Bool {
+    s.utf8.count == 43 && s.utf8.allSatisfy(isBase64URLByte)
+  }
+
+  static func isBase64URLByte(_ b: UInt8) -> Bool {
+    (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || (b >= 0x30 && b <= 0x39) || b == 0x5F || b == 0x2D
+  }
+
   /// `https://`, a host of lower case letters, digits, dots and hyphens, and an optional port of one to five digits; nothing else.
   static func isInvitationOrigin(_ s: String) -> Bool {
     guard s.hasPrefix("https://") else { return false }
@@ -154,8 +173,7 @@ public enum InvitationParser {
 
   /// Base64url without padding, 22 to 86 characters.
   static func isInviteToken(_ s: String) -> Bool {
-    let alphabet = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
-    return (22...86).contains(s.count) && s.allSatisfy { alphabet.contains($0) }
+    (22...86).contains(s.utf8.count) && s.utf8.allSatisfy(isBase64URLByte)
   }
 
   /// The origin of a typed https URL: the host lower-cased, a default port dropped; nil with user information, a port out of range

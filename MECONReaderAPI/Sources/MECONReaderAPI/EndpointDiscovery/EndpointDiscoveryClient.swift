@@ -7,14 +7,17 @@ public struct Invitation: Sendable, Equatable, CustomStringConvertible, CustomDe
   public var deploymentId: String
   public var bootstrap: EndpointRef
   public var inviteToken: String?
-  public init(deploymentId: String, bootstrap: EndpointRef, inviteToken: String? = nil) {
+  /// The Deployment's genesis public key when the invitation names it (a Deployment with a given id); nil otherwise.
+  public var genesisKey: String?
+  public init(deploymentId: String, bootstrap: EndpointRef, inviteToken: String? = nil, genesisKey: String? = nil) {
     self.deploymentId = deploymentId
     self.bootstrap = bootstrap
     self.inviteToken = inviteToken
+    self.genesisKey = genesisKey
   }
 
   public var description: String {
-    "Invitation(\(deploymentId), \(bootstrap.origin), token: \(inviteToken == nil ? "none" : "<redacted>"))"
+    "Invitation(\(deploymentId), \(bootstrap.origin), genesis: \(genesisKey ?? "none"), token: \(inviteToken == nil ? "none" : "<redacted>"))"
   }
 
   public var debugDescription: String {
@@ -22,7 +25,7 @@ public struct Invitation: Sendable, Equatable, CustomStringConvertible, CustomDe
   }
 
   public var customMirror: Mirror {
-    Mirror(self, children: ["deploymentId": deploymentId, "bootstrap": bootstrap, "inviteToken": inviteToken == nil ? "none" : "<redacted>"])
+    Mirror(self, children: ["deploymentId": deploymentId, "bootstrap": bootstrap, "genesisKey": genesisKey ?? "none", "inviteToken": inviteToken == nil ? "none" : "<redacted>"])
   }
 }
 
@@ -163,11 +166,11 @@ public final class EndpointDiscoveryClient {
 
   // MARK: Catalogue
 
-  /// Enrols from an invitation: the first catalogue is accepted only if the Deployment id proves its genesis key.
+  /// Enrols from an invitation: the first catalogue is accepted only if the invitation's genesis key, or else the Deployment id, proves its genesis key.
   public func enrol(_ invitation: Invitation) async -> EnrolmentResult {
     let r = await transport.catalogue(from: invitation.bootstrap, entitlement: .invitation(token: invitation.inviteToken))
     guard let doc = r.body else { return EnrolmentResult(accepted: false, version: nil, reason: r.failure == .malformed ? "malformed" : "unreachable") }
-    if let why = checker.refusal(doc, trust: .invitation(deploymentId: invitation.deploymentId), now: now) {
+    if let why = checker.refusal(doc, trust: .invitation(deploymentId: invitation.deploymentId, genesisKey: invitation.genesisKey), now: now) {
       return EnrolmentResult(accepted: false, version: nil, reason: why.rawValue)
     }
     store.pinned = PinnedRoot(deploymentId: doc.deploymentId, rootKey: doc.rootKey, version: doc.version, digests: [doc.form: verifier.digest(of: doc)])

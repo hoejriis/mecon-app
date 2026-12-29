@@ -7,7 +7,7 @@ private typealias Crypto = FakeCrypto
 /// network between them and the client. It is a port of the contract's reference world and talks to the client as an `EndpointTransport`.
 /// Single task only; the lock-free state is why it is `@unchecked Sendable`.
 final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
-  static let contractVersion = "1.0.0-draft.3"
+  static let contractVersion = "1.0.0-draft.5"
   static let staleLimit = 3600
 
   final class Session {
@@ -78,15 +78,20 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
   var reach: Set<String>
   var outcomes: [String: [String]] = [:]
   private let deployments: [String: String]
+  /// Deployments whose id is given rather than derived from the genesis key.
+  private let givenIDs: [String: String]
   private var rate: [String: [Int]] = [:]
   private var lastIdentity: [String: JSONValue] = [:]
 
   init(spec: JSONValue, idScopes: [String: String] = [:], defaultCatalogue: String? = nil) throws {
     var deps: [String: String] = [:]
+    var given: [String: String] = [:]
     for (d, v) in spec["deployments"]?.objectValue ?? [:] {
       deps[d] = v["genesis_key"]?.stringValue ?? ""
+      if let id = v["id"]?.stringValue { given[d] = id }
     }
     deployments = deps
+    givenIDs = given
     for (name, i) in spec["instances"]?.objectValue ?? [:] {
       instances[name] = Instance(
         name: name, deployment: i["deployment"]?.stringValue ?? "", key: i["key"]?.stringValue ?? "", idScope: idScopes[name] ?? i["id_scope"]?.stringValue ?? "deployment"
@@ -159,8 +164,14 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
     FakeCrypto().deploymentID(genesisKey: Crypto.pub(genesisLabel)) ?? ""
   }
 
+  /// The genesis public key of a Deployment, as an invitation carries it.
+  func genesisKey(_ deployment: String) -> String {
+    Crypto.pub(deployments[deployment] ?? "")
+  }
+
   func deploymentID(_ deployment: String) -> String {
-    FakeCrypto().deploymentID(genesisKey: Crypto.pub(deployments[deployment] ?? "")) ?? ""
+    if let given = givenIDs[deployment] { return given }
+    return FakeCrypto().deploymentID(genesisKey: Crypto.pub(deployments[deployment] ?? "")) ?? ""
   }
 
   // MARK: Time and convergence

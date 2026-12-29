@@ -2,7 +2,7 @@ import Foundation
 @testable import MECONReaderAPI
 import Testing
 
-/// The invitation parser beyond the contract's 17 cases, and the handling of the invite token. Every id and token is synthetic.
+/// The invitation parser beyond the contract's 20 invitation cases, and the handling of the invite token. Every id and token is synthetic.
 @Suite(.timeLimit(.minutes(1))) struct InvitationParserTests {
   private static let dep = "dep_00112233445566778899aabbccddeeff"
   private static let token = "SyntheticInviteToken_0123456789"
@@ -41,6 +41,9 @@ import Testing
     expectEqual(refusal(base + "v=1&d=\(Self.dep)&o=https%3A%2F%2Fcloud.example.org%2"), .badField)
     expectEqual(refusal(base + "v=1&d=\(Self.dep)&\(o)&i=short"), .badField)
     expectEqual(refusal(base + "v=1&d=\(Self.dep)&\(o)&i=" + String(repeating: "A", count: 87)), .badField)
+    // A character that only compares equal to a base64url one (the Kelvin sign, U+212A, "is" K) is refused, in g and in i.
+    expectEqual(refusal(base + "v=1&d=\(Self.dep)&\(o)&g=" + String(repeating: "A", count: 40) + "%E2%84%AA"), .badField)
+    expectEqual(refusal(base + "v=1&d=\(Self.dep)&\(o)&i=" + String(repeating: "A", count: 21) + "%E2%84%AA"), .badField)
     expectEqual(refusal(base + "v=1&d=\(Self.dep)&\(o)&i=\(Self.token)%"), .badField)
     expectEqual(refusal(base + "v=1&d=\(Self.dep)&o=http%3A%2F%2Fcloud.example.org"), .badOrigin)
     expectEqual(refusal(base + "v=1&d=\(Self.dep)&o=https%3A%2F%2F"), .badOrigin)
@@ -146,5 +149,40 @@ import Testing
     expectTrue(r.accepted)
     expectEqual(world.inviteTokensSeen, [])
     expectEqual(client.store.catalogue?.form, world.serveCatalogue("ep-local", sid: nil, invitation: false)?.form)
+  }
+
+  private static let genesis = "wO9B46OLiT1MB2yJmgu_j4zBXAyJjZCkVZZ672XLOj4"
+  private static let withG = link + "&g=" + genesis
+
+  @Test func `the genesis key is carried through to the invitation and is nil when absent`() throws {
+    let p = try InvitationParser.parse(Self.withG).get()
+    expectEqual(p.genesisKey, Self.genesis)
+    expectEqual(p.invitation.genesisKey, Self.genesis)
+    expectTrue("\(p)".contains("genesis: \(Self.genesis)"))
+    let none = try InvitationParser.parse(Self.link).get()
+    expectNil(none.genesisKey)
+    expectNil(none.invitation.genesisKey)
+    guard case let .success(.invitation(typed)) = InvitationParser.parseTyped(Self.withG) else { return expectTrue(false, "typed URL is an invitation") }
+    expectEqual(typed.genesisKey, Self.genesis)
+  }
+
+  @Test func `a repeated g is refused, whatever its values`() {
+    expectEqual(refusal(Self.withG + "&g=" + Self.genesis), .repeatedField)
+    expectEqual(refusal(Self.withG + "&g=bad"), .repeatedField)
+  }
+
+  @Test func `a g that is not 43 base64url characters is a bad field`() {
+    expectEqual(refusal(Self.link + "&g=" + String(Self.genesis.dropLast())), .badField)
+    expectEqual(refusal(Self.link + "&g=" + Self.genesis + "A"), .badField)
+    expectEqual(refusal(Self.link + "&g=" + String(Self.genesis.dropLast()) + "%2B"), .badField)
+    expectEqual(refusal(Self.link + "&g=" + String(Self.genesis.dropLast()) + "="), .badField)
+    expectEqual(refusal(Self.link + "&g=%zz"), .badField)
+    expectEqual(refusal(Self.link + "&g="), .badField)
+  }
+
+  @Test func `a bad g is judged after d, o and i`() {
+    expectEqual(refusal("https://mecon.cloud/join#v=1&d=bad&o=https%3A%2F%2Fcloud.example.org&g=x"), .badField)
+    expectEqual(refusal("https://mecon.cloud/join#v=1&d=\(Self.dep)&o=http%3A%2F%2Fcloud.example.org&g=x"), .badOrigin)
+    expectEqual(refusal(Self.link + "&g=x"), .badField)
   }
 }

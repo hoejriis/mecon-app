@@ -27,8 +27,9 @@ public struct PinnedRoot: Sendable, Equatable, Codable {
 }
 
 public enum CatalogueTrust: Sendable {
-  /// Enrolment: trust only what the invitation's Deployment id proves.
-  case invitation(deploymentId: String)
+  /// Enrolment: trust only what the invitation proves. With a genesis key the catalogue's must equal it, whatever the id is derived
+  /// from; without one the Deployment id must be derived from the catalogue's genesis key.
+  case invitation(deploymentId: String, genesisKey: String? = nil)
   /// An enrolled client: trust only the root it holds and links from it.
   case pinned(PinnedRoot)
 }
@@ -55,9 +56,13 @@ public struct CatalogueChecker: Sendable {
     if doc.endpoints.count > parameters.maxEndpoints { return .tooManyEndpoints }
     if doc.expiresAt - doc.issuedAt > parameters.catalogueMaxValidity { return .validityTooLong }
     switch trust {
-    case let .invitation(deploymentId):
+    case let .invitation(deploymentId, invitedGenesis):
       if doc.deploymentId != deploymentId { return .deploymentMismatch }
-      if verifier.deploymentID(genesisKey: doc.genesisKey) != doc.deploymentId { return .genesisMismatch }
+      if let invitedGenesis {
+        if doc.genesisKey != invitedGenesis { return .genesisMismatch }
+      } else if verifier.deploymentID(genesisKey: doc.genesisKey) != doc.deploymentId {
+        return .genesisMismatch
+      }
       guard chainEnds(doc.rootChain[...], from: doc.genesisKey, at: doc.rootKey) else { return .badChain }
       if !signatureValid(doc) { return .badSignature }
     case let .pinned(pin):
