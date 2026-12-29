@@ -206,6 +206,17 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_privacy_manifest.py -v
 
+      - name: Upstream delta register
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_upstream_delta.py -v
+
+      # No `if`: the register and the table it names live in docs/, which the filter ignores.
+      - name: Upstream delta
+        run: |
+          pin="$(python3 ci/upstream_delta.py --print-pin)"
+          git fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$pin"
+          python3 ci/upstream_delta.py
+
   spm-tests:
     name: SPM Package Tests
     runs-on: xcode-27

@@ -85,4 +85,4 @@ The app always uses the MeshContinuum palette; there is no theme selection (Sett
 
 ## Licensing
 
-This repository contains MeshCore One v1.9.0, imported with its full history, and is licensed under the GNU General Public License v3 (`LICENSE`). Its Swift MeshCore library is under MIT. [docs/UPSTREAM.md](docs/UPSTREAM.md) records the pinned upstream revision, how upstream releases are merged, local changes, and the license inventory, including the assets still to be reviewed before any distribution. The separate MECON Backend and web Reader retain their own licenses.
+This repository contains MeshCore One v1.9.0, imported with its full history, and is licensed under the GNU General Public License v3 (`LICENSE`). Its Swift MeshCore library is under MIT. [docs/UPSTREAM.md](docs/UPSTREAM.md) is the one place that records the pinned upstream revision; it also describes how upstream releases are merged, the local changes, and the license inventory, including the assets still to be reviewed before any distribution. The separate MECON Backend and web Reader retain their own licenses.
