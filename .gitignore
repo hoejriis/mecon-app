@@ -35,6 +35,8 @@ scripts/
 /scripts/mcoimg/fixtures/v4-swift-raster.json
 !/scripts/test-app-ci.py
 !/scripts/sitting_sheet.py
+!/scripts/observe.sh
+!/scripts/fake_companion.py
 !/scripts/tests/
 /scripts/tests/*
 !/scripts/tests/test_app_ci.py
@@ -54,6 +56,7 @@ scripts/
 !/MECONReaderAPI/scripts/
 !/scripts/tests/test_sitting_sheet.py
 !/scripts/tests/test_test_summary.py
+!/scripts/tests/test_fake_companion.py
 
 ## User settings
 xcuserdata/

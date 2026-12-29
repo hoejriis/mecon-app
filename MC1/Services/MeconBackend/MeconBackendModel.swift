@@ -53,6 +53,11 @@ final class MeconBackendModel {
     #if DEBUG && targetEnvironment(simulator)
       // The demo screenshots show a signed-in account on a synthetic Backend, kept in memory.
       if ProcessInfo.processInfo.isScreenshotMode { return ScreenshotBackend.makeModel() }
+      let arguments = ProcessInfo.processInfo.arguments
+      if let launch = LaunchBackend.parse(arguments: arguments) { return launch.makeModel() }
+      if arguments.contains("--mecon-backend") {
+        assertionFailure("--mecon-backend needs an https loopback URL and a readable --mecon-backend-ca certificate")
+      }
     #endif
     return MeconBackendModel(offlineCache: try? OfflineCache.live(keychainService: offlineKeychainService),
                              nativePush: .live())

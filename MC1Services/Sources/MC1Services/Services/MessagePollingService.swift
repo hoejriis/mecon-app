@@ -389,6 +389,7 @@ actor MessagePollingService {
       logger.warning("Received message but no radio ID set")
       return
     }
+    logger.info("Direct message received from the radio")
 
     switch message.textType {
     case MeshTextType.cliData.rawValue:
@@ -420,6 +421,7 @@ actor MessagePollingService {
     let arrivedAt = Date()
     guard let radioID = currentRadioID,
           let scope = try? await dataStore.captureReceiveScope(radioID: radioID, link: receiveLifetime) else { return }
+    logger.info("Channel message received from the radio")
     let preference = await textRulesPreference()
     let channel = try? await dataStore.fetchChannel(radioID: radioID, index: message.channelIndex)
     guard scope.isCurrent else { return }

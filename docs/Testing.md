@@ -94,6 +94,25 @@ The endpoint-discovery journey (`EndpointDiscoveryJourneyTests`, CI job `reader-
 
 `MeconBackendJourneyTests` in the app suite does the same for the app's screens. Two synthetic users of different fleets sign in through `MeconBackendModel`. The MECON Backend page and the conversation view are rendered in a window. Each user's own conversations and messages must show, and the other user's must not. The suite is skipped unless the endpoint is running. The `app-tests` job starts the endpoint with `run.sh <checkout> <python> -- <command>`, which runs the command with `MECON_READER_JOURNEY_URL`, `_CA`, `_DOMAIN`, `_ALICE_TEXT` and `_CODES` set, together with their `TEST_RUNNER_` copies for the simulator test host. The session cookie is kept in memory there, because Keychain writes block on the unsigned CI simulator.
 
+### Observing a flow
+
+`scripts/observe.sh backend-signin` runs one UI flow (`ObserveFlowTests` in the `MC1Screenshots` scheme) on a simulator against the journey Backend and prints a folder holding the app's debug log (`persistent-log.txt`), the row counts of its SwiftData store (`store-summary.txt`), its "Export Debug Logs" file (`diagnostics.txt`), a screenshot per step (`screenshots/`) and the Backend's log (`backend.log`). Set `MECON_BACKEND_DIR` to a mecon-backend checkout and `MECON_BACKEND_PYTHON` to a Python with its dependencies; the script's header lists the other settings. It passes the app `--mecon-backend <url> --mecon-backend-ca <pem>`, which a Debug simulator build accepts for a loopback URL only and trusts that one certificate for. The script also works when the flow fails; it then exits non-zero and keeps what there is.
+
+On its own, `run.sh` keeps the endpoint's log as `<folder>/backend.log` when `JOURNEY_OUT=<folder>` is set.
+
+### Fake companion
+
+`scripts/fake_companion.py` stands in for a radio with a WiFi companion interface: it speaks enough of the frame protocol over TCP to pair, sync two contacts and a channel, accept a send, acknowledge a direct message and deliver incoming direct and channel messages that you inject. Nothing is transmitted.
+
+```bash
+scripts/fake_companion.py --port 5000 --control-port 5001
+# then start a Debug build with: --wifi-connect 127.0.0.1:5000 -collectDebugLogs YES
+echo '{"cmd": "direct", "from": "Bob", "text": "hello"}' | nc 127.0.0.1 5001
+echo '{"cmd": "channel", "channel": 0, "from": "Alice", "text": "hello all"}' | nc 127.0.0.1 5001
+```
+
+`{"cmd": "status"}` lists what the app sent; `--command-file <file>` takes the same lines appended to a file. `FakeCompanionEndToEndTests` (MC1Services, macOS) runs the app's connection stack against it: a direct message is acknowledged and answered, and the debug log records the acknowledgement and both incoming messages. The log buffer and its setting are process-wide, so CI runs this suite in a `swift test` of its own.
+
 ## Acceptance steps
 
 Every acceptance step on a device starts by confirming the build identity line, in the footer of Settings (and in the `=== Backend ===` section of the diagnostics export, Settings > Feedback > Diagnostics):

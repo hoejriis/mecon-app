@@ -267,6 +267,8 @@ MC1Services/Sources/MC1Services/Models/Message.swift	M	packet-hash-join
 MC1Services/Sources/MC1Services/Models/Rendering/EnvInputs.swift	M	theme-removal
 MC1Services/Sources/MC1Services/Models/RxLogEntry.swift	M	packet-hash-join
 MC1Services/Sources/MC1Services/ServiceContainer.swift	M	reception-capture
+MC1Services/Sources/MC1Services/Services/MessagePollingService.swift	M	traffic-log
+MC1Services/Sources/MC1Services/Services/MessageService.swift	M	traffic-log
 MC1Services/Sources/MC1Services/Services/PersistenceStore.swift	M	packet-hash-join,identity-rename
 MC1Services/Sources/MC1Services/Services/StoreCatalog.swift	D	iap-removal
 MC1Services/Sources/MC1Services/Services/StoreService.swift	D	iap-removal

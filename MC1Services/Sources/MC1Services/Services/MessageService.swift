@@ -200,6 +200,7 @@ public actor MessageService {
         guard !Task.isCancelled else { break }
 
         if case let .acknowledgement(code, tripTime) = event {
+          logger.info("Acknowledgement received from the radio")
           await handleAcknowledgement(code: code, tripTime: tripTime)
         }
       }

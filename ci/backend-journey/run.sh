@@ -16,6 +16,8 @@
 # JOURNEY_HOST=<name> serves the endpoint under that name instead of the address literal (the
 # certificate then also names it, and the origin is https://<name>:<port>): endpoint discovery's
 # public catalogue lists no address literal, so its journey runs with JOURNEY_HOST=localhost.
+# The endpoint's log is deleted with the run's other files, after its tail is shown on a failure.
+# With JOURNEY_OUT=<folder> it is written to <folder>/backend.log instead and kept in every case.
 # With "-- command", runs that command instead of the package suite, with
 # MECON_READER_JOURNEY_URL, _CA, _DOMAIN and _ALICE_TEXT set, and their TEST_RUNNER_
 # copies for an xcodebuild test host.
@@ -39,12 +41,17 @@ san="IP:127.0.0.1"
 [ "$host_name" = "127.0.0.1" ] || san="$san,DNS:$host_name"
 
 work="$(mktemp -d)"
+server_log="$work/server.log"
+if [ -n "${JOURNEY_OUT:-}" ]; then
+  mkdir -p "$JOURNEY_OUT"
+  server_log="$(cd "$JOURNEY_OUT" && pwd)/backend.log"
+fi
 server=""
 relay=""
 cleanup() {
   status=$?
   # The endpoint's log is long (one line per relay call); show its tail only on a failure.
-  [ "$status" -eq 0 ] || tail -n 40 "$work/server.log" 2>/dev/null || true
+  [ "$status" -eq 0 ] || tail -n 40 "$server_log" 2>/dev/null || true
   [ -n "$relay" ] && kill "$relay" 2>/dev/null || true
   [ -n "$server" ] && kill "$server" 2>/dev/null || true
   rm -rf "$work"
@@ -61,7 +68,7 @@ chmod 600 "$work/key.pem"
 # Not -I: the module is imported from the checkout through PYTHONPATH.
 PYTHONPATH="$backend/reader-backend/src" "$python" -m mecon_reader_backend.app_test \
   --origin "https://$host_name:$port" --host 127.0.0.1 --port "$port" --approve-after-s 0.5 \
-  --control-socket "$work/control.sock" --tls-cert "$work/cert.pem" --tls-key "$work/key.pem" >"$work/server.log" 2>&1 &
+  --control-socket "$work/control.sock" --tls-cert "$work/cert.pem" --tls-key "$work/key.pem" >"$server_log" 2>&1 &
 server=$!
 
 # Writes the newest confirmation code of each test address to $work/codes/<address>, and

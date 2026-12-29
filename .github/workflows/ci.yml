@@ -230,6 +230,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_sitting_sheet.py -v
 
+      - name: Fake companion
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_fake_companion.py -v
+
       # No `if`: the register and the table it names live in docs/, which the filter ignores.
       - name: Upstream delta
         run: |
@@ -357,7 +361,8 @@ jobs:
             rm -f "$LOG"; : > "$LOG"
             tail -n +1 -f "$LOG" &
             TAIL_PID=$!
-            swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build > "$LOG" 2>&1 &
+            swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build \
+              --skip FakeCompanionEndToEndTests > "$LOG" 2>&1 &
             TEST_PID=$!
             (
               # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
@@ -396,6 +401,15 @@ jobs:
           fi
           [ "$STATUS" -eq 0 ] || ci/test-summary.sh print "$LOG"
           exit "$STATUS"
+
+      # A process of its own: the test reads the process-wide debug log buffer and its setting,
+      # which every ServiceContainer replaces and other suites change.
+      - name: Test MC1Services, fake companion end to end
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        timeout-minutes: 5
+        run: >-
+          swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel
+          --skip-build --filter FakeCompanionEndToEndTests
 
   app-tests:
     name: App Test Suite (iOS 27 simulator)
