@@ -63,14 +63,28 @@ final class MeconBackendModel {
   /// Keychain service for the offline cache's per-account keys; the account is the store's name.
   nonisolated static let offlineKeychainService = "io.github.hoejriis.mecon.offline-cache"
 
-  private(set) var state: ReaderAccount.State = .noEndpoint
+  private(set) var state: ReaderAccount.State = .noEndpoint {
+    didSet {
+      if MeconDiagnostics.describe(oldValue) != MeconDiagnostics.describe(state) {
+        MeconLog.backend.info("state \(MeconDiagnostics.describe(oldValue)) -> \(MeconDiagnostics.describe(state))")
+      }
+    }
+  }
+
   private(set) var endpoint: URL?
   private(set) var errorText: String?
   private(set) var isBusy = false
   /// The signed-in account's read-only snapshot, kept in memory only.
   private(set) var snapshot: ReadSnapshot?
   /// Freshness of `snapshot`; nil when not signed in.
-  private(set) var syncStatus: SyncStatus?
+  private(set) var syncStatus: SyncStatus? {
+    didSet {
+      if Self.logName(oldValue) != Self.logName(syncStatus) {
+        MeconLog.backend.info("sync status \(Self.logName(oldValue)) -> \(Self.logName(syncStatus))")
+      }
+    }
+  }
+
   /// What last stopped synchronization, with the host it happened on; dropped at sign-out and
   /// when the Backend changes.
   private var syncError: (host: String, summary: BackendErrorSummary)?
@@ -159,7 +173,10 @@ final class MeconBackendModel {
   private var offlineWork: Task<Void, Never>?
   /// Offline mode: no trusted Backend endpoint answers (`OfflineDetector`, from the session
   /// read, the event stream and endpoint discovery). Standalone use is never offline.
-  private(set) var isOffline = false
+  private(set) var isOffline = false {
+    didSet { if oldValue != isOffline { MeconLog.backend.info("offline=\(isOffline)") } }
+  }
+
   /// The account read while offline: the signed-in one, or the one last signed in on this
   /// Deployment or endpoint. Nil when there is none: then nothing is shown offline.
   private(set) var offlineAccount: OfflineCacheScope?
@@ -186,6 +203,7 @@ final class MeconBackendModel {
   init(account: ReaderAccount? = nil, discoveredAccount: ((DiscoveredEndpoint, URL) -> ReaderAccount)? = nil,
        offlineCache: OfflineCache? = nil, integrations: BackendIntegrationStore = BackendIntegrationStore(),
        nativePush: NativePushRegistrar? = nil) {
+    MeconLog.observeReaderAPI()
     self.nativePush = nativePush ?? NativePushRegistrar()
     self.offlineCache = offlineCache
     self.integrations = integrations
@@ -200,6 +218,20 @@ final class MeconBackendModel {
     makeDiscoveredAccount = discoveredAccount ?? { endpoint, url in
       let cookies = InMemorySessionCookieStore(initial: endpoint.sessionId.map { SessionCookie(value: $0) })
       return ReaderAccount(endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in cookies })
+    }
+  }
+
+  /// A sync status without its timestamps, so that only a change of state is a new line.
+  private static func logName(_ status: SyncStatus?) -> String {
+    switch status {
+    case nil: "none"
+    case .connecting: "connecting"
+    case .loading: "loading"
+    case .live: "live"
+    case let .reconnecting(attempt, _): "reconnecting attempt=\(attempt)"
+    case .reloading: "reloading"
+    case let .ended(.failed(error)): "ended failed \(error.logDescription)"
+    case let .ended(end): "ended \(BackendErrorSummary(end: end).kind)"
     }
   }
 
@@ -219,6 +251,7 @@ final class MeconBackendModel {
           (try? ReaderAPIClient.validate(baseURL: url)) != nil
     else {
       errorText = L10n.Settings.MeconBackend.Endpoint.invalid
+      MeconLog.backend.warning("endpoint refused: not a usable URL")
       return false
     }
     // Another Backend: the session at this one stays alive (no logout is sent), so the push
@@ -227,11 +260,13 @@ final class MeconBackendModel {
       syncError = nil
       await nativePush.release()
     }
+    MeconLog.backend.info("endpoint set host=\(MeconLog.id(url.host))")
     await run { try await self.account.configure(baseURL: url) }
     return errorText == nil
   }
 
   func removeEndpoint() async {
+    MeconLog.backend.info("endpoint removal requested")
     await leaveDiscovery()
     cancelSignIn()
     syncError = nil
@@ -247,6 +282,8 @@ final class MeconBackendModel {
     cancelSignIn()
     errorText = nil
     let account = account
+    MeconLog.backend.info("sign-in requested deployment=\(MeconLog.id(discovery?.deploymentID))")
+    let started = ContinuousClock.now
     signInTask = Task { [weak self] in
       let watcher = Task { [weak self] in
         // Mirror the account's state while it waits for the link.
@@ -261,9 +298,14 @@ final class MeconBackendModel {
         try await account.signIn(email: email)
       } catch is CancellationError {
         // Stopped by the user; the account is back to signed out.
+        MeconLog.backend.info("sign-in cancelled")
       } catch {
+        MeconLog.backend.error("sign-in failed \(MeconLog.describe(error))")
         self?.errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
       }
+      let ended = await account.state
+      MeconLog.backend.info("sign-in step ended state=\(MeconDiagnostics.describe(ended)) "
+        + "duration_ms=\(MeconLog.milliseconds(since: started))")
       await self?.sync()
       await self?.recordDiscoverySignIn()
     }
@@ -287,9 +329,12 @@ final class MeconBackendModel {
     defer { isBusy = false }
     do {
       try await account.confirm(code: code)
+      MeconLog.backend.info("sign-in code accepted")
     } catch let error as ReaderAPIError {
+      MeconLog.backend.warning("sign-in code not accepted \(error.logDescription)")
       errorText = Self.confirmErrorText(error)
     } catch {
+      MeconLog.backend.error("sign-in code not sent \(MeconLog.describe(error))")
       errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
     }
     await sync()
@@ -323,6 +368,7 @@ final class MeconBackendModel {
   }
 
   func signOut() async {
+    MeconLog.backend.info("sign-out requested")
     cancelSignIn()
     syncError = nil
     // Signing out ends the link: a later sign-in is a new link, with a new cut-off.
@@ -349,6 +395,15 @@ final class MeconBackendModel {
   /// cursor, which brings what changed (or, with no cursor yet, the snapshot is read again).
   /// In the foreground a live stream already brings it and is left alone.
   func refreshForPush(conversationID: String, inForeground: Bool) async -> PushRefreshOutcome {
+    MeconLog.backend.info("push refresh started conversation=\(MeconLog.id(conversationID)) foreground=\(inForeground)")
+    let started = ContinuousClock.now
+    let outcome = await readForPush(conversationID: conversationID, inForeground: inForeground)
+    MeconLog.backend.info("push refresh outcome=\(outcome.logName) conversation=\(MeconLog.id(conversationID)) "
+      + "duration_ms=\(MeconLog.milliseconds(since: started))")
+    return outcome
+  }
+
+  private func readForPush(conversationID: String, inForeground: Bool) async -> PushRefreshOutcome {
     await loadIfNeeded()
     // Another caller's restore may still be running.
     while !hasRestored {
@@ -403,6 +458,7 @@ final class MeconBackendModel {
     do {
       try await body()
     } catch {
+      MeconLog.backend.error("account operation failed \(MeconLog.describe(error))")
       errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
     }
     await sync()
@@ -431,7 +487,11 @@ final class MeconBackendModel {
   /// could not be read; the snapshot then still has no history for it.
   @discardableResult
   func loadHistory(conversationID: String) async -> Bool {
-    await currentSync?.loadHistory(of: conversationID) ?? false
+    let started = ContinuousClock.now
+    let loaded = await currentSync?.loadHistory(of: conversationID) ?? false
+    MeconLog.backend.info("history \(loaded ? "held" : "not read") conversation=\(MeconLog.id(conversationID)) "
+      + "duration_ms=\(MeconLog.milliseconds(since: started))")
+    return loaded
   }
 
   /// Marks a conversation read up to its newest loaded message, when it has unread
@@ -443,7 +503,12 @@ final class MeconBackendModel {
           let newest = snapshot.history(of: conversationID).first,
           let client = await account.client
     else { return }
-    try? await client.markConversationRead(conversationID: conversationID, upTo: newest.messageID)
+    do {
+      try await client.markConversationRead(conversationID: conversationID, upTo: newest.messageID)
+      MeconLog.backend.info("marked read conversation=\(MeconLog.id(conversationID))")
+    } catch {
+      MeconLog.backend.warning("mark read failed conversation=\(MeconLog.id(conversationID)) \(MeconLog.describe(error))")
+    }
   }
 
   // MARK: Reconciled conversations
@@ -525,15 +590,25 @@ final class MeconBackendModel {
   /// otherwise the send is refused before anything is posted, and no other scope is used.
   @discardableResult
   func send(text: String, conversationID: String, scopeID: String?, offeredScopes: [RegionScope]? = nil) -> String? {
-    guard !text.isEmpty, let conversation = sendable(conversationID) else { return nil }
+    guard !text.isEmpty, let conversation = sendable(conversationID) else {
+      MeconLog.backend.warning("send not made: no text, conversation or identity "
+        + "conversation=\(MeconLog.id(conversationID))")
+      return nil
+    }
     // In discovery mode with no signed-in endpoint (between endpoints, or waiting for a
     // sign-in) nothing is sent and the draft stays.
-    if discovery != nil, syncScope == nil { return nil }
+    if discovery != nil, syncScope == nil {
+      MeconLog.backend.warning("send not made: no signed-in endpoint conversation=\(MeconLog.id(conversationID))")
+      return nil
+    }
     let request = newRequest(conversation, text: text, scopeID: scopeID)
     var item = BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
                                request: request, createdAt: .now, phase: .submitting,
                                instance: discovery?.endpoint?.instanceId)
+    MeconLog.backend.info("send requested path=backend conversation=\(MeconLog.id(conversationID)) "
+      + "attempt=\(MeconLog.id(request.clientAttemptID))")
     if let scopeID, offeredScopes?.contains(where: { $0.id == scopeID }) != true {
+      MeconLog.backend.warning("send refused: region scope not offered attempt=\(MeconLog.id(request.clientAttemptID))")
       item.phase = .refused(.scopeUnavailable)
       outgoing.append(item)
       return request.clientAttemptID
@@ -557,6 +632,7 @@ final class MeconBackendModel {
     guard !text.isEmpty, let scope = syncScope, let conversation = sendable(conversationID) else { return nil }
     let request = newRequest(conversation, text: text, scopeID: nil)
     let id = request.clientAttemptID
+    MeconLog.backend.info("send requested path=local conversation=\(MeconLog.id(conversationID)) attempt=\(MeconLog.id(id))")
     outgoing.append(BackendOutgoing(conversationID: conversationID, targetKind: conversation.target.kind,
                                     request: request, createdAt: .now, phase: .submitting,
                                     path: .local(destination)))
@@ -564,6 +640,7 @@ final class MeconBackendModel {
     // only its result is dropped if the account has changed.
     Task { [weak self] in
       let outcome = await transmit(text, destination)
+      MeconLog.backend.info("local send outcome=\(outcome.logName) attempt=\(MeconLog.id(id))")
       let sentAt = Date.now
       guard let self else { return }
       switch outcome {
@@ -597,11 +674,14 @@ final class MeconBackendModel {
       guard syncScope == scope else { return }
       do {
         let record = try await client.reportLocalSend(report)
+        MeconLog.backend.info("local send reported attempt=\(MeconLog.id(id)) record=\(MeconLog.id(record.id))")
         if status == .transmitted { update(id, scope, .sentLocally(record)) }
         return
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        MeconLog.backend.warning("local send report refused attempt=\(MeconLog.id(id)) \(error.logDescription)")
         return
       } catch {
+        MeconLog.backend.warning("local send report failed attempt=\(MeconLog.id(id)) \(MeconLog.describe(error))")
         continue
       }
     }
@@ -709,8 +789,10 @@ final class MeconBackendModel {
         self?.update(id, scope, .accepted(attempt))
         await self?.poll(id, scope: scope, client: client)
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        MeconLog.backend.warning("send refused attempt=\(MeconLog.id(id)) \(error.logDescription)")
         self?.update(id, scope, .refused(BackendOutgoing.refusal(for: error)))
       } catch {
+        MeconLog.backend.warning("send not confirmed attempt=\(MeconLog.id(id)) \(MeconLog.describe(error))")
         // A lost answer, a timeout or a 5xx: the attempt may exist.
         self?.update(id, scope, .notConfirmed)
       }
@@ -745,7 +827,24 @@ final class MeconBackendModel {
 
   private func update(_ id: String, _ scope: AccountScope, _ phase: BackendOutgoing.Phase) {
     guard syncScope == scope, let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
+    let old = Self.logName(outgoing[index].phase)
     outgoing[index].phase = phase
+    let new = Self.logName(phase)
+    if old != new {
+      MeconLog.backend.info("send \(Self.logName(outgoing[index].phase)) attempt=\(MeconLog.id(id)) "
+        + "conversation=\(MeconLog.id(outgoing[index].conversationID))")
+    }
+  }
+
+  private static func logName(_ phase: BackendOutgoing.Phase) -> String {
+    switch phase {
+    case .submitting: "submitting"
+    case .notConfirmed: "not confirmed"
+    case .refused: "refused"
+    case let .accepted(attempt): "accepted send_id=\(MeconLog.id(attempt.id)) status=\(attempt.status.rawValue)"
+    case .sentLocally: "sent locally"
+    case .failedLocally: "failed locally"
+    }
   }
 
   // MARK: Contact and channel writes
@@ -801,6 +900,8 @@ final class MeconBackendModel {
     let write = BackendWrite(id: BackendWrite.newKey(), identityID: identityID, request: request, title: title,
                              instance: discovery?.endpoint?.instanceId)
     writes.append(write)
+    MeconLog.backend.info("write requested kind=\(write.kind.rawValue) write=\(MeconLog.id(write.id)) "
+      + "identity=\(MeconLog.id(identityID))")
     postWrite(write.id)
     return write.id
   }
@@ -843,8 +944,10 @@ final class MeconBackendModel {
         self?.moveWrite(id, scope, .accepted(write))
         await self?.pollWrite(id, scope: scope, client: client)
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        MeconLog.backend.warning("write refused write=\(MeconLog.id(id)) \(error.logDescription)")
         self?.moveWrite(id, scope, .refused(BackendWriteRefusal(error)))
       } catch {
+        MeconLog.backend.warning("write not confirmed write=\(MeconLog.id(id)) \(MeconLog.describe(error))")
         // A lost answer, a timeout, a 5xx or an unreadable answer: the write may exist.
         self?.moveWrite(id, scope, .notConfirmed)
       }
@@ -897,7 +1000,9 @@ final class MeconBackendModel {
 
   private func moveWrite(_ id: String, _ scope: AccountScope, _ phase: BackendWrite.Phase) {
     guard syncScope == scope, let index = writes.firstIndex(where: { $0.id == id }) else { return }
+    let old = writes[index].logDescription
     writes[index].move(to: phase)
+    if old != writes[index].logDescription { MeconLog.backend.info("write \(writes[index].logDescription)") }
   }
 
   /// Reads the contacts and channels again (and the catalogue, when it was read), so the
@@ -953,6 +1058,7 @@ final class MeconBackendModel {
       guard syncScope == scope else { return }
       catalogue = .loaded(entries)
     } catch {
+      MeconLog.backend.warning("channel catalogue failed \(MeconLog.describe(error))")
       guard syncScope == scope else { return }
       catalogue = .failed
     }
@@ -977,8 +1083,10 @@ final class MeconBackendModel {
       saved = try await client.updateContact(contactID: contactID, update)
       result = .saved
     } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+      MeconLog.backend.warning("contact change refused contact=\(MeconLog.id(contactID)) \(error.logDescription)")
       result = .refused(BackendWriteRefusal(error))
     } catch {
+      MeconLog.backend.warning("contact change not confirmed contact=\(MeconLog.id(contactID)) \(MeconLog.describe(error))")
       result = .notConfirmed
     }
     guard syncScope == scope else { return }
@@ -1009,8 +1117,10 @@ final class MeconBackendModel {
     do {
       result = try await .created(client.createChannelInvite(channelID: channelID))
     } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+      MeconLog.backend.warning("invite refused channel=\(MeconLog.id(channelID)) \(error.logDescription)")
       result = .refused(BackendWriteRefusal(error))
     } catch {
+      MeconLog.backend.warning("invite not confirmed channel=\(MeconLog.id(channelID)) \(MeconLog.describe(error))")
       result = .notConfirmed
     }
     guard syncScope == scope else { return }
@@ -1032,7 +1142,7 @@ final class MeconBackendModel {
 
   /// Starts the read-only sync again after it stopped on an error.
   func retrySync() async {
-    await serialized {
+    await serialized("retry") {
       await self.stopSync()
       await self.performSync(switching: false)
     }
@@ -1040,24 +1150,27 @@ final class MeconBackendModel {
 
   /// Runs one sync step at a time, in the order asked for: a step reads what the one before
   /// it left, never a half-made change.
-  private func serialized(_ step: @escaping @MainActor () async -> Void) async {
+  private func serialized(_ name: StaticString, _ step: @escaping @MainActor () async -> Void) async {
     let previous = syncStep
     let next = Task {
       await previous?.value
+      MeconLog.backend.info("sync step \(name) started")
+      let started = ContinuousClock.now
       await step()
+      MeconLog.backend.info("sync step \(name) ended duration_ms=\(MeconLog.milliseconds(since: started))")
     }
     syncStep = next
     await next.value
   }
 
   private func sync(switching: Bool = false) async {
-    await serialized { await self.performSync(switching: switching) }
+    await serialized(switching ? "sync-switching" : "sync") { await self.performSync(switching: switching) }
   }
 
   /// Follows the same account again, keeping drafts and sends. The pause and the start are
   /// one step, so no other sync sees the account paused and drops them.
   private func restartSync() async {
-    await serialized {
+    await serialized("restart") {
       await self.pauseSync()
       await self.performSync(switching: true)
     }
@@ -1157,6 +1270,8 @@ final class MeconBackendModel {
       interruptSends()
     }
     discovery = (deploymentID, next)
+    MeconLog.backend.info("discovery switch deployment=\(MeconLog.id(deploymentID)) "
+      + "endpoint=\(MeconLog.id(next?.endpointId)) within=\(within)")
     if let previous, let next, !previous.sharesIDs(with: next) {
       // Ids read from the instance left mean nothing on this one.
       snapshot = nil
@@ -1205,6 +1320,7 @@ final class MeconBackendModel {
   /// Leaves discovery mode for the manual account, as it was before.
   func leaveDiscovery() async {
     guard discovery != nil else { return }
+    MeconLog.backend.info("discovery left deployment=\(MeconLog.id(discovery?.deploymentID))")
     await stopSync()
     syncError = nil
     discovery = nil
@@ -1223,6 +1339,7 @@ final class MeconBackendModel {
     }
     sendTasks = [:]
     for index in outgoing.indices where !outgoing[index].isLocal && outgoing[index].phase == .submitting {
+      MeconLog.backend.warning("send interrupted by an endpoint switch attempt=\(MeconLog.id(outgoing[index].id))")
       outgoing[index].phase = .notConfirmed
     }
     for task in writeTasks.values {
@@ -1288,6 +1405,7 @@ final class MeconBackendModel {
   private func recordLeaseRefresh(_ outcome: LeaseRefreshOutcome, scope: OfflineCacheScope) {
     guard offlineScope == scope else { return }
     leaseRefresh = outcome
+    MeconLog.backend.info("offline lease \(outcome.logName)")
     // The cache already purged itself (a revoked lease key or session); record nothing more.
     if case .purged = outcome { offlineScope = nil }
   }
@@ -1424,6 +1542,11 @@ final class MeconBackendModel {
         return .failure(error as? OfflineCacheError ?? .unreadable)
       }
     }
+    if case .success? = read {
+      MeconLog.backend.info("offline unlock succeeded")
+    } else {
+      MeconLog.backend.warning("offline unlock refused")
+    }
     // Back online, purged or another account meanwhile: nothing read is shown.
     guard isOffline, offlineAccount == scope, offlineRead == .unlocking else { return }
     switch read {
@@ -1487,6 +1610,7 @@ final class MeconBackendModel {
     defer { isReconnecting = false }
     if discovery != nil, discovery?.endpoint == nil { return }
     // One session read: while it reaches nothing, offline mode and its unlock stay as they are.
+    MeconLog.backend.info("reconnect try while offline")
     await account.refreshSession()
     guard await !(account.sessionUnreachable), isOffline else { return }
     if syncScope != nil {
@@ -1520,6 +1644,7 @@ final class MeconBackendModel {
     }
     switch syncStatus {
     case .connecting, .loading, .reloading, .reconnecting, .ended(.failed):
+      MeconLog.backend.info("returned to foreground: restarting sync from \(Self.logName(syncStatus))")
       await restartSync()
     case .live, .ended, nil:
       break
@@ -1596,6 +1721,8 @@ final class MeconBackendModel {
         }
       }
     } ?? nil
+    MeconLog.backend.info("offline send attempt=\(MeconLog.id(attempt.clientAttemptID)) conversation=\(MeconLog.id(conversationID)) "
+      + "result=\(result.logName)")
     offlineSending.removeAll { $0.clientAttemptID == attempt.clientAttemptID }
     if case .attempted = result {
       await reloadOfflineContents(scope)
@@ -1691,5 +1818,44 @@ final class MeconBackendModel {
     syncScope = nil
     syncStatus = snapshot == nil ? nil : .reloading
     updateOfflineMode()
+  }
+}
+
+private extension LeaseRefreshOutcome {
+  /// The case only; a failure by its kind, status, code and request id, never its text.
+  var logName: String {
+    switch self {
+    case .renewed: "renewed"
+    case .current: "current"
+    case .deferred: "deferred"
+    case .notOffered: "not offered"
+    case .signingUnavailable: "signing unavailable"
+    case .rejected: "rejected"
+    case .purged: "purged"
+    case let .failed(error): "failed \(error.logDescription)"
+    }
+  }
+}
+
+private extension OfflineSendResult? {
+  var logName: String {
+    switch self {
+    case nil: "none"
+    case .alreadyAttempted: "already attempted"
+    case let .attempted(state): "attempted \(state.rawValue)"
+    case let .blocked(block):
+      switch block {
+      case .locked: "blocked locked"
+      case .conversationUnknown: "blocked conversation unknown"
+      case .identityUnknown: "blocked identity unknown"
+      case .identityWithoutDevice: "blocked identity without device"
+      case .directNotPermitted: "blocked direct not permitted"
+      case .noLease: "blocked no lease"
+      case .lease: "blocked lease"
+      case .noCompanion: "blocked no companion"
+      case .identityKeyTooShort: "blocked identity key too short"
+      case .companionNotIdentity: "blocked companion not identity"
+      }
+    }
   }
 }

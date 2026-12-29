@@ -1,8 +1,5 @@
 import MECONReaderAPI
-import os
 import UIKit
-
-private let logger = Logger(subsystem: "com.mc1", category: "PushAppDelegate")
 
 /// The remote-notification callbacks, which SwiftUI offers only through an app delegate.
 /// It touches nothing at launch: `MC1App.init()` keeps its own order.
@@ -11,12 +8,27 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
   private static let refreshLimit: Duration = .seconds(25)
 
   func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    Self.logTokenReceived(deviceToken)
     PushDeviceTokenHolder.shared.token = deviceToken
     MeconBackendModel.shared.nativePush.deviceTokenChanged()
   }
 
   func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
-    logger.error("Remote notification registration failed: \(error.localizedDescription, privacy: .public)")
+    MeconLog.appDelegate.error("remote notification registration failed \(MeconLog.describe(error))")
+  }
+
+  /// The token by its first 8 characters, never more.
+  static func logTokenReceived(_ deviceToken: Data) {
+    MeconLog.appDelegate.info("push token received prefix=\(NativePush.hex(deviceToken).prefix(8))")
+  }
+
+  /// The refresh a push asks for, within the background budget, with its outcome logged.
+  static func refresh(conversationID: String, inForeground: Bool, model: MeconBackendModel) async -> PushRefreshOutcome {
+    let outcome = await PushRefreshOutcome.bounded(refreshLimit) {
+      await model.refreshForPush(conversationID: conversationID, inForeground: inForeground)
+    }
+    MeconLog.appDelegate.info("push fetch result=\(outcome.logName) conversation=\(MeconLog.id(conversationID))")
+    return outcome
   }
 
   func application(
@@ -28,14 +40,14 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
     guard let conversationID = NativePush.conversationID(fromPushPayload: userInfo),
           application.isProtectedDataAvailable
     else {
+      MeconLog.appDelegate.info("push ignored: no conversation id or protected data unavailable")
       completionHandler(.noData)
       return
     }
     let inForeground = application.applicationState == .active
     Task {
-      let outcome = await PushRefreshOutcome.bounded(Self.refreshLimit) {
-        await MeconBackendModel.shared.refreshForPush(conversationID: conversationID, inForeground: inForeground)
-      }
+      let outcome = await Self.refresh(conversationID: conversationID, inForeground: inForeground,
+                                       model: .shared)
       switch outcome {
       case .refreshed: completionHandler(.newData)
       case .nothing: completionHandler(.noData)

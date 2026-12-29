@@ -164,6 +164,11 @@ struct BackendWrite: Identifiable, Equatable, CustomStringConvertible, CustomDeb
     description
   }
 
+  /// `description` for the log, with every value that came from outside filtered.
+  var logDescription: String {
+    "BackendWrite(\(MeconLog.id(id)), \(kind.rawValue), identity: \(MeconLog.id(identityID)), \(phase.logName))"
+  }
+
   /// What `dump` and debuggers show: no request, so no key or invite.
   var customMirror: Mirror {
     Mirror(self, children: ["id": id, "kind": kind.rawValue, "identityID": identityID, "phase": phase.summary],
@@ -172,6 +177,15 @@ struct BackendWrite: Identifiable, Equatable, CustomStringConvertible, CustomDeb
 }
 
 private extension BackendWrite.Phase {
+  var logName: String {
+    switch self {
+    case .submitting: "submitting"
+    case .notConfirmed: "not confirmed"
+    case let .refused(refusal): "refused \(refusal.logName)"
+    case let .accepted(write): "\(write.status.rawValue) \(MeconLog.id(write.id))"
+    }
+  }
+
   var summary: String {
     switch self {
     case .submitting: "submitting"
@@ -233,6 +247,30 @@ enum BackendWriteRefusal: Equatable {
     case .rateLimited: .rateLimited
     case .unauthenticated: .signedOut
     default: .other(code(of: error))
+    }
+  }
+
+  /// The case, and the Backend's code only when it is shaped like one.
+  var logName: String {
+    switch self {
+    case .notOffered: "not offered"
+    case .identityReceiveOnly: "identity receive only"
+    case .identityDeviceAbsent: "identity device absent"
+    case .alreadyHeld: "already held"
+    case .notHeld: "not held"
+    case .alreadyMember: "already member"
+    case .notMember: "not member"
+    case .publicChannelFixed: "public channel fixed"
+    case .notShareable: "not shareable"
+    case .revisionConflict: "revision conflict"
+    case .invalidLink: "invalid link"
+    case .keyReused: "key reused"
+    case .notFound: "not found"
+    case .notAllowed: "not allowed"
+    case .invalidInput: "invalid input"
+    case .rateLimited: "rate limited"
+    case .signedOut: "signed out"
+    case let .other(code): "other code=\(MeconLog.id(code))"
     }
   }
 

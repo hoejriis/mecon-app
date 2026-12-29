@@ -30,40 +30,40 @@ struct DiagnosticsSection: View {
         TintedLabel(L10n.Settings.Diagnostics.collectLogs, systemImage: "doc.text.magnifyingglass")
       }
 
-      if collectLogs {
-        Button {
-          exportLogs()
-        } label: {
-          HStack {
-            TintedLabel(L10n.Settings.Diagnostics.exportLogs, systemImage: "square.and.arrow.up")
-            Spacer()
-            if isExporting {
-              ProgressView()
-            }
+      // Always offered: MECON log lines are stored whether or not collection is on.
+      Button {
+        exportLogs()
+      } label: {
+        HStack {
+          TintedLabel(L10n.Settings.Diagnostics.exportLogs, systemImage: "square.and.arrow.up")
+          Spacer()
+          if isExporting {
+            ProgressView()
           }
         }
-        .disabled(isExporting)
+      }
+      .disabled(isExporting)
 
-        Button(role: .destructive) {
-          showingClearLogsAlert = true
-        } label: {
-          Label(L10n.Settings.Diagnostics.clearLogs, systemImage: "trash")
-        }
+      // Always offered too, so those lines can always be deleted.
+      Button(role: .destructive) {
+        showingClearLogsAlert = true
+      } label: {
+        Label(L10n.Settings.Diagnostics.clearLogs, systemImage: "trash")
       }
     } header: {
       Text(L10n.Settings.Diagnostics.header)
     } footer: {
-      if collectLogs {
+      VStack(alignment: .leading, spacing: 8) {
         Text(L10n.Settings.Diagnostics.footer)
-      } else {
-        Text(L10n.Settings.Diagnostics.Footer.disabled)
+        Text(L10n.Settings.MeconBackend.Logs.kept)
       }
     }
     .themedRowBackground(theme, flatten: isSidebar)
     .alert(L10n.Settings.Diagnostics.Alert.Clear.title, isPresented: $showingClearLogsAlert) {
       Button(L10n.Localizable.Common.cancel, role: .cancel) {}
       Button(L10n.Settings.Diagnostics.Alert.Clear.confirm, role: .destructive) {
-        clearDebugLogs()
+        let dataStore = appState.connectionManager.persistenceStore
+        Task { await clearDebugLogs(using: dataStore) }
       }
     } message: {
       Text(L10n.Settings.Diagnostics.Alert.Clear.message)
@@ -99,6 +99,8 @@ struct DiagnosticsSection: View {
   /// On success the key is already false. On throw, turns it back on and sets `errorMessage`.
   func disableCollection(using dataStore: any DebugLogPersisting) async {
     let record = errorRecord
+    // MECON lines still on their way are saved first, so that they are deleted too.
+    await MeconLog.sink.flush()
     do {
       try await DebugLogBuffer.disableCollection(persistenceStore: dataStore)
     } catch {
@@ -129,15 +131,15 @@ struct DiagnosticsSection: View {
     }
   }
 
-  private func clearDebugLogs() {
-    let dataStore = appState.connectionManager.persistenceStore
-
-    Task {
-      do {
-        try await dataStore.clearDebugLogEntries()
-      } catch {
-        setErrorMessage(error.userFacingMessage, record: errorRecord)
-      }
+  /// Deletes every stored line. It does not write the collection key.
+  func clearDebugLogs(using dataStore: any DebugLogPersisting) async {
+    let record = errorRecord
+    // MECON lines still on their way are saved first, so that they are deleted too.
+    await MeconLog.sink.flush()
+    do {
+      try await dataStore.clearDebugLogEntries()
+    } catch {
+      setErrorMessage(error.userFacingMessage, record: record)
     }
   }
 }

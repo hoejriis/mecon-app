@@ -588,6 +588,7 @@ final class AppState {
     // or it would displace the live one and route logs into a discarded in-memory store.
     if !isPlaceholder {
       DebugLogBuffer.shared = bootstrapBuffer
+      MeconLogSink.shared.attach(connectionManager.persistenceStore)
     }
 
     // Provide LiveActivityManager with current radio connection state so

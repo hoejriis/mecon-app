@@ -238,6 +238,14 @@ enum LocalSendOutcome: Equatable {
   /// have been transmitted, so it is never sent again by itself.
   case notConfirmed
 
+  var logName: String {
+    switch self {
+    case .sent: "sent"
+    case .failed: "failed"
+    case .notConfirmed: "notConfirmed"
+    }
+  }
+
   /// Reads an error of the upstream send services. Only errors raised before the radio
   /// had the command, or the radio's own refusal, are failures; anything else may have
   /// been transmitted.
@@ -296,6 +304,7 @@ enum BackendLocalSend {
       let channels = try await store.fetchChannels(radioID: radioID)
       return mapping(target, snapshot: snapshot, contacts: contacts, channels: channels)
     } catch {
+      MeconLog.backend.warning("device tables not read for mapping \(MeconLog.describe(error))")
       return nil
     }
   }
@@ -357,6 +366,7 @@ enum BackendLocalSend {
         _ = try await messageService.sendDirectMessage(text: text, to: contact)
         return .sent
       } catch {
+        MeconLog.backend.warning("local transmit failed \(MeconLog.describe(error))")
         return LocalSendOutcome.classify(error)
       }
     case let .channel(slot):
@@ -364,6 +374,7 @@ enum BackendLocalSend {
         _ = try await messageService.sendChannelMessage(text: text, channelIndex: slot, radioID: radioID)
         return .sent
       } catch {
+        MeconLog.backend.warning("local transmit failed \(MeconLog.describe(error))")
         return LocalSendOutcome.classify(error)
       }
     }

@@ -459,8 +459,28 @@ public actor ReaderAPIClient {
     }
   }
 
-  /// Sends one request with a bounded timeout and maps non-2xx statuses to typed errors.
+  /// `perform`, reported to the exchange observer with its status and duration.
   private func exchange(_ built: HTTPRequest) async throws -> HTTPResponse {
+    let start = ContinuousClock.now
+    func report(status: Int?, error: (any Error)?) {
+      ReaderAPIExchangeLog.observer?(ReaderAPIExchange(
+        method: built.method, path: ReaderAPIExchangeLog.path(of: built.url, under: builder.baseURL),
+        status: status, duration: ContinuousClock.now - start,
+        error: error as? ReaderAPIError, cancelled: error is CancellationError
+      ))
+    }
+    do {
+      let response = try await perform(built)
+      report(status: response.status, error: nil)
+      return response
+    } catch {
+      report(status: (error as? ReaderAPIError)?.httpStatus, error: error)
+      throw error
+    }
+  }
+
+  /// Sends one request with a bounded timeout and maps non-2xx statuses to typed errors.
+  private func perform(_ built: HTTPRequest) async throws -> HTTPResponse {
     if let baseURLError { throw baseURLError }
     try Task.checkCancellation()
     let transport = self.transport

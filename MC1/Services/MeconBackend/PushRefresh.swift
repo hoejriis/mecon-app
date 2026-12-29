@@ -5,6 +5,14 @@ import MECONReaderAPI
 enum PushRefreshOutcome: Equatable, Sendable {
   case refreshed, nothing, failed
 
+  var logName: String {
+    switch self {
+    case .refreshed: "refreshed"
+    case .nothing: "nothing"
+    case .failed: "failed"
+    }
+  }
+
   /// Runs `work`, cancelling it and answering `failed` once `limit` passes, so the system
   /// hears back within its background budget even if `work` does not stop at once.
   @MainActor

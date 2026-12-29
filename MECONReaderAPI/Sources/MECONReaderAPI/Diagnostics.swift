@@ -1,0 +1,169 @@
+import Foundation
+
+// What may be written to a diagnostics log about the Reader API: types, HTTP statuses, error codes,
+// request ids, durations and resource ids. Never a message, a body, a header, a cookie or a token.
+
+/// The one filter for a value from outside that is about to be written to a log.
+public enum LogIdentifier {
+  /// Longer values are only kept when they are words or a prefixed UUID.
+  private static let longest = 40
+  private static let uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+
+  /// Nil when `value` is not shaped like an identifier; "redacted" when it could be a secret
+  /// (a push token in hex, a session or CSRF value), which have that shape too.
+  public static func filter(_ value: String) -> String? {
+    let allowed = value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
+    guard allowed, (1...64).contains(value.count) else { return nil }
+    return looksSecret(value) ? "redacted" : value
+  }
+
+  private static func looksSecret(_ value: String) -> Bool {
+    guard value.count >= longest else { return false }
+    if value.allSatisfy(\.isHexDigit) { return true }
+    guard value.count > longest else { return false }
+    let harmless = ["^([a-z]+[_-])*\(uuid)$", "^[a-z]+([_.-][a-z]+)*$"]
+    return !harmless.contains { value.range(of: $0, options: .regularExpression) != nil }
+  }
+}
+
+public extension ReaderAPIError {
+  /// The kind of error, without any associated text.
+  var kind: String {
+    switch self {
+    case .unauthenticated: "unauthenticated"
+    case .forbidden: "forbidden"
+    case .notFound: "not_found"
+    case .gone: "gone"
+    case .conflict: "conflict"
+    case .invalidRequest: "invalid_request"
+    case .overBudget: "over_budget"
+    case .rateLimited: "rate_limited"
+    case .server: "server"
+    case .unexpectedStatus: "unexpected_status"
+    case .decoding: "decoding"
+    case .unsupportedOperation: "unsupported_operation"
+    case .invalidArgument: "invalid_argument"
+    case .timeout: "timeout"
+    case .transport: "transport"
+    case .insecureBaseURL: "insecure_base_url"
+    case .limitExceeded: "limit_exceeded"
+    }
+  }
+
+  /// The HTTP status the Backend answered with; nil when the error is not an HTTP answer.
+  var httpStatus: Int? {
+    switch self {
+    case .unauthenticated: 401
+    case .forbidden: 403
+    case .notFound: 404
+    case .gone: 410
+    case .conflict: 409
+    case .invalidRequest, .overBudget: 422
+    case .rateLimited: 429
+    case let .server(status, _), let .unexpectedStatus(status, _): status
+    default: nil
+    }
+  }
+
+  /// The contract's error body, when the answer carried one.
+  var errorBody: APIErrorBody? {
+    switch self {
+    case let .unauthenticated(body), let .forbidden(body), let .notFound(body), let .gone(body), let .conflict(body),
+         let .invalidRequest(body), let .overBudget(_, _, body), let .rateLimited(_, body), let .server(_, body),
+         let .unexpectedStatus(_, body):
+      body
+    case .decoding, .unsupportedOperation, .invalidArgument, .timeout, .transport, .insecureBaseURL, .limitExceeded:
+      nil
+    }
+  }
+
+  /// The body's code and request id, kept only when shaped like identifiers: the Backend's strings are not trusted.
+  var safeCode: String? {
+    errorBody.flatMap { LogIdentifier.filter($0.code) }
+  }
+
+  var safeRequestID: String? {
+    errorBody.flatMap { LogIdentifier.filter($0.requestID) }
+  }
+
+  /// `kind=… status=… code=… request_id=…`; a missing part is `none`. A transport error adds the system's number.
+  var logDescription: String {
+    var text = "kind=\(kind) status=\(httpStatus.map(String.init) ?? "none") code=\(safeCode ?? "none") "
+      + "request_id=\(safeRequestID ?? "none")"
+    if case let .transport(detail) = self, let number = Int(detail.prefix(while: { $0 != ":" })) {
+      text += " urlerror=\(number)"
+    }
+    if case let .limitExceeded(limit) = self { text += " limit=\(limit.rawValue)" }
+    return text
+  }
+}
+
+extension ReaderAPIError: CustomNSError {
+  public static var errorDomain: String {
+    "MECONReaderAPI.ReaderAPIError"
+  }
+
+  /// The HTTP status, or 0 for an error that is not an HTTP answer.
+  public var errorCode: Int {
+    httpStatus ?? 0
+  }
+
+  /// No description here: what the user reads is the app's (`LocalizedError`).
+  public var errorUserInfo: [String: Any] {
+    var info: [String: Any] = [:]
+    if let safeCode { info["code"] = safeCode }
+    if let safeRequestID { info["request_id"] = safeRequestID }
+    return info
+  }
+}
+
+/// One request/response exchange, reduced to what may be logged.
+public struct ReaderAPIExchange: Sendable {
+  public var method: HTTPMethod
+  /// The template of the path below the API root (`ReaderAPIExchangeLog.template(of:)`): no id, no query.
+  public var path: String
+  /// Nil when no HTTP answer arrived.
+  public var status: Int?
+  public var duration: Duration
+  /// Nil on success. Also nil for a cancelled request, which has `cancelled` set.
+  public var error: ReaderAPIError?
+  public var cancelled: Bool
+}
+
+/// The process-wide observer of the client's exchanges. The package has no logger of its own.
+public enum ReaderAPIExchangeLog {
+  private final class Box: @unchecked Sendable {
+    let lock = NSLock()
+    var observer: (@Sendable (ReaderAPIExchange) -> Void)?
+  }
+
+  private static let box = Box()
+
+  public static var observer: (@Sendable (ReaderAPIExchange) -> Void)? {
+    get { box.lock.lock(); defer { box.lock.unlock() }; return box.observer }
+    set { box.lock.lock(); defer { box.lock.unlock() }; box.observer = newValue }
+  }
+
+  /// The paths the client requests, `:id` standing for any one segment. Literal ones come first.
+  private static let templates = [
+    "health", "session", "logout", "login", "login/:id", "login/:id/confirm", "devices", "identities",
+    "conversations", "conversations/:id", "conversations/:id/messages", "conversations/:id/read", "contacts",
+    "contacts/:id", "channels", "channels/:id", "channels/:id/invites", "channel-catalogue", "send-options",
+    "send-attempts", "send-attempts/:id", "local-send-reports", "device-writes/:id", "leases", "leases/keys",
+    "push/native", "events",
+  ]
+
+  /// The template `path` is an instance of, or "unmatched": a segment of an unknown path may
+  /// be anything, a token included, so none of it is kept.
+  public static func template(of path: String) -> String {
+    let segments = path.split(separator: "/", omittingEmptySubsequences: false)
+    return templates.first { template in
+      let parts = template.split(separator: "/")
+      return parts.count == segments.count && zip(parts, segments).allSatisfy { $0 == ":id" || $0 == $1 }
+    } ?? "unmatched"
+  }
+
+  static func path(of url: URL, under base: URL) -> String {
+    template(of: url.pathComponents.dropFirst(base.pathComponents.count).joined(separator: "/"))
+  }
+}

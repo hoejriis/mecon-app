@@ -154,6 +154,7 @@ final class DeploymentJoin {
   func join(text: String) async -> Bool {
     switch InvitationParser.parse(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
     case let .failure(why):
+      MeconLog.backend.warning("join refused: invitation \(why.rawValue)")
       errorText = Self.message(for: why)
       return false
     case let .success(parsed):
@@ -176,11 +177,16 @@ final class DeploymentJoin {
       driver = try self.driver ?? makeDriver()
     } catch {
       phase = .idle
+      MeconLog.backend.error("join failed: discovery store \(MeconLog.describe(error))")
       errorText = L10n.Settings.MeconBackend.Join.Failed.storage
       return false
     }
     self.driver = driver
+    MeconLog.backend.info("join started deployment=\(MeconLog.id(parsed.deploymentId))")
+    let started = ContinuousClock.now
     let result = await driver.enrol(parsed.invitation)
+    MeconLog.backend.info("join \(result.accepted ? "enrolled" : "failed") deployment=\(MeconLog.id(parsed.deploymentId)) "
+      + "reason=\(MeconLog.id(result.reason)) duration_ms=\(MeconLog.milliseconds(since: started))")
     guard result.accepted else {
       phase = .idle
       errorText = Self.message(forEnrolmentFailure: result.reason)
@@ -198,6 +204,7 @@ final class DeploymentJoin {
     resumed = true
     guard let driver = try? driver ?? makeDriver(), let deployment = await driver.enrolledDeployment() else { return }
     self.driver = driver
+    MeconLog.backend.info("join resumed deployment=\(MeconLog.id(deployment))")
     phase = .joined(deploymentID: deployment)
     await model.followDiscovery(deploymentID: deployment, endpoint: nil)
     startLoop(driver)
@@ -205,6 +212,7 @@ final class DeploymentJoin {
 
   /// Leaves the Deployment: signs out of its endpoints, forgets the enrolment and returns to the single-endpoint account.
   func leave() async {
+    MeconLog.backend.info("join left")
     stopLoop()
     if case let .joined(deployment) = phase { model.forgetOfflineCache(deploymentID: deployment) }
     // Removed before the driver signs the Deployment's sessions out.

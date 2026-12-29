@@ -2524,6 +2524,15 @@
 /* Shown when the Backend could not be reached; %@ is the error */
 "mecon_backend.error" = "Could not reach the Backend: %@";
 
+/* A request the Backend answered with an error, or whose answer could not be used */
+"mecon_backend.failure.request" = "The request did not succeed.";
+
+/* A request that got no answer */
+"mecon_backend.failure.connection" = "The connection failed or timed out.";
+
+/* Note under the debug log controls, shown whether or not collection is on */
+"mecon_backend.logs.kept" = "MECON Backend status lines (no message text, email addresses or full tokens) are always kept on this device for up to 7 days and are part of an export. Clear Debug Logs deletes them.";
+
 /* MECON Backend: read-only conversations from the Backend */
 "mecon_backend.conversations.header" = "Backend Conversations";
 

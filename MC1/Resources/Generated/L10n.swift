@@ -6270,6 +6270,12 @@ public enum L10n {
         /// Button that saves the entered Backend endpoint
         public static let save = L10n.tr("Settings", "mecon_backend.endpoint.save", fallback: "Use Endpoint")
       }
+      public enum Failure {
+        /// A request that got no answer
+        public static let connection = L10n.tr("Settings", "mecon_backend.failure.connection", fallback: "The connection failed or timed out.")
+        /// A request the Backend answered with an error, or whose answer could not be used
+        public static let request = L10n.tr("Settings", "mecon_backend.failure.request", fallback: "The request did not succeed.")
+      }
       public enum History {
         /// MECON Backend: footer when older messages are not loaded
         public static let more = L10n.tr("Settings", "mecon_backend.history.more", fallback: "Older messages are not loaded.")
@@ -6339,6 +6345,10 @@ public enum L10n {
           /// MECON Backend: Shown when the camera scanner is not available
           public static let unavailable = L10n.tr("Settings", "mecon_backend.join.scanner.unavailable", fallback: "The camera scanner is not available on this device. Paste the invitation instead.")
         }
+      }
+      public enum Logs {
+        /// Note under the debug log controls, shown whether or not collection is on
+        public static let kept = L10n.tr("Settings", "mecon_backend.logs.kept", fallback: "MECON Backend status lines (no message text, email addresses or full tokens) are always kept on this device for up to 7 days and are part of an export. Clear Debug Logs deletes them.")
       }
       public enum Message {
         /// MECON Backend: sender label for the user's own messages

@@ -68,6 +68,8 @@ enum MeconDiagnostics {
     for _ in 0..<50 where !model.hasRestored {
       try? await Task.sleep(for: .milliseconds(100))
     }
+    // The export reads the log after this section: the lines still on their way are saved first.
+    await MeconLog.sink.flush()
     // The coverage service's state as it stands: an export must not start an upload.
     return section(model: model, coverage: appState.coverage)
   }
@@ -110,8 +112,7 @@ enum MeconDiagnostics {
 
   /// `value` when it looks like an identifier (a code, a request id, a version), else nil.
   nonisolated static func identifier(_ value: String) -> String? {
-    let allowed = value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
-    return allowed && (1...64).contains(value.count) ? value : nil
+    LogIdentifier.filter(value)
   }
 
   private static func describe(_ error: BackendErrorSummary?) -> String {
@@ -120,7 +121,7 @@ enum MeconDiagnostics {
       + "at=\(timestamp(error.at))"
   }
 
-  private static func describe(_ state: ReaderAccount.State) -> String {
+  static func describe(_ state: ReaderAccount.State) -> String {
     switch state {
     case .noEndpoint: "no endpoint"
     case .signedOut: "signed out"

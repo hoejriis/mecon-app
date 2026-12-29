@@ -192,11 +192,12 @@ struct DiagnosticsSectionCollectionTests {
     #expect(self.labelMatches(Self.exportText))
     #expect(self.labelMatches(Self.clearText))
     #expect(self.labelMatches(Self.footerOnText))
+    #expect(self.labelMatches(L10n.Settings.MeconBackend.Logs.kept))
     #expect(self.collectionSwitch(in: root)?.isOn == true)
   }
 
   @Test
-  func `collection off hides both buttons and shows the disabled footer`() async throws {
+  func `collection off keeps export, clear and the same footers`() async throws {
     let captured = captureKey()
     UserDefaults.standard.set(false, forKey: Self.key)
     defer { restoreKey(captured) }
@@ -212,12 +213,13 @@ struct DiagnosticsSectionCollectionTests {
     defer { tearDown(window: &window, controller: controller, appState: appState) }
     let root = try #require(window)
 
-    let ready = await waitFor { self.labelMatches(Self.footerOffText) }
+    let ready = await waitFor { self.labelMatches(Self.footerOnText) }
     #expect(ready)
 
-    #expect(!self.labelMatches(Self.exportText))
-    #expect(!self.labelMatches(Self.clearText))
-    #expect(!self.labelMatches(Self.footerOnText))
+    #expect(self.labelMatches(Self.exportText))
+    #expect(self.labelMatches(Self.clearText))
+    #expect(self.labelMatches(L10n.Settings.MeconBackend.Logs.kept))
+    #expect(!self.labelMatches(Self.footerOffText))
     #expect(self.collectionSwitch(in: root)?.isOn == false)
   }
 

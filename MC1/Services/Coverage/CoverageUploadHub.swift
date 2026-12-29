@@ -32,7 +32,7 @@ actor CoverageUploadHub {
         storage: FileCoverageOutboxStorage(url: directory.appendingPathComponent("outbox.sealed")), sealer: sealer, keyStore: keyStore
       )
       return CoverageUploadController(
-        outbox: outbox, transport: URLSessionCoverageTransport(), credentials: credentials, consentStore: consentStore,
+        outbox: outbox, transport: LoggingCoverageTransport(inner: URLSessionCoverageTransport()), credentials: credentials, consentStore: consentStore,
         configuration: CoverageUploaderConfiguration(endpoints: endpoints)
       )
     }
@@ -63,7 +63,13 @@ actor CoverageUploadHub {
 
   func flushNow() async {
     guard let controller = try? await controller() else { return }
-    _ = try? await controller.flushNow()
+    MeconLog.coverage.info("coverage flush requested")
+    do {
+      let result = try await controller.flushNow()
+      MeconLog.coverage.info("coverage flush result=\(LoggingCoverageTransport.describe(result))")
+    } catch {
+      MeconLog.coverage.error("coverage flush failed \(MeconLog.describe(error))")
+    }
   }
 
   /// Nil when the controller cannot be made (the outbox or its key could not be opened).

@@ -1,10 +1,8 @@
 import Foundation
 import MECONReaderAPI
-import os
 
-private let logger = Logger(subsystem: "com.mc1", category: "NativePush")
-
-/// The latest APNs device token of this launch. Kept in memory only: never persisted, never logged.
+/// The latest APNs device token of this launch. Kept in memory only and never persisted; a log
+/// line holds its first 8 characters at most.
 @MainActor
 final class PushDeviceTokenHolder {
   static let shared = PushDeviceTokenHolder()
@@ -142,6 +140,7 @@ final class NativePushRegistrar {
     // `deviceTokenChanged`, which never asks again, so this cannot loop.
     if deviceToken() == nil || requestedFor != session {
       requestedFor = session
+      MeconLog.push.info("push token requested from the system")
       requestDeviceToken()
     }
     registerIfNeeded()
@@ -175,8 +174,9 @@ final class NativePushRegistrar {
     guard let held else { return }
     do {
       try await held.api.removePushToken(held.attempt.request)
+      MeconLog.push.info("push token removed from the Backend")
     } catch {
-      logger.info("Push token removal failed")
+      MeconLog.push.warning("push token removal failed \(MeconLog.describe(error))")
     }
   }
 
@@ -194,7 +194,7 @@ final class NativePushRegistrar {
     do {
       try await held.api.removePushToken(held.attempt.request)
     } catch {
-      logger.info("Push token removal from the endpoint being left failed")
+      MeconLog.push.warning("push token removal from the endpoint being left failed \(MeconLog.describe(error))")
     }
   }
 
@@ -230,25 +230,28 @@ final class NativePushRegistrar {
       do {
         try await held.api.removePushToken(held.attempt.request)
       } catch {
-        logger.info("Push token removal from the previous account failed")
+        MeconLog.push.warning("push token removal from the previous account failed \(MeconLog.describe(error))")
       }
     }
+    let started = ContinuousClock.now
     do {
       try await api.putPushToken(attempt.request)
+      MeconLog.push.info("push registered with the Backend environment=\(attempt.request.environment.rawValue) "
+        + "duration_ms=\(MeconLog.milliseconds(since: started))")
       // A session that ended while the request was on its way took its tokens with it.
       guard attempt.session != ended else { return }
       registered = (attempt, api)
       settled = attempt
-    } catch ReaderAPIError.conflict {
-      logger.warning("Push token is held by another user; not retried")
+    } catch let error as ReaderAPIError where error.kind == "conflict" {
+      MeconLog.push.warning("push registration refused: token held by another user; not retried \(error.logDescription)")
       settled = attempt
       refused = attempt
-    } catch ReaderAPIError.invalidRequest {
-      logger.error("Push token registration was refused as invalid; not retried")
+    } catch let error as ReaderAPIError where error.kind == "invalid_request" {
+      MeconLog.push.error("push registration refused as invalid; not retried \(error.logDescription)")
       settled = attempt
       refused = attempt
     } catch {
-      logger.info("Push token registration failed; retried at the next sync")
+      MeconLog.push.warning("push registration failed; retried at the next sync \(MeconLog.describe(error))")
     }
   }
 }
