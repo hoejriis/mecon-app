@@ -199,7 +199,7 @@ MC1/Views/Chats/Components/ChatShareMenu.swift	M	share-menu
 MC1/Views/Chats/Components/MessageFormattingStyle.swift	M	theme-removal
 MC1/Views/Chats/Components/ScrollToBottomButton.swift	M	unread-badges
 MC1/Views/Chats/Components/UnreadBadge.swift	M	unread-badges
-MC1/Views/Chats/ConversationListContent.swift	M	backend-chats,offline,chats-loading
+MC1/Views/Chats/ConversationListContent.swift	M	backend-chats,offline,chats-loading,accessibility-ids
 MC1/Views/Chats/HashtagDeeplinkSupport.swift	M	identity-rename
 MC1/Views/Chats/Linkify/MessageLinkAccessibility.swift	M	identity-rename
 MC1/Views/Chats/Linkify/MessageLinkTokenizer.swift	M	identity-rename
@@ -373,5 +373,5 @@ docs/Testing.md	M	project-docs,test-determinism
 fastlane/Appfile	D	fastlane
 fastlane/Fastfile	D	fastlane
 fastlane/Matchfile	D	fastlane
-project.yml	M	identity-rename,backend-settings,version-line,join-links,push,coverage,offline,privacy-manifest,testflight-workflow,brand
+project.yml	M	identity-rename,backend-settings,version-line,join-links,push,coverage,offline,privacy-manifest,testflight-workflow,brand,accessibility-ids
 scripts/test-app-ci.py	M	ci-workflows,ci-tooling

@@ -12,11 +12,11 @@ struct BackendOfflineShellRow: View {
     VStack(alignment: .leading, spacing: 8) {
       switch model.offlineRead {
       case .locked, .unlocking:
-        Text(Strings.locked)
+        stateText(Strings.locked, model.offlineRead == .unlocking ? .shellUnlocking : nil)
       case .refused:
-        Text(Strings.refused)
+        stateText(Strings.refused)
       case let .unlocked(contents):
-        if contents.conversations.isEmpty { Text(Strings.empty) }
+        if contents.conversations.isEmpty { stateText(Strings.empty) }
       }
       HStack(spacing: 16) {
         if !model.offlineRead.isUnlocked {
@@ -24,16 +24,24 @@ struct BackendOfflineShellRow: View {
             Task { await model.unlockOffline(reason: Strings.unlockReason) }
           }
           .disabled(model.offlineRead == .unlocking)
+          .meconIdentifier(.offlineShellUnlock)
         }
         Button(Strings.retry, systemImage: "arrow.clockwise") {
           Task { await model.reconnectIfOffline() }
         }
+        .meconIdentifier(.offlineShellRetry)
       }
       .buttonStyle(.borderless)
     }
     .font(.footnote)
     .foregroundStyle(.secondary)
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func stateText(_ text: String, _ state: MeconState? = nil) -> some View {
+    Text(text)
+      .meconIdentifier(.offlineShellState)
+      .meconValue(state)
   }
 }
 
@@ -71,6 +79,7 @@ struct OfflineBackendChatView: View {
         content(conversation)
       } else {
         ContentUnavailableView(Strings.Offline.refused, systemImage: "lock")
+          .meconIdentifier(.offlineChatRefused)
       }
     }
     .themedCanvas(theme)
@@ -86,13 +95,16 @@ struct OfflineBackendChatView: View {
           bubble(message.text, outbound: message.direction == .outbound,
                  sender: message.direction == .outbound ? Strings.you : (message.senderLabel ?? ""),
                  detail: message.observedAt.formatted(date: .abbreviated, time: .shortened))
+            .meconIdentifier(.offlineChatMessage)
         }
         ForEach(received, id: \.id) { message in
           bubble(message.text, outbound: false, sender: message.senderNodeName ?? "",
                  detail: Strings.Offline.received)
+            .meconIdentifier(.offlineChatReceived)
         }
         ForEach(model.offlineAttempts(conversationID)) { item in
           bubble(item.attempt.text ?? "", outbound: true, sender: Strings.you, detail: Self.text(for: item.state))
+            .meconIdentifier(.offlineChatAttempt)
         }
       }
       .padding()
@@ -104,6 +116,7 @@ struct OfflineBackendChatView: View {
         .frame(maxWidth: .infinity)
         .padding(8)
         .background(.bar)
+        .meconIdentifier(.offlineChatBanner)
     }
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: 4) {
@@ -111,6 +124,7 @@ struct OfflineBackendChatView: View {
           Text(Strings.identity(name))
             .font(.footnote)
             .foregroundStyle(.secondary)
+            .meconIdentifier(.offlineChatIdentity)
         }
         OfflineBackendComposer(model: model, conversation: conversation)
       }
@@ -218,20 +232,24 @@ struct OfflineBackendComposer: View {
         Label(Strings.Offline.route, systemImage: "antenna.radiowaves.left.and.right")
           .font(.caption)
           .foregroundStyle(.secondary)
+          .meconIdentifier(.offlineComposerRoute)
       } else {
         Label(note, systemImage: "lock")
           .font(.footnote)
           .foregroundStyle(.secondary)
+          .meconIdentifier(.offlineComposerNote)
       }
       HStack(alignment: .bottom, spacing: 8) {
         TextField(Strings.Send.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
+          .meconIdentifier(.offlineComposerText)
         if let destination {
           Button(Strings.Send.button, systemImage: "arrow.up.circle.fill") { send(destination) }
             .labelStyle(.iconOnly)
             .font(.title2)
             .disabled(text.isEmpty || isSending)
+            .meconIdentifier(.offlineComposerSend)
         }
       }
     }

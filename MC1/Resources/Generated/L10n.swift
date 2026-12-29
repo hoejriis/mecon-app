@@ -67,6 +67,10 @@ public enum L10n {
         public static let unavailable = L10n.tr("Chats", "chats.backend.unavailable", fallback: "This conversation is no longer available")
         /// Location: BackendChatView.swift - Sender label of a message the user sent
         public static let you = L10n.tr("Chats", "chats.backend.you", fallback: "You")
+        public enum A11y {
+          /// VoiceOver value: kept conversations are being unlocked
+          public static let unlocking = L10n.tr("Chats", "chats.backend.a11y.unlocking", fallback: "Unlocking…")
+        }
         public enum History {
           /// MECON Backend conversation: its messages could not be read
           public static let failed = L10n.tr("Chats", "chats.backend.history.failed", fallback: "Messages could not be loaded.")

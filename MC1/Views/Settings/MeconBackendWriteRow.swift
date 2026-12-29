@@ -17,17 +17,21 @@ struct MeconBackendWriteRow: View {
         }
         Text(write.statusText)
           .foregroundStyle(write.isDone ? Color.primary : Color.secondary)
+          .meconIdentifier(.writesStatus, item: write.id)
         if write.canTryAgain {
           Button(L10n.Settings.MeconBackend.Writes.tryAgain) { checkAgain(write.id) }
             .buttonStyle(.borderless)
+            .meconIdentifier(.writesTryAgain, item: write.id)
         } else if write.canCheckAgain {
           Button(L10n.Settings.MeconBackend.Writes.checkAgain) { checkAgain(write.id) }
             .buttonStyle(.borderless)
+            .meconIdentifier(.writesCheckAgain, item: write.id)
         }
       }
       .font(.caption)
     }
     .accessibilityElement(children: .contain)
+    .meconIdentifier(.writesRow, item: write.id)
   }
 }
 
@@ -65,6 +69,7 @@ struct MeconBackendReadOnlyNote: View {
       Section {
         Text(model.offersWrites ? L10n.Settings.MeconBackend.Writes.identityReadOnly : L10n.Settings.MeconBackend.Writes.notOffered)
           .foregroundStyle(.secondary)
+          .meconIdentifier(.writesReadOnly)
       }
       .themedRowBackground(theme)
     }

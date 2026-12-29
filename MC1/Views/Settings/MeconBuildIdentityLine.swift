@@ -17,7 +17,7 @@ struct MeconBuildIdentityLine: View {
           Label(L10n.Settings.PublicKey.copy, systemImage: "doc.on.doc")
         }
       }
-      .accessibilityIdentifier("mecon.buildIdentity")
+      .meconIdentifier(.settingsBuildIdentity)
       // The host is known only once the stored session has been restored.
       .task { await model.loadIfNeeded() }
   }

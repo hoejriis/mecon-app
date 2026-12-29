@@ -28,6 +28,7 @@ struct MeconConversationView: View {
             HStack {
               Text(Self.sender(of: message))
                 .font(.caption.weight(.semibold))
+                .meconIdentifier(.conversationSender)
               Spacer()
               Text(message.observedAt.date.formatted(date: .omitted, time: .shortened))
                 .font(.caption)
@@ -35,11 +36,13 @@ struct MeconConversationView: View {
             }
             Text(message.content.text)
               .textSelection(.enabled)
+              .meconIdentifier(.conversationMessage)
           }
         }
       } footer: {
         if model.snapshot?.moreHistory.contains(conversationID) == true {
           Text(L10n.Settings.MeconBackend.History.more)
+            .meconIdentifier(.conversationMoreHistory)
         }
       }
       .themedRowBackground(theme)
@@ -66,10 +69,13 @@ struct BackendHistoryStatus: View {
     VStack(spacing: 8) {
       if failed {
         Text(Strings.failed)
+          .meconIdentifier(.historyFailed)
         Button(Strings.retry, action: retry)
+          .meconIdentifier(.historyRetry)
       } else {
         ProgressView()
         Text(Strings.loading)
+          .meconIdentifier(.historyLoading)
       }
     }
     .font(.footnote)

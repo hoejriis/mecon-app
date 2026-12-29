@@ -33,18 +33,23 @@ struct MeconBackendContactsView: View {
       Section {
         if contacts.isEmpty {
           Text(Strings.empty).foregroundStyle(.secondary)
+            .meconIdentifier(.contactsEmpty)
         }
         ForEach(contacts) { contact in
           NavigationLink {
             MeconBackendContactView(model: model, identityID: identityID, contactID: contact.id)
           } label: {
-            MeconBackendContactRow(contact: contact)
+            MeconBackendContactRow(contact: contact, starIsRowValue: true)
           }
+          .meconIdentifier(.contactsRow, item: contact.id)
+          // The row merges its children, and the star has no text.
+          .meconValue(contact.favourite == true ? .favourite : nil)
           .swipeActions {
             if writable {
               Button(Strings.Companion.remove, role: .destructive) {
                 model.removeContact(contact.id, title: contact.displayName, as: identityID)
               }
+              .meconIdentifier(.contactsSwipeRemove, item: contact.id)
             }
           }
         }
@@ -68,7 +73,9 @@ struct MeconBackendContactsView: View {
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .font(.body.monospaced())
+        .meconIdentifier(.contactsKey)
       TextField(Strings.Add.namePlaceholder, text: $nameText)
+        .meconIdentifier(.contactsName)
       Button(Strings.Add.byKey) {
         guard let source = Self.keySource(key: keyText, name: nameText) else { return }
         model.addContact(source, title: nameText.trimmingCharacters(in: .whitespacesAndNewlines), as: identityID)
@@ -76,9 +83,11 @@ struct MeconBackendContactsView: View {
         nameText = ""
       }
       .disabled(Self.keySource(key: keyText, name: nameText) == nil)
+      .meconIdentifier(.contactsAddByKey)
       TextField(Strings.Add.linkPlaceholder, text: $linkText)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
+        .meconIdentifier(.contactsLink)
       Button(Strings.Add.byLink) {
         let link = linkText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...512).contains(link.count) else { return }
@@ -86,6 +95,7 @@ struct MeconBackendContactsView: View {
         linkText = ""
       }
       .disabled(!(1...512).contains(linkText.trimmingCharacters(in: .whitespacesAndNewlines).count))
+      .meconIdentifier(.contactsAddByLink)
     } header: {
       Text(Strings.Add.header)
     }
@@ -106,6 +116,8 @@ struct MeconBackendContactsView: View {
 /// A contact's name, the user's own label and the favourite mark.
 struct MeconBackendContactRow: View {
   let contact: MECONReaderAPI.Contact
+  /// The list row says it as its value, so the mark is not read a second time.
+  var starIsRowValue = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
@@ -115,6 +127,8 @@ struct MeconBackendContactRow: View {
           Image(systemName: "star.fill")
             .foregroundStyle(.yellow)
             .accessibilityLabel(L10n.Settings.MeconBackend.Contacts.favourite)
+            .meconIdentifier(.contactsFavourite)
+            .accessibilityHidden(starIsRowValue)
         }
       }
       if let label = contact.label {
@@ -153,6 +167,7 @@ struct MeconBackendContactView: View {
           MeconBackendContactRow(contact: contact)
           LabeledContent(Strings.keyPrefix, value: contact.publicKeyPrefix)
             .font(.caption.monospaced())
+            .meconIdentifier(.contactKeyPrefix)
           if let edit = model.contactEdits[contactID] {
             editState(edit)
           }
@@ -169,9 +184,11 @@ struct MeconBackendContactView: View {
             Button(Strings.Companion.add) {
               model.addContact(.contact(id: contact.id), title: contact.displayName, as: identityID)
             }
+            .meconIdentifier(.contactAdd)
             Button(Strings.Companion.remove, role: .destructive) {
               model.removeContact(contact.id, title: contact.displayName, as: identityID)
             }
+            .meconIdentifier(.contactRemove)
           } header: {
             Text(Strings.Companion.header)
           }
@@ -189,40 +206,49 @@ struct MeconBackendContactView: View {
   private func labelControls(_ contact: MECONReaderAPI.Contact) -> some View {
     let saving = model.contactEdits[contactID] == .saving
     TextField(Strings.Label.placeholder, text: $labelText)
+      .meconIdentifier(.contactLabel)
     Button(Strings.Label.save) {
       let text = labelText.trimmingCharacters(in: .whitespacesAndNewlines)
       Task { await model.editContact(contactID, label: .set(text), favourite: nil) }
     }
     .disabled(saving || !Self.isValidLabel(labelText) || labelText.trimmingCharacters(in: .whitespacesAndNewlines) == contact.label)
+    .meconIdentifier(.contactLabelSave)
     if contact.label != nil {
       Button(Strings.Label.clear) {
         labelText = ""
         Task { await model.editContact(contactID, label: .clear, favourite: nil) }
       }
       .disabled(saving)
+      .meconIdentifier(.contactLabelClear)
     }
     Button(contact.favourite == true ? Strings.Label.unmarkFavourite : Strings.Label.markFavourite) {
       Task { await model.editContact(contactID, label: nil, favourite: contact.favourite != true) }
     }
     .disabled(saving)
+    .meconIdentifier(.contactFavouriteToggle)
   }
 
   @ViewBuilder
   private func editState(_ edit: BackendContactEdit) -> some View {
     switch edit {
     case .saving:
-      Text(Strings.Label.saving).foregroundStyle(.secondary)
+      editText(Text(Strings.Label.saving).foregroundStyle(.secondary))
     case .saved:
-      Text(Strings.Label.saved).foregroundStyle(.secondary)
+      editText(Text(Strings.Label.saved).foregroundStyle(.secondary))
     case let .refused(refusal):
-      Text(refusal.text).foregroundStyle(.red)
+      editText(Text(refusal.text).foregroundStyle(.red))
       if refusal == .revisionConflict {
         reloadButton
       }
     case .notConfirmed:
-      Text(Strings.Label.notConfirmed).foregroundStyle(.secondary)
+      editText(Text(Strings.Label.notConfirmed).foregroundStyle(.secondary))
       reloadButton
     }
+  }
+
+  private func editText(_ text: some View) -> some View {
+    text
+      .meconIdentifier(.contactEditState)
   }
 
   private var reloadButton: some View {
@@ -232,6 +258,7 @@ struct MeconBackendContactView: View {
         labelText = contact?.label ?? ""
       }
     }
+    .meconIdentifier(.contactReload)
   }
 
   /// Not empty after trimming, at most 64 UTF-8 bytes.

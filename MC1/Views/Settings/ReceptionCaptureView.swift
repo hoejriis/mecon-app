@@ -14,6 +14,7 @@ struct ReceptionCaptureView: View {
     List {
       Section {
         Toggle(L10n.Settings.ReceptionCapture.toggle, isOn: enabledBinding)
+          .meconIdentifier(.captureToggle)
       } footer: {
         Text(L10n.Settings.ReceptionCapture.footer)
       }
@@ -21,15 +22,22 @@ struct ReceptionCaptureView: View {
 
       Section {
         LabeledContent(L10n.Settings.ReceptionCapture.Status.captured, value: count(\.capturedCount))
+          .meconIdentifier(.captureCaptured)
         LabeledContent(L10n.Settings.ReceptionCapture.Status.dropped, value: count(\.droppedCount))
+          .meconIdentifier(.captureDropped)
         LabeledContent(L10n.Settings.ReceptionCapture.Status.stored, value: count(\.storedCount))
+          .meconIdentifier(.captureStored)
         LabeledContent(L10n.Settings.ReceptionCapture.Status.source, value: sourceText)
+          .meconIdentifier(.captureSource)
         if summary?.observationsActive == true {
           LabeledContent(L10n.Settings.ReceptionCapture.Status.radioDropped, value: count(\.radioDroppedCount))
+            .meconIdentifier(.captureRadioDropped)
         }
         LabeledContent(L10n.Settings.ReceptionCapture.Status.deviceKey, value: deviceKeyText)
+          .meconIdentifier(.captureDeviceKey)
         if let failures = summary?.signatureFailureCount, failures > 0 {
           LabeledContent(L10n.Settings.ReceptionCapture.Status.signatureFailures, value: failures.formatted())
+            .meconIdentifier(.captureSignatureFailures)
         }
       } header: {
         Text(L10n.Settings.ReceptionCapture.Status.header)
@@ -41,6 +49,7 @@ struct ReceptionCaptureView: View {
           showingClearConfirmation = true
         }
         .disabled(isClearing)
+        .meconIdentifier(.captureClear)
         .confirmationDialog(
           L10n.Settings.ReceptionCapture.Clear.confirmTitle,
           isPresented: $showingClearConfirmation,
@@ -49,13 +58,16 @@ struct ReceptionCaptureView: View {
           Button(L10n.Settings.ReceptionCapture.Clear.confirm, role: .destructive) {
             clear()
           }
+          .meconIdentifier(.captureClearConfirm)
           Button(L10n.Localizable.Common.cancel, role: .cancel) {}
+            .meconIdentifier(.captureClearCancel)
         } message: {
           Text(L10n.Settings.ReceptionCapture.Clear.confirmMessage)
         }
         if clearFailed {
           Text(L10n.Settings.ReceptionCapture.Clear.failed)
             .foregroundStyle(.red)
+            .meconIdentifier(.captureClearFailed)
         }
       }
       .themedRowBackground(theme)

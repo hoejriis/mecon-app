@@ -85,8 +85,10 @@ struct BackendComposer: View {
         localComposer(destination)
       case .pending:
         note(optionsFailed ? Strings.optionsError : Strings.Route.pending, systemImage: "hourglass")
+          .meconIdentifier(.composerPending)
       case let .unavailable(reason):
         note(Self.text(for: reason), systemImage: "lock")
+          .meconIdentifier(.composerUnavailable)
       }
     }
     .task(id: optionsKey) { await loadOptions() }
@@ -94,6 +96,7 @@ struct BackendComposer: View {
     .confirmationDialog(Strings.Wider.title, isPresented: isAskingWider, titleVisibility: .visible,
                         presenting: widerScope) { scope in
       Button(Strings.Wider.confirm(scope.label)) { scopeID = scope.id }
+        .meconIdentifier(.composerWiderConfirm)
     } message: { scope in
       Text(Strings.Wider.message(scope.label))
     }
@@ -107,11 +110,13 @@ struct BackendComposer: View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 6) {
         Label(Strings.Route.backend, systemImage: "cloud")
+          .meconIdentifier(.composerRoute)
         Spacer()
         if let options, options.scopes.count > 1 {
           scopeMenu(options)
         } else if let scope = options?.scopes.first(where: { $0.id == options?.scopeID }) ?? options?.defaultScope {
           Text(Strings.scope(scope.label))
+            .meconIdentifier(.composerScope)
         }
       }
       .font(.caption)
@@ -119,18 +124,22 @@ struct BackendComposer: View {
 
       HStack(alignment: .bottom, spacing: 8) {
         shareMenu
+          .meconIdentifier(.composerShare)
         TextField(Strings.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
+          .meconIdentifier(.composerText)
         Button(Strings.button, systemImage: "arrow.up.circle.fill") { send(options) }
           .labelStyle(.iconOnly)
           .font(.title2)
           .disabled(!canSend(options))
+          .meconIdentifier(.composerSend)
       }
 
       bytes(options)
         .font(.caption2)
         .monospacedDigit()
+        .meconIdentifier(.composerBytes)
     }
   }
 
@@ -149,9 +158,11 @@ struct BackendComposer: View {
   private var scopeRefusedNote: some View {
     VStack(spacing: 6) {
       note(Strings.scopeUnavailable, systemImage: "location.slash")
+        .meconIdentifier(.composerScopeRefused)
       // Only the user goes back to the default; nothing picks another scope by itself.
       Button(Strings.scopeDefault) { scopeID = nil }
         .font(.footnote)
+        .meconIdentifier(.composerScopeDefault)
     }
   }
 
@@ -160,22 +171,27 @@ struct BackendComposer: View {
       Label(Strings.Route.local, systemImage: "antenna.radiowaves.left.and.right")
         .font(.caption)
         .foregroundStyle(.secondary)
+        .meconIdentifier(.composerLocalRoute)
 
       HStack(alignment: .bottom, spacing: 8) {
         shareMenu
+          .meconIdentifier(.composerLocalShare)
         TextField(Strings.placeholder, text: draft, axis: .vertical)
           .lineLimit(1...5)
           .textFieldStyle(.roundedBorder)
+          .meconIdentifier(.composerLocalText)
         Button(Strings.button, systemImage: "arrow.up.circle.fill") { sendLocally(destination) }
           .labelStyle(.iconOnly)
           .font(.title2)
           .disabled(text.isEmpty || isSendingLocally)
+          .meconIdentifier(.composerLocalSend)
       }
 
       Text(Strings.bytesUsed(text.utf8.count))
         .font(.caption2)
         .monospacedDigit()
         .foregroundStyle(.secondary)
+        .meconIdentifier(.composerLocalBytes)
     }
   }
 
@@ -197,8 +213,10 @@ struct BackendComposer: View {
           // Narrower or the default: at once. Wider: only after the user confirms.
           if scope.widerThanDefault { widerScope = scope } else { scopeID = scope.id }
         }
+        .meconIdentifier(.composerScopeOption, item: scope.id)
       }
     }
+    .meconIdentifier(.composerScopeMenu)
   }
 
   private func canSend(_ options: SendOptions?) -> Bool {

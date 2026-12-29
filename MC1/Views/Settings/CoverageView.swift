@@ -92,6 +92,7 @@ struct CoverageView: View {
       }
     }
     .accessibilityAddTraits(coverage.mode == mode ? .isSelected : [])
+    .meconIdentifier(.coverageMode, item: mode.rawValue)
   }
 
   private func select(_ mode: CoverageMode) {
@@ -116,9 +117,11 @@ struct CoverageView: View {
       Section {
         if captureOff {
           Label(L10n.Settings.Coverage.Requirement.capture, systemImage: "exclamationmark.triangle")
+            .meconIdentifier(.coverageRequirementCapture)
         }
         if locationOff {
           Label(L10n.Settings.Coverage.Requirement.location, systemImage: "location.slash")
+            .meconIdentifier(.coverageRequirementLocation)
           openSettingsButton
         }
       }
@@ -152,14 +155,17 @@ struct CoverageView: View {
         : (wait > 0 ? L10n.Settings.Coverage.Active.wait(wait) : L10n.Settings.Coverage.Active.run))
     }
     .disabled(!test.canStart(at: date))
+    .meconIdentifier(.coverageTestRun)
     ForEach(missing, id: \.self) { requirement in
       Label(Self.title(for: requirement), systemImage: "exclamationmark.triangle")
+        .meconIdentifier(.coverageTestMissing, item: "\(requirement)")
       if requirement == .location { openSettingsButton }
     }
     if case let .finished(outcome) = test.state {
       Text(Self.title(for: outcome))
         .font(.footnote)
         .foregroundStyle(.secondary)
+        .meconIdentifier(.coverageTestResult)
     }
   }
 
@@ -170,6 +176,7 @@ struct CoverageView: View {
       }
     }
     .font(.subheadline)
+    .meconIdentifier(.coverageOpenSettings)
   }
 
   static func title(for requirement: CoverageActiveTest.Requirement) -> String {
@@ -197,32 +204,41 @@ struct CoverageView: View {
         L10n.Settings.Coverage.Status.consent,
         value: coverage.consent ? L10n.Settings.Coverage.Status.Consent.given : L10n.Settings.Coverage.Status.Consent.none
       )
+      .meconIdentifier(.coverageConsent)
       LabeledContent(L10n.Settings.Coverage.Status.queued, value: coverage.queued.formatted())
+        .meconIdentifier(.coverageQueued)
       if coverage.failedCount > 0 {
         LabeledContent(L10n.Settings.Coverage.Status.failed, value: coverage.failedCount.formatted())
+          .meconIdentifier(.coverageFailed)
       }
       LabeledContent(L10n.Settings.Coverage.Credential.label, value: Self.title(for: coverage.credentials.status))
+        .meconIdentifier(.coverageCredential)
       if let failure = coverage.credentials.failure {
         Text(Self.title(for: failure))
           .foregroundStyle(.red)
+          .meconIdentifier(.coverageCredentialFailure)
       }
       if coverage.consent, coverage.credentials.canIssue, coverage.credentials.status != .held, coverage.credentials.status != .pendingRevoke {
         Button(L10n.Settings.Coverage.Credential.retry) {
           Task { await coverage.retryCredential() }
         }
+        .meconIdentifier(.coverageCredentialRetry)
       }
       if coverage.noCredential {
         Text(L10n.Settings.Coverage.Status.noCredential)
           .font(.footnote)
           .foregroundStyle(.secondary)
+          .meconIdentifier(.coverageNoCredential)
       }
       if coverage.setupFailed {
         Text(L10n.Settings.Coverage.Status.setupFailed)
           .foregroundStyle(.red)
+          .meconIdentifier(.coverageSetupFailed)
       }
       if coverage.purgeFailed {
         Text(L10n.Settings.Coverage.Status.purgeFailed)
           .foregroundStyle(.red)
+          .meconIdentifier(.coveragePurgeFailed)
       }
     } header: {
       Text(L10n.Settings.Coverage.Status.header)
@@ -234,6 +250,7 @@ struct CoverageView: View {
     Section {
       ForEach(CoverageRxSkip.allCases, id: \.self) { reason in
         LabeledContent(Self.title(for: reason), value: coverage.skipCounts[reason].formatted())
+          .meconIdentifier(.coverageSkipped, item: "\(reason)")
       }
     } header: {
       Text(L10n.Settings.Coverage.Skipped.header)
@@ -248,6 +265,7 @@ struct CoverageView: View {
       Button(L10n.Settings.Coverage.Withdraw.button, role: .destructive) {
         Task { await coverage.turnOff() }
       }
+      .meconIdentifier(.coverageWithdraw)
     }
     .themedRowBackground(theme)
   }
@@ -296,6 +314,7 @@ struct CoverageConsentSheet: View {
       List {
         Section {
           Text(mode == .active ? L10n.Settings.Coverage.Consent.Active.sends : L10n.Settings.Coverage.Consent.sends)
+            .meconIdentifier(.coverageConsentText)
           Text(mode == .active ? L10n.Settings.Coverage.Consent.Active.never : L10n.Settings.Coverage.Consent.never)
           Text(L10n.Settings.Coverage.Consent.where)
           Text(L10n.Settings.Coverage.Consent.withdraw)
@@ -306,9 +325,11 @@ struct CoverageConsentSheet: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(L10n.Settings.Coverage.Consent.cancel, action: onCancel)
+            .meconIdentifier(.coverageConsentCancel)
         }
         ToolbarItem(placement: .confirmationAction) {
           Button(L10n.Settings.Coverage.Consent.accept, action: onAccept)
+            .meconIdentifier(.coverageConsentAccept)
         }
       }
     }

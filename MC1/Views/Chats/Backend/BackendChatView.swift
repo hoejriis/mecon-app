@@ -124,6 +124,7 @@ struct BackendChatView: View {
         history(conversation)
       } else {
         ContentUnavailableView(Strings.unavailable, systemImage: "cloud.slash")
+          .meconIdentifier(.chatUnavailable)
       }
     }
     .themedCanvas(theme)
@@ -146,6 +147,7 @@ struct BackendChatView: View {
               .font(.footnote)
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity)
+              .meconIdentifier(.chatOlderHistory)
           }
           if !isHistoryLoaded {
             BackendHistoryStatus(failed: historyFailed) { historyAttempt += 1 }
@@ -207,6 +209,7 @@ struct BackendChatView: View {
       .frame(maxWidth: .infinity)
       .padding(8)
       .background(.bar)
+      .meconIdentifier(.chatSync)
   }
 
   private func footer(_ conversation: MECONReaderAPI.Conversation) -> some View {
@@ -215,6 +218,7 @@ struct BackendChatView: View {
         Text(Strings.identity(identityName))
           .font(.footnote)
           .foregroundStyle(.secondary)
+          .meconIdentifier(.chatIdentity)
       }
       BackendComposer(model: model, conversation: conversation)
     }
@@ -283,6 +287,7 @@ private struct BackendMessageRow: View {
     .frame(maxWidth: .infinity, alignment: isOutbound ? .trailing : .leading)
     // One element to read, unless it holds a "check again" button.
     .accessibilityElement(children: send == nil ? .combine : .contain)
+    .meconIdentifier(.chatMessage, item: message.messageID)
   }
 }
 
@@ -314,6 +319,7 @@ private struct BackendLocalRow: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
+    .meconIdentifier(.chatLocalMessage)
   }
 }
 
@@ -333,6 +339,7 @@ private struct BackendPendingRow: View {
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
     .accessibilityElement(children: .contain)
+    .meconIdentifier(.chatPending, item: item.id)
   }
 }
 
@@ -348,9 +355,11 @@ private struct BackendSendStatus: View {
         ProgressView().controlSize(.mini)
       }
       Text(item.statusText)
+        .meconIdentifier(.chatSendStatus, item: item.id)
       if item.canCheckAgain {
         Button(L10n.Chats.Chats.Backend.Send.checkAgain) { checkAgain(item.id) }
           .buttonStyle(.borderless)
+          .meconIdentifier(.chatCheckAgain, item: item.id)
       }
     }
     .font(.caption2)

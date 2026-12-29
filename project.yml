@@ -139,6 +139,8 @@ targets:
     platform: iOS
     sources:
       - path: MC1ScreenshotUITests
+      # The MECON accessibility identifiers, the one list shared with the app.
+      - path: MC1/Services/MeconBackend/MeconIdentifiers.swift
     dependencies:
       - target: MC1
     settings:

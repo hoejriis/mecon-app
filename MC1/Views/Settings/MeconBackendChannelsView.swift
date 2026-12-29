@@ -39,6 +39,7 @@ struct MeconBackendChannelsView: View {
       Section {
         if channels.isEmpty {
           Text(Strings.empty).foregroundStyle(.secondary)
+            .meconIdentifier(.channelsEmpty)
         }
         ForEach(channels) { channel in
           channelRow(channel)
@@ -67,7 +68,9 @@ struct MeconBackendChannelsView: View {
       Button(Strings.leave, role: .destructive) {
         model.leaveChannel(channel.id, title: channel.name, as: identityID)
       }
+      .meconIdentifier(.channelsLeaveConfirm)
       Button(L10n.Localizable.Common.cancel, role: .cancel) {}
+        .meconIdentifier(.channelsLeaveCancel)
     }
     .navigationTitle(L10n.Settings.MeconBackend.Writes.channels)
     .navigationBarTitleDisplayMode(.inline)
@@ -80,10 +83,12 @@ struct MeconBackendChannelsView: View {
     VStack(alignment: .leading, spacing: 4) {
       HStack {
         Text(channel.name)
+          .meconIdentifier(.channelsName, item: channel.id)
         Spacer()
         Text(channel.visibility == .public ? Strings.public : Strings.private)
           .font(.caption)
           .foregroundStyle(.secondary)
+          .meconIdentifier(.channelsVisibility, item: channel.id)
       }
       if model.offersWrites, channel.canShare == true {
         inviteControls(channel)
@@ -93,7 +98,7 @@ struct MeconBackendChannelsView: View {
           leaving = channel
         }
         .buttonStyle(.borderless)
-        .accessibilityIdentifier(Self.leaveButtonIdentifier(channelID: channel.id))
+        .meconIdentifier(.channelsLeave, item: channel.id)
       }
     }
     .swipeActions {
@@ -101,6 +106,7 @@ struct MeconBackendChannelsView: View {
         Button(Strings.leave, role: .destructive) {
           model.leaveChannel(channel.id, title: channel.name, as: identityID)
         }
+        .meconIdentifier(.channelsSwipeLeave, item: channel.id)
       }
     }
   }
@@ -112,10 +118,6 @@ struct MeconBackendChannelsView: View {
     writable && channel.visibility == .private
   }
 
-  nonisolated static func leaveButtonIdentifier(channelID: String) -> String {
-    "mecon-backend-channel-leave-\(channelID)"
-  }
-
   @ViewBuilder
   private func inviteControls(_ channel: MECONReaderAPI.Channel) -> some View {
     let state = model.invites[channel.id]
@@ -124,49 +126,67 @@ struct MeconBackendChannelsView: View {
     }
     .buttonStyle(.borderless)
     .disabled(state == .creating)
+    .meconIdentifier(.channelsInviteCreate, item: channel.id)
     switch state {
     case .creating?:
-      Text(Strings.Invite.creating).font(.caption).foregroundStyle(.secondary)
+      inviteState(Text(Strings.Invite.creating).font(.caption).foregroundStyle(.secondary), channel.id)
     case let .created(invite)?:
-      Text(Strings.Invite.created(invite.expiresAt.date.formatted(date: .abbreviated, time: .shortened), invite.maxUses))
-        .font(.caption)
-        .foregroundStyle(.secondary)
+      inviteState(
+        Text(Strings.Invite.created(invite.expiresAt.date.formatted(date: .abbreviated, time: .shortened), invite.maxUses))
+          .font(.caption)
+          .foregroundStyle(.secondary),
+        channel.id
+      )
       Text(invite.invite)
         .font(.caption.monospaced())
         .textSelection(.enabled)
+        .meconIdentifier(.channelsInviteCode, item: channel.id)
       ShareLink(item: invite.invite) {
         Text(Strings.Invite.share)
       }
       .buttonStyle(.borderless)
+      .meconIdentifier(.channelsInviteShare, item: channel.id)
     case let .refused(refusal)?:
-      Text(refusal.text).font(.caption).foregroundStyle(.red)
+      inviteState(Text(refusal.text).font(.caption).foregroundStyle(.red), channel.id)
     case .notConfirmed?:
-      Text(Strings.Invite.notConfirmed).font(.caption).foregroundStyle(.secondary)
+      inviteState(Text(Strings.Invite.notConfirmed).font(.caption).foregroundStyle(.secondary), channel.id)
     case nil:
       EmptyView()
     }
+  }
+
+  private func inviteState(_ text: some View, _ channelID: String) -> some View {
+    text
+      .meconIdentifier(.channelsInviteState, item: channelID)
+  }
+
+  private func catalogueState(_ text: some View) -> some View {
+    text
+      .meconIdentifier(.channelsCatalogueState)
   }
 
   private var catalogueSection: some View {
     Section {
       switch model.catalogue {
       case .loading?, nil:
-        Text(Strings.Join.loading).foregroundStyle(.secondary)
+        catalogueState(Text(Strings.Join.loading).foregroundStyle(.secondary))
       case .failed?:
-        Text(Strings.Join.failed).foregroundStyle(.secondary)
+        catalogueState(Text(Strings.Join.failed).foregroundStyle(.secondary))
       case let .loaded(entries)?:
         let open = entries.filter { !$0.joined }
         if open.isEmpty {
-          Text(Strings.Join.empty).foregroundStyle(.secondary)
+          catalogueState(Text(Strings.Join.empty).foregroundStyle(.secondary))
         }
         ForEach(open, id: \.id) { entry in
           HStack {
             Text(entry.name)
+              .meconIdentifier(.channelsCatalogueEntry, item: entry.id)
             Spacer()
             Button(Strings.Join.join) {
               model.joinChannel(.catalogue(channelID: entry.id), title: entry.name, as: identityID)
             }
             .buttonStyle(.borderless)
+            .meconIdentifier(.channelsCatalogueJoin, item: entry.id)
           }
         }
       }
@@ -181,6 +201,7 @@ struct MeconBackendChannelsView: View {
       TextField(Strings.Join.invitePlaceholder, text: $inviteText)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
+        .meconIdentifier(.channelsInvite)
       Button(Strings.Join.byInvite) {
         let invite = inviteText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...512).contains(invite.count) else { return }
@@ -188,6 +209,7 @@ struct MeconBackendChannelsView: View {
         inviteText = ""
       }
       .disabled(!(1...512).contains(inviteText.trimmingCharacters(in: .whitespacesAndNewlines).count))
+      .meconIdentifier(.channelsJoinByInvite)
     }
     .themedRowBackground(theme)
   }
@@ -195,9 +217,11 @@ struct MeconBackendChannelsView: View {
   private var joinByKeySection: some View {
     Section {
       TextField(Strings.Join.namePlaceholder, text: $nameText)
+        .meconIdentifier(.channelsJoinName)
       SecureField(Strings.Join.keyPlaceholder, text: $keyText)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
+        .meconIdentifier(.channelsJoinKey)
       Button(Strings.Join.byKey) {
         guard let source = Self.keySource(name: nameText, key: keyText) else { return }
         model.joinChannel(source, title: nameText.trimmingCharacters(in: .whitespacesAndNewlines), as: identityID)
@@ -205,6 +229,7 @@ struct MeconBackendChannelsView: View {
         keyText = ""
       }
       .disabled(Self.keySource(name: nameText, key: keyText) == nil)
+      .meconIdentifier(.channelsJoinByKey)
     } footer: {
       Text(Strings.Join.keyFooter)
     }

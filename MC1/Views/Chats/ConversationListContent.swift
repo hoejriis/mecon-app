@@ -291,9 +291,11 @@ struct ConversationListContent: View {
       } header: {
         HStack(spacing: 8) {
           Text(L10n.Chats.Chats.Backend.section)
+            .meconIdentifier(.chatsBackendHeader)
           if backendOffline != nil {
             Label(L10n.Chats.Chats.Backend.Offline.header, systemImage: "icloud.slash")
               .font(.subheadline)
+              .meconIdentifier(.chatsOffline)
           }
         }
         .font(.headline)

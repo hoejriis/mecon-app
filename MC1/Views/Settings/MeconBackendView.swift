@@ -43,6 +43,7 @@ struct MeconBackendView: View {
         .pickerStyle(.menu)
         // Leave the Deployment first; a typed endpoint never mixes with a joined one.
         .disabled(join.phase != .idle)
+        .meconIdentifier(.backendMode)
         switch mode {
         case .join: joinRows
         case .single: endpointRows
@@ -69,6 +70,7 @@ struct MeconBackendView: View {
         Section {
           Text(errorText)
             .foregroundStyle(.red)
+            .meconIdentifier(.backendError)
         }
         .themedRowBackground(theme)
       }
@@ -116,26 +118,34 @@ struct MeconBackendView: View {
       Button(L10n.Settings.MeconBackend.Join.scan, systemImage: "qrcode.viewfinder") {
         scanning = true
       }
+      .meconIdentifier(.backendScan)
       Button(L10n.Settings.MeconBackend.Join.paste, systemImage: "doc.on.clipboard") {
         let text = UIPasteboard.general.string ?? ""
         Task { await join.join(text: text) }
       }
+      .meconIdentifier(.backendPaste)
     case .joining:
       Text(L10n.Settings.MeconBackend.Join.joining).foregroundStyle(.secondary)
+        .meconIdentifier(.backendJoining)
     case let .joined(deployment):
       Text(L10n.Settings.MeconBackend.Join.joined(deployment))
         .font(.footnote.monospaced())
+        .meconIdentifier(.backendJoined)
       if let endpoint = model.discovery?.endpoint {
         Text(L10n.Settings.MeconBackend.Join.endpoint(endpoint.origin)).foregroundStyle(.secondary)
+          .meconIdentifier(.backendJoinedEndpoint)
       } else {
         Text(L10n.Settings.MeconBackend.Join.searching).foregroundStyle(.secondary)
+          .meconIdentifier(.backendSearching)
       }
       Button(L10n.Settings.MeconBackend.Join.leave, role: .destructive) {
         Task { await join.leave() }
       }
+      .meconIdentifier(.backendLeave)
     }
     if let errorText = join.errorText {
       Text(errorText).foregroundStyle(.red)
+        .meconIdentifier(.backendJoinError)
     }
   }
 
@@ -146,10 +156,12 @@ struct MeconBackendView: View {
       .textContentType(.URL)
       .textInputAutocapitalization(.never)
       .autocorrectionDisabled()
+      .meconIdentifier(.backendEndpoint)
     Button(L10n.Settings.MeconBackend.Endpoint.save) {
       Task { await model.useEndpoint(endpointText) }
     }
     .disabled(endpointText.isEmpty || model.isBusy || endpointText == model.endpoint?.absoluteString)
+    .meconIdentifier(.backendEndpointSave)
     if model.endpoint != nil {
       Button(L10n.Settings.MeconBackend.Endpoint.remove, role: .destructive) {
         Task {
@@ -157,6 +169,7 @@ struct MeconBackendView: View {
           endpointText = ""
         }
       }
+      .meconIdentifier(.backendEndpointRemove)
     }
   }
 
@@ -169,6 +182,7 @@ struct MeconBackendView: View {
           if snapshot.conversations.isEmpty {
             Text(L10n.Settings.MeconBackend.Conversations.empty)
               .foregroundStyle(.secondary)
+              .meconIdentifier(.backendNoConversations)
           }
           ForEach(Self.byRecentActivity(snapshot.conversations)) { conversation in
             NavigationLink {
@@ -176,6 +190,7 @@ struct MeconBackendView: View {
             } label: {
               conversationRow(conversation)
             }
+            .meconIdentifier(.backendConversation)
           }
         }
       } header: {
@@ -189,6 +204,7 @@ struct MeconBackendView: View {
         Section {
           ForEach(snapshot.identities) { identity in
             LabeledContent(identity.displayName, value: Self.label(for: snapshot.role(of: identity)))
+              .meconIdentifier(.backendIdentity)
           }
         } header: {
           Text(L10n.Settings.MeconBackend.Identities.header)
@@ -202,11 +218,13 @@ struct MeconBackendView: View {
             } label: {
               writesLink(L10n.Settings.MeconBackend.Writes.contacts, identity: identity)
             }
+            .meconIdentifier(.backendContacts)
             NavigationLink {
               MeconBackendChannelsView(model: model, identityID: identity.id)
             } label: {
               writesLink(L10n.Settings.MeconBackend.Writes.channels, identity: identity)
             }
+            .meconIdentifier(.backendChannels)
           }
         } header: {
           Text(L10n.Settings.MeconBackend.Writes.header)
@@ -223,29 +241,37 @@ struct MeconBackendView: View {
     if model.isOffline {
       Text(L10n.Settings.MeconBackend.Sync.offline)
         .foregroundStyle(.secondary)
+        .meconIdentifier(.backendOffline)
     }
     switch model.state {
     case let .signedIn(session):
       Text(L10n.Settings.MeconBackend.signedIn(session.user.displayName))
+        .meconIdentifier(.backendSignedIn)
       Button(L10n.Settings.MeconBackend.signOut, role: .destructive) {
         Task { await model.signOut() }
       }
+      .meconIdentifier(.backendSignOut)
     case let .awaitingApproval(expiresAt):
       Text(L10n.Settings.MeconBackend.awaiting(expiresAt.formatted(date: .omitted, time: .shortened)))
+        .meconIdentifier(.backendAwaitingApproval)
       Button(L10n.Settings.MeconBackend.cancel) {
         model.cancelSignIn()
       }
+      .meconIdentifier(.backendApprovalCancel)
     case let .awaitingCode(expiresAt, attemptsLeft):
       Text(L10n.Settings.MeconBackend.Code.prompt(expiresAt.formatted(date: .omitted, time: .shortened)))
+        .meconIdentifier(.backendCodePrompt)
       TextField(L10n.Settings.MeconBackend.Code.placeholder, text: $code)
         .textContentType(.oneTimeCode)
         .textInputAutocapitalization(.characters)
         .autocorrectionDisabled()
+        .meconIdentifier(.backendCode)
         .font(.body.monospaced())
         .onSubmit { confirmCode() }
       if let attemptsLeft, model.errorText == nil {
         Text(L10n.Settings.MeconBackend.Code.attemptsLeft(attemptsLeft))
           .foregroundStyle(.secondary)
+          .meconIdentifier(.backendCodeAttemptsLeft)
       } else {
         Text(L10n.Settings.MeconBackend.Code.hint)
           .font(.footnote)
@@ -253,25 +279,30 @@ struct MeconBackendView: View {
       }
       Button(L10n.Settings.MeconBackend.Code.confirm) { confirmCode() }
         .disabled(MeconBackendModel.normalizedCode(code) == nil || model.isBusy)
+        .meconIdentifier(.backendCodeConfirm)
       Button(L10n.Settings.MeconBackend.cancel) {
         code = ""
         model.cancelSignIn()
         Task { await model.signOut() }
       }
+      .meconIdentifier(.backendCodeCancel)
     case .noEndpoint, .signedOut, .ended:
       if case let .ended(reason) = model.state {
         Text(Self.message(for: reason))
           .foregroundStyle(.secondary)
+          .meconIdentifier(.backendEnded)
       }
       TextField(L10n.Settings.MeconBackend.Email.placeholder, text: $email)
         .keyboardType(.emailAddress)
         .textContentType(.emailAddress)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
+        .meconIdentifier(.backendEmail)
       Button(L10n.Settings.MeconBackend.signIn) {
         model.signIn(email: email)
       }
       .disabled(email.isEmpty || model.isBusy)
+      .meconIdentifier(.backendSignIn)
     }
   }
 
@@ -288,21 +319,28 @@ struct MeconBackendView: View {
   private var syncRow: some View {
     switch model.syncStatus {
     case .connecting, nil:
-      Text(L10n.Settings.MeconBackend.Sync.connecting).foregroundStyle(.secondary)
+      syncText(L10n.Settings.MeconBackend.Sync.connecting)
     case .loading:
-      Text(L10n.Settings.MeconBackend.Sync.loading).foregroundStyle(.secondary)
+      syncText(L10n.Settings.MeconBackend.Sync.loading)
     case .live:
-      Text(L10n.Settings.MeconBackend.Sync.live).foregroundStyle(.secondary)
+      syncText(L10n.Settings.MeconBackend.Sync.live)
     case .reconnecting:
-      Text(L10n.Settings.MeconBackend.Sync.reconnecting).foregroundStyle(.secondary)
+      syncText(L10n.Settings.MeconBackend.Sync.reconnecting)
     case .reloading:
-      Text(L10n.Settings.MeconBackend.Sync.reloading).foregroundStyle(.secondary)
+      syncText(L10n.Settings.MeconBackend.Sync.reloading)
     case .ended:
-      Text(L10n.Settings.MeconBackend.Sync.stopped).foregroundStyle(.secondary)
+      syncText(L10n.Settings.MeconBackend.Sync.stopped)
       Button(L10n.Settings.MeconBackend.Sync.retry) {
         Task { await model.retrySync() }
       }
+      .meconIdentifier(.backendSyncRetry)
     }
+  }
+
+  private func syncText(_ text: String) -> some View {
+    Text(text)
+      .foregroundStyle(.secondary)
+      .meconIdentifier(.backendSync)
   }
 
   private func writesLink(_ title: String, identity: Identity) -> some View {

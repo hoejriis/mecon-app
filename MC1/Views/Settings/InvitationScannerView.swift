@@ -16,6 +16,7 @@ struct InvitationScannerView: View {
             L10n.Settings.MeconBackend.Join.Scanner.title, systemImage: "camera",
             description: Text(L10n.Settings.MeconBackend.Join.Scanner.denied)
           )
+          .meconIdentifier(.scannerDenied)
         } else if QRDataScannerView.isSupported, QRDataScannerView.isAvailable {
           QRDataScannerView { payload in
             onScan(payload)
@@ -23,11 +24,13 @@ struct InvitationScannerView: View {
             cameraDenied = true
           }
           .ignoresSafeArea()
+          .meconIdentifier(.scannerCamera)
         } else {
           ContentUnavailableView(
             L10n.Settings.MeconBackend.Join.Scanner.title, systemImage: "qrcode.viewfinder",
             description: Text(L10n.Settings.MeconBackend.Join.Scanner.unavailable)
           )
+          .meconIdentifier(.scannerUnavailable)
         }
       }
       .navigationTitle(L10n.Settings.MeconBackend.Join.Scanner.title)
@@ -35,6 +38,7 @@ struct InvitationScannerView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(L10n.Settings.MeconBackend.Join.Scanner.cancel, action: onCancel)
+            .meconIdentifier(.scannerCancel)
         }
       }
     }

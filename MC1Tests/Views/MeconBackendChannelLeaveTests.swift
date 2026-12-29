@@ -16,7 +16,7 @@ struct MeconBackendChannelLeaveTests {
   @Test
   func `a private channel offers a visible Leave when writable`() throws {
     #expect(try MeconBackendChannelsView.offersLeave(channel("private"), writable: true))
-    #expect(MeconBackendChannelsView.leaveButtonIdentifier(channelID: "chan_x") == "mecon-backend-channel-leave-chan_x")
+    #expect(MeconIdentifiers.channelsLeave.id(item: "chan_x") == "mecon.channels.leave.chan_x")
   }
 
   @Test
