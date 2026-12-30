@@ -25,6 +25,7 @@ SHEET_MARKER = "<!-- sitting-sheet -->"
 CURRENT_BUILD = "the current TestFlight build"
 # In the order one pass takes them.
 GROUPS = (
+    ("first", "First, before the other steps"),
     ("none", "No radio needed"),
     ("radio", "Radio over BLE"),
     ("device", "Paired Companion or physical device"),

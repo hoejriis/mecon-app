@@ -130,7 +130,7 @@ class Processing(unittest.TestCase):
 
 class Grouping(unittest.TestCase):
     def test_needs_line_picks_the_group(self):
-        for needs in ("none", "radio", "device"):
+        for needs in ("first", "none", "radio", "device"):
             self.assertEqual(sheet.parse_step(step(1, needs)["body"]), (needs, "Do it."))
 
     def test_missing_or_unknown_needs_means_device(self):
@@ -143,10 +143,11 @@ class Grouping(unittest.TestCase):
             (issue(2), step(2, "radio")),
             (issue(3), step(3, "none")),
             (issue(4), None),
+            (issue(5), step(5, "first")),
         ])
         self.assertEqual(out.split("\n")[0], "<!-- sitting-sheet -->")
         order = [out.index(t) for t in (
-            "## No radio needed", "Issue #3", "## Radio over BLE", "Issue #2",
+            "## First, before the other steps", "Issue #5", "## No radio needed", "Issue #3", "## Radio over BLE", "Issue #2",
             "## Paired Companion or physical device", "Issue #1", "## No current owner step", "- Issue #4")]
         self.assertEqual(order, sorted(order))
         self.assertIn("Pair on TestFlight 0.1.9.", out)
