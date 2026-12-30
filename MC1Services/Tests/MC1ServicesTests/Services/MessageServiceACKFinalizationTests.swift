@@ -77,7 +77,11 @@ struct MessageServiceACKFinalizationTests {
     var sendFinished = false
     let send = Task {
       defer { sendFinished = true }
-      return try await fixture.service.sendMessageWithRetry(text: "waiter ACK", to: fixture.contact)
+      // The stubbed ACK is already buffered when the wait starts. A zero wait can still
+      // expire before the ACK is read, which makes the retry loop send again.
+      return try await fixture.service.sendMessageWithRetry(
+        text: "waiter ACK", to: fixture.contact, timeout: 2
+      )
     }
     try await waitUntil("the waiter reaches terminal persistence") { terminal.isParked || sendFinished }
     try #require(terminal.isParked, "The waiter must use the common durable settlement path")
@@ -90,6 +94,9 @@ struct MessageServiceACKFinalizationTests {
     try await waitUntil("a competing send waits for the waiter settlement") {
       await fixture.gate.waiterCountForTesting == 1
     }
+    // The checker must leave the parked save alone even when the deadline has passed.
+    let deadline = try #require(owner.ackDeadline)
+    try await waitUntil("the original ACK deadline has elapsed") { Date() > deadline }
     await fixture.service.handleAcknowledgement(code: fixture.code, tripTime: 999)
     try await fixture.service.checkExpiredAcks()
     #expect(await fixture.store.resolvePendingAcknowledgementCallCount == 1)
@@ -102,8 +109,6 @@ struct MessageServiceACKFinalizationTests {
     #expect(await fixture.service.pendingAckCount == 1)
     #expect(await fixture.gate.waiterCountForTesting == 1)
     await fixture.store.setStubbedResolvePendingAcknowledgementError(nil)
-    let deadline = try #require(owner.ackDeadline)
-    try await waitUntil("the original ACK deadline has elapsed") { Date() > deadline }
     try await fixture.service.checkExpiredAcks()
     let admitted = try await nextSend.value
     await fixture.gate.stopIssuing(admitted)
