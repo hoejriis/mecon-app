@@ -232,6 +232,16 @@ def report(names, command):
                 f.write(f"- `{label}`: `{' '.join(name.splitlines())}`\n")
 
 
+def load_note():
+    """The host's load, for a failed run: when every test is slow, the host was busy, and a
+    timing-bound test can fail for that alone."""
+    try:
+        one, five, fifteen = os.getloadavg()
+    except OSError:
+        return "Host load: not available."
+    return f"Host load average (1, 5, 15 min): {one:.1f}, {five:.1f}, {fifteen:.1f} on {os.cpu_count() or '?'} CPUs."
+
+
 def retry(command, status, log_path, events_path, timeout):
     """0 when every failed test passes a second time, else `status`."""
     try:
@@ -246,6 +256,7 @@ def retry(command, status, log_path, events_path, timeout):
             check_second_run(second, failed, log, events)
     except NoRetry as why:
         print(f"Failed: {why}.", flush=True)
+        print(load_note(), flush=True)
         return status
     report(failed, command)
     return 0

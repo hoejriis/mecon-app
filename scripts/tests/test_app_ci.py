@@ -60,6 +60,10 @@ echo 'native test success'
         self.assertEqual(status, 0)
         self.assertIn("native test success", (artifacts / "xcodebuild.log").read_text())
         self.assertTrue((artifacts / "results.xcresult").is_dir())
+        # The run goes through the low-priority wrapper (which runs it as is in CI).
+        command = (artifacts / "runner.log").read_text().splitlines()[0].split()
+        self.assertEqual(command[0], str(runner.ROOT / "scripts" / "low_priority.sh"))
+        self.assertEqual(command[1:3], ["make", "test-app"])
 
     def test_native_failure_survives_zero_status_formatter(self):
         status, artifacts = self.run_case("echo 'native assertion failed'\nexit 65")

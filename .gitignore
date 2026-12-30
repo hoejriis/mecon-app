@@ -40,11 +40,13 @@ scripts/
 !/scripts/push_sim.sh
 !/scripts/push_flow.sh
 !/scripts/sim_slot.py
+!/scripts/low_priority.sh
 !/scripts/fake_companion.py
 !/scripts/retry_failed_tests.py
 !/scripts/tests/
 /scripts/tests/*
 !/scripts/tests/test_app_ci.py
+!/scripts/tests/test_low_priority.py
 !/scripts/tests/test_testflight_gate.py
 !/scripts/tests/test_testflight_status.py
 !/scripts/tests/test_changed_files.py

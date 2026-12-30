@@ -128,7 +128,8 @@ def run(artifacts, timeout, extra_arguments):
                  *(["-clonedSourcePackagesDirPath", SOURCE_PACKAGES] if SOURCE_PACKAGES else []),
                  'CODE_SIGN_IDENTITY=-', "CODE_SIGNING_REQUIRED=NO", "CODE_SIGNING_ALLOWED=NO",
                  "COMPILER_INDEX_STORE_ENABLE=NO", *extra_arguments]
-    command = ["make", "test-app", f"SIM={SIMULATOR}",
+    # Outside CI the build and test run at background priority (scripts/low_priority.sh).
+    command = [str(ROOT / "scripts" / "low_priority.sh"), "make", "test-app", f"SIM={SIMULATOR}",
                f"XCODEBUILD_TEST_ARGS={shlex.join(arguments)}",
                'XCSIFT_WITH_HEARTBEAT=tee "$$MC1_CI_RAW_LOG" | xcsift -f toon']
     environment = dict(os.environ, MC1_CI_RAW_LOG=str(artifacts / "xcodebuild.log"))

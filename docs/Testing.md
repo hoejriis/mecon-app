@@ -136,6 +136,15 @@ It exits with the command's status and passes signals on to it. While it waits i
 
 `scripts/test-app-ci.py` (the whole test run; the time limit starts once it holds the slot) and `scripts/push_flow.sh` take the slot themselves. `make test-app`, `scripts/observe.sh`, a direct `xcodebuild` or `swift`-driven simulator run and the UI runs of the Screenshots and Review Demo workflows do not: wrap them in `sim_slot.py`. Simulator boot and setup steps in the workflows run outside the slot.
 
+The slot covers simulator work only. CPU-bound CI jobs, such as the Reader package tests and journeys, take no slot, and a local build beside them has made their timing-bound tests fail. Run local heavy work at background priority with `scripts/low_priority.sh`:
+
+```sh
+scripts/low_priority.sh swift test --package-path MECONReaderAPI
+python3 scripts/sim_slot.py --label "targeted tests" -- scripts/low_priority.sh make test-app TEST_ARGS=-only-testing:MC1Tests/LifecycleTransitionTests
+```
+
+It uses `nice -n 19`, not macOS's `taskpolicy -b`, because background QoS also throttles disk and made local runs overrun their own time limits on a busy host. With `CI` or `GITHUB_ACTIONS` set, the command runs as is. Set `MC1_LOCAL_PRIORITY=normal` to run a local command at normal priority, for example when the host is otherwise idle. `scripts/test-app-ci.py` runs its build and tests through it. When `scripts/retry_failed_tests.py` refuses to retry, it prints the host's load average, so many failures at once on a busy host read as load.
+
 | Variable | Effect |
 |----------|--------|
 | `MC1_SIM_SLOT=off` | Runs without the lock, on a machine that does not need it |

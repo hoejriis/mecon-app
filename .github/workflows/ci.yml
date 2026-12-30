@@ -253,6 +253,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_sim_slot.py -v
 
+      - name: Local priority
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_low_priority.py -v
+
       - name: Failed test summary tests
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_test_summary.py -v

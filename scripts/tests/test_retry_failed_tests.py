@@ -205,7 +205,10 @@ class Retry(Base):
     def test_six_failed_tests_are_not_retried(self):
         six = [numbered(n) for n in range(6)]
         self.plan(run_of(ran=six, failed=six))
-        self.assert_red_without_a_second_run(self.retry_script(), "6 tests failed, more than 5")
+        r = self.retry_script()
+        self.assert_red_without_a_second_run(r, "6 tests failed, more than 5")
+        # Many failures at once may be a busy host: the load is printed beside the refusal.
+        self.assertRegex(r.stdout, r"Host load average \(1, 5, 15 min\): [0-9.]+, [0-9.]+, [0-9.]+ on ([0-9]+|\?) CPUs\.")
 
     def test_a_second_failure_is_red(self):
         self.plan(FIRST, run_of(ran=[SLOW], failed=[SLOW]))
