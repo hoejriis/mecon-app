@@ -145,6 +145,9 @@ public struct EventStreamConfiguration: Sendable {
   public var initialBackoff: Duration = .seconds(1)
   public var maxBackoff: Duration = .seconds(30)
   public var backoffMultiplier: Int = 2
+  /// The shortest wait before a reconnect, whatever the server's `retry:` hint: a hint of zero
+  /// would otherwise reopen the stream with no pause for as long as the Backend is down.
+  public var minimumBackoff: Duration = .milliseconds(500)
   /// Consecutive failed connection attempts before the stream gives up with the last error.
   /// Only until the stream has delivered something: after that it keeps reconnecting at
   /// `maxBackoff`, because a session that worked waits out a Backend outage rather than ending.

@@ -97,7 +97,7 @@ struct EventStreamRunner: Sendable {
       wasLive = wasLive || progressed
       failures = progressed ? 1 : failures + 1
       if failures > configuration.maxConsecutiveFailures, !wasLive { throw reason }
-      var delay = await (state.retryHint ?? configuration.initialBackoff)
+      var delay = await max(state.retryHint ?? configuration.initialBackoff, configuration.minimumBackoff)
       // Stops at the cap: after a live stream `failures` has no bound, and doubling past it would overflow.
       for _ in 1..<max(failures, 1) where delay < configuration.maxBackoff {
         delay *= configuration.backoffMultiplier

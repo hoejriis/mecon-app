@@ -200,6 +200,18 @@ import Testing
     expectEqual(backoff.durations, [.seconds(3)])
   }
 
+  @Test func `a zero server retry field still waits, and the wait grows`() async {
+    let backoff = RecordingSleeper()
+    let unavailable = StreamScript.status(503, body: errorBody("unavailable", retryable: true))
+    let transport = MockTransport(
+      scripts: [.frames(["retry: 0\n", frame("e1", envelopeJSON("e1"))]), unavailable, unavailable, unavailable,
+                .frames([frame("e2", envelopeJSON("e2"))], ends: false)],
+      handler: sessionHandler()
+    )
+    _ = await collect(makeClient(transport, backoff: backoff).events()) { envelopeIDs([$0]) == ["e2"] }
+    expectEqual(backoff.durations, [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4)])
+  }
+
   @Test func `transport errors on open are retried`() async {
     let backoff = RecordingSleeper()
     var failing = StreamScript(); failing.openError = URLError(.networkConnectionLost)
