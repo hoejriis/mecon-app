@@ -521,8 +521,11 @@ jobs:
           fi
           echo "APP_TEST_SIM=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
           # A fresh boot clears any system prompt an earlier run left on screen; a prompt that
-          # stays up keeps every later app scene inactive.
+          # stays up keeps every later app scene inactive. The erase removes what an earlier job
+          # installed: the push flow leaves its own build of the app and a UI test runner here,
+          # and the next job's test host then failed to launch or got no window scene.
           xcrun simctl shutdown "$udid" 2>/dev/null || true
+          xcrun simctl erase "$udid"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           # The test host (the Debug app) is granted location up front: some screens ask for it
