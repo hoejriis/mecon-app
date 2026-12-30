@@ -215,6 +215,8 @@ public enum L10n {
             public static let conflict = L10n.tr("Chats", "chats.backend.send.refused.conflict", fallback: "Not sent: conflict")
             /// Location: BackendChatView.swift - Send refused: the identity or conversation is no longer available
             public static let gone = L10n.tr("Chats", "chats.backend.send.refused.gone", fallback: "Not sent: no longer available")
+            /// Location: BackendChatView.swift - Send refused: the device's identity changed
+            public static let identityChanged = L10n.tr("Chats", "chats.backend.send.refused.identity_changed", fallback: "Not sent: the device's identity changed. Try again.")
             /// Location: BackendChatView.swift - Send refused: not allowed
             public static let notAllowed = L10n.tr("Chats", "chats.backend.send.refused.not_allowed", fallback: "Not sent: not allowed")
             /// Location: BackendChatView.swift - Send refused for another reason
@@ -6446,6 +6448,8 @@ public enum L10n {
           public static let alreadyHeld = L10n.tr("Settings", "mecon_backend.writes.refused.already_held", fallback: "The Companion already holds this contact.")
           /// MECON Backend refusal: the Companion already carries the channel
           public static let alreadyMember = L10n.tr("Settings", "mecon_backend.writes.refused.already_member", fallback: "The Companion already carries this channel.")
+          /// MECON Backend refusal: the device's identity changed
+          public static let identityChanged = L10n.tr("Settings", "mecon_backend.writes.refused.identity_changed", fallback: "The device's identity changed, so nothing was changed. Try again.")
           /// MECON Backend refusal: no Companion carries the identity
           public static let identityDeviceAbsent = L10n.tr("Settings", "mecon_backend.writes.refused.identity_device_absent", fallback: "No Companion carries this identity, so nothing was changed.")
           /// MECON Backend refusal: the identity may only receive

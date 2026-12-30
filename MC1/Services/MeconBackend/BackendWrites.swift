@@ -214,6 +214,8 @@ enum BackendWriteRefusal: Equatable {
   case keyReused
   /// Not found or not visible; an invite that expired or is used up.
   case notFound
+  /// Not found for a write made as an identity: the identity may have changed.
+  case identityChanged
   case notAllowed
   case invalidInput
   case rateLimited
@@ -266,6 +268,7 @@ enum BackendWriteRefusal: Equatable {
     case .invalidLink: "invalid link"
     case .keyReused: "key reused"
     case .notFound: "not found"
+    case .identityChanged: "identity changed"
     case .notAllowed: "not allowed"
     case .invalidInput: "invalid input"
     case .rateLimited: "rate limited"
@@ -370,6 +373,7 @@ extension BackendWriteRefusal {
     case .invalidLink: Strings.invalidLink
     case .keyReused: Strings.keyReused
     case .notFound: Strings.notFound
+    case .identityChanged: Strings.identityChanged
     case .notAllowed: Strings.notAllowed
     case .invalidInput: Strings.invalidInput
     case .rateLimited: Strings.rateLimited

@@ -458,6 +458,19 @@ struct MeconBackendSyncTests {
   }
 
   @Test
+  func `a send the Backend does not find says the identity changed and is not sent again`() async throws {
+    let refusal = #"{"code":"not_found","message":"synthetic","request_id":"req_1","retryable":false}"#
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [.refuse(404, refusal)])
+    let model = try await sendingModel(backend)
+    let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    try await waitUntil("refused") { phase(model, id) == .refused(.identityChanged) }
+    model.checkAgain(id)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(backend.sendRequests.count == 1)
+    await model.signOut()
+  }
+
+  @Test
   func `a definite refusal ends the send and check again sends nothing`() async throws {
     let budget = #"{"unit":"bytes","encoding":"utf-8","max_bytes":85,"native_payload_bytes":100,"#
       + #""overhead":{"sender_label_bytes":7,"scope_bytes":4,"framing_bytes":4}}"#

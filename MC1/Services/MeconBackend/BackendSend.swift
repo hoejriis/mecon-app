@@ -132,6 +132,8 @@ struct BackendOutgoing: Identifiable, Equatable {
     case scopeUnavailable
     /// The identity or the target is no longer the account's (for example revoked).
     case gone
+    /// Not found when posted: the device's identity may have changed.
+    case identityChanged
     case other
   }
 

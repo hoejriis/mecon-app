@@ -112,14 +112,15 @@ import Testing
   static func make(_ server: Server, scripts: [StreamScript], cache: ReadModelCache = ReadModelCache(),
                    resumeFrom: String? = nil, perConversation: Int = 50, prefetch: Int = 0,
                    sleeper: any Sleeper = SystemSleeper(), stream: EventStreamConfiguration? = nil,
-                   handler: MockTransport.Handler? = nil) -> (AccountSync, MockTransport) {
+                   handler: MockTransport.Handler? = nil,
+                   now: @escaping @Sendable () -> Date = Date.init) -> (AccountSync, MockTransport) {
     let transport = MockTransport(scripts: scripts, handler: handler ?? server.handler)
     let client = ReaderAPIClient(
       baseURL: URL(string: "https://\(host)/api/reader/v1")!, transport: transport, eventTransport: transport,
       sleeper: sleeper, backoffSleeper: RecordingSleeper()
     )
     let sync = AccountSync(client: client, scope: alice, cache: cache, resumeFrom: resumeFrom, messagesPerConversation: perConversation,
-                           prefetch: prefetch, streamConfiguration: stream)
+                           prefetch: prefetch, streamConfiguration: stream, now: now)
     return (sync, transport)
   }
 
@@ -416,6 +417,221 @@ import Testing
     ], ends: false)])
     _ = await Self.run(sync) { Self.snapshots($0).count == 3 }
     expectEqual(Self.count(transport, "/identities"), 2)
+  }
+
+  // MARK: Requested reload
+
+  /// A running sync over the mock, with a clock the test moves, and identity reads that can
+  /// be held back or made to fail.
+  final class Running: Sendable {
+    static let start = Date(timeIntervalSince1970: 1_900_000_000)
+    let clock = Lock(Running.start)
+    let held = Lock(false)
+    let failIdentities = Lock(false)
+    let updates = Lock<[SyncUpdate]>([])
+    let sync: AccountSync
+    let transport: MockTransport
+    private let tasks: [Task<Void, Never>]
+
+    init() {
+      let base = Server().handler
+      let (clock, held, failIdentities, updates) = (clock, held, failIdentities, updates)
+      let (sync, transport) = AccountSyncTests.make(
+        Server(), scripts: [.frames([], ends: false)],
+        handler: { request in
+          if request.url.path.hasSuffix("/session") {
+            return jsonResponse(sessionData(extra: ["contact_channel_writes": "available"]))
+          }
+          if request.method == .delete { return jsonResponse(404, errorBody("not_found")) }
+          if request.url.path.hasSuffix("/identities") {
+            while held.with({ $0 }) {
+              try await Task.sleep(for: .milliseconds(2))
+            }
+            if failIdentities.with({ $0 }) { return jsonResponse(503, errorBody("synthetic", retryable: true)) }
+          }
+          return try await base(request)
+        },
+        now: { clock.with { $0 } }
+      )
+      self.sync = sync
+      self.transport = transport
+      tasks = [
+        Task { await sync.run() },
+        Task { for await update in sync.updates {
+          updates.with { $0.append(update) }
+        } },
+      ]
+    }
+
+    var reads: Int {
+      AccountSyncTests.count(transport, "/identities")
+    }
+
+    var snapshotCount: Int {
+      AccountSyncTests.snapshots(updates.with { $0 }).count
+    }
+
+    var lastStatus: SyncStatus? {
+      AccountSyncTests.statuses(updates.with { $0 }).last
+    }
+
+    var isLive: Bool {
+      if case .live = lastStatus { true } else { false }
+    }
+
+    func at(_ seconds: TimeInterval) {
+      clock.with { $0 = Running.start.addingTimeInterval(seconds) }
+    }
+
+    func until(_ condition: () -> Bool) async throws {
+      for _ in 0..<2000 {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(2))
+      }
+      Issue.record("timed out")
+    }
+
+    func stop() async {
+      tasks[0].cancel()
+      for task in tasks {
+        await task.value
+      }
+    }
+  }
+
+  @Test func `requested reloads are coalesced into one and limited to one per interval`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    expectEqual(running.reads, 1)
+
+    running.held.with { $0 = true }
+    await running.sync.requestReload()
+    try await running.until { running.reads == 2 }
+    try await running.until { running.lastStatus == .reloading }
+    // Past the interval, but one is under way.
+    running.at(31)
+    await running.sync.requestReload()
+    await running.sync.requestReload()
+    running.held.with { $0 = false }
+    try await running.until { running.snapshotCount == 2 && running.isLive }
+    try await Task.sleep(for: .milliseconds(50))
+    expectEqual(running.reads, 2)
+
+    // The last one was asked for at 0.
+    running.at(29)
+    await running.sync.requestReload()
+    try await Task.sleep(for: .milliseconds(50))
+    expectEqual(running.reads, 2)
+    running.at(30)
+    await running.sync.requestReload()
+    try await running.until { running.snapshotCount == 3 && running.isLive }
+    expectEqual(running.reads, 3)
+    expectEqual(Self.count(running.transport, "/events"), 1)
+    await running.stop()
+  }
+
+  @Test func `a change that arrives during a requested reload adds no second read`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    running.held.with { $0 = true }
+    await running.sync.requestReload()
+    try await running.until { running.reads == 2 }
+    let envelope = try JSONDecoder().decode(EventEnvelope.self, from: Data(envelopeJSON("e1", kind: "device_status", resource: "dev_x_1").utf8))
+    let applied = Task { await running.sync.apply(envelope) }
+    try await Task.sleep(for: .milliseconds(50))
+    expectEqual(Self.count(running.transport, "/devices"), 1 + 1)
+    running.held.with { $0 = false }
+    let carriedOn = await applied.value
+    expectTrue(carriedOn)
+    expectEqual(running.reads, 2)
+    await running.stop()
+  }
+
+  @Test func `a requested reload that fails for a while keeps the sync running`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    running.failIdentities.with { $0 = true }
+    await running.sync.requestReload()
+    try await running.until { running.reads == 2 && running.isLive }
+    try await Task.sleep(for: .milliseconds(50))
+    expectTrue(running.isLive)
+    expectEqual(running.snapshotCount, 1)
+    let held = await running.sync.snapshot
+    expectNotNil(held)
+    // Still owed: no cursor to resume past it.
+    let cursor = await running.sync.resumeCursor
+    expectNil(cursor)
+    await running.stop()
+  }
+
+  @Test func `a change after a failed requested reload keeps the sync running while the failure lasts`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    running.failIdentities.with { $0 = true }
+    await running.sync.requestReload()
+    try await running.until { running.reads == 2 && running.isLive }
+    let envelope = try JSONDecoder().decode(EventEnvelope.self, from: Data(envelopeJSON("e1", kind: "device_status", resource: "dev_x_1").utf8))
+    let carriedOn = await running.sync.apply(envelope)
+    expectTrue(carriedOn)
+    expectEqual(running.reads, 3)
+    expectTrue(running.isLive)
+    // Read once the failure has passed.
+    running.failIdentities.with { $0 = false }
+    let next = try JSONDecoder().decode(EventEnvelope.self, from: Data(envelopeJSON("e2", kind: "device_status", resource: "dev_x_1").utf8))
+    let carriedOnAgain = await running.sync.apply(next)
+    expectTrue(carriedOnAgain)
+    expectEqual(running.reads, 4)
+    await running.stop()
+  }
+
+  @Test func `cancelling a change that waits for a requested reload cancels the reload`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    running.held.with { $0 = true }
+    await running.sync.requestReload()
+    try await running.until { running.reads == 2 }
+    let envelope = try JSONDecoder().decode(EventEnvelope.self, from: Data(envelopeJSON("e1", kind: "device_status", resource: "dev_x_1").utf8))
+    let applied = Task { await running.sync.apply(envelope) }
+    try await Task.sleep(for: .milliseconds(30))
+    applied.cancel()
+    running.held.with { $0 = false }
+    _ = await applied.value
+    try await Task.sleep(for: .milliseconds(80))
+    // The cancelled read stored nothing.
+    expectEqual(running.snapshotCount, 1)
+    await running.stop()
+  }
+
+  @Test func `a write naming a stale identity reads the snapshot again once and is not sent again`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    let client = makeClient(running.transport)
+    for (n, key) in ["idem_1", "idem_2"].enumerated() {
+      do {
+        _ = try await client.leaveChannel(channelID: "chan_x_1", identityID: "ident_old", idempotencyKey: key)
+        Issue.record("the write succeeded")
+      } catch let error as ReaderAPIError {
+        await running.sync.requestReload(after: error)
+      }
+      try await running.until { running.snapshotCount == 2 && running.isLive }
+      try await Task.sleep(for: .milliseconds(50))
+      expectEqual(running.reads, 2)
+      expectEqual(running.transport.requests.count { $0.method == .delete }, n + 1)
+    }
+    // Another failure reads nothing.
+    running.at(60)
+    await running.sync.requestReload(after: .forbidden(nil))
+    try await Task.sleep(for: .milliseconds(50))
+    expectEqual(running.reads, 2)
+    await running.stop()
+  }
+
+  @Test func `a reload request before the sync runs does nothing`() async {
+    let (sync, transport) = Self.make(Server(), scripts: [])
+    await sync.requestReload()
+    expectTrue(transport.requests.isEmpty)
+    let status = await sync.status
+    expectEqual(status, .connecting)
   }
 
   // MARK: Staged load

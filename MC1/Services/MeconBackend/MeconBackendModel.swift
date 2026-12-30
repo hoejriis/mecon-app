@@ -560,8 +560,20 @@ final class MeconBackendModel {
           capabilities?.isAvailable(.sendExtensions) == true,
           let client = await account.client
     else { return nil }
-    return try await client.sendOptions(identityID: conversation.identityID, target: conversation.target,
-                                        scopeID: scopeID)
+    do {
+      return try await client.sendOptions(identityID: conversation.identityID, target: conversation.target,
+                                          scopeID: scopeID)
+    } catch let error as ReaderAPIError {
+      await reloadForStaleIdentity(syncScope, after: error)
+      throw error
+    }
+  }
+
+  /// A request naming an identity failed. When the Backend did not find what it named, the
+  /// sync is asked to read the snapshot again (it limits how often). Nothing is sent again.
+  private func reloadForStaleIdentity(_ scope: AccountScope?, after error: ReaderAPIError) async {
+    guard let scope, syncScope == scope else { return }
+    await currentSync?.requestReload(after: error)
   }
 
   /// The sends started in one conversation, oldest first.
@@ -684,6 +696,7 @@ final class MeconBackendModel {
         return
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
         MeconLog.backend.warning("local send report refused attempt=\(MeconLog.id(id)) \(error.logDescription)")
+        await reloadForStaleIdentity(scope, after: error)
         return
       } catch {
         MeconLog.backend.warning("local send report failed attempt=\(MeconLog.id(id)) \(MeconLog.describe(error))")
@@ -795,7 +808,10 @@ final class MeconBackendModel {
         await self?.poll(id, scope: scope, client: client)
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
         MeconLog.backend.warning("send refused attempt=\(MeconLog.id(id)) \(error.logDescription)")
-        self?.update(id, scope, .refused(BackendOutgoing.refusal(for: error)))
+        var refusal = BackendOutgoing.refusal(for: error)
+        await self?.reloadForStaleIdentity(scope, after: error)
+        if case .notFound = error { refusal = .identityChanged }
+        self?.update(id, scope, .refused(refusal))
       } catch {
         MeconLog.backend.warning("send not confirmed attempt=\(MeconLog.id(id)) \(MeconLog.describe(error))")
         // A lost answer, a timeout or a 5xx: the attempt may exist.
@@ -950,7 +966,13 @@ final class MeconBackendModel {
         await self?.pollWrite(id, scope: scope, client: client)
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
         MeconLog.backend.warning("write refused write=\(MeconLog.id(id)) \(error.logDescription)")
-        self?.moveWrite(id, scope, .refused(BackendWriteRefusal(error)))
+        var refusal = BackendWriteRefusal(error)
+        await self?.reloadForStaleIdentity(scope, after: error)
+        if case .notFound = error {
+          // An invite that is unknown or expired is not found either; its text says so.
+          if case .joinChannel(.invite) = request {} else if refusal == .notFound { refusal = .identityChanged }
+        }
+        self?.moveWrite(id, scope, .refused(refusal))
       } catch {
         MeconLog.backend.warning("write not confirmed write=\(MeconLog.id(id)) \(MeconLog.describe(error))")
         // A lost answer, a timeout, a 5xx or an unreadable answer: the write may exist.

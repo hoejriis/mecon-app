@@ -1888,6 +1888,9 @@
 /* Location: BackendChatView.swift - Send refused: the identity or conversation is no longer available */
 "chats.backend.send.refused.gone" = "Not sent: no longer available";
 
+/* Location: BackendChatView.swift - Send refused: the device's identity changed */
+"chats.backend.send.refused.identity_changed" = "Not sent: the device's identity changed. Try again.";
+
 /* Location: BackendChatView.swift - A local send the Companion took for transmission */
 "chats.backend.send.status.sent_locally" = "Sent from your Companion";
 

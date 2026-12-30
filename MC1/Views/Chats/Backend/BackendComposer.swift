@@ -365,6 +365,7 @@ extension BackendOutgoing {
     case .signedOut: Strings.Refused.signedOut
     case .scopeUnavailable: Strings.Refused.scopeUnavailable
     case .gone: Strings.Refused.gone
+    case .identityChanged: Strings.Refused.identityChanged
     case .other: Strings.Refused.other
     }
   }

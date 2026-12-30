@@ -2789,6 +2789,9 @@
 /* MECON Backend refusal: not found, or an invite expired or used up */
 "mecon_backend.writes.refused.not_found" = "Not found or no longer available. An invite may have expired or been used up.";
 
+/* MECON Backend refusal: the device's identity changed */
+"mecon_backend.writes.refused.identity_changed" = "The device's identity changed, so nothing was changed. Try again.";
+
 /* MECON Backend refusal: not allowed */
 "mecon_backend.writes.refused.not_allowed" = "Not allowed.";
 

@@ -56,6 +56,8 @@ public actor AccountSync {
   public static let prefetchedConversations = 10
   /// Background history reads in flight at once.
   public static let maximumConcurrentPrefetches = 3
+  /// The shortest time between two reloads asked for with `requestReload()`.
+  public static let minimumRequestedReloadInterval: TimeInterval = 30
 
   public let scope: AccountScope
   public nonisolated let updates: AsyncStream<SyncUpdate>
@@ -70,6 +72,17 @@ public actor AccountSync {
   private var seen: [String] = []
   private var seenSet = Set<String>()
   private var reloadPending = false
+  /// The pending reload was asked for with `requestReload()`: a failure that may pass leaves
+  /// it owed instead of ending synchronization.
+  private var pendingReloadIsRequested = false
+  /// The last full read asked for; the next one waits for it, so that an older read is
+  /// never stored over a newer one.
+  private var lastReload: Task<Bool, Never>?
+  private var reloadsUnderWay = 0
+  /// The reload asked for with `requestReload()` that is under way.
+  private var requestedReload: Task<Void, Never>?
+  private var lastRequestedReload: Date?
+  private var streamConnected = false
   /// An event's change is being read.
   private var applying = false
   private var lastSyncedAt: Date?
@@ -125,6 +138,9 @@ public actor AccountSync {
       task.cancel()
     }
     finished = true
+    requestedReload?.cancel()
+    // It stores what it reads, so it ends before `run` does.
+    await requestedReload?.value
     prefetching?.cancel()
     for load in historyLoads.values {
       load.cancel()
@@ -144,11 +160,15 @@ public actor AccountSync {
         for try await update in client.events(resumeFrom: resume, configuration: streamConfiguration) {
           switch update {
           case .connected:
-            if reloadPending { guard await reload() else { return } }
+            streamConnected = true
+            await awaitRequestedReload()
+            if hasEnded { return }
+            if reloadPending { guard await owedReload() else { return } }
             lastSyncedAt = now()
             set(.live(since: now()))
             startPrefetch()
           case let .reconnecting(attempt, _, _):
+            streamConnected = false
             set(.reconnecting(attempt: attempt, lastSyncedAt: lastSyncedAt))
           case let .envelope(envelope):
             guard await apply(envelope) else { return }
@@ -158,6 +178,7 @@ public actor AccountSync {
         return
       } catch ReaderAPIError.gone {
         // Cursor expired: read the snapshot again and reconnect without a cursor.
+        streamConnected = false
         set(.reloading)
         guard await reload() else { return }
         resume = nil
@@ -186,8 +207,11 @@ public actor AccountSync {
     applying = true
     defer { applying = false }
     do {
+      // A requested reload under way ends first: the change is applied on what it read.
+      await awaitRequestedReload()
+      if hasEnded { return false }
       if reloadPending {
-        guard await reload() else { return false }
+        guard await owedReload() else { return false }
         startPrefetch()
       }
       switch envelope.kind {
@@ -200,6 +224,7 @@ public actor AccountSync {
         set(.reloading)
         // Still owed if this read is cut off.
         reloadPending = true
+        pendingReloadIsRequested = false
         guard await reload() else { return false }
         set(.live(since: now()))
         startPrefetch()
@@ -215,6 +240,7 @@ public actor AccountSync {
       }
       // Keep the snapshot and read it again before the next change is applied.
       reloadPending = true
+      pendingReloadIsRequested = false
       return true
     }
   }
@@ -227,6 +253,59 @@ public actor AccountSync {
       seenSet.remove(seen.removeFirst())
     }
     return true
+  }
+
+  // MARK: Requested reload
+
+  /// Asks for the whole snapshot to be read again, as after `authorization_changed`: for a
+  /// caller that learns by other means that what is held is out of date. Returns at once.
+  ///
+  /// Nothing is started while a reload is pending or running, nor within
+  /// `minimumRequestedReloadInterval` of the last requested one, nor before `run` or after
+  /// synchronization ended.
+  public func requestReload() {
+    guard following != nil, !finished, !hasEnded, requestedReload == nil, reloadsUnderWay == 0 else { return }
+    let asked = now()
+    if let last = lastRequestedReload, asked.timeIntervalSince(last) < Self.minimumRequestedReloadInterval { return }
+    lastRequestedReload = asked
+    let before = status
+    set(.reloading)
+    if !reloadPending { pendingReloadIsRequested = true }
+    reloadPending = true
+    requestedReload = Task {
+      // A failure that may pass leaves the stream running and the reload still owed.
+      let read = await reload(keepingOnRetryableError: true)
+      requestedReload = nil
+      guard !finished, !hasEnded else { return }
+      // Unless the stream reported something else meanwhile.
+      if status == .reloading {
+        set(streamConnected ? .live(since: now()) : before)
+      }
+      if read, !reloadPending { startPrefetch() }
+    }
+  }
+
+  /// Waits for a requested reload under way; cancelling the waiting task cancels it, so
+  /// that nothing it reads is stored after synchronization stopped.
+  private func awaitRequestedReload() async {
+    guard let running = requestedReload else { return }
+    await withTaskCancellationHandler {
+      await running.value
+    } onCancel: {
+      running.cancel()
+    }
+  }
+
+  /// The reload still owed: one asked for with `requestReload()` keeps synchronization
+  /// running on a failure that may pass, as the requested read itself does.
+  private func owedReload() async -> Bool {
+    await reload(keepingOnRetryableError: pendingReloadIsRequested)
+  }
+
+  /// For a write that names an identity and failed: not found may mean that the identity
+  /// changed with no event saying so, so a reload is requested. The write is not repeated.
+  public func requestReload(after error: ReaderAPIError) {
+    if case .notFound = error { requestReload() }
   }
 
   // MARK: History
@@ -429,11 +508,30 @@ public actor AccountSync {
 
   // MARK: Reload and stop
 
-  /// Reads the whole snapshot again. False when synchronization must stop.
-  private func reload() async -> Bool {
+  /// Reads the whole snapshot again, after any read already under way. False when
+  /// synchronization must stop.
+  private func reload(keepingOnRetryableError: Bool = false) async -> Bool {
+    let previous = lastReload
+    reloadsUnderWay += 1
+    let task = Task {
+      _ = await previous?.value
+      return await readAll(keepingOnRetryableError: keepingOnRetryableError)
+    }
+    lastReload = task
+    let read = await withTaskCancellationHandler {
+      await task.value
+    } onCancel: {
+      task.cancel()
+    }
+    reloadsUnderWay -= 1
+    return read
+  }
+
+  private func readAll(keepingOnRetryableError: Bool) async -> Bool {
+    guard !hasEnded else { return false }
     do {
       let snapshot = try await loader.load()
-      guard !hasEnded else { return false }
+      guard !hasEnded, !Task.isCancelled else { return false }
       guard snapshot.scope == scope else {
         await end(.accountChanged, discard: true)
         return false
@@ -442,9 +540,11 @@ public actor AccountSync {
       try await cache.store(snapshot, for: scope)
       continuation.yield(.snapshot(snapshot))
       reloadPending = false
+      pendingReloadIsRequested = false
       lastSyncedAt = now()
       return true
     } catch {
+      if keepingOnRetryableError, (error as? ReaderAPIError)?.isRetryable == true { return true }
       await stop(on: error)
       return false
     }

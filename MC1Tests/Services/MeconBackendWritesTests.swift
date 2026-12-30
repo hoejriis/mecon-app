@@ -66,6 +66,10 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
     all.filter { $0.method == .get && $0.url.path.contains("/device-writes/") }.count
   }
 
+  var identityReads: Int {
+    all.filter { $0.method == .get && $0.url.path.hasSuffix("/identities") }.count
+  }
+
   var contactListReads: Int {
     all.filter { $0.method == .get && $0.url.path.hasSuffix("/contacts") }.count
   }
@@ -431,6 +435,43 @@ struct MeconBackendWritesTests {
     #expect(refusal(.unauthenticated(nil)) == .signedOut)
     #expect(BackendWriteRefusal.notShareable.text != BackendWriteRefusal.notAllowed.text)
     #expect(BackendWriteRefusal.identityDeviceAbsent.text != BackendWriteRefusal.notAllowed.text)
+  }
+
+  // MARK: A changed identity
+
+  @Test
+  func `a write the Backend does not find reads the snapshot again and is not sent again`() async throws {
+    let backend = WriteBackend(answers: [.refuse(404, "not_found"), .refuse(404, "not_found")])
+    let model = try await model(backend)
+    #expect(backend.identityReads == 1)
+
+    let id = try #require(model.leaveChannel("chan_ops", title: "Ops", as: "ident_1"))
+    try await waitUntil("refused") { write(model, id)?.outcome == .refused(.identityChanged) }
+    try await waitUntil("reloaded") { backend.identityReads == 2 }
+    #expect(write(model, id)?.request == nil)
+    model.checkWriteAgain(id)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(backend.deviceWriteRequests.count == 1)
+
+    // A second one is reported, without another reload so soon.
+    let second = try #require(model.removeContact("contact_bob", title: "Bob", as: "ident_1"))
+    try await waitUntil("refused again") { write(model, second)?.outcome == .refused(.identityChanged) }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(backend.identityReads == 2)
+    #expect(backend.deviceWriteRequests.count == 2)
+    await model.signOut()
+  }
+
+  @Test
+  func `an invite that is not found keeps its own text and reads the snapshot again`() async throws {
+    let backend = WriteBackend(answers: [.refuse(404, "not_found")])
+    let model = try await model(backend)
+    let id = try #require(model.joinChannel(.invite("mecon-channel:v1?invite=synthetic-invite-token-0002"),
+                                            title: "Invite", as: "ident_1"))
+    try await waitUntil("refused") { write(model, id)?.outcome == .refused(.notFound) }
+    try await waitUntil("reloaded") { backend.identityReads == 2 }
+    #expect(backend.deviceWriteRequests.count == 1)
+    await model.signOut()
   }
 
   // MARK: Keys and invites stay secret
