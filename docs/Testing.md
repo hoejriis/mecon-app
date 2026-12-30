@@ -55,6 +55,8 @@ make test-meshcore 2>&1 | xcsift -f toon
 
 A failed package run repeats its failures (test, location and message) under `Failed tests` at the end of its output, both in `make` and in the `spm-tests` job (`ci/test-summary.sh`).
 
+In `ci.yml`, the package-test steps of `spm-tests`, `reader-linux` and `reader-journey` run the failed tests once more, serially, when `swift test` fails (`scripts/retry_failed_tests.py`, which reads the names from Swift Testing's event stream). The step passes only if every one of them runs and passes. Each is listed in the job summary and as a `Passed on a second run` warning, and needs a flake Issue. There is no second run when the build failed, the run crashed or hung, a failure belongs to no one test, or more than five tests failed. `make` does not retry.
+
 Use `xcsift` to get structured output. Add `-c` for code coverage or `-w` for a detailed warnings list. Run `xcsift --help` for the full flag reference.
 
 The service-only `SettingsServiceRadioWiFi` suites run in `MC1ServicesTests`; app presentation tests share their configuration-session and firmware helpers through `project.yml`.

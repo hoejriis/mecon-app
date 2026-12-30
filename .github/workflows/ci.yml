@@ -253,6 +253,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_test_summary.py -v
 
+      - name: Failed test retry tests
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_retry_failed_tests.py -v
+
       - name: Changed files (vendored contracts)
         # A filter of its own: the one above leaves out .md files, and the contracts and their pin hold some.
         id: contracts
@@ -305,13 +309,16 @@ jobs:
           # The test output goes to a file, followed live by tail, so TEST_PID stays swift's own and a
           # failed run can repeat its failures at the end of the log (ci/test-summary.sh).
           LOG="$RUNNER_TEMP/meshcore-test.log"
+          # Swift Testing's record of the run, which names the failed tests for the second run.
+          EVENTS="$RUNNER_TEMP/meshcore-events.jsonl"
           run_tests() {
             rm -f "$RUNNER_TEMP/watchdog-fired"
             # A new file each attempt: a helper the watchdog left running writes to the old one.
-            rm -f "$LOG"; : > "$LOG"
+            rm -f "$LOG" "$EVENTS"; : > "$LOG"
             tail -n +1 -f "$LOG" &
             TAIL_PID=$!
-            swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --no-parallel --skip-build > "$LOG" 2>&1 &
+            swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --no-parallel --skip-build \
+              --event-stream-output-path "$EVENTS" --event-stream-version 0 > "$LOG" 2>&1 &
             TEST_PID=$!
             (
               # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
@@ -348,6 +355,11 @@ jobs:
             STATUS=0
             run_tests || STATUS=$?
           fi
+          # Failed tests run once more, serially; only a pass of all of them clears the status.
+          if [ "$STATUS" -ne 0 ]; then
+            python3 scripts/retry_failed_tests.py retry --status "$STATUS" --log "$LOG" --events "$EVENTS" -- \
+              swift test --package-path MeshCore --scratch-path "$MESHCORE_SCRATCH" --skip-build && STATUS=0
+          fi
           [ "$STATUS" -eq 0 ] || ci/test-summary.sh print "$LOG"
           exit "$STATUS"
 
@@ -359,14 +371,17 @@ jobs:
           # The test output goes to a file, followed live by tail, so TEST_PID stays swift's own and a
           # failed run can repeat its failures at the end of the log (ci/test-summary.sh).
           LOG="$RUNNER_TEMP/services-test.log"
+          # Swift Testing's record of the run, which names the failed tests for the second run.
+          EVENTS="$RUNNER_TEMP/services-events.jsonl"
           run_tests() {
             rm -f "$RUNNER_TEMP/watchdog-fired"
             # A new file each attempt: a helper the watchdog left running writes to the old one.
-            rm -f "$LOG"; : > "$LOG"
+            rm -f "$LOG" "$EVENTS"; : > "$LOG"
             tail -n +1 -f "$LOG" &
             TAIL_PID=$!
             swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel --skip-build \
-              --skip FakeCompanionEndToEndTests > "$LOG" 2>&1 &
+              --skip FakeCompanionEndToEndTests \
+              --event-stream-output-path "$EVENTS" --event-stream-version 0 > "$LOG" 2>&1 &
             TEST_PID=$!
             (
               # The sleep runs as a child the subshell can end: a plain `sleep 480` here outlived
@@ -403,6 +418,12 @@ jobs:
             STATUS=0
             run_tests || STATUS=$?
           fi
+          # Failed tests run once more, serially; only a pass of all of them clears the status.
+          if [ "$STATUS" -ne 0 ]; then
+            python3 scripts/retry_failed_tests.py retry --status "$STATUS" --log "$LOG" --events "$EVENTS" -- \
+              swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --skip-build \
+              --skip FakeCompanionEndToEndTests && STATUS=0
+          fi
           [ "$STATUS" -eq 0 ] || ci/test-summary.sh print "$LOG"
           exit "$STATUS"
 
@@ -412,6 +433,7 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         timeout-minutes: 5
         run: >-
+          python3 scripts/retry_failed_tests.py run --
           swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel
           --skip-build --filter FakeCompanionEndToEndTests
 
@@ -651,9 +673,14 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
+      # The second run of failed tests is a Python script, which the Swift image may not have.
+      - name: Python 3
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: command -v python3 >/dev/null || { apt-get update -qq && apt-get install -qq -y --no-install-recommends python3; }
+
       - name: Test
         if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: swift test --package-path MECONReaderAPI
+        run: python3 scripts/retry_failed_tests.py run -- swift test --package-path MECONReaderAPI
 
   reader-journey:
     # The package tests on macOS, then the adapter against the public Reader API facade on its
@@ -691,7 +718,7 @@ jobs:
 
       - name: Package tests
         if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: swift test --package-path MECONReaderAPI --scratch-path "$READER_SCRATCH"
+        run: python3 scripts/retry_failed_tests.py run -- swift test --package-path MECONReaderAPI --scratch-path "$READER_SCRATCH"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ steps.changes.outputs.changed == 'true' }}

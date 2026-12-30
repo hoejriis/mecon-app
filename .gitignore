@@ -40,6 +40,7 @@ scripts/
 !/scripts/push_sim.sh
 !/scripts/push_flow.sh
 !/scripts/fake_companion.py
+!/scripts/retry_failed_tests.py
 !/scripts/tests/
 /scripts/tests/*
 !/scripts/tests/test_app_ci.py
@@ -61,6 +62,7 @@ scripts/
 !/scripts/tests/test_sitting_sheet.py
 !/scripts/tests/test_test_summary.py
 !/scripts/tests/test_fake_companion.py
+!/scripts/tests/test_retry_failed_tests.py
 
 ## User settings
 xcuserdata/
