@@ -11,22 +11,30 @@
   /// real account, host or person is involved. The endpoint is `example.org`, the session is
   /// signed in as an invented user, and every name and message below is invented.
   ///
+  /// The acceptance UI tests also pass `-screenshotOfflineFile <path>`. Then the Backend offers
+  /// sending, keeps an offline cache in memory that unlocks without a prompt, and is unreachable
+  /// for as long as a file exists at that path, so a test can take it offline and back.
+  ///
   /// With `--push-flow <folder>` (`scripts/push_flow.sh`) it also serves `push_native`, and the
   /// first conversation gains one message once the file `new-message` is in that folder. A
   /// payload put there as `deliver.apns` is handed to the app delegate: `simctl push` does not
   /// call the background fetch handler on the iOS 27.2 simulator.
   enum ScreenshotBackend {
     static let endpoint = URL(string: "https://example.org/api/reader/v1")!
+    static let offlineFileArgument = "-screenshotOfflineFile"
 
     /// The model `MeconBackendModel.shared` is in screenshot mode: signed in, nothing persisted.
     @MainActor
     static func makeModel() -> MeconBackendModel {
+      let arguments = ProcessInfo.processInfo.arguments
+      let offlineFile = arguments.firstIndex(of: offlineFileArgument)
+        .flatMap { $0 + 1 < arguments.count ? URL(filePath: arguments[$0 + 1]) : nil }
       let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "demo-session"))
       let account = ReaderAccount(
         endpointStore: InMemoryEndpointStore(initial: endpoint),
         cookieStores: { _ in cookies },
         makeClient: { baseURL, _ in
-          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport(pushFlow: pushFlow))
+          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport(pushFlow: pushFlow, offlineFile: offlineFile))
         }
       )
       // `simctl push` delivers only to an app that may notify, and screenshot mode skips the
@@ -35,7 +43,15 @@
         Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge]) }
         deliverPush(from: pushFlow)
       }
-      return MeconBackendModel(account: account, nativePush: pushFlow == nil ? nil : .live())
+      let offlineCache = offlineFile.map { _ in
+        OfflineCache(
+          keys: InMemoryOfflineCacheKeyStore(), files: InMemoryOfflineCacheFileStorage(),
+          cipher: AESGCMOfflineCacheCipher(), unlocker: ScreenshotUnlocker(), verifier: LeaseVerifier()
+        )
+      }
+      return MeconBackendModel(
+        account: account, offlineCache: offlineCache, nativePush: pushFlow == nil ? nil : .live()
+      )
     }
 
     /// Waits for `deliver.apns` and gives it to the delegate as UIKit would a remote
@@ -76,6 +92,13 @@
     }
   }
 
+  /// Unlocks the synthetic offline cache with no system prompt: there is nothing to protect.
+  private struct ScreenshotUnlocker: OfflineCacheUnlocker {
+    func unlock(reason _: String) async -> Bool {
+      true
+    }
+  }
+
   /// Serves canned Reader API v1 answers for `ScreenshotBackend`. Reads are answered by path;
   /// a write is accepted and ignored; the event stream stays open and silent (comment lines
   /// only, so the client's idle timeout never fires and the account reads as live).
@@ -86,7 +109,15 @@
     private static let userID = "usr_demo_1"
     private static let identityID = "ident_demo_1"
 
+    /// While a file exists here the Backend is unreachable. Nil: always reachable.
+    var offlineFile: URL?
+
+    private var isOffline: Bool {
+      offlineFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+      if isOffline { throw URLError(.notConnectedToInternet) }
       let now = Date()
       let segments = Array(request.url.pathComponents.drop(while: { $0 != "v1" }).dropFirst())
       if pushFlow != nil, request.method == .put, segments == ["push", "native"] {
@@ -95,7 +126,7 @@
       guard request.method == .get else { return HTTPResponse(status: 204) }
       switch segments {
       case ["session"]:
-        return Self.json(Self.session(now, pushNative: pushFlow != nil))
+        return Self.json(Self.session(now, canSend: offlineFile != nil, pushNative: pushFlow != nil))
       case ["devices"]:
         return Self.json(Self.page(Self.devices(now), now))
       case ["identities"]:
@@ -113,11 +144,15 @@
     }
 
     func openStream(_ request: HTTPRequest) async throws -> HTTPStreamResponse {
+      if isOffline { throw URLError(.notConnectedToInternet) }
+      // With the switch the stream checks it often, so an open stream drops soon after.
+      let heartbeatInterval: Duration = offlineFile == nil ? .seconds(15) : .milliseconds(500)
       let bytes = AsyncThrowingStream<Data, Error> { continuation in
         let heartbeat = Task {
           while !Task.isCancelled {
+            if isOffline { return continuation.finish(throwing: URLError(.networkConnectionLost)) }
             continuation.yield(Data(": keep-alive\n\n".utf8))
-            try? await Task.sleep(for: .seconds(15))
+            try? await Task.sleep(for: heartbeatInterval)
           }
           continuation.finish()
         }
@@ -182,11 +217,11 @@
       ])
     ]
 
-    private static func session(_ now: Date, pushNative: Bool) -> [String: Any] {
+    private static func session(_ now: Date, canSend: Bool, pushNative: Bool) -> [String: Any] {
       [
         "user": ["id": userID, "display_name": "alice.chen@example.org"],
         "capabilities": [
-          "devices": "available", "messaging": "available", "send": "unavailable",
+          "devices": "available", "messaging": "available", "send": canSend ? "available" : "unavailable",
           "events": "available", "observations": "unavailable",
           "push_native": pushNative ? "available" : "unavailable"
         ],

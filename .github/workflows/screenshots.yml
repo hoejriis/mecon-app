@@ -11,20 +11,27 @@ name: Screenshots
 #   /api/v1/repos/{owner}/{repo}/actions/workflows/screenshots.yml/dispatches
 #   with {"ref": "<branch>"}
 # The PNGs (and the app icon) are uploaded as one artifact.
+#
+# A second job, `acceptance`, runs the acceptance UI tests (AcceptanceTests.swift: the owner's
+# steps that a simulator can check, one screenshot each) on a manual run and on every release
+# tag, and uploads their screenshots and result bundles. See docs/Testing.md.
 
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   screenshots:
     name: Demo screenshots (iOS 27 simulator)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 90
 
@@ -127,6 +134,8 @@ jobs:
             xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots \
               -destination "platform=iOS Simulator,id=$udid" \
               -only-testing:MC1ScreenshotUITests \
+              -skip-testing:MC1ScreenshotUITests/AcceptanceDemoTests \
+              -skip-testing:MC1ScreenshotUITests/AcceptanceTests \
               -derivedDataPath .derivedData \
               -resultBundlePath "$RUNNER_TEMP/shots/$slug/results.xcresult" \
               -parallel-testing-enabled NO -collect-test-diagnostics never \
@@ -208,5 +217,122 @@ jobs:
             ${{ runner.temp }}/shots/png
             ${{ runner.temp }}/shots/*/xcodebuild.log
             ${{ runner.temp }}/shots/*/results.xcresult
+          if-no-files-found: warn
+          retention-days: 14
+
+  acceptance:
+    name: Acceptance steps (iOS 27 simulator)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    # Every run uses the one "Acceptance iPhone 17e" simulator: one run at a time, whatever the ref.
+    concurrency:
+      group: acceptance-simulator
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          brew install make
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          for tool in xcodegen swiftgen; do
+            command -v "$tool" >/dev/null 2>&1 || brew install "$tool"
+          done
+
+      - name: Boot the simulator with accessibility active
+        run: |
+          xcodebuild -version
+          # An iPhone 17e of this job's own, on the newest iOS 27.x runtime; created if missing.
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(r):
+              parts = []
+              for x in r.rsplit("iOS-", 1)[1].split("-"):
+                  if not x.isdigit(): break
+                  parts.append(int(x))
+              return parts
+          runtimes = sorted((r for r in devices if "SimRuntime.iOS-27-" in r), key=version, reverse=True)
+          print(next((d["udid"] for r in runtimes for d in devices[r] if d["name"] == "Acceptance iPhone 17e"), ""))')
+          if [ -z "$udid" ]; then
+            udid=$(xcrun simctl create "Acceptance iPhone 17e" com.apple.CoreSimulator.SimDeviceType.iPhone-17e)
+          fi
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          for key in ApplicationAccessibilityEnabled AccessibilityEnabled; do
+            xcrun simctl spawn "$udid" defaults write com.apple.Accessibility "$key" -bool true
+          done
+
+      - name: Generate the project
+        run: make generate
+
+      # One run per class, each on a fresh install: the demo unlock step starts at onboarding.
+      # The build is signed ad hoc ("-"), not left unsigned, because coverage needs the Keychain.
+      - name: Run the acceptance tests
+        run: |
+          out="$RUNNER_TEMP/acceptance"
+          rm -rf "$out"
+          mkdir -p "$out"
+          failed=0
+          for class in AcceptanceDemoTests AcceptanceTests; do
+            xcrun simctl uninstall "$UDID" io.github.hoejriis.mecon.dev || true
+            set -o pipefail
+            xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots \
+              -destination "platform=iOS Simulator,id=$UDID" \
+              -only-testing:"MC1ScreenshotUITests/$class" \
+              -derivedDataPath .derivedData \
+              -resultBundlePath "$out/$class.xcresult" \
+              -parallel-testing-enabled NO -collect-test-diagnostics never \
+              CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
+              2>&1 | tee "$out/$class.log" | tail -n 60 || failed=1
+            set +o pipefail
+          done
+          exit "$failed"
+
+      - name: Export the screenshots
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/acceptance"
+          mkdir -p "$out/png"
+          for bundle in "$out"/*.xcresult; do
+            [ -d "$bundle" ] || continue
+            raw="$out/raw-$(basename "$bundle" .xcresult)"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$raw"
+            python3 - "$raw" "$out/png" <<'PY'
+          import json, shutil, sys
+          raw, png = sys.argv[1], sys.argv[2]
+          with open(f"{raw}/manifest.json") as handle:
+              manifest = json.load(handle)
+          for test in manifest:
+              for item in test["attachments"]:
+                  # The tests' own screenshots only; a failure's extras stay in the result bundle.
+                  name = item["suggestedHumanReadableName"].split("_")[0]
+                  if name.startswith("acceptance-"):
+                      shutil.copy(f"{raw}/{item['exportedFileName']}", f"{png}/{name}.png")
+                      print(name)
+          PY
+          done
+
+      - name: Shut down the simulator
+        if: always()
+        run: |
+          [ -n "${UDID:-}" ] && xcrun simctl shutdown "$UDID" || true
+
+      - name: Upload the screenshots and result bundles
+        if: always()
+        # The forge reports itself as GHES and refuses upload-artifact v4+; v3 works.
+        continue-on-error: true
+        uses: actions/upload-artifact@c6a3b2bd78b3985e4b2f15397fec357f0fd808de # v3.2.2-node20
+        with:
+          name: acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/acceptance/png
+            ${{ runner.temp }}/acceptance/*.log
+            ${{ runner.temp }}/acceptance/*.xcresult
           if-no-files-found: warn
           retention-days: 14

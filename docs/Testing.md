@@ -155,6 +155,30 @@ Every acceptance step on a device starts by confirming the build identity line, 
 
 It is version (build, commit) · the Reader API contract the app was built against · the configured Backend's host with its state (`signed in`, `offline`, `signing in` or `signed out`), or `no Backend`. A build other than a TestFlight build shows `dev` for the commit unless `MECON_COMMIT` was passed to `xcodebuild`. If the line differs from the one the step names, stop and report the line.
 
+### Simulator acceptance tests
+
+`MC1ScreenshotUITests/AcceptanceTests.swift` checks the acceptance steps a simulator can, one test per step, and saves a screenshot named after its Issue (`acceptance-<issue>-…`). The `acceptance` job of `screenshots.yml` runs them by hand and on every `v*` tag and uploads the screenshots, logs and result bundles. They do not replace a step that needs a device or a radio.
+
+| Issue | Checked in the simulator | Not checked |
+|---|---|---|
+| — | The Settings build identity line: version (build, commit), contract, Backend host and state | The commit a TestFlight build records (a local build shows `dev`) |
+| 96 | Onboarding, three-tap demo unlock, demo chats listed, Demo Mode on in Settings | The "Continue in Demo Mode" label, which only a device build has (the test is skipped) |
+| 50 | Active coverage asks for consent and location, then the test can be run | Running the test against real repeaters |
+| 2 | An invitation link opens Settings > MECON Backend and starts a join | iOS handing a tapped `mecon.cloud/join` link to the app |
+| 14 | Offline banner, unlock, a typed draft kept with its reason and no Send button, and offline mode starting while the app stays open | A real loss of network |
+| 49 | The banner clears, Send returns and the draft is still there, after returning to the app | Noticing a returned network path |
+
+The tests run in two classes, each on a fresh install (`AcceptanceDemoTests` starts at onboarding). The build must be signed ad hoc (`CODE_SIGN_IDENTITY=-` without `CODE_SIGNING_ALLOWED=NO`), since coverage needs the Keychain. To run one class:
+
+```bash
+make generate
+xcrun simctl uninstall <udid> io.github.hoejriis.mecon.dev
+xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots -destination 'platform=iOS Simulator,id=<udid>' \
+  -only-testing:MC1ScreenshotUITests/AcceptanceTests -derivedDataPath .derivedData -parallel-testing-enabled NO CODE_SIGN_IDENTITY=-
+```
+
+Offline and back is switched by a Debug-simulator-only launch argument, `-screenshotOfflineFile <path>` (with `-screenshotMode`): the synthetic Backend is unreachable while that file exists.
+
 ### Push
 
 What the simulator checks (the push flow and the unit tests): a Debug build (entitlement `aps-environment: development`) asks for a device token and logs `push token received prefix=…` or `remote notification registration failed …`; a `refresh.apns` payload handed to the app delegate of the backgrounded app makes it read the conversation again and logs `push fetch result=…`; the registrar's requests to the Backend are covered by `NativePushRegistrarTests`, and both payloads by `PushAppDelegateTests`.
