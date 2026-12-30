@@ -107,15 +107,18 @@ class Base(unittest.TestCase):
             f.write(FAKE_SWIFT)
         os.chmod(path, 0o755)
         self.summary = os.path.join(self.tmp, "summary.md")
+        self.retried = os.path.join(self.tmp, "retried-tests-7-spm-tests-2.txt")
 
     def plan(self, *runs):
         with open(os.path.join(self.tmp, "plan.json"), "w", encoding="utf-8") as f:
             json.dump(runs, f)
 
-    def execute(self, args):
+    def execute(self, args, **more):
         env = {**os.environ, "PATH": self.tmp + os.pathsep + os.environ["PATH"],
                "GITHUB_STEP_SUMMARY": self.summary, "RUNNER_TEMP": self.tmp,
-               "MESHCORE_SCRATCH": self.tmp, "SERVICES_SCRATCH": self.tmp}
+               "MESHCORE_SCRATCH": self.tmp, "SERVICES_SCRATCH": self.tmp,
+               "MC1_RETRIED_TESTS_FILE": "",
+               "GITHUB_RUN_ID": "7", "GITHUB_JOB": "spm-tests", "GITHUB_RUN_ATTEMPT": "2", **more}
         return subprocess.run(args, cwd=ROOT, env=env, capture_output=True, encoding="utf-8", timeout=60)
 
     def retry_script(self, *options, command=("swift", "test", "--package-path", "MeshCore", "--skip-build")):
@@ -135,6 +138,7 @@ class Base(unittest.TestCase):
         self.assertIn("===== Failed tests =====", r.stdout)
         self.assertNotIn("::warning title=Passed", r.stdout)
         self.assertFalse(os.path.exists(self.summary))
+        self.assertFalse(os.path.exists(self.retried))
 
     def assert_red_after_the_second_run(self, r, reason):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -142,6 +146,7 @@ class Base(unittest.TestCase):
         self.assertIn(reason, r.stdout)
         self.assertNotIn("::warning title=Passed", r.stdout)
         self.assertFalse(os.path.exists(self.summary))
+        self.assertFalse(os.path.exists(self.retried))
 
 
 class Retry(Base):
@@ -160,6 +165,25 @@ class Retry(Base):
             text = f.read()
         self.assertIn("Tests that passed only on a second run (each needs a flake Issue)", text)
         self.assertIn(f"- `{name}`", text)
+        with open(self.retried, encoding="utf-8") as f:
+            self.assertEqual(f.read(), f"- `swift test --package-path MeshCore --skip-build`: `{name}`\n")
+
+    def test_the_list_of_retried_tests_is_appended_to_the_file_the_environment_names(self):
+        other = os.path.join(self.tmp, "other.txt")
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("earlier step\n")
+        self.plan(FIRST, PASS)
+        r = self.execute([sys.executable, SCRIPT, "run", "--", "swift", "test"], MC1_RETRIED_TESTS_FILE=other)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(other, encoding="utf-8") as f:
+            self.assertEqual(f.read(), f"earlier step\n- `swift test`: `{SLOW[0]} (drops a frame)`\n")
+        self.assertFalse(os.path.exists(self.retried))
+
+    def test_without_a_runner_temp_no_list_is_written(self):
+        self.plan(FIRST, PASS)
+        r = self.execute([sys.executable, SCRIPT, "run", "--", "swift", "test"], RUNNER_TEMP="")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(self.retried))
 
     def test_the_first_commands_filter_does_not_widen_the_second_run(self):
         self.plan(FIRST, PASS)
@@ -204,6 +228,15 @@ class Retry(Base):
         self.plan(FIRST, second)
         self.assert_red_after_the_second_run(self.retry_script(), "did not run")
 
+    def test_a_test_or_case_cancelled_on_the_second_run_is_red(self):
+        for kind in ("testCancelled", "testCaseCancelled"):
+            with self.subTest(kind):
+                if os.path.exists(os.path.join(self.tmp, "calls.jsonl")):
+                    os.remove(os.path.join(self.tmp, "calls.jsonl"))
+                cancel = json.dumps({"version": 0, "kind": "event", "payload": {"kind": kind, "testID": SLOW[0]}})
+                self.plan(FIRST, {**PASS, "events": PASS["events"] + cancel + "\n"})
+                self.assert_red_after_the_second_run(self.retry_script(), "did not run")
+
     def test_a_hung_second_run_is_ended_and_red(self):
         self.plan(FIRST, {**PASS, "sleep": 30})
         # `sample` and `pgrep` must not look at this machine's processes.
@@ -238,6 +271,13 @@ class Retry(Base):
         stray = json.dumps({"version": 0, "kind": "event", "payload": {"kind": "issueRecorded", "issue": {}}})
         self.plan({**FIRST, "events": FIRST["events"] + stray + "\n"})
         self.assert_red_without_a_second_run(self.retry_script(), "outside any one test")
+
+    def test_a_suite_level_issue_is_not_retried(self):
+        suite = "MeshCoreTests.FrameTests"
+        records = [{"version": 0, "kind": "test", "payload": {"kind": "suite", "id": suite, "name": "FrameTests"}},
+                   {"version": 0, "kind": "event", "payload": {"kind": "issueRecorded", "testID": suite, "issue": {}}}]
+        self.plan({**FIRST, "events": FIRST["events"] + "".join(json.dumps(r) + "\n" for r in records)})
+        self.assert_red_without_a_second_run(self.retry_script(), "a suite-level issue cannot be retried")
 
     def test_a_failure_the_event_stream_does_not_name_is_not_retried(self):
         log = "✘ Test lostFailure() failed after 0.1 seconds with 1 issue.\n" + FIRST["log"]

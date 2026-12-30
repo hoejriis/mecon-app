@@ -8,6 +8,8 @@
       --event-stream-version 0` and its output in LOG) and got exit status N.
 
 Exit status 0 only when every failed test passed the second time; otherwise the first run's status.
+Each of those tests is also appended to $MC1_RETRIED_TESTS_FILE, or else
+$RUNNER_TEMP/retried-tests-<run>-<job>-<attempt>.txt, which ci.yml prints at the end of the job.
 
 The names come from Swift Testing's event stream, because the console output shows a test's
 display name and not its suite or function. The event's testID is the string `--filter` matches.
@@ -18,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -90,6 +93,9 @@ def failed_tests(status, log_path, events_path):
     for event in filter(is_failure, events):
         test_id = event.get("testID")
         test = tests.get(test_id)
+        if test and test.get("kind") == "suite":
+            # Its ID as a filter would select the whole suite.
+            raise NoRetry(f"a suite-level issue cannot be retried: {test_id}")
         if not test or test.get("kind") != "function":
             raise NoRetry("an issue was recorded outside any one test")
         display = test.get("displayName")
@@ -188,17 +194,27 @@ def check_second_run(status, failed, log_path, events_path):
     if any(map(is_failure, events)):
         raise NoRetry("the second run recorded an issue")
     seen = {(e.get("kind"), e.get("testID")) for e in events}
+    # A test or test case that cancels itself still starts and ends.
+    cancelled = {test_id for kind, test_id in seen if kind in ("testCancelled", "testCaseCancelled")}
     passed_xctests = {name for name, result in XCTEST_LINE.findall(log) if result == "passed"}
     for name, (_, test_id, test_case) in failed.items():
         ran = (test_case in passed_xctests if test_case else
                ("testStarted", test_id) in seen and ("testEnded", test_id) in seen
-               and ("testSkipped", test_id) not in seen)
+               and test_id not in cancelled)
         if not ran:
             raise NoRetry(f"the second run did not run {name}")
 
 
-def report(names):
-    """A warning per test, and the list in the job's summary."""
+def retried_tests_name(env):
+    """Per run, job and attempt: a host runner can share RUNNER_TEMP between jobs and runs."""
+    run = env.get("GITHUB_RUN_ID", "0")
+    job = env.get("GITHUB_JOB", "job")
+    attempt = env.get("GITHUB_RUN_ATTEMPT", "1")
+    return f"retried-tests-{run}-{job}-{attempt}.txt"
+
+
+def report(names, command):
+    """A warning per test, the list in the job's summary, and a line per test for the job's last step."""
     for name in names:
         escaped = name.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         print(f"::warning title=Passed on a second run::{escaped}", flush=True)
@@ -206,6 +222,14 @@ def report(names):
     if path:
         with open(path, "a", encoding="utf-8") as f:
             f.write(f"### {SUMMARY_HEADING}\n\n" + "".join(f"- `{name}`\n" for name in names) + "\n")
+    path = os.environ.get("MC1_RETRIED_TESTS_FILE")
+    if not path and os.environ.get("RUNNER_TEMP"):
+        path = os.path.join(os.environ["RUNNER_TEMP"], retried_tests_name(os.environ))
+    if path:
+        label = shlex.join(command)
+        with open(path, "a", encoding="utf-8") as f:
+            for name in names:
+                f.write(f"- `{label}`: `{' '.join(name.splitlines())}`\n")
 
 
 def retry(command, status, log_path, events_path, timeout):
@@ -223,7 +247,7 @@ def retry(command, status, log_path, events_path, timeout):
     except NoRetry as why:
         print(f"Failed: {why}.", flush=True)
         return status
-    report(failed)
+    report(failed, command)
     return 0
 
 

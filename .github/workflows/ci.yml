@@ -441,6 +441,17 @@ jobs:
           swift test --package-path MC1Services --scratch-path "$SERVICES_SCRATCH" --no-parallel
           --skip-build --filter FakeCompanionEndToEndTests
 
+      - name: Tests that passed only on a second run
+        if: ${{ always() }}
+        run: |
+          list="${MC1_RETRIED_TESTS_FILE:-$RUNNER_TEMP/retried-tests-$GITHUB_RUN_ID-$GITHUB_JOB-${GITHUB_RUN_ATTEMPT:-1}.txt}"
+          if [ -f "$list" ]; then
+            cat "$list"
+          else
+            echo "No test passed only on a second run."
+          fi | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          rm -f "$list"
+
   app-tests:
     name: App Test Suite (iOS 27 simulator)
     runs-on: xcode-27
@@ -695,6 +706,17 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/retry_failed_tests.py run -- swift test --package-path MECONReaderAPI
 
+      - name: Tests that passed only on a second run
+        if: ${{ always() }}
+        run: |
+          list="${MC1_RETRIED_TESTS_FILE:-$RUNNER_TEMP/retried-tests-$GITHUB_RUN_ID-$GITHUB_JOB-${GITHUB_RUN_ATTEMPT:-1}.txt}"
+          if [ -f "$list" ]; then
+            cat "$list"
+          else
+            echo "No test passed only on a second run."
+          fi | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          rm -f "$list"
+
   reader-journey:
     # The package tests on macOS, then the adapter against the public Reader API facade on its
     # synthetic world, over HTTP and the event stream (macOS: the Linux transport has no
@@ -755,6 +777,17 @@ jobs:
       - name: Journey
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: SWIFT_TEST_FLAGS="--scratch-path $READER_SCRATCH" ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python
+
+      - name: Tests that passed only on a second run
+        if: ${{ always() }}
+        run: |
+          list="${MC1_RETRIED_TESTS_FILE:-$RUNNER_TEMP/retried-tests-$GITHUB_RUN_ID-$GITHUB_JOB-${GITHUB_RUN_ATTEMPT:-1}.txt}"
+          if [ -f "$list" ]; then
+            cat "$list"
+          else
+            echo "No test passed only on a second run."
+          fi | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          rm -f "$list"
 
   reader-discovery-journey:
     # The endpoint-discovery client against the mecon-backend app test endpoint, which signs a
