@@ -249,6 +249,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_contracts.py -v
 
+      - name: Simulator slot
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_sim_slot.py -v
+
       - name: Failed test summary tests
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_test_summary.py -v
@@ -444,7 +448,12 @@ jobs:
     # On a pull request, only for an approved head or with the `full-ci` label; the gate job fails
     # while it waits.
     if: ${{ needs.changes.outputs.code != 'false' && needs.changes.outputs.app_tests != 'false' }}
-    timeout-minutes: 90
+    # Room for waiting for the simulator slot, once for the suite and once for the push flow.
+    timeout-minutes: 180
+    env:
+      # One simulator workload per host (scripts/sim_slot.py). Local targeted runs are short.
+      MC1_SIM_SLOT_LABEL: ci run ${{ github.run_number }}
+      MC1_SIM_SLOT_WAIT: "1800"
 
     steps:
       - name: Checkout
@@ -524,10 +533,11 @@ jobs:
           # stays up keeps every later app scene inactive. The erase removes what an earlier job
           # installed: the push flow leaves its own build of the app and a UI test runner here,
           # and the next job's test host then failed to launch or got no window scene.
-          xcrun simctl shutdown "$udid" 2>/dev/null || true
-          xcrun simctl erase "$udid"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
+          # Booting is simulator work too, so it waits for the slot like the test run.
+          # shellcheck disable=SC2016 # $1 expands in the inner shell
+          python3 scripts/sim_slot.py --label "$MC1_SIM_SLOT_LABEL boot" -- sh -c \
+            'xcrun simctl shutdown "$1" 2>/dev/null || true; xcrun simctl erase "$1" && xcrun simctl boot "$1" && xcrun simctl bootstatus "$1" -b' \
+            boot "$udid"
           # The test host (the Debug app) is granted location up front: some screens ask for it
           # when they open, and a test must never wait behind the system prompt.
           xcrun simctl privacy "$udid" grant location io.github.hoejriis.mecon.dev

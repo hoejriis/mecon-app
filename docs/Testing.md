@@ -69,7 +69,7 @@ On a pull request, each job begins with a changed-files step (`ci/changed-files.
 
 The `scripts` job also compares the vendored Backend contracts with their pinned release tag (`MECONReaderAPI/scripts/contracts.py check`, run when `MECONReaderAPI/Contract/`, `MECONReaderAPI/scripts/` or `ci.yml` changes; it fetches the tag from the forge). A second advisory workflow, "Contract drift" (`contract-drift.yml`), runs `contracts.py drift` every night and by hand: when the newest Backend release has other contracts than the vendored ones, it opens or updates one Issue that names the changed operations and schemas. It never closes that Issue and never fails for a difference.
 
-The full app suite also has its own advisory workflow, "App Tests" (`app-tests.yml`), for runs outside a pull request: by hand and weekly on `main`. Start a manual run from the Actions tab's "Run workflow" button (optionally with `only` for chosen tests, `iterations`, or `animation_frames`), or with `POST /api/v1/repos/{owner}/{repo}/actions/workflows/app-tests.yml/dispatches` and a body such as `{"ref": "main", "inputs": {"only": "MC1Tests/SomeTests"}}`. The workflow has a concurrency group per ref that never cancels a running run, so manual and weekly runs on one ref queue; a run still waiting is replaced by a newer one on that ref. It uses its own cache directories. A failed advisory run ends with an `::error::` line that carries the run's URL; nothing files an Issue for it, so a failure there is followed up by hand. A full run takes about 35 to 50 minutes; the job limit is 90 minutes. Outside an `iterations` dispatch, a failing test runs once more (`-retry-tests-on-failure -test-iterations 2`), so a real failure still fails the job. Several imported upstream tests are timing-sensitive. Every test that failed before passing is named in the job summary and as a warning, and each one needs its own flake Issue. Switches for timing-sensitive checks are listed under "Switches for timing-sensitive checks" below. The StoreKit suites are not run in CI. Run them locally with the make targets above.
+The full app suite also has its own advisory workflow, "App Tests" (`app-tests.yml`), for runs outside a pull request: by hand and weekly on `main`. Start a manual run from the Actions tab's "Run workflow" button (optionally with `only` for chosen tests, `iterations`, or `animation_frames`), or with `POST /api/v1/repos/{owner}/{repo}/actions/workflows/app-tests.yml/dispatches` and a body such as `{"ref": "main", "inputs": {"only": "MC1Tests/SomeTests"}}`. The workflow has a concurrency group per ref that never cancels a running run, so manual and weekly runs on one ref queue; a run still waiting is replaced by a newer one on that ref. It uses its own cache directories. A failed advisory run ends with an `::error::` line that carries the run's URL; nothing files an Issue for it, so a failure there is followed up by hand. A full run takes about 35 to 50 minutes; the job limit is 180 minutes, which also covers waits for the simulator slot. Outside an `iterations` dispatch, a failing test runs once more (`-retry-tests-on-failure -test-iterations 2`), so a real failure still fails the job. Several imported upstream tests are timing-sensitive. Every test that failed before passing is named in the job summary and as a warning, and each one needs its own flake Issue. Switches for timing-sensitive checks are listed under "Switches for timing-sensitive checks" below. The StoreKit suites are not run in CI. Run them locally with the make targets above.
 
 A third workflow, "Review Demo" (`review-demo.yml`), runs by hand only. Its UI test, `ReviewDemoTests` in the `MC1ScreenshotUITests` target, launches the Release build on an erased simulator and walks the App Review demo path as a reviewer would: onboarding, unlocking demo mode with three taps on the scan title, connecting the simulated radio and opening a conversation in Chats, with a screenshot attached at each step. The steps are described in [AppReviewNotes.md](AppReviewNotes.md). The Report action's decision logic has unit tests (`ReportActionTests`). Both run against the simulator only.
 
@@ -122,6 +122,28 @@ echo '{"cmd": "channel", "channel": 0, "from": "Alice", "text": "hello all"}' | 
 ```
 
 `{"cmd": "status"}` lists what the app sent; `--command-file <file>` takes the same lines appended to a file. `FakeCompanionEndToEndTests` (MC1Services, macOS) runs the app's connection stack against it: a direct message is acknowledged and answered, and the debug log records the acknowledgement and both incoming messages. The log buffer and its setting are process-wide, so CI runs this suite in a `swift test` of its own.
+
+### Simulator slot
+
+Only one simulator workload runs per host at a time. The CI Mac runner shares its host with local simulator work, and CI runs have failed on timing while a second simulator was running. `scripts/sim_slot.py` (Python standard library, macOS and Linux) is a host-wide `flock` around a command:
+
+```bash
+python3 scripts/sim_slot.py [--wait SECONDS | --try] [--label TEXT] -- <command...>
+python3 scripts/sim_slot.py --label "targeted tests" -- make test-app TEST_ARGS=-only-testing:MC1Tests/LifecycleTransitionTests
+```
+
+It exits with the command's status and passes signals on to it. While it waits it prints, once a minute, who holds the slot and since when. `--wait` caps the wait and `--try` does not wait at all; both exit 75 when the slot is not free. The lock ends with the `sim_slot.py` process, however that ends. A command that outlives a killed `sim_slot.py` no longer holds it. A call made inside the slot does not wait for it again.
+
+`scripts/test-app-ci.py` (the whole test run; the time limit starts once it holds the slot) and `scripts/push_flow.sh` take the slot themselves. `make test-app`, `scripts/observe.sh`, a direct `xcodebuild` or `swift`-driven simulator run and the UI runs of the Screenshots and Review Demo workflows do not: wrap them in `sim_slot.py`. Simulator boot and setup steps in the workflows run outside the slot.
+
+| Variable | Effect |
+|----------|--------|
+| `MC1_SIM_SLOT=off` | Runs without the lock, on a machine that does not need it |
+| `MC1_SIM_SLOT_DIR` | Lock, holder and log folder (default `~/Library/Caches/mc1-sim-slot`). The lock covers callers that run as the same user with the same folder; it does not reach another user's |
+| `MC1_SIM_SLOT_LABEL` | What those waiting see. Defaults: `test-app-ci <first -only-testing, or full>`, `push_flow`, else the command's name |
+| `MC1_SIM_SLOT_WAIT` | The wait in seconds when neither `--wait` nor `--try` is given; unset waits without limit. The app suite jobs set 1800 |
+
+`slot.log` in the same folder gets a line per acquire and release (time, pid, seconds waited, exit status, label), and one when a wait times out. A holder killed with `SIGKILL` leaves no release line.
 
 ## Acceptance steps
 

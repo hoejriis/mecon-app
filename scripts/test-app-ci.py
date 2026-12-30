@@ -14,6 +14,9 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import sim_slot  # noqa: E402  (found through the path set above)
+
 # The workflow names the simulator it booted (APP_TEST_SIM) and may allow a cold build longer
 # (APP_TEST_TIMEOUT_SECONDS); the defaults are the hosted image's.
 SIMULATOR = os.environ.get("APP_TEST_SIM") or "platform=iOS Simulator,name=iPhone 17e,OS=27.0"
@@ -178,6 +181,12 @@ def run(artifacts, timeout, extra_arguments):
     return status
 
 
+def slot_label(arguments):
+    selected = next((argument.split(":", 1)[1] for argument in arguments
+                     if argument.startswith("-only-testing:")), "full")
+    return os.environ.get("MC1_SIM_SLOT_LABEL") or f"test-app-ci {selected}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifacts", type=Path, default=ROOT / "tmp/ci-app-tests")
@@ -190,8 +199,16 @@ def main():
     if options.timeout <= 0:
         parser.error("--timeout must be positive")
     try:
-        return run(options.artifacts.resolve(), options.timeout, arguments)
-    except (OSError, RuntimeError) as error:
+        # One simulator workload per host; the run's own time limit starts once the slot is held.
+        with sim_slot.held(slot_label(arguments), sim_slot.default_wait()) as slot:
+            slot.status = run(options.artifacts.resolve(), options.timeout, arguments)
+        return slot.status
+    except sim_slot.Busy as error:
+        print(f"App test runner failed: {error}", file=sys.stderr)
+        return sim_slot.BUSY
+    except KeyboardInterrupt:
+        return 128 + signal.SIGINT
+    except (OSError, RuntimeError, ValueError) as error:
         print(f"App test runner failed: {error}", file=sys.stderr)
         return 1
 

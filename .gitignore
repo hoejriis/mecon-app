@@ -39,6 +39,7 @@ scripts/
 !/scripts/observe.sh
 !/scripts/push_sim.sh
 !/scripts/push_flow.sh
+!/scripts/sim_slot.py
 !/scripts/fake_companion.py
 !/scripts/retry_failed_tests.py
 !/scripts/tests/
@@ -62,6 +63,7 @@ scripts/
 !/scripts/tests/test_sitting_sheet.py
 !/scripts/tests/test_test_summary.py
 !/scripts/tests/test_fake_companion.py
+!/scripts/tests/test_sim_slot.py
 !/scripts/tests/test_retry_failed_tests.py
 
 ## User settings

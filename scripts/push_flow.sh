@@ -5,6 +5,8 @@
 #
 # Usage: scripts/push_flow.sh
 #
+# It runs in the host's one simulator slot (scripts/sim_slot.py), waiting while another holds it.
+#
 #   PUSH_FLOW_SIM            UDID of a simulator to use; without it one is made and deleted
 #   PUSH_FLOW_OUT            output folder (default: a new folder under $TMPDIR)
 #   PUSH_FLOW_DERIVED_DATA   Xcode derived data (default: .derivedData)
@@ -16,6 +18,10 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/.." && pwd)"
+# Starts itself again inside the slot: everything below uses a simulator.
+if [ "${1:-}" != "--in-slot" ]; then
+  exec python3 "$here/sim_slot.py" --label "${MC1_SIM_SLOT_LABEL:-push_flow}" -- "$here/push_flow.sh" --in-slot
+fi
 bundle="io.github.hoejriis.mecon.dev"
 timeout="${PUSH_FLOW_TIMEOUT:-1800}"
 
@@ -29,7 +35,14 @@ made_sim=""
 runner=""
 # shellcheck disable=SC2329 # run by the trap below
 cleanup() {
-  [ -z "$runner" ] || kill "$runner" 2>/dev/null || true
+  if [ -n "$runner" ] && kill "$runner" 2>/dev/null; then
+    # The slot is released when this script exits: wait for xcodebuild to end first, at most 60 s.
+    tries=0
+    while kill -0 "$runner" 2>/dev/null && [ "$tries" -lt 60 ]; do
+      tries=$((tries + 1))
+      sleep 1
+    done
+  fi
   [ -z "$made_sim" ] || xcrun simctl delete "$made_sim" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT

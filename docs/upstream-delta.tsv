@@ -378,3 +378,4 @@ fastlane/Fastfile	D	fastlane
 fastlane/Matchfile	D	fastlane
 project.yml	M	identity-rename,backend-settings,version-line,join-links,push,coverage,offline,privacy-manifest,testflight-workflow,brand,accessibility-ids
 scripts/test-app-ci.py	M	ci-workflows,ci-tooling
+scripts/tests/test_app_ci.py	M	ci-tooling

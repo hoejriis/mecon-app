@@ -31,7 +31,8 @@ class AppCIRunnerTests(unittest.TestCase):
         for tool in ["xcodegen", "swiftgen", "xcrun", "sample"]:
             self.tool(tool, "exit 0")
         self.tool("xcsift", "cat >/dev/null\nexit 0")
-        self.environment = patch.dict(os.environ, {"PATH": f"{self.bin}:{os.environ['PATH']}", "CI": "true"})
+        self.environment = patch.dict(os.environ, {"PATH": f"{self.bin}:{os.environ['PATH']}", "CI": "true",
+                                                    "MC1_SIM_SLOT_DIR": str(self.root / "slot")})
         self.environment.start()
         self.addCleanup(self.directory.cleanup)
         self.addCleanup(self.environment.stop)
