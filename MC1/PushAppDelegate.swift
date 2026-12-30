@@ -7,6 +7,10 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
   /// Under the about 30 seconds the system allows for a background fetch.
   private static let refreshLimit: Duration = .seconds(25)
 
+  /// The model a push refreshes, and whether the app is in front; tests give their own.
+  var model: @MainActor () -> MeconBackendModel = { .shared }
+  var isInForeground: @MainActor (UIApplication) -> Bool = { $0.applicationState == .active }
+
   func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
     Self.logTokenReceived(deviceToken)
     PushDeviceTokenHolder.shared.token = deviceToken
@@ -44,10 +48,11 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
       completionHandler(.noData)
       return
     }
-    let inForeground = application.applicationState == .active
+    let inForeground = isInForeground(application)
+    let model = model()
     Task {
       let outcome = await Self.refresh(conversationID: conversationID, inForeground: inForeground,
-                                       model: .shared)
+                                       model: model)
       switch outcome {
       case .refreshed: completionHandler(.newData)
       case .nothing: completionHandler(.noData)

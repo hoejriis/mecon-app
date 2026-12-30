@@ -37,6 +37,8 @@ scripts/
 !/scripts/sitting_sheet.py
 !/scripts/testflight_status.py
 !/scripts/observe.sh
+!/scripts/push_sim.sh
+!/scripts/push_flow.sh
 !/scripts/fake_companion.py
 !/scripts/tests/
 /scripts/tests/*

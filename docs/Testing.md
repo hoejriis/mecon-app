@@ -100,6 +100,14 @@ The endpoint-discovery journey (`EndpointDiscoveryJourneyTests`, CI job `reader-
 
 On its own, `run.sh` keeps the endpoint's log as `<folder>/backend.log` when `JOURNEY_OUT=<folder>` is set.
 
+### Push flow
+
+`scripts/push_flow.sh` checks what a push does to the running app, with no Backend. It launches a Debug build in a simulator with `-screenshotMode --push-flow <folder>` (the in-app synthetic Backend, here with `push_native`), runs `PushFlowTests` (in the `MC1Screenshots` scheme), and while the app is in the background adds a message to the Backend, sends `MC1Tests/Fixtures/push/visible.apns` with `simctl push` and hands `refresh.apns` to the app, which gives it to its own app delegate. The test passes only when the visible notification showed, the handler logged `push fetch result=refreshed`, the app read the new message and the conversation shows it. The `app-tests` job of `ci.yml` runs it after the app suite, on the same simulator and build.
+
+The refresh is not sent with `simctl push` because on the iOS 27.2 simulator that never calls the app's background fetch handler, with or without an alert in the payload, and it refuses a content-only payload.
+
+`scripts/push_sim.sh <bundle id> <payload.apns>` sends one payload with something to show, such as `visible.apns`, to a booted simulator by hand (`PUSH_SIM=<udid>` picks one; a Debug build is `io.github.hoejriis.mecon.dev`). The app must be allowed to notify.
+
 ### Fake companion
 
 `scripts/fake_companion.py` stands in for a radio with a WiFi companion interface: it speaks enough of the frame protocol over TCP to pair, sync two contacts and a channel, accept a send, acknowledge a direct message and deliver incoming direct and channel messages that you inject. Nothing is transmitted.
@@ -122,6 +130,12 @@ Every acceptance step on a device starts by confirming the build identity line, 
 ```
 
 It is version (build, commit) · the Reader API contract the app was built against · the configured Backend's host with its state (`signed in`, `offline`, `signing in` or `signed out`), or `no Backend`. A build other than a TestFlight build shows `dev` for the commit unless `MECON_COMMIT` was passed to `xcodebuild`. If the line differs from the one the step names, stop and report the line.
+
+### Push
+
+What the simulator checks (the push flow and the unit tests): a Debug build (entitlement `aps-environment: development`) asks for a device token and logs `push token received prefix=…` or `remote notification registration failed …`; a `refresh.apns` payload handed to the app delegate of the backgrounded app makes it read the conversation again and logs `push fetch result=…`; the registrar's requests to the Backend are covered by `NativePushRegistrarTests`, and both payloads by `PushAppDelegateTests`.
+
+What only a device with a TestFlight build adds: that a push reaches the handler and a content-only one wakes the app, that the Backend's sender reaches the device through APNs (the production environment, the sender's key and topic, and the payload it really sends), and how iOS throttles and schedules background pushes.
 
 ## CI scripts and the release flow
 

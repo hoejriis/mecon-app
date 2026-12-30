@@ -1,0 +1,10 @@
+{
+  "aps": {
+    "alert": {
+      "title": "MeshContinuum",
+      "body": "New message"
+    },
+    "sound": "default"
+  },
+  "conversation_id": "conv_demo_1"
+}

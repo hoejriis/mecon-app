@@ -1,6 +1,8 @@
 #if DEBUG && targetEnvironment(simulator)
   import Foundation
   import MECONReaderAPI
+  import UIKit
+  import UserNotifications
 
   /// A synthetic MECON Backend for the demo screenshots (`-screenshotMode` in the simulator).
   ///
@@ -8,6 +10,11 @@
   /// differs: it answers the Reader API v1 reads in-process, so nothing leaves the device and no
   /// real account, host or person is involved. The endpoint is `example.org`, the session is
   /// signed in as an invented user, and every name and message below is invented.
+  ///
+  /// With `--push-flow <folder>` (`scripts/push_flow.sh`) it also serves `push_native`, and the
+  /// first conversation gains one message once the file `new-message` is in that folder. A
+  /// payload put there as `deliver.apns` is handed to the app delegate: `simctl push` does not
+  /// call the background fetch handler on the iOS 27.2 simulator.
   enum ScreenshotBackend {
     static let endpoint = URL(string: "https://example.org/api/reader/v1")!
 
@@ -19,10 +26,53 @@
         endpointStore: InMemoryEndpointStore(initial: endpoint),
         cookieStores: { _ in cookies },
         makeClient: { baseURL, _ in
-          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport())
+          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport(pushFlow: pushFlow))
         }
       )
-      return MeconBackendModel(account: account)
+      // `simctl push` delivers only to an app that may notify, and screenshot mode skips the
+      // onboarding step that asks.
+      if let pushFlow {
+        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge]) }
+        deliverPush(from: pushFlow)
+      }
+      return MeconBackendModel(account: account, nativePush: pushFlow == nil ? nil : .live())
+    }
+
+    /// Waits for `deliver.apns` and gives it to the delegate as UIKit would a remote
+    /// notification, through SwiftUI's adaptor. A background task keeps the app running for it.
+    private static func deliverPush(from folder: URL) {
+      NotificationCenter.default.addObserver(
+        forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+      ) { _ in
+        MainActor.assumeIsolated {
+          guard backgroundTask == .invalid else { return }
+          // Ended when its time runs out, so iOS does not kill the app mid-test for an expired task.
+          backgroundTask = UIApplication.shared.beginBackgroundTask {
+            UIApplication.shared.endBackgroundTask(backgroundTask)
+            backgroundTask = .invalid
+          }
+        }
+      }
+      let file = folder.appending(path: "deliver.apns")
+      Task { @MainActor in
+        while !FileManager.default.fileExists(atPath: file.path) {
+          try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard let data = try? Data(contentsOf: file),
+              let userInfo = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return }
+        UIApplication.shared.delegate?.application?(
+          .shared, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: { _ in }
+        )
+      }
+    }
+
+    @MainActor private static var backgroundTask = UIBackgroundTaskIdentifier.invalid
+
+    private static var pushFlow: URL? {
+      let arguments = ProcessInfo.processInfo.arguments
+      guard let flag = arguments.firstIndex(of: "--push-flow"), flag + 1 < arguments.count else { return nil }
+      return URL(filePath: arguments[flag + 1], directoryHint: .isDirectory)
     }
   }
 
@@ -30,16 +80,22 @@
   /// a write is accepted and ignored; the event stream stays open and silent (comment lines
   /// only, so the client's idle timeout never fires and the account reads as live).
   struct ScreenshotBackendTransport: HTTPTransport, EventStreamTransport {
+    /// The folder of the push flow, nil for the screenshots.
+    var pushFlow: URL?
+
     private static let userID = "usr_demo_1"
     private static let identityID = "ident_demo_1"
 
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-      guard request.method == .get else { return HTTPResponse(status: 204) }
       let now = Date()
       let segments = Array(request.url.pathComponents.drop(while: { $0 != "v1" }).dropFirst())
+      if pushFlow != nil, request.method == .put, segments == ["push", "native"] {
+        return Self.json(Self.registration(now), status: 201)
+      }
+      guard request.method == .get else { return HTTPResponse(status: 204) }
       switch segments {
       case ["session"]:
-        return Self.json(Self.session(now))
+        return Self.json(Self.session(now, pushNative: pushFlow != nil))
       case ["devices"]:
         return Self.json(Self.page(Self.devices(now), now))
       case ["identities"]:
@@ -49,7 +105,7 @@
       case ["contacts"], ["channels"]:
         return Self.json(Self.page([], now))
       case let path where path.count == 3 && path[0] == "conversations" && path[2] == "messages":
-        return Self.json(Self.page(Self.messages(of: path[1], now), now))
+        return Self.json(Self.page(pushed(to: path[1], now) + Self.messages(of: path[1], now), now))
       default:
         let error: [String: Any] = ["code": "not_found", "message": "Not found", "request_id": "req_demo_1", "retryable": false]
         return Self.json(error, status: 404)
@@ -68,6 +124,30 @@
         continuation.onTermination = { _ in heartbeat.cancel() }
       }
       return HTTPStreamResponse(status: 200, headers: ["content-type": "text/event-stream"], bytes: bytes)
+    }
+
+    // MARK: Push flow
+
+    /// The message that arrives before the push, newest first; the file `served` says a read
+    /// has had it.
+    private func pushed(to conversationID: String, _ now: Date) -> [[String: Any]] {
+      guard let pushFlow, conversationID == "conv_demo_1",
+            FileManager.default.fileExists(atPath: pushFlow.appending(path: "new-message").path)
+      else { return [] }
+      try? Data().write(to: pushFlow.appending(path: "served"))
+      return [[
+        "message_id": "msg_\(conversationID)_pushed", "conversation_id": conversationID,
+        "identity_id": Self.identityID, "direction": "inbound", "sender_label": "Maya Okafor",
+        "source_path": "backend", "observed_at": Self.stamp(now),
+        "content": ["kind": "text", "text": "Arrived with a push."]
+      ]]
+    }
+
+    private static func registration(_ now: Date) -> [String: Any] {
+      [
+        "platform": "apns", "app_id": Bundle.main.bundleIdentifier ?? "", "environment": "sandbox",
+        "registered_at": stamp(now)
+      ]
     }
 
     // MARK: Canned data
@@ -102,12 +182,13 @@
       ])
     ]
 
-    private static func session(_ now: Date) -> [String: Any] {
+    private static func session(_ now: Date, pushNative: Bool) -> [String: Any] {
       [
         "user": ["id": userID, "display_name": "alice.chen@example.org"],
         "capabilities": [
           "devices": "available", "messaging": "available", "send": "unavailable",
-          "events": "available", "observations": "unavailable"
+          "events": "available", "observations": "unavailable",
+          "push_native": pushNative ? "available" : "unavailable"
         ],
         "contract_version": "1.0",
         "csrf_token": String(repeating: "x", count: 24),

@@ -102,12 +102,15 @@ targets:
         Debug:
           INFOPLIST_FILE: MC1/Info-Debug.plist
           PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.dev
+          # The sandbox push environment, without which APNs gives a simulator build no token.
+          # Simulator only, so a Debug device build signs with a profile that lacks push.
+          "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": MC1/MC1-Debug.entitlements
         Release:
           INFOPLIST_FILE: MC1/Info.plist
           PRODUCT_BUNDLE_IDENTIFIER: io.github.hoejriis.mecon.app
           # Universal links for Deployment invitations (/join on the link domain). Release only: the
-          # TestFlight build signs automatically and enables the capability on the App ID; local Debug
-          # builds and the unsigned CI builds are unaffected.
+          # TestFlight build signs automatically and enables the capability on the App ID; Debug simulator
+          # builds have their own entitlements (above).
           CODE_SIGN_ENTITLEMENTS: MC1/MC1-Release.entitlements
 
   MC1Tests:

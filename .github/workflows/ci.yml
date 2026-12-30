@@ -601,6 +601,16 @@ jobs:
             -exec cp -R {} "$RUNNER_TEMP/app-tests/frames/" \;
           echo "Frame directories kept: $(find "$RUNNER_TEMP/app-tests/frames" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 
+      # A UI test cannot call `simctl push`, so this flow is a script around one, not part of the
+      # suite above. It reuses the suite's build, and runs after the frame copy because it
+      # reinstalls the app.
+      - name: Push flow in the simulator
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          PUSH_FLOW_SIM="${APP_TEST_SIM##*id=}" PUSH_FLOW_DERIVED_DATA="$APP_TEST_DERIVED_DATA" \
+            PUSH_FLOW_PACKAGES="$APP_TEST_SOURCE_PACKAGES" PUSH_FLOW_OUT="$RUNNER_TEMP/app-tests/push-flow" \
+            scripts/push_flow.sh
+
       - name: Upload logs and result bundle
         # Only when the job failed: uploading the result bundle took about six minutes of the single
         # Mac runner on every green run. The advisory App Tests workflow uploads on every run.
