@@ -30,8 +30,11 @@ actor StreamState {
     lastEventID = frameID ?? envelope.eventID
   }
 
-  func madeProgress() -> Bool {
-    progressed
+  /// Whether the connection that just ended delivered bytes. Read once per connection: a
+  /// failed open after it does not open a new connection, so the flag must not carry over.
+  func takeProgress() -> Bool {
+    defer { progressed = false }
+    return progressed
   }
 }
 
@@ -56,6 +59,7 @@ struct EventStreamRunner: Sendable {
   func run(resumeFrom: String?, yield: @escaping @Sendable (StreamUpdate) -> Void) async throws {
     let state = StreamState(lastEventID: resumeFrom, limits: configuration.limits)
     var failures = 0
+    var wasLive = false
     while true {
       try Task.checkCancellation()
       let resumed = await state.lastEventID
@@ -89,10 +93,13 @@ struct EventStreamRunner: Sendable {
         }
         reason = api
       }
-      failures = await state.madeProgress() ? 1 : failures + 1
-      if failures > configuration.maxConsecutiveFailures { throw reason }
+      let progressed = await state.takeProgress()
+      wasLive = wasLive || progressed
+      failures = progressed ? 1 : failures + 1
+      if failures > configuration.maxConsecutiveFailures, !wasLive { throw reason }
       var delay = await (state.retryHint ?? configuration.initialBackoff)
-      for _ in 1..<max(failures, 1) {
+      // Stops at the cap: after a live stream `failures` has no bound, and doubling past it would overflow.
+      for _ in 1..<max(failures, 1) where delay < configuration.maxBackoff {
         delay *= configuration.backoffMultiplier
       }
       delay = min(delay, configuration.maxBackoff)

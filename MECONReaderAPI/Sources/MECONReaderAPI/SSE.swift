@@ -146,6 +146,8 @@ public struct EventStreamConfiguration: Sendable {
   public var maxBackoff: Duration = .seconds(30)
   public var backoffMultiplier: Int = 2
   /// Consecutive failed connection attempts before the stream gives up with the last error.
+  /// Only until the stream has delivered something: after that it keeps reconnecting at
+  /// `maxBackoff`, because a session that worked waits out a Backend outage rather than ending.
   public var maxConsecutiveFailures: Int = 8
   /// Time without any bytes after which a stream counts as dead (two heartbeat intervals).
   public var idleTimeout: Duration = .seconds(50)

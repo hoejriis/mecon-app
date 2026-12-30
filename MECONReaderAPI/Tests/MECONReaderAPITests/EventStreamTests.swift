@@ -77,8 +77,45 @@ import Testing
     configuration.maxBackoff = .seconds(5)
     let result = await collect(makeClient(transport, backoff: backoff).events(configuration: configuration)) { envelopeIDs([$0]) == ["e2"] }
     expectNil(result.error)
-    // 1, 2, 4, capped at 5; after e1 the counter restarts at 1; then the 503 after it is the first failure of a new run (1).
-    expectEqual(backoff.durations, [.seconds(1), .seconds(2), .seconds(4), .seconds(5), .seconds(1), .seconds(1)])
+    // 1, 2, 4, capped at 5; the stream that delivered e1 ends: the counter restarts at 1; the 503 after it is
+    // the second attempt of the new run (2).
+    expectEqual(backoff.durations, [.seconds(1), .seconds(2), .seconds(4), .seconds(5), .seconds(1), .seconds(2)])
+  }
+
+  @Test func `after a live stream failures keep counting and the backoff grows, past the failure limit`() async {
+    let backoff = RecordingSleeper()
+    let down = StreamScript.status(503, body: errorBody("unavailable", retryable: true))
+    let transport = MockTransport(
+      scripts: [frames(["e1"])] + Array(repeating: down, count: 7) + [.frames([frame("e2", envelopeJSON("e2"))], ends: false)],
+      handler: sessionHandler()
+    )
+    var configuration = EventStreamConfiguration()
+    configuration.maxConsecutiveFailures = 3
+    configuration.maxBackoff = .seconds(16)
+    let result = await collect(makeClient(transport, backoff: backoff).events(configuration: configuration)) { envelopeIDs([$0]) == ["e2"] }
+    expectNil(result.error, "a stream that was live waits out the outage")
+    let attempts = result.updates.compactMap { update -> Int? in
+      if case let .reconnecting(attempt, _, _) = update { attempt } else { nil }
+    }
+    expectEqual(attempts, [1, 2, 3, 4, 5, 6, 7, 8])
+    expectEqual(backoff.durations, [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(16), .seconds(16), .seconds(16), .seconds(16)])
+    expectEqual(envelopeIDs(result.updates), ["e1", "e2"])
+  }
+
+  @Test func `a long outage after a live stream stays at the longest backoff`() async {
+    let backoff = RecordingSleeper()
+    let down = StreamScript.status(503, body: errorBody("unavailable", retryable: true))
+    let transport = MockTransport(
+      scripts: [frames(["e1"])] + Array(repeating: down, count: 100) + [.frames([frame("e2", envelopeJSON("e2"))], ends: false)],
+      handler: sessionHandler()
+    )
+    var configuration = EventStreamConfiguration()
+    configuration.maxBackoff = .seconds(30)
+    let result = await collect(makeClient(transport, backoff: backoff).events(configuration: configuration)) { envelopeIDs([$0]) == ["e2"] }
+    expectNil(result.error)
+    expectEqual(backoff.durations.count, 101)
+    expectEqual(backoff.durations.last, .seconds(30))
+    expectTrue(backoff.durations.allSatisfy { $0 > .zero && $0 <= .seconds(30) })
   }
 
   @Test func `gives up after the configured number of consecutive failures`() async {
