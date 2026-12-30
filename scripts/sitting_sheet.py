@@ -175,8 +175,8 @@ def plain(text):
     return " ".join(text.split())
 
 
-def render(build, entries):
-    """`entries` are (issue, step comment or None)."""
+def render(build, entries, processing=None):
+    """`entries` are (issue, step comment or None); `processing` is testflight_status.py's result line."""
     steps = {group: [] for group, _ in GROUPS}
     missing = []
     for issue, comment in sorted(entries, key=lambda e: e[0]["number"]):
@@ -188,6 +188,8 @@ def render(build, entries):
         steps[group].append((issue, comment, text))
     out = [SHEET_MARKER, f"## Sitting sheet: {build}", "",
            f"{len(entries)} open {LABEL} Issues; {len(entries) - len(missing)} with an owner step."]
+    if processing:
+        out += ["", plain(processing)]
     for group, title in GROUPS:
         if not steps[group]:
             continue
@@ -201,10 +203,10 @@ def render(build, entries):
     return "\n".join(out) + "\n"
 
 
-def sheet(forge, build=None):
+def sheet(forge, build=None, processing=None):
     issues = forge.pages("/issues", state="open", type="issues", labels=LABEL)
     entries = [(i, latest_step(forge.pages(f"/issues/{i['number']}/comments"), forge.maintains)) for i in issues]
-    return render(build_name(forge, build), entries)
+    return render(build_name(forge, build), entries, processing)
 
 
 def post(forge, issue, body):
@@ -229,11 +231,12 @@ def main(argv=None):
     mode.add_argument("--post", action="store_true", help="write it on the Issue given by --issue")
     parser.add_argument("--issue", type=int)
     parser.add_argument("--build", type=int, help="the TestFlight build number (testflight.yml's run number)")
+    parser.add_argument("--processing", help="App Store Connect's processing result line for that build")
     args = parser.parse_args(argv)
     if args.post and args.issue is None:
         parser.error("--post needs --issue")
     forge = Forge(args.api, args.repo, os.environ.get("FORGE_TOKEN"))
-    body = sheet(forge, args.build)
+    body = sheet(forge, args.build, args.processing)
     if args.dry_run:
         sys.stdout.write(body)
     else:

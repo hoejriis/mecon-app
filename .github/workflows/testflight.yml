@@ -33,7 +33,10 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: xcode-27
     environment: testflight
-    timeout-minutes: 60
+    # 60 minutes for the archive and upload, plus up to 25 waiting for App Store Connect to process it.
+    timeout-minutes: 85
+    outputs:
+      processing: ${{ steps.processing.outputs.line }}
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
     steps:
@@ -177,6 +180,21 @@ jobs:
           )
           [ -z "$missing" ] || { echo "::error::signed app lacks entitlements: $missing"; exit 1; }
 
+      - name: Wait for App Store Connect to process the build
+        # Fails on INVALID or FAILED; after 25 minutes it only warns. Prints states and ids.
+        id: processing
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          # No later step needs the key.
+          trap 'rm -f "$RUNNER_TEMP/asc-key.p8"' EXIT
+          python3 scripts/testflight_status.py \
+            --key "$RUNNER_TEMP/asc-key.p8" --key-id "$KEY_ID" --issuer-id "$ISSUER_ID" \
+            --bundle-id io.github.hoejriis.mecon.app \
+            --build "${{ github.run_number }}" --version "${GITHUB_REF_NAME#v}" \
+            --commit "$(git rev-parse --short HEAD)"
+
       - name: Remove the key file
         if: always()
         run: rm -f "$RUNNER_TEMP/asc-key.p8"
@@ -200,4 +218,5 @@ jobs:
       - name: Post the sheet
         env:
           FORGE_TOKEN: ${{ github.token }}
-        run: python3 scripts/sitting_sheet.py --api "$GITHUB_SERVER_URL/api/v1" --post --issue 14 --build "${{ github.run_number }}"
+          PROCESSING: ${{ needs.upload.outputs.processing }}
+        run: python3 scripts/sitting_sheet.py --api "$GITHUB_SERVER_URL/api/v1" --post --issue 14 --build "${{ github.run_number }}" ${PROCESSING:+--processing "$PROCESSING"}

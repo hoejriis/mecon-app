@@ -106,6 +106,7 @@ lint: ## Lint, format check and generated-code check (the linting job)
 
 test-scripts: ## Run the Python script tests (the scripts job)
 	python3 scripts/tests/test_testflight_gate.py -v
+	python3 scripts/tests/test_testflight_status.py -v
 	python3 scripts/tests/test_changed_files.py -v
 	python3 scripts/tests/test_release_candidate.py -v
 	python3 scripts/tests/test_push_tested_tree.py -v

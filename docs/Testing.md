@@ -135,6 +135,7 @@ The scripts under `ci/` are called by the workflows in `.github/workflows/`. Pyt
 | `ci/backend-journey/run.sh`, `relay_codes.py` | Start mecon-backend's app test endpoint and run the Backend journey against it (see above). |
 | `ci/release_candidate.py` | Tags a release candidate from a green `main`, at most once per two hours, when the version in `project.yml` has no tag yet. |
 | `ci/testflight_gate.py` | Refuses a TestFlight build unless the tag is `vX.Y.Z`, the commit is on `main`, every `MARKETING_VERSION` equals the tag and the commit has a green `ci / gate` status. |
+| `scripts/testflight_status.py` | After the upload, polls App Store Connect with the job's API key until the build's `processingState` is `VALID`; fails on `INVALID` or `FAILED`, and only warns after 25 minutes. |
 | `scripts/sitting_sheet.py` | Collects the owner steps of the open `Awaiting UAT` Issues into one comment (see [CONTRIBUTING.md](../CONTRIBUTING.md)); run by the `sitting-sheet` job of `testflight.yml` after each upload, with the build number, and by `sitting-sheet.yml` by hand. |
 | `ci/theme-contrast.py` | Prints the WCAG contrast of every colour pair the theme draws; each text pair must reach 4.5:1. |
 | `ci/render-app-icon.sh` | Renders the app icon artwork to a 1024 px PNG. |
@@ -145,7 +146,7 @@ The release flow:
 
 1. Raise `MARKETING_VERSION` in `project.yml` (every target) in a pull request.
 2. When that is merged and `main` is green, `release_candidate.py` pushes the tag `vX.Y.Z`.
-3. The tag runs `testflight.yml`, which runs `testflight_gate.py` before it reads any signing secret, then builds a signed Release build and uploads it to TestFlight for internal testing.
+3. The tag runs `testflight.yml`, which runs `testflight_gate.py` before it reads any signing secret, then builds a signed Release build and uploads it to TestFlight for internal testing. The job then waits for App Store Connect to process the build and records `TestFlight build <n> (<version>, <commit>) processingState=<state> at <UTC time>` in its log and on the sitting sheet (a sheet rewritten by hand with `sitting-sheet.yml` does not carry that line). On `INVALID` or `FAILED` the upload job fails and the `sitting-sheet` job is skipped: there is no sheet for an unusable build, and the state line is then only in the job log.
 4. Releases are on the [releases page](https://git.deimos.dk/hoejriis/mecon-app/releases). Nothing goes to the App Store.
 
 ## Test Targets

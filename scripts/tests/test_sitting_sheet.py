@@ -121,6 +121,13 @@ class Hardening(unittest.TestCase):
         self.assertEqual(sheet.build_name(forge(f), 321), "TestFlight 0.1.10 (build 321)")
 
 
+class Processing(unittest.TestCase):
+    def test_the_processing_line_is_on_the_sheet_only_when_given(self):
+        line = "TestFlight build 12 (1.2.3, abc1234) processingState=VALID at 2026-01-02T03:04:05Z"
+        self.assertIn(f"\n{line}\n", sheet.render("b", [], line))
+        self.assertNotIn("processingState", sheet.render("b", []))
+
+
 class Grouping(unittest.TestCase):
     def test_needs_line_picks_the_group(self):
         for needs in ("none", "radio", "device"):
