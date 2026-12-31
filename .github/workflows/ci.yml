@@ -197,6 +197,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_release_candidate.py -v
 
+      - name: Backend latest refs
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_backend_latest.py -v
+
       - name: Tested-tree decision
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_push_tested_tree.py -v
