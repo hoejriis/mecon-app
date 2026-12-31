@@ -1,5 +1,6 @@
 #if DEBUG && targetEnvironment(simulator)
   import Foundation
+  import MC1Services
   import MECONReaderAPI
   import UIKit
   import UserNotifications
@@ -15,6 +16,12 @@
   /// sending, keeps an offline cache in memory that unlocks without a prompt, and is unreachable
   /// for as long as a file exists at that path, so a test can take it offline and back.
   ///
+  /// The acceptance UI tests of the demo data also pass `-screenshotAcceptanceData`. Then the
+  /// Backend's identity is the simulated radio's, and it serves a "Public" channel, the
+  /// channel and contact lists, contact and channel writes (offered, not carried out), a
+  /// conversation the radio holds too, and Backend sends. Without the argument nothing of
+  /// this is served, so the screenshots are unchanged.
+  ///
   /// With `--push-flow <folder>` (`scripts/push_flow.sh`) it also serves `push_native`, and the
   /// first conversation gains one message once the file `new-message` is in that folder. A
   /// payload put there as `deliver.apns` is handed to the app delegate: `simctl push` does not
@@ -22,6 +29,38 @@
   enum ScreenshotBackend {
     static let endpoint = URL(string: "https://example.org/api/reader/v1")!
     static let offlineFileArgument = "-screenshotOfflineFile"
+    static let acceptanceDataArgument = "-screenshotAcceptanceData"
+    fileprivate static let userID = "usr_demo_1"
+
+    private static var servesAcceptanceData: Bool {
+      ProcessInfo.processInfo.arguments.contains(acceptanceDataArgument)
+    }
+
+    /// The radio's own copy of the message the Backend also lists, under the same packet
+    /// hash. It is added to the simulated radio's store, only for the acceptance data.
+    static func seedCompanion(into store: PersistenceStore) async {
+      guard servesAcceptanceData else { return }
+      let received = Date().addingTimeInterval(-180)
+      try? await store.saveMessage(MessageDTO(
+        id: UUID(uuidString: "80000000-0000-0000-0000-0000000000A1")!,
+        radioID: MockDataProvider.simulatorDeviceID, contactID: MockDataProvider.hannahLeeID, channelIndex: nil,
+        text: ScreenshotBackendTransport.heardOnBothPaths, timestamp: UInt32(received.timeIntervalSince1970),
+        createdAt: received, direction: .incoming, status: .delivered, textType: .plain, ackCode: nil,
+        pathLength: 0, snr: nil, senderKeyPrefix: nil, senderNodeName: nil, isRead: true, replyToID: nil,
+        roundTripTime: nil, heardRepeats: 0, retryAttempt: 0, maxRetryAttempts: 0,
+        readerPacketHash: ScreenshotBackendTransport.sharedPacketHash
+      ))
+    }
+
+    /// Records the account as linked long ago, in a suite of its own, so the radio's seeded
+    /// messages (dated before the launch) belong to the Backend conversation's timeline.
+    private static func linkedLongAgo() -> BackendIntegrationStore {
+      let store = BackendIntegrationStore(defaults: UserDefaults(suiteName: "screenshot-acceptance") ?? .standard)
+      let scope = OfflineCacheScope.host(endpoint.host() ?? "", userID: userID)
+      store.forget(scope)
+      store.recordIfFirst(scope, now: .distantPast)
+      return store
+    }
 
     /// The model `MeconBackendModel.shared` is in screenshot mode: signed in, nothing persisted.
     @MainActor
@@ -29,12 +68,15 @@
       let arguments = ProcessInfo.processInfo.arguments
       let offlineFile = arguments.firstIndex(of: offlineFileArgument)
         .flatMap { $0 + 1 < arguments.count ? URL(filePath: arguments[$0 + 1]) : nil }
+      let acceptance = servesAcceptanceData
       let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "demo-session"))
       let account = ReaderAccount(
         endpointStore: InMemoryEndpointStore(initial: endpoint),
         cookieStores: { _ in cookies },
         makeClient: { baseURL, _ in
-          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport(pushFlow: pushFlow, offlineFile: offlineFile))
+          ReaderAPIClient(baseURL: baseURL, transport: ScreenshotBackendTransport(
+            pushFlow: pushFlow, acceptance: acceptance, offlineFile: offlineFile
+          ))
         }
       )
       // `simctl push` delivers only to an app that may notify, and screenshot mode skips the
@@ -50,7 +92,9 @@
         )
       }
       return MeconBackendModel(
-        account: account, offlineCache: offlineCache, nativePush: pushFlow == nil ? nil : .live()
+        account: account, offlineCache: offlineCache,
+        integrations: acceptance ? linkedLongAgo() : BackendIntegrationStore(),
+        nativePush: pushFlow == nil ? nil : .live()
       )
     }
 
@@ -99,14 +143,63 @@
     }
   }
 
+  /// The sends the acceptance data's Backend has taken, and those its event stream has yet
+  /// to announce.
+  private final class ScreenshotSends: @unchecked Sendable {
+    struct Send {
+      let conversationID: String
+      let attemptID: String
+      let messageID: String
+      let text: String
+      let at: Date
+    }
+
+    static let shared = ScreenshotSends()
+
+    private let lock = NSLock()
+    private var sends: [Send] = []
+    private var unannounced: [Send] = []
+
+    func add(conversationID: String, text: String) -> Send {
+      lock.withLock {
+        let number = sends.count + 1
+        let send = Send(
+          conversationID: conversationID, attemptID: "sat_demo_\(number)", messageID: "msg_sent_\(number)",
+          text: text, at: Date()
+        )
+        sends.append(send)
+        unannounced.append(send)
+        return send
+      }
+    }
+
+    func of(_ conversationID: String) -> [Send] {
+      lock.withLock { sends.filter { $0.conversationID == conversationID } }
+    }
+
+    func takeUnannounced() -> [Send] {
+      lock.withLock {
+        defer { unannounced = [] }
+        return unannounced
+      }
+    }
+  }
+
   /// Serves canned Reader API v1 answers for `ScreenshotBackend`. Reads are answered by path;
   /// a write is accepted and ignored; the event stream stays open and silent (comment lines
-  /// only, so the client's idle timeout never fires and the account reads as live).
+  /// only, so the client's idle timeout never fires and the account reads as live). With the
+  /// acceptance data a send is taken, listed in the history and announced on the stream.
   struct ScreenshotBackendTransport: HTTPTransport, EventStreamTransport {
     /// The folder of the push flow, nil for the screenshots.
     var pushFlow: URL?
 
-    private static let userID = "usr_demo_1"
+    /// Serve the acceptance tests' extra data.
+    var acceptance = false
+
+    /// The message the radio's store holds too, and the packet hash of both copies.
+    static let heardOnBothPaths = "Gate at the north trail is open."
+    static let sharedPacketHash = "0123456789ABCDEF"
+
     private static let identityID = "ident_demo_1"
 
     /// While a file exists here the Backend is unreachable. Nil: always reachable.
@@ -123,20 +216,27 @@
       if pushFlow != nil, request.method == .put, segments == ["push", "native"] {
         return Self.json(Self.registration(now), status: 201)
       }
+      if acceptance, request.method == .post, segments == ["send-attempts"] {
+        return takeSend(request, now)
+      }
       guard request.method == .get else { return HTTPResponse(status: 204) }
+      if acceptance, let answer = acceptanceAnswer(segments, now) { return answer }
       switch segments {
       case ["session"]:
-        return Self.json(Self.session(now, canSend: offlineFile != nil, pushNative: pushFlow != nil))
+        return Self.json(Self.session(
+          now, canSend: offlineFile != nil || acceptance, pushNative: pushFlow != nil, writes: acceptance
+        ))
       case ["devices"]:
         return Self.json(Self.page(Self.devices(now), now))
       case ["identities"]:
-        return Self.json(Self.page(Self.identities(), now))
+        return Self.json(Self.page(Self.identities(acceptance: acceptance), now))
       case ["conversations"]:
-        return Self.json(Self.page(Self.conversations(now), now))
+        return Self.json(Self.page(Self.conversations(now, acceptance: acceptance), now))
       case ["contacts"], ["channels"]:
         return Self.json(Self.page([], now))
       case let path where path.count == 3 && path[0] == "conversations" && path[2] == "messages":
-        return Self.json(Self.page(pushed(to: path[1], now) + Self.messages(of: path[1], now), now))
+        let newer = pushed(to: path[1], now) + sent(in: path[1])
+        return Self.json(Self.page(newer + Self.messages(of: path[1], now, acceptance: acceptance), now))
       default:
         let error: [String: Any] = ["code": "not_found", "message": "Not found", "request_id": "req_demo_1", "retryable": false]
         return Self.json(error, status: 404)
@@ -146,12 +246,17 @@
     func openStream(_ request: HTTPRequest) async throws -> HTTPStreamResponse {
       if isOffline { throw URLError(.notConnectedToInternet) }
       // With the switch the stream checks it often, so an open stream drops soon after.
-      let heartbeatInterval: Duration = offlineFile == nil ? .seconds(15) : .milliseconds(500)
+      let heartbeatInterval: Duration = offlineFile == nil && !acceptance ? .seconds(15) : .milliseconds(500)
       let bytes = AsyncThrowingStream<Data, Error> { continuation in
         let heartbeat = Task {
           while !Task.isCancelled {
             if isOffline { return continuation.finish(throwing: URLError(.networkConnectionLost)) }
             continuation.yield(Data(": keep-alive\n\n".utf8))
+            if acceptance {
+              for send in ScreenshotSends.shared.takeUnannounced() {
+                continuation.yield(Self.messageEvent(send))
+              }
+            }
             try? await Task.sleep(for: heartbeatInterval)
           }
           continuation.finish()
@@ -178,6 +283,79 @@
       ]]
     }
 
+    // MARK: Acceptance data
+
+    /// The reads only the acceptance data answers; nil leaves the read to the others.
+    private func acceptanceAnswer(_ segments: [String], _ now: Date) -> HTTPResponse? {
+      switch segments {
+      case ["contacts"]:
+        Self.json(Self.page(Self.contacts, now))
+      case ["channels"]:
+        Self.json(Self.page(Self.channels, now))
+      case ["channel-catalogue"]:
+        Self.json(Self.page([], now))
+      case let path where path.count == 2 && path[0] == "conversations":
+        Self.conversations(now, acceptance: true).first { $0["id"] as? String == path[1] }.map { Self.json($0) }
+      default:
+        nil
+      }
+    }
+
+    private func takeSend(_ request: HTTPRequest, _ now: Date) -> HTTPResponse {
+      guard let body = request.body,
+            let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+            let target = (fields["target"] as? [String: Any])?["id"] as? String,
+            let clientAttemptID = fields["client_attempt_id"] as? String,
+            let text = (fields["content"] as? [String: Any])?["text"] as? String
+      else { return HTTPResponse(status: 400) }
+      let send = ScreenshotSends.shared.add(conversationID: String(target.dropFirst("target_".count)), text: text)
+      return Self.json([
+        "id": send.attemptID, "client_attempt_id": clientAttemptID, "path": "backend",
+        "identity_id": Self.identityID, "status": "transmitted",
+        "status_evidence": ["accepted_at": Self.stamp(now), "source": "device"],
+        "created_at": Self.stamp(now), "updated_at": Self.stamp(now)
+      ], status: 201)
+    }
+
+    /// The sends the history holds, newest first.
+    private func sent(in conversationID: String) -> [[String: Any]] {
+      guard acceptance else { return [] }
+      return ScreenshotSends.shared.of(conversationID).reversed().map { send in
+        [
+          "message_id": send.messageID, "conversation_id": conversationID, "identity_id": Self.identityID,
+          "direction": "outbound", "sender_label": NSNull(), "source_path": "backend",
+          "observed_at": Self.stamp(send.at), "attempt_id": send.attemptID,
+          "content": ["kind": "text", "text": send.text]
+        ]
+      }
+    }
+
+    private static func messageEvent(_ send: ScreenshotSends.Send) -> Data {
+      let envelope: [String: Any] = [
+        "event_id": "evt_" + send.messageID, "kind": "message", "occurred_at": stamp(send.at),
+        "resource_id": send.conversationID, "version": 1
+      ]
+      let json = (try? JSONSerialization.data(withJSONObject: envelope)) ?? Data()
+      return Data("id: evt_\(send.messageID)\ndata: ".utf8) + json + Data("\n\n".utf8)
+    }
+
+    /// The contact behind the conversation the radio holds too: the key prefix is that of
+    /// the simulated radio's contact of the same name.
+    private static var contacts: [[String: Any]] {
+      [[
+        "id": "target_conv_demo_4", "display_name": "Hannah Lee", "public_key_prefix": "505152535455",
+        "last_heard_at": NSNull()
+      ]]
+    }
+
+    private static var channels: [[String: Any]] {
+      [
+        ["id": "target_conv_demo_5", "name": "Public", "visibility": "public"],
+        ["id": "chan_demo_private", "name": "Ridge Rescue", "visibility": "private"],
+        ["id": "chan_demo_hashtag", "name": "#trailwatch", "visibility": "public"]
+      ]
+    }
+
     private static func registration(_ now: Date) -> [String: Any] {
       [
         "platform": "apns", "app_id": Bundle.main.bundleIdentifier ?? "", "environment": "sandbox",
@@ -194,6 +372,7 @@
         let sender: String?
         let minutesAgo: Double
         let outbound: Bool
+        var packetHash: String?
       }
 
       let id: String
@@ -201,6 +380,20 @@
       let kind: String
       let unread: Int
       let lines: [Line]
+    }
+
+    private static let acceptanceChats: [Chat] = [
+      Chat(id: "conv_demo_4", title: "Hannah Lee", kind: "contact", unread: 0, lines: [
+        Chat.Line(text: heardOnBothPaths, sender: "Hannah Lee", minutesAgo: 3, outbound: false, packetHash: sharedPacketHash),
+        Chat.Line(text: "Signed up for the Saturday walk.", sender: "Hannah Lee", minutesAgo: 30, outbound: false)
+      ]),
+      Chat(id: "conv_demo_5", title: "Public", kind: "channel", unread: 0, lines: [
+        Chat.Line(text: "Good morning from the valley.", sender: "Tomas Berg", minutesAgo: 1, outbound: false)
+      ])
+    ]
+
+    private static func chats(acceptance: Bool) -> [Chat] {
+      acceptance ? chats + acceptanceChats : chats
     }
 
     private static let chats: [Chat] = [
@@ -217,13 +410,14 @@
       ])
     ]
 
-    private static func session(_ now: Date, canSend: Bool, pushNative: Bool) -> [String: Any] {
+    private static func session(_ now: Date, canSend: Bool, pushNative: Bool, writes: Bool) -> [String: Any] {
       [
-        "user": ["id": userID, "display_name": "alice.chen@example.org"],
+        "user": ["id": ScreenshotBackend.userID, "display_name": "alice.chen@example.org"],
         "capabilities": [
           "devices": "available", "messaging": "available", "send": canSend ? "available" : "unavailable",
           "events": "available", "observations": "unavailable",
-          "push_native": pushNative ? "available" : "unavailable"
+          "push_native": pushNative ? "available" : "unavailable",
+          "contact_channel_writes": writes ? "available" : "unavailable"
         ],
         "contract_version": "1.0",
         "csrf_token": String(repeating: "x", count: 24),
@@ -239,16 +433,19 @@
       ]]
     }
 
-    private static func identities() -> [[String: Any]] {
+    /// With the acceptance data the identity is the simulated radio's (its key prefix), so
+    /// the radio's messages are reconciled; the direct path is not permitted, so a send
+    /// still goes through the Backend.
+    private static func identities(acceptance: Bool) -> [[String: Any]] {
       [[
-        "id": identityID, "display_name": "Harbor Station", "public_key_prefix": "a1b2c3d4",
+        "id": identityID, "display_name": "Harbor Station", "public_key_prefix": acceptance ? "01020304" : "a1b2c3d4",
         "device_id": "dev_demo_1", "can_send": true, "primary": true, "send_authorization": "authorized",
-        "paths": ["backend": "available", "direct": "permitted"]
+        "paths": ["backend": "available", "direct": acceptance ? "not_permitted" : "permitted"]
       ]]
     }
 
-    private static func conversations(_ now: Date) -> [[String: Any]] {
-      chats.map { chat -> [String: Any] in
+    private static func conversations(_ now: Date, acceptance: Bool) -> [[String: Any]] {
+      chats(acceptance: acceptance).map { chat -> [String: Any] in
         [
           "id": chat.id, "identity_id": identityID, "title": chat.title, "unread_count": chat.unread,
           "target": ["kind": chat.kind, "id": "target_" + chat.id],
@@ -257,10 +454,10 @@
       }
     }
 
-    private static func messages(of conversationID: String, _ now: Date) -> [[String: Any]] {
-      guard let chat = chats.first(where: { $0.id == conversationID }) else { return [] }
+    private static func messages(of conversationID: String, _ now: Date, acceptance: Bool) -> [[String: Any]] {
+      guard let chat = chats(acceptance: acceptance).first(where: { $0.id == conversationID }) else { return [] }
       return chat.lines.enumerated().map { index, line -> [String: Any] in
-        [
+        var message: [String: Any] = [
           "message_id": "msg_\(conversationID)_\(index)", "conversation_id": conversationID,
           "identity_id": chat.kind == "channel" ? (NSNull() as Any) : (identityID as Any),
           "direction": line.outbound ? "outbound" : "inbound",
@@ -269,6 +466,8 @@
           "observed_at": stamp(now.addingTimeInterval(-line.minutesAgo * 60)),
           "content": ["kind": "text", "text": line.text]
         ]
+        if let packetHash = line.packetHash { message["packet_hash"] = packetHash }
+        return message
       }
     }
 

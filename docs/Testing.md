@@ -178,6 +178,10 @@ The `=== Backend ===` section ends with the last 500 Reader API requests and syn
 | 2 | An invitation link opens Settings > MECON Backend and starts a join | iOS handing a tapped `mecon.cloud/join` link to the app |
 | 14 | Offline banner, unlock, a typed draft kept with its reason and no Send button, and offline mode starting while the app stays open | A real loss of network |
 | 49 | The banner clears, Send returns and the draft is still there, after returning to the app | Noticing a returned network path |
+| 68 | The radio's "Public" and "Public (Backend)" are listed and titled apart | The radio of a device and the Backend of a real account |
+| 47 | Leave shows on the private channel's row only, and asks first | Leaving: the demo Backend does not carry the change out |
+| 23 | A message with the same packet hash in the radio's store and the Backend's history is one row with both path marks | That a radio and a real Backend compute the same hash for a reception |
+| 6 | One timeline with a Backend message and the radio's own, and a Backend send that ends up in the history once, with nothing left pending | A send through a connected radio, and anything over the air |
 
 The tests run in two classes, each on a fresh install (`AcceptanceDemoTests` starts at onboarding). The build must be signed ad hoc (`CODE_SIGN_IDENTITY=-` without `CODE_SIGNING_ALLOWED=NO`), since coverage needs the Keychain. To run one class:
 
@@ -187,6 +191,8 @@ xcrun simctl uninstall <udid> io.github.hoejriis.mecon.dev
 xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots -destination 'platform=iOS Simulator,id=<udid>' \
   -only-testing:MC1ScreenshotUITests/AcceptanceTests -derivedDataPath .derivedData -parallel-testing-enabled NO CODE_SIGN_IDENTITY=-
 ```
+
+The tests for Issues 68, 47, 23 and 6 add `-screenshotAcceptanceData` (with `-screenshotMode`, Debug simulator builds only): the synthetic Backend's identity is then the simulated radio's, and it serves a "Public" channel, contact and channel lists, a conversation the radio also holds, and Backend sends. Without it the demo data, and so the README screenshots, are unchanged.
 
 Offline and back is switched by a Debug-simulator-only launch argument, `-screenshotOfflineFile <path>` (with `-screenshotMode`): the synthetic Backend is unreachable while that file exists.
 
