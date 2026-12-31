@@ -1834,10 +1834,8 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/ContactUpdate`.
         public struct ContactUpdate: Codable, Hashable, Sendable {
-            /// The caller's own label, at most 64 UTF-8 bytes (`maxLength` bounds characters); `null` clears it. Empty after trimming, or over 64 bytes, is 422.
-            ///
             /// - Remark: Generated from `#/components/schemas/ContactUpdate/label`.
-            public var label: Swift.String?
+            public var label: Components.Schemas.ClearableText?
             /// - Remark: Generated from `#/components/schemas/ContactUpdate/favourite`.
             public var favourite: Swift.Bool?
             /// Applied only when it equals the caller's current `revision` of the contact; otherwise 409 `revision_conflict`.
@@ -1847,11 +1845,11 @@ extension Components {
             /// Creates a new `ContactUpdate`.
             ///
             /// - Parameters:
-            ///   - label: The caller's own label, at most 64 UTF-8 bytes (`maxLength` bounds characters); `null` clears it. Empty after trimming, or over 64 bytes, is 422.
+            ///   - label:
             ///   - favourite:
             ///   - expectedRevision: Applied only when it equals the caller's current `revision` of the contact; otherwise 409 `revision_conflict`.
             public init(
-                label: Swift.String? = nil,
+                label: Components.Schemas.ClearableText? = nil,
                 favourite: Swift.Bool? = nil,
                 expectedRevision: Swift.Int? = nil
             ) {
@@ -4691,17 +4689,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/EventEnvelope/event_id`.
             public var eventId: Swift.String
             /// - Remark: Generated from `#/components/schemas/EventEnvelope/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case message = "message"
-                case conversation = "conversation"
-                case deviceStatus = "device_status"
-                case attemptStatus = "attempt_status"
-                case authorizationChanged = "authorization_changed"
-                case resyncRequired = "resync_required"
-                case sessionRevoked = "session_revoked"
-            }
-            /// - Remark: Generated from `#/components/schemas/EventEnvelope/kind`.
-            public var kind: Components.Schemas.EventEnvelope.KindPayload
+            public var kind: Swift.String
             /// - Remark: Generated from `#/components/schemas/EventEnvelope/occurred_at`.
             public var occurredAt: Components.Schemas.Timestamp
             /// - Remark: Generated from `#/components/schemas/EventEnvelope/resource_id`.
@@ -4718,7 +4706,7 @@ extension Components {
             ///   - version:
             public init(
                 eventId: Swift.String,
-                kind: Components.Schemas.EventEnvelope.KindPayload,
+                kind: Swift.String,
                 occurredAt: Components.Schemas.Timestamp,
                 resourceId: Swift.String? = nil,
                 version: Swift.Int
@@ -4743,11 +4731,7 @@ extension Components {
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/LeaseOperation`.
-        @frozen public enum LeaseOperation: String, Codable, Hashable, Sendable, CaseIterable {
-            case receive = "receive"
-            case send_direct = "send.direct"
-            case send_channel = "send.channel"
-        }
+        public typealias LeaseOperation = Swift.String
         /// The signed content of a lease. It carries no secret and no key
         /// material: only opaque ids, scopes and times. Everything in it is also
         /// visible to the Backend and, by design, to the person it was issued to.
@@ -4973,5 +4957,7 @@ extension Components {
                 case asOf = "as_of"
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ClearableText`.
+        public typealias ClearableText = ReaderClearableText
     }
 }

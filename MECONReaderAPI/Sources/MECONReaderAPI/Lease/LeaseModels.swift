@@ -41,7 +41,7 @@ public struct LeaseIdentityGrant: Codable, Sendable, Equatable {
 }
 
 /// `LeasePayload`: the signed content of a lease. Decoded only after its signature verified.
-public struct LeasePayload: Codable, Sendable, Equatable {
+public struct LeasePayload: ReaderAPIAnswer, Encodable, Sendable, Equatable {
   public var leaseID: String
   public var userID: String
   public var issuedAt: Timestamp
@@ -61,22 +61,33 @@ public struct LeasePayload: Codable, Sendable, Equatable {
     case contractVersion = "contract_version"
     case identities, devices, channels
   }
+
+  public init(_ answer: Components.Schemas.LeasePayload) {
+    leaseID = answer.leaseId
+    userID = answer.userId
+    issuedAt = answer.issuedAt
+    expiresAt = answer.expiresAt
+    keyID = answer.keyId
+    contractVersion = answer.contractVersion
+    identities = answer.identities.map { LeaseIdentityGrant(identityID: $0.identityId, operations: $0.operations) }
+    devices = answer.devices
+    channels = answer.channels
+  }
 }
 
 /// `LeaseIssued`: the answer to `POST /leases`. `expiresAt` is a convenience copy and is never
 /// trusted; only the signed payload counts.
-public struct LeaseIssued: Codable, Sendable, Equatable {
+public struct LeaseIssued: ReaderAPIAnswer, Sendable, Equatable {
   public var lease: String
   public var expiresAt: Timestamp
-
-  enum CodingKeys: String, CodingKey {
-    case lease
-    case expiresAt = "expires_at"
-  }
 
   public init(lease: String, expiresAt: Timestamp) {
     self.lease = lease
     self.expiresAt = expiresAt
+  }
+
+  public init(_ answer: Components.Schemas.LeaseIssued) {
+    self.init(lease: answer.lease, expiresAt: answer.expiresAt)
   }
 }
 

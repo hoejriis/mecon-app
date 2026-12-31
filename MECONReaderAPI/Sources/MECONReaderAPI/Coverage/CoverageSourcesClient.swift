@@ -1,4 +1,4 @@
-import Foundation
+import MECONReaderClient
 
 // The Reader API's M10 routes (native coverage credentials): issue a source with a native credential, record and
 // withdraw consent, list, revoke and rotate. Every operation needs the cookie session and `capabilities.coverage_sources`;
@@ -33,26 +33,6 @@ public enum CoverageConsentRecording: Sendable, Equatable {
   }
 }
 
-private struct CoverageSourceCreateBody: Encodable {
-  var label: String?
-}
-
-private struct CoverageConsentBody: Encodable {
-  var noticeVersion: String
-  var scope: String
-
-  enum CodingKeys: String, CodingKey {
-    case scope
-    case noticeVersion = "notice_version"
-  }
-}
-
-private struct CoverageWithdrawBody: Encodable {
-  var withDeletion: Bool
-
-  enum CodingKeys: String, CodingKey { case withDeletion = "with_deletion" }
-}
-
 public extension ReaderAPIClient {
   /// `GET /coverage-sources`: the caller's own sources, newest first, with credentials and consent. No answer carries a value.
   func coverageSources() async throws -> CoverageSourceList {
@@ -77,9 +57,13 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(idempotencyKey, "Idempotency-Key")
     if let label { try Self.checkBoundedText(label, "label") }
     try await require(.coverageSources, "createCoverageSource")
-    let body = try Self.stableEncoder.encode(CoverageSourceCreateBody(label: label))
-    let response = try await write(segments: ["coverage-sources"], body: body, headers: ["Idempotency-Key": idempotencyKey])
-    return try decodeIssue(response)
+    return try await write({ $0 }, {
+      switch try await $0.createCoverageSource(headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey), body: .json(.init(label: label))) {
+      case let .created(answer): try .issued(.init(answer.body.json))
+      case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
+      case let other: try .replayed(.init(other.ok.body.json))
+      }
+    })
   }
 
   /// `POST /coverage-sources/{source_id}/consent`: records the holder's consent to storage in this Deployment.
@@ -88,15 +72,16 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(sourceID, "source_id")
     try Self.checkBoundedText(noticeVersion, "notice_version")
     try await require(.coverageSources, "recordCoverageConsent")
-    let body = try Self.stableEncoder.encode(CoverageConsentBody(noticeVersion: noticeVersion, scope: CoverageConsent.requiredScope))
-    let response = try await write(segments: ["coverage-sources", sourceID, "consent"], body: body)
-    let consent = try decode(CoverageConsent.self, from: response)
-    guard consent.sourceID == sourceID else { throw ReaderAPIError.decoding("answer is another source") }
-    switch response.status {
-    case 201: return .recorded(consent)
-    case 200: return .alreadyGranted(consent)
-    default: throw ReaderAPIError.unexpectedStatus(response.status, nil)
-    }
+    let body = Components.Schemas.CoverageConsentRequest(noticeVersion: noticeVersion, scope: .deploymentStorage)
+    let recording = try await write({ $0 }, { client, token -> CoverageConsentRecording in
+      switch try await client.recordCoverageConsent(path: .init(sourceId: sourceID), headers: .init(xCSRFToken: token), body: .json(body)) {
+      case let .created(answer): return try .recorded(.init(answer.body.json))
+      case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
+      case let other: return try .alreadyGranted(.init(other.ok.body.json))
+      }
+    })
+    guard recording.consent.sourceID == sourceID else { throw ReaderAPIError.decoding("answer is another source") }
+    return recording
   }
 
   /// `POST /coverage-sources/{source_id}/consent/withdraw`. Without deletion, uploads stop and the source stays; with
@@ -104,9 +89,11 @@ public extension ReaderAPIClient {
   func withdrawCoverageConsent(sourceID: String, withDeletion: Bool) async throws -> CoverageConsent {
     try Self.checkOpaqueID(sourceID, "source_id")
     try await require(.coverageSources, "withdrawCoverageConsent")
-    let body = try Self.stableEncoder.encode(CoverageWithdrawBody(withDeletion: withDeletion))
-    let response = try await write(segments: ["coverage-sources", sourceID, "consent", "withdraw"], body: body)
-    let consent = try decode(CoverageConsent.self, from: response)
+    let consent = try await write(CoverageConsent.init) {
+      try await $0.withdrawCoverageConsent(
+        path: .init(sourceId: sourceID), headers: .init(xCSRFToken: $1), body: .json(.init(withDeletion: withDeletion))
+      ).ok.body.json
+    }
     guard consent.sourceID == sourceID else { throw ReaderAPIError.decoding("answer is another source") }
     return consent
   }
@@ -118,9 +105,15 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(sourceID, "source_id")
     try Self.checkOpaqueID(idempotencyKey, "Idempotency-Key")
     try await require(.coverageSources, "rotateCoverageCredential")
-    let response = try await write(segments: ["coverage-sources", sourceID, "credentials"], body: nil,
-                                   headers: ["Idempotency-Key": idempotencyKey])
-    let issue = try decodeIssue(response)
+    let issue = try await write({ $0 }, { client, token -> CoverageCredentialIssue in
+      switch try await client.rotateCoverageCredential(
+        path: .init(sourceId: sourceID), headers: .init(xCSRFToken: token, idempotencyKey: idempotencyKey)
+      ) {
+      case let .created(answer): return try .issued(.init(answer.body.json))
+      case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
+      case let other: return try .replayed(.init(other.ok.body.json))
+      }
+    })
     guard issue.sourceID == sourceID else { throw ReaderAPIError.decoding("answer is another source") }
     return issue
   }
@@ -133,18 +126,13 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(sourceID, "source_id")
     try Self.checkOpaqueID(credentialID, "credential_id")
     try await require(.coverageSources, "revokeCoverageCredential")
-    let response = try await write(segments: ["coverage-sources", sourceID, "credentials", credentialID, "revoke"], body: nil)
-    let credential = try decode(CoverageCredential.self, from: response)
+    let credential = try await write(CoverageCredential.init) {
+      try await $0.revokeCoverageCredential(
+        path: .init(sourceId: sourceID, credentialId: credentialID), headers: .init(xCSRFToken: $1)
+      ).ok.body.json
+    }
     guard credential.id == credentialID else { throw ReaderAPIError.decoding("answer is another credential") }
     return credential
-  }
-
-  private func decodeIssue(_ response: HTTPResponse) throws -> CoverageCredentialIssue {
-    switch response.status {
-    case 201: try .issued(decode(IssuedCoverageCredential.self, from: response))
-    case 200: try .replayed(decode(CoverageCredentialRef.self, from: response))
-    default: throw ReaderAPIError.unexpectedStatus(response.status, nil)
-    }
   }
 
   /// A label or a notice identifier: 1 to 64 characters (code points, as the schema counts).

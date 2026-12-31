@@ -10,10 +10,6 @@ import MECONReaderClient
 // about the Companion until its `DeviceWrite.status` is `applied`. A repeat after an ambiguous
 // failure (5xx, timeout, unreadable answer) is safe only with the same `Idempotency-Key`.
 
-private func invalid(_ decoder: Decoder, _ message: String) -> DecodingError {
-  .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: message))
-}
-
 private func isLowerHex(_ text: String, count: Int) -> Bool {
   text.utf8.count == count && text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
 }
@@ -86,38 +82,26 @@ public struct DeviceWrite: ReaderAPIAnswer, Sendable, Equatable {
 }
 
 /// The answer to `POST /contacts` and `DELETE /contacts/{id}`.
-public struct ContactWrite: Decodable, Sendable, Equatable {
+public struct ContactWrite: ReaderAPIAnswer, Sendable, Equatable {
   /// The contact as the caller now sees it; nil when a removal left it unlisted.
   public var contact: Contact?
   public var deviceWrite: DeviceWrite
 
-  enum CodingKeys: String, CodingKey {
-    case contact
-    case deviceWrite = "device_write"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    contact = try c.decode(Contact?.self, forKey: .contact)
-    deviceWrite = try c.decode(DeviceWrite.self, forKey: .deviceWrite)
+  public init(_ answer: Components.Schemas.ContactWrite) throws {
+    contact = try answer.contact.map(Contact.init)
+    deviceWrite = try DeviceWrite(answer.deviceWrite)
   }
 }
 
 /// The answer to `POST /channels` and `DELETE /channels/{id}`.
-public struct ChannelWrite: Decodable, Sendable, Equatable {
+public struct ChannelWrite: ReaderAPIAnswer, Sendable, Equatable {
   /// The channel as the caller now sees it; nil when leaving left it unlisted.
   public var channel: Channel?
   public var deviceWrite: DeviceWrite
 
-  enum CodingKeys: String, CodingKey {
-    case channel
-    case deviceWrite = "device_write"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    channel = try c.decode(Channel?.self, forKey: .channel)
-    deviceWrite = try c.decode(DeviceWrite.self, forKey: .deviceWrite)
+  public init(_ answer: Components.Schemas.ChannelWrite) throws {
+    channel = try answer.channel.map(Channel.init)
+    deviceWrite = try DeviceWrite(answer.deviceWrite)
   }
 }
 
@@ -275,115 +259,57 @@ public struct ChannelInviteRequest: Sendable, Equatable {
 
 /// `ChannelInvite`: a bearer link to one channel. It carries no key. It stops working at
 /// `expiresAt` and after `maxUses` redemptions.
-public struct ChannelInvite: Codable, Sendable, Equatable {
+public struct ChannelInvite: ReaderAPIAnswer, Sendable, Equatable {
   public var channelID: String
   /// `mecon-channel:v1?invite=<token>`; a QR code encodes the same string.
   public var invite: String
   public var expiresAt: Timestamp
   public var maxUses: Int
 
-  enum CodingKeys: String, CodingKey {
-    case invite
-    case channelID = "channel_id"
-    case expiresAt = "expires_at"
-    case maxUses = "max_uses"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    channelID = try c.decode(String.self, forKey: .channelID)
-    invite = try c.decode(String.self, forKey: .invite)
-    expiresAt = try c.decode(Timestamp.self, forKey: .expiresAt)
-    maxUses = try c.decode(Int.self, forKey: .maxUses)
+  public init(_ answer: Components.Schemas.ChannelInvite) throws {
+    channelID = answer.channelId
+    invite = answer.invite
+    expiresAt = answer.expiresAt
+    maxUses = answer.maxUses
     let prefix = "mecon-channel:v1?invite="
     let token = invite.hasPrefix(prefix) ? invite.dropFirst(prefix.count) : ""
-    guard (22...128).contains(token.utf8.count),
-          token.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 })
-    else { throw invalid(decoder, "invite must match mecon-channel:v1?invite=<22 to 128 url-safe characters>") }
-    if maxUses < 1 { throw invalid(decoder, "max_uses below 1") }
+    try check((22...128).contains(token.utf8.count) && token.utf8.allSatisfy {
+      (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+    }, "invite must match mecon-channel:v1?invite=<22 to 128 url-safe characters>")
+    try check(maxUses >= 1, "max_uses below 1")
   }
 }
 
 // MARK: Request bodies
 
-private struct ContactAddBody: Encodable {
-  let identityID: String
-  let source: ContactSource
-
-  enum CodingKeys: String, CodingKey { case identityID = "identity_id", source }
-  enum SourceKeys: String, CodingKey { case kind, contactID = "contact_id", publicKey = "public_key", name, link }
-
-  func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(identityID, forKey: .identityID)
-    var s = c.nestedContainer(keyedBy: SourceKeys.self, forKey: .source)
-    switch source {
-    case let .contact(id):
-      try s.encode("contact", forKey: .kind)
-      try s.encode(id, forKey: .contactID)
-    case let .publicKey(key, name):
-      try s.encode("public_key", forKey: .kind)
-      try s.encode(key, forKey: .publicKey)
-      try s.encode(name, forKey: .name)
-    case let .link(link):
-      try s.encode("link", forKey: .kind)
-      try s.encode(link, forKey: .link)
+extension Components.Schemas.ContactSource {
+  init(_ source: ContactSource) {
+    self = switch source {
+    case let .contact(id): .case1(.init(kind: .contact, contactId: id))
+    case let .publicKey(key, name): .case2(.init(kind: .publicKey, publicKey: key, name: name))
+    case let .link(link): .case3(.init(kind: .link, link: link))
     }
   }
 }
 
-private struct ChannelAddBody: Encodable {
-  let identityID: String
-  let source: ChannelSource
-
-  enum CodingKeys: String, CodingKey { case identityID = "identity_id", source }
-  enum SourceKeys: String, CodingKey { case kind, channelID = "channel_id", name, key, invite }
-
-  func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(identityID, forKey: .identityID)
-    var s = c.nestedContainer(keyedBy: SourceKeys.self, forKey: .source)
-    switch source {
-    case let .catalogue(id):
-      try s.encode("catalogue", forKey: .kind)
-      try s.encode(id, forKey: .channelID)
-    case let .key(name, key):
-      try s.encode("key", forKey: .kind)
-      try s.encode(name, forKey: .name)
-      try s.encode(key, forKey: .key)
-    case let .invite(invite):
-      try s.encode("invite", forKey: .kind)
-      try s.encode(invite, forKey: .invite)
+extension Components.Schemas.ChannelSource {
+  init(_ source: ChannelSource) {
+    self = switch source {
+    case let .catalogue(id): .case1(.init(kind: .catalogue, channelId: id))
+    case let .key(name, key): .case2(.init(kind: .key, name: name, key: key))
+    case let .invite(invite): .case3(.init(kind: .invite, invite: invite))
     }
   }
 }
 
-private struct ContactUpdateBody: Encodable {
-  let update: ContactUpdate
-
-  enum CodingKeys: String, CodingKey { case label, favourite, expectedRevision = "expected_revision" }
-
-  func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    switch update.label {
-    case let .set(text)?: try c.encode(text, forKey: .label)
-    case .clear?: try c.encodeNil(forKey: .label)
-    case nil: break
+extension Components.Schemas.ContactUpdate {
+  init(_ update: ContactUpdate) {
+    let label: ReaderClearableText? = switch update.label {
+    case let .set(text)?: .set(text)
+    case .clear?: .clear
+    case nil: nil
     }
-    try c.encodeIfPresent(update.favourite, forKey: .favourite)
-    try c.encodeIfPresent(update.expectedRevision, forKey: .expectedRevision)
-  }
-}
-
-private struct ChannelInviteBody: Encodable {
-  let request: ChannelInviteRequest
-
-  enum CodingKeys: String, CodingKey { case expiresInSeconds = "expires_in_s", maxUses = "max_uses" }
-
-  func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encodeIfPresent(request.expiresInSeconds, forKey: .expiresInSeconds)
-    try c.encodeIfPresent(request.maxUses, forKey: .maxUses)
+    self.init(label: label, favourite: update.favourite, expectedRevision: update.expectedRevision)
   }
 }
 
@@ -401,9 +327,13 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(idempotencyKey, "Idempotency-Key")
     try source.validate()
     try await require(.contactChannelWrites, "addContact")
-    let body = try Self.stableEncoder.encode(ContactAddBody(identityID: identityID, source: source))
-    let response = try await write(segments: ["contacts"], body: body, headers: ["Idempotency-Key": idempotencyKey])
-    let answer = try decode(ContactWrite.self, from: response)
+    let body = Components.Schemas.ContactAdd(identityId: identityID, source: .init(source))
+    let answer = try await write(ContactWrite.init) {
+      switch try await $0.addContact(headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey), body: .json(body)) {
+      case let .created(answer): try answer.body.json
+      case let other: try other.ok.body.json
+      }
+    }
     var expectedTarget: String?
     if case let .contact(id) = source { expectedTarget = id }
     try Self.check(answer.deviceWrite, kind: .contactAdd, identity: identityID, targetKind: .contact, targetID: expectedTarget)
@@ -419,9 +349,9 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(contactID, "contact_id")
     try update.validate()
     try await require(.contactChannelWrites, "updateContact")
-    let body = try Self.stableEncoder.encode(ContactUpdateBody(update: update))
-    let response = try await write(.patch, segments: ["contacts", contactID], body: body)
-    let contact = try decode(Contact.self, from: response)
+    let contact = try await write(Contact.init) {
+      try await $0.updateContact(path: .init(contactId: contactID), headers: .init(xCSRFToken: $1), body: .json(.init(update))).ok.body.json
+    }
     guard contact.id == contactID else { throw ReaderAPIError.decoding("answer is another contact") }
     return contact
   }
@@ -433,9 +363,14 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(identityID, "identity_id")
     try Self.checkOpaqueID(idempotencyKey, "Idempotency-Key")
     try await require(.contactChannelWrites, "removeContact")
-    let response = try await write(.delete, segments: ["contacts", contactID], query: [("identity_id", identityID)],
-                                   body: nil, headers: ["Idempotency-Key": idempotencyKey])
-    let answer = try decode(ContactWrite.self, from: response)
+    let answer = try await write(ContactWrite.init) {
+      switch try await $0.removeContact(
+        path: .init(contactId: contactID), query: .init(identityId: identityID), headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey)
+      ) {
+      case let .created(answer): try answer.body.json
+      case let other: try other.ok.body.json
+      }
+    }
     try Self.check(answer.deviceWrite, kind: .contactRemove, identity: identityID, targetKind: .contact, targetID: contactID)
     return answer
   }
@@ -448,9 +383,13 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(idempotencyKey, "Idempotency-Key")
     try source.validate()
     try await require(.contactChannelWrites, "addChannel")
-    let body = try Self.stableEncoder.encode(ChannelAddBody(identityID: identityID, source: source))
-    let response = try await write(segments: ["channels"], body: body, headers: ["Idempotency-Key": idempotencyKey])
-    let answer = try decode(ChannelWrite.self, from: response)
+    let body = Components.Schemas.ChannelAdd(identityId: identityID, source: .init(source))
+    let answer = try await write(ChannelWrite.init) {
+      switch try await $0.addChannel(headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey), body: .json(body)) {
+      case let .created(answer): try answer.body.json
+      case let other: try other.ok.body.json
+      }
+    }
     var expectedTarget: String?
     if case let .catalogue(id) = source { expectedTarget = id }
     try Self.check(answer.deviceWrite, kind: .channelAdd, identity: identityID, targetKind: .channel, targetID: expectedTarget)
@@ -473,9 +412,14 @@ public extension ReaderAPIClient {
     try Self.checkOpaqueID(identityID, "identity_id")
     try Self.checkOpaqueID(idempotencyKey, "Idempotency-Key")
     try await require(.contactChannelWrites, "leaveChannel")
-    let response = try await write(.delete, segments: ["channels", channelID], query: [("identity_id", identityID)],
-                                   body: nil, headers: ["Idempotency-Key": idempotencyKey])
-    let answer = try decode(ChannelWrite.self, from: response)
+    let answer = try await write(ChannelWrite.init) {
+      switch try await $0.leaveChannel(
+        path: .init(channelId: channelID), query: .init(identityId: identityID), headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey)
+      ) {
+      case let .created(answer): try answer.body.json
+      case let other: try other.ok.body.json
+      }
+    }
     try Self.check(answer.deviceWrite, kind: .channelLeave, identity: identityID, targetKind: .channel, targetID: channelID)
     return answer
   }
@@ -488,9 +432,10 @@ public extension ReaderAPIClient {
     try request.validate()
     try await require(.contactChannelWrites, "createChannelInvite")
     let asks = request.expiresInSeconds != nil || request.maxUses != nil
-    let body = try asks ? Self.stableEncoder.encode(ChannelInviteBody(request: request)) : nil
-    let response = try await write(segments: ["channels", channelID, "invites"], body: body)
-    let invite = try decode(ChannelInvite.self, from: response)
+    let body = asks ? Operations.CreateChannelInvite.Input.Body.json(.init(expiresInS: request.expiresInSeconds, maxUses: request.maxUses)) : nil
+    let invite = try await write(ChannelInvite.init) {
+      try await $0.createChannelInvite(path: .init(channelId: channelID), headers: .init(xCSRFToken: $1), body: body).created.body.json
+    }
     guard invite.channelID == channelID else { throw ReaderAPIError.decoding("invite answers another channel") }
     return invite
   }

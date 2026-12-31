@@ -1,7 +1,8 @@
 import Foundation
+import MECONReaderClient
 
 /// The contract's `Error` body.
-public struct APIErrorBody: Codable, Sendable, Equatable {
+public struct APIErrorBody: ReaderAPIAnswer, Sendable, Equatable {
   public var code: String
   public var message: String
   public var requestID: String
@@ -17,11 +18,8 @@ public struct APIErrorBody: Codable, Sendable, Equatable {
     self.attemptsLeft = attemptsLeft
   }
 
-  enum CodingKeys: String, CodingKey {
-    case code, message
-    case requestID = "request_id"
-    case retryable
-    case attemptsLeft = "attempts_left"
+  public init(_ answer: Components.Schemas._Error) {
+    self.init(code: answer.code, message: answer.message, requestID: answer.requestId, retryable: answer.retryable, attemptsLeft: answer.attemptsLeft)
   }
 }
 

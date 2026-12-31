@@ -120,7 +120,7 @@ public actor ReaderAPIClient {
 
   /// `POST /logout`. Clears the cached session on success.
   public func logout() async throws {
-    try await write(segments: ["logout"], body: nil)
+    try await write({ _ in }, { _ = try await $0.logout(headers: .init(xCSRFToken: $1)) })
     cachedSession = nil
   }
 
@@ -133,8 +133,7 @@ public actor ReaderAPIClient {
     guard !trimmed.isEmpty, trimmed.count <= 254, trimmed.contains("@") else {
       throw ReaderAPIError.invalidArgument("email must be an address of at most 254 characters")
     }
-    let body = try JSONEncoder().encode(["email": trimmed])
-    return try await decode(LoginStarted.self, from: exchange(builder.postPreSession(["login"], body: body)))
+    return try await read(LoginStarted.init) { try await $0.startLogin(body: .json(.init(email: trimmed))).accepted.body.json }
   }
 
   /// `GET /login/{request_id}`: one poll. Since draft 19 it never sets the session cookie;
@@ -177,9 +176,12 @@ public actor ReaderAPIClient {
     guard let normalized = Self.normalizedConfirmationCode(code) else {
       throw ReaderAPIError.invalidArgument("code must be 8 characters from the confirmation alphabet")
     }
-    let body = try Self.stableEncoder.encode(["code": normalized])
-    let response = try await exchange(builder.postPreSession(["login", requestID, "confirm"], body: body))
-    guard response.status == 204 else { throw ReaderAPIError.unexpectedStatus(response.status, nil) }
+    try await read({ _ in }, {
+      switch try await $0.confirmLogin(path: .init(requestId: requestID), body: .json(.init(code: normalized))) {
+      case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
+      case let other: _ = try other.noContent
+      }
+    })
   }
 
   /// Polls a started login until it ends, waiting as the Backend asks (at least 500 ms
@@ -273,8 +275,9 @@ public actor ReaderAPIClient {
   /// `csrf_failed` it re-reads the session once and retries, as the contract says.
   public func markConversationRead(conversationID: String, upTo messageID: String) async throws {
     try await require(.messaging, "markConversationRead")
-    let body = try JSONEncoder().encode(ReadRequest(upTo: messageID))
-    try await write(segments: ["conversations", conversationID, "read"], body: body)
+    try await write({ _ in }, {
+      _ = try await $0.markConversationRead(path: .init(conversationId: conversationID), headers: .init(xCSRFToken: $1), body: .json(.init(upTo: messageID)))
+    })
   }
 
   // MARK: Sending
@@ -306,10 +309,16 @@ public actor ReaderAPIClient {
                              text: request.text, scope: request.scopeID)
     try await require(.send, "createSendAttempt")
     if request.scopeID != nil { try await require(.sendExtensions, "createSendAttempt with scope_id") }
-    let body = try Self.stableEncoder.encode(SendRequestBody(request: request))
-    let response = try await write(segments: ["send-attempts"], body: body,
-                                   headers: ["Idempotency-Key": request.clientAttemptID])
-    let attempt = try decode(SendAttempt.self, from: response)
+    let body = try Components.Schemas.SendRequest(
+      clientDraftId: request.clientDraftID, clientAttemptId: request.clientAttemptID, identityId: request.identityID,
+      target: .init(kind: same(request.target.kind), id: request.target.id), content: .init(kind: .text, text: request.text), scopeId: request.scopeID
+    )
+    let attempt = try await write(SendAttempt.init) {
+      switch try await $0.createSendAttempt(headers: .init(xCSRFToken: $1, idempotencyKey: request.clientAttemptID), body: .json(body)) {
+      case let .created(answer): try answer.body.json
+      case let other: try other.ok.body.json
+      }
+    }
     guard attempt.clientAttemptID == request.clientAttemptID else {
       throw ReaderAPIError.decoding("attempt answers another client_attempt_id")
     }
@@ -336,10 +345,17 @@ public actor ReaderAPIClient {
       else { throw ReaderAPIError.invalidArgument("packet_hash must be 16 hex digits") }
     }
     try await require(.sendExtensions, "reportLocalSend")
-    let body = try Self.stableEncoder.encode(LocalSendReportBody(report: report))
-    let response = try await write(segments: ["local-send-reports"], body: body,
-                                   headers: ["Idempotency-Key": report.clientAttemptID])
-    let record = try decode(LocalSendRecord.self, from: response)
+    let body = try Components.Schemas.LocalSendReport(
+      clientDraftId: report.clientDraftID, clientAttemptId: report.clientAttemptID, identityId: report.identityID,
+      target: .init(kind: same(report.target.kind), id: report.target.id), content: .init(kind: .text, text: report.text), scopeId: report.scopeID,
+      packetHash: report.packetHash, localPath: same(report.localPath), status: same(report.status), sentAt: Timestamp(report.sentAt)
+    )
+    let record = try await write(LocalSendRecord.init) {
+      switch try await $0.reportLocalSend(headers: .init(xCSRFToken: $1, idempotencyKey: report.clientAttemptID), body: .json(body)) {
+      case let .created(answer): try answer.body.json
+      case let other: try other.ok.body.json
+      }
+    }
     guard record.clientAttemptID == report.clientAttemptID else {
       throw ReaderAPIError.decoding("record answers another client_attempt_id")
     }
@@ -398,11 +414,9 @@ public actor ReaderAPIClient {
     }
   }
 
-  /// A state-changing POST. The one retry is on 403 `csrf_failed`, which the Backend
+  /// One state-changing call of the generated client, which is given the CSRF token. The one retry is on 403 `csrf_failed`, which the Backend
   /// answers before it records anything, so it is safe for a send too.
-  @discardableResult
-  func write(_ method: HTTPMethod = .post, segments: [String], query: [(String, String)] = [],
-             body: Data?, headers: [String: String] = [:]) async throws -> HTTPResponse {
+  func write<Answer: Sendable, Model>(_ model: (Answer) throws -> Model, _ call: @Sendable (Client, _ csrfToken: String) async throws -> Answer) async throws -> Model {
     for attempt in 0..<2 {
       if attempt > 0 || cachedSession == nil { try await session() }
       guard let token = cachedSession?.csrfToken else {
@@ -411,19 +425,12 @@ public actor ReaderAPIClient {
         throw ReaderAPIError.unauthenticated(nil)
       }
       do {
-        return try await exchange(builder.change(method, segments, query: query, csrfToken: token, body: body, extraHeaders: headers))
+        return try await read(model) { try await call($0, token) }
       } catch let ReaderAPIError.forbidden(error) where attempt == 0 && error?.code == "csrf_failed" {
         continue
       }
     }
     throw ReaderAPIError.forbidden(nil)
-  }
-
-  /// Encodes with sorted keys, so a repeated send is byte-for-byte the same body.
-  static var stableEncoder: JSONEncoder {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = .sortedKeys
-    return encoder
   }
 
   static func checkOpaqueID(_ value: String, _ name: String) throws {
@@ -440,16 +447,6 @@ public actor ReaderAPIClient {
     try checkOpaqueID(target.id, "target.id")
     if let scope { try checkOpaqueID(scope, "scope_id") }
     guard !text.isEmpty else { throw ReaderAPIError.invalidArgument("text must not be empty") }
-  }
-
-  func decode<T: Decodable>(_ type: T.Type, from response: HTTPResponse) throws -> T {
-    do {
-      return try JSONDecoder().decode(type, from: response.body)
-    } catch let error as DecodingError {
-      throw ReaderAPIError.decoding(Self.describe(error))
-    } catch {
-      throw ReaderAPIError.decoding(String(describing: error))
-    }
   }
 
   static func describe(_ error: DecodingError) -> String {

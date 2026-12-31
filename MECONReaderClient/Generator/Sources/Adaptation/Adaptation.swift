@@ -17,12 +17,24 @@ import Yams
 ///    unknown. As an enum it would fail the whole answer.
 /// 6. **An inline date-time** becomes the reference to `Timestamp`, by rule 1 when it takes a null, so every time has the one type that
 ///    `openapi-generator-config.yaml` gives `Timestamp`.
-public func adapt(_ contract: String, openEnums: [String] = openEnums) throws -> String {
+/// 7. **A member in `clearable`** becomes the reference to `ClearableText`, a schema this rule adds and a type of our own encodes: in a request its
+///    null clears the value, and a generated optional leaves a null out.
+public func adapt(_ contract: String, openEnums: [String] = openEnums, clearable: [String] = clearable) throws -> String {
   guard let document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
   var adapted = try schema(document, at: [])
   for path in openEnums {
     let steps = path.split(separator: "/").map(String.init)
-    guard try openEnum(&adapted, steps[...]) else { throw AdaptationError.noEnum(path: path) }
+    guard try change(&adapted, steps[...], { node in
+      guard node.mapping?["enum"] != nil else { throw AdaptationError.noEnum(path: path) }
+      node.mapping?.remove("enum")
+    }) else { throw AdaptationError.noEnum(path: path) }
+  }
+  for path in clearable {
+    let steps = path.split(separator: "/").map(String.init)
+    guard try change(&adapted, steps[...], { $0 = Node([(Node("$ref"), Node("#/components/schemas/ClearableText"))]) }) else {
+      throw AdaptationError.noMember(path: path)
+    }
+    _ = try change(&adapted, ["components", "schemas"]) { $0.mapping?["ClearableText"] = Node([(Node("type"), Node("string"))]) }
   }
   return try Yams.serialize(node: adapted, width: -1, allowUnicode: true)
 }
@@ -32,6 +44,8 @@ public let openEnums = [
   "components/schemas/SendStatus",
   "components/schemas/DeviceWrite/properties/status",
   "components/schemas/Contact/properties/kind",
+  "components/schemas/EventEnvelope/properties/kind",
+  "components/schemas/LeaseOperation",
   "components/schemas/LeaseKey/properties/algorithm",
   "components/schemas/LeaseKey/properties/status",
   "components/schemas/SendOptions/properties/paths/properties/backend/properties/state",
@@ -42,16 +56,17 @@ public let openEnums = [
   "components/schemas/SendOptions/properties/paths/properties/direct/properties/reason"
 ]
 
-/// Whether there was an enum to open.
-private func openEnum(_ node: inout Node, _ path: ArraySlice<String>) throws -> Bool {
-  guard var object = node.mapping else { return false }
-  if let step = path.first {
-    guard var next = object[step], try openEnum(&next, path.dropFirst()) else { return false }
-    object[step] = next
-  } else {
-    guard object["enum"] != nil else { return false }
-    object.remove("enum")
+/// The members of rule 7, by their place in the contract.
+public let clearable = ["components/schemas/ContactUpdate/properties/label"]
+
+/// Changes the node at `path`; false when the contract has none there.
+private func change(_ node: inout Node, _ path: ArraySlice<String>, _ body: (inout Node) throws -> Void) throws -> Bool {
+  guard let step = path.first else {
+    try body(&node)
+    return true
   }
+  guard var object = node.mapping, var next = object[step], try change(&next, path.dropFirst(), body) else { return false }
+  object[step] = next
   node = .mapping(object)
   return true
 }
@@ -62,10 +77,13 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   case membersBesideComposition(path: String, keyword: String)
   /// The contract has no enum at this path of `openEnums`.
   case noEnum(path: String)
+  /// The contract has nothing at this path of `clearable`.
+  case noMember(path: String)
 
   public var description: String {
     switch self {
     case .empty: "the contract is empty"
+    case let .noMember(path): "\(path): not in the contract; correct clearable in Adaptation.swift"
     case let .noEnum(path): "\(path): no enum here to open; correct openEnums in Adaptation.swift"
     case let .membersBesideComposition(path, keyword):
       "\(path): `\(keyword)` beside `properties` says more than conditions on those members; the generator would drop the members without a warning"

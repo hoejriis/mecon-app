@@ -6,10 +6,6 @@ import MECONReaderClient
 // Members are mapped exactly; a missing required member, a wrong type or a value outside a closed enum or a
 // stated bound fails decoding.
 
-private func invalid(_ decoder: Decoder, _ message: String) -> DecodingError {
-  .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: message))
-}
-
 /// A credential value: the bearer secret of the native upload route. It prints as nothing, in every form.
 public struct CoverageCredentialSecret: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   private let text: String
@@ -70,65 +66,44 @@ public struct CoverageCredential: ReaderAPIAnswer, Sendable, Equatable {
 }
 
 /// `IssuedCoverageCredential`: the one answer that carries a credential's value.
-public struct IssuedCoverageCredential: Decodable, Sendable, Equatable {
-  public struct Credential: Decodable, Sendable, Equatable {
+public struct IssuedCoverageCredential: ReaderAPIAnswer, Sendable, Equatable {
+  public struct Credential: Sendable, Equatable {
     public var id: String
     public var kind: String
     public var createdAt: Timestamp
     public var expiresAt: Timestamp?
     public var value: CoverageCredentialSecret
 
-    enum CodingKeys: String, CodingKey {
-      case id, kind, value
-      case createdAt = "created_at"
-      case expiresAt = "expires_at"
-    }
-
-    public init(from decoder: Decoder) throws {
-      let c = try decoder.container(keyedBy: CodingKeys.self)
-      id = try c.decode(String.self, forKey: .id)
-      kind = try c.decode(String.self, forKey: .kind)
-      createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
-      expiresAt = try c.decode(Timestamp?.self, forKey: .expiresAt)
-      let text = try c.decode(String.self, forKey: .value)
-      value = CoverageCredentialSecret(text)
-      guard (1...128).contains(id.count) else { throw invalid(decoder, "credential id must be 1 to 128 characters") }
-      guard kind == "native" else { throw invalid(decoder, "credential kind must be native: \(kind)") }
-      guard (32...512).contains(text.count) else { throw invalid(decoder, "credential value must be 32 to 512 characters") }
+    init(_ answer: Components.Schemas.IssuedCoverageCredential.CredentialPayload) throws {
+      id = answer.id
+      kind = answer.kind.rawValue
+      createdAt = answer.createdAt
+      expiresAt = answer.expiresAt
+      value = CoverageCredentialSecret(answer.value)
+      try check((1...128).contains(id.count), "credential id must be 1 to 128 characters")
+      try check((32...512).contains(answer.value.count), "credential value must be 32 to 512 characters")
     }
   }
 
   public var sourceID: String
   public var credential: Credential
 
-  enum CodingKeys: String, CodingKey {
-    case sourceID = "source_id"
-    case credential
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    sourceID = try c.decode(String.self, forKey: .sourceID)
-    credential = try c.decode(Credential.self, forKey: .credential)
-    guard CoverageSourceIDPattern.isValid(sourceID) else { throw invalid(decoder, "source_id must match ^src_[0-9a-f]{16}$") }
+  public init(_ answer: Components.Schemas.IssuedCoverageCredential) throws {
+    sourceID = answer.sourceId
+    credential = try Credential(answer.credential)
+    try check(CoverageSourceIDPattern.isValid(sourceID), "source_id must match ^src_[0-9a-f]{16}$")
   }
 }
 
 /// `CoverageCredentialRef`: the replay of an issuing request. The value is gone for good.
-public struct CoverageCredentialRef: Decodable, Sendable, Equatable {
+public struct CoverageCredentialRef: ReaderAPIAnswer, Sendable, Equatable {
   public var sourceID: String
   public var credential: CoverageCredential
 
-  enum CodingKeys: String, CodingKey {
-    case sourceID = "source_id"
-    case credential
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    sourceID = try c.decode(String.self, forKey: .sourceID)
-    credential = try c.decode(CoverageCredential.self, forKey: .credential)
-    guard CoverageSourceIDPattern.isValid(sourceID) else { throw invalid(decoder, "source_id must match ^src_[0-9a-f]{16}$") }
+  public init(_ answer: Components.Schemas.CoverageCredentialRef) throws {
+    sourceID = answer.sourceId
+    credential = try CoverageCredential(answer.credential)
+    try check(CoverageSourceIDPattern.isValid(sourceID), "source_id must match ^src_[0-9a-f]{16}$")
   }
 }
 

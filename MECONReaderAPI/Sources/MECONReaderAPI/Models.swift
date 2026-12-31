@@ -7,10 +7,6 @@ import MECONReaderClient
 /// RFC 3339 / ISO-8601 UTC timestamp (with or without fractional seconds).
 public typealias Timestamp = ReaderTimestamp
 
-private func invalid(_ decoder: Decoder, _ message: String) -> DecodingError {
-  .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: message))
-}
-
 // MARK: Health
 
 public struct Health: ReaderAPIAnswer, Sendable, Equatable {
@@ -350,7 +346,7 @@ public enum EventKind: Sendable, Equatable, Hashable {
   }
 }
 
-public struct EventEnvelope: Codable, Sendable, Equatable {
+public struct EventEnvelope: ReaderAPIAnswer, Sendable, Equatable {
   public var eventID: String
   public var kind: EventKind
   public var occurredAt: Timestamp
@@ -358,61 +354,35 @@ public struct EventEnvelope: Codable, Sendable, Equatable {
   public var resourceID: String?
   public var version: Int
 
-  enum CodingKeys: String, CodingKey {
-    case kind, version
-    case eventID = "event_id"
-    case occurredAt = "occurred_at"
-    case resourceID = "resource_id"
-  }
-
   public init(eventID: String, kind: EventKind, occurredAt: Timestamp, resourceID: String?, version: Int) {
     self.eventID = eventID; self.kind = kind; self.occurredAt = occurredAt
     self.resourceID = resourceID; self.version = version
   }
 
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    eventID = try c.decode(String.self, forKey: .eventID)
-    kind = try EventKind(wireValue: c.decode(String.self, forKey: .kind))
-    occurredAt = try c.decode(Timestamp.self, forKey: .occurredAt)
-    resourceID = try c.decodeIfPresent(String.self, forKey: .resourceID)
-    version = try c.decode(Int.self, forKey: .version)
-    if version < 1 { throw invalid(decoder, "version below 1") }
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(eventID, forKey: .eventID)
-    try c.encode(kind.wireValue, forKey: .kind)
-    try c.encode(occurredAt, forKey: .occurredAt)
-    try c.encode(resourceID, forKey: .resourceID)
-    try c.encode(version, forKey: .version)
+  public init(_ answer: Components.Schemas.EventEnvelope) throws {
+    self.init(eventID: answer.eventId, kind: EventKind(wireValue: answer.kind), occurredAt: answer.occurredAt, resourceID: answer.resourceId,
+              version: answer.version)
+    try check(version >= 1, "version below 1")
   }
 }
-
-// MARK: Requests
-
-struct ReadRequest: Codable, Sendable { var upTo: String; enum CodingKeys: String, CodingKey { case upTo = "up_to" } }
 
 // MARK: Login
 
 /// `LoginStarted`: the answer to `POST /login`, identical whether or not a mail was sent.
-public struct LoginStarted: Codable, Sendable, Equatable {
+public struct LoginStarted: ReaderAPIAnswer, Sendable, Equatable {
   public var requestID: String
   /// Milliseconds to wait before the first poll (at least 500).
   public var pollAfterMs: Int
   public var expiresAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case requestID = "request_id"
-    case pollAfterMs = "poll_after_ms"
-    case expiresAt = "expires_at"
-  }
-
   public init(requestID: String, pollAfterMs: Int, expiresAt: Timestamp) {
     self.requestID = requestID
     self.pollAfterMs = pollAfterMs
     self.expiresAt = expiresAt
+  }
+
+  public init(_ answer: Components.Schemas.LoginStarted) {
+    self.init(requestID: answer.requestId, pollAfterMs: answer.pollAfterMs, expiresAt: answer.expiresAt)
   }
 }
 

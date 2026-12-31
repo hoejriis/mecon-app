@@ -34,10 +34,12 @@ func isLowerHex(_ text: String) -> Bool {
 }
 
 extension ReaderAPIClient {
-  /// One call of the generated client. It builds the request and decodes the answer; everything else (timeout, size cap, exchange log, the
+  /// One call of the generated client that needs no CSRF token: every read, and the two posts of a sign-in. It builds the request and decodes the answer; everything else (timeout, size cap, exchange log, the
   /// status mapping to `ReaderAPIError`) is `exchange`, so the generated code only ever sees a 2xx.
   func read<Answer: Sendable, Model>(_ model: (Answer) throws -> Model, _ call: @Sendable (Client) async throws -> Answer) async throws -> Model {
-    let client = Client(serverURL: builder.baseURL, transport: ExchangeTransport(builder: builder) { try await self.exchange($0) })
+    // Sorted keys, so a repeated send is byte for byte the same body.
+    let configuration = Configuration(jsonEncodingOptions: .sortedKeys)
+    let client = Client(serverURL: builder.baseURL, configuration: configuration, transport: ExchangeTransport(builder: builder) { try await self.exchange($0) })
     do {
       return try await model(call(client))
     } catch {
@@ -59,13 +61,23 @@ private struct ExchangeTransport: ClientTransport {
 
   func send(_ request: HTTPTypes.HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws
     -> (HTTPTypes.HTTPResponse, HTTPBody?) {
-    guard body == nil, request.method == .get else { throw ReaderAPIError.unsupportedOperation("\(operationID): only reads go this way") }
+    guard let method = HTTPMethod(rawValue: request.method.rawValue) else { throw ReaderAPIError.unsupportedOperation(operationID) }
+    var headers = RequestBuilder.jsonHeaders
+    for name in [HTTPField.Name("X-CSRF-Token"), HTTPField.Name("Idempotency-Key")] {
+      if let name { headers[name.rawName] = request.headerFields[name] }
+    }
+    if method != .get { headers["Origin"] = builder.origin }
+    var data: Data?
+    if let body {
+      data = try await Data(collecting: body, upTo: .max)
+      headers["Content-Type"] = "application/json"
+    }
     var base = baseURL.absoluteString
     while base.hasSuffix("/") {
       base.removeLast()
     }
     guard let url = URL(string: base + (request.path ?? "")) else { throw ReaderAPIError.invalidArgument("could not build URL") }
-    let answer = try await exchange(HTTPRequest(method: .get, url: url, headers: RequestBuilder.jsonHeaders, timeout: builder.timeout))
+    let answer = try await exchange(HTTPRequest(method: method, url: url, headers: headers, body: data, timeout: builder.timeout))
     var fields = HTTPFields()
     for (name, value) in answer.headers {
       if let name = HTTPField.Name(name) { fields[name] = value }

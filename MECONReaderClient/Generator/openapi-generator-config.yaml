@@ -1,7 +1,8 @@
 generate: [types, client]
 accessModifier: public
 namingStrategy: idiomatic
-# A type of our own, so that a time decodes with any decoder, with or without fractional seconds.
+# Types of our own: a time that decodes with any decoder, with or without fractional seconds, and a text whose null is sent.
 typeOverrides:
   schemas:
     Timestamp: ReaderTimestamp
+    ClearableText: ReaderClearableText

@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 
 // Native push tokens (Reader API draft 28, capability `push_native`): `PUT /push/native`
 // registers the app install's APNs device token for the signed-in session and `DELETE
@@ -15,7 +16,7 @@ public enum NativePushEnvironment: String, Codable, Sendable, Equatable {
 
 /// `NativePushRequest`: the body of both operations. An installation is `platform`, `app_id` and
 /// `environment`; a session holds one token per installation.
-public struct NativePushRequest: Codable, Sendable, Equatable {
+public struct NativePushRequest: Sendable, Equatable {
   /// The only platform the contract serves.
   public static let apns = "apns"
 
@@ -34,23 +35,23 @@ public struct NativePushRequest: Codable, Sendable, Equatable {
     self.environment = environment
   }
 
-  enum CodingKeys: String, CodingKey {
-    case platform, token, environment
-    case appID = "app_id"
+  func body() throws -> Components.Schemas.NativePushRequest {
+    try .init(platform: platform, token: token, appId: appID, environment: same(environment))
   }
 }
 
 /// `NativePushRegistration`: what a registration answers. It never carries the token.
-public struct NativePushRegistration: Codable, Sendable, Equatable {
+public struct NativePushRegistration: ReaderAPIAnswer, Sendable, Equatable {
   public var platform: String
   public var appID: String
   public var environment: NativePushEnvironment
   public var registeredAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case platform, environment
-    case appID = "app_id"
-    case registeredAt = "registered_at"
+  public init(_ answer: Components.Schemas.NativePushRegistration) throws {
+    platform = answer.platform.rawValue
+    appID = answer.appId
+    environment = try same(answer.environment)
+    registeredAt = answer.registeredAt
   }
 }
 
@@ -112,14 +113,14 @@ public extension ReaderAPIClient {
   /// `nativePushRefusal` naming which refusal.
   func registerNativePush(_ request: NativePushRequest) async throws -> NativePushRegistrationResult {
     try await require(.pushNative, "registerNativePush")
-    let body = try Self.stableEncoder.encode(request)
-    let response = try await write(.put, segments: ["push", "native"], body: body)
-    guard response.status == 200 || response.status == 201 else {
-      throw ReaderAPIError.unexpectedStatus(response.status, nil)
-    }
-    return try NativePushRegistrationResult(
-      registration: decode(NativePushRegistration.self, from: response), created: response.status == 201
-    )
+    let body = try request.body()
+    return try await write({ $0 }, { client, token -> NativePushRegistrationResult in
+      switch try await client.registerNativePush(headers: .init(xCSRFToken: token), body: .json(body)) {
+      case let .created(answer): return try NativePushRegistrationResult(registration: .init(answer.body.json), created: true)
+      case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
+      case let other: return try NativePushRegistrationResult(registration: .init(other.ok.body.json), created: false)
+      }
+    })
   }
 
   /// `DELETE /push/native` with the body of the registration. 204 whether the token was
@@ -127,8 +128,12 @@ public extension ReaderAPIClient {
   /// The app calls it on sign-out, before `logout()`.
   func deregisterNativePush(_ request: NativePushRequest) async throws {
     try await require(.pushNative, "deregisterNativePush")
-    let body = try Self.stableEncoder.encode(request)
-    let response = try await write(.delete, segments: ["push", "native"], body: body)
-    guard response.status == 204 else { throw ReaderAPIError.unexpectedStatus(response.status, nil) }
+    let body = try request.body()
+    try await write({ _ in }, { client, token in
+      switch try await client.deregisterNativePush(headers: .init(xCSRFToken: token), body: .json(body)) {
+      case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
+      case let other: _ = try other.noContent
+      }
+    })
   }
 }

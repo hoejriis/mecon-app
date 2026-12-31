@@ -271,7 +271,7 @@ public struct LocalSendReport: Sendable, Equatable {
 }
 
 /// The Backend's record of a local-send report.
-public struct LocalSendRecord: Codable, Sendable, Equatable {
+public struct LocalSendRecord: ReaderAPIAnswer, Sendable, Equatable {
   public var id: String
   public var clientAttemptID: String
   public var path: LocalSendReport.LocalPath
@@ -283,113 +283,17 @@ public struct LocalSendRecord: Codable, Sendable, Equatable {
   public var createdAt: Timestamp
   public var updatedAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case id
-    case clientAttemptID = "client_attempt_id"
-    case path
-    case identityID = "identity_id"
-    case status, matched
-    case messageID = "message_id"
-    case backendTransmissions = "backend_transmissions"
-    case createdAt = "created_at"
-    case updatedAt = "updated_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    // A report never transmits; a record claiming otherwise is not one this package trusts.
-    guard try c.decode(Int.self, forKey: .backendTransmissions) == 0 else {
-      throw DecodingError.dataCorruptedError(forKey: .backendTransmissions, in: c,
-                                             debugDescription: "a local-send record never transmits")
-    }
-    id = try c.decode(String.self, forKey: .id)
-    clientAttemptID = try c.decode(String.self, forKey: .clientAttemptID)
-    path = try c.decode(LocalSendReport.LocalPath.self, forKey: .path)
-    identityID = try c.decode(String.self, forKey: .identityID)
-    status = try c.decode(SendStatus.self, forKey: .status)
-    matched = try c.decode(Bool.self, forKey: .matched)
-    messageID = try c.decodeIfPresent(String.self, forKey: .messageID)
-    createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
-    updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(id, forKey: .id)
-    try c.encode(clientAttemptID, forKey: .clientAttemptID)
-    try c.encode(path, forKey: .path)
-    try c.encode(identityID, forKey: .identityID)
-    try c.encode(status, forKey: .status)
-    try c.encode(matched, forKey: .matched)
-    try c.encode(messageID, forKey: .messageID)
-    try c.encode(0, forKey: .backendTransmissions)
-    try c.encode(createdAt, forKey: .createdAt)
-    try c.encode(updatedAt, forKey: .updatedAt)
-  }
-}
-
-/// The optional members of a refused send's error body (`SendRefusal`).
-public struct SendRefusalDetail: Decodable, Sendable, Equatable {
-  public var budget: SendBudget?
-  public var usedBytes: Int?
-
-  enum CodingKeys: String, CodingKey {
-    case budget
-    case usedBytes = "used_bytes"
-  }
-}
-
-// MARK: Wire bodies
-
-struct SendRequestBody: Encodable {
-  let request: SendRequest
-
-  enum CodingKeys: String, CodingKey {
-    case clientDraftID = "client_draft_id"
-    case clientAttemptID = "client_attempt_id"
-    case identityID = "identity_id"
-    case target, content
-    case scopeID = "scope_id"
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(request.clientDraftID, forKey: .clientDraftID)
-    try c.encode(request.clientAttemptID, forKey: .clientAttemptID)
-    try c.encode(request.identityID, forKey: .identityID)
-    try c.encode(request.target, forKey: .target)
-    try c.encode(["kind": "text", "text": request.text], forKey: .content)
-    try c.encodeIfPresent(request.scopeID, forKey: .scopeID)
-  }
-}
-
-struct LocalSendReportBody: Encodable {
-  let report: LocalSendReport
-
-  enum CodingKeys: String, CodingKey {
-    case clientDraftID = "client_draft_id"
-    case clientAttemptID = "client_attempt_id"
-    case identityID = "identity_id"
-    case target, content
-    case scopeID = "scope_id"
-    case packetHash = "packet_hash"
-    case localPath = "local_path"
-    case status
-    case sentAt = "sent_at"
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(report.clientDraftID, forKey: .clientDraftID)
-    try c.encode(report.clientAttemptID, forKey: .clientAttemptID)
-    try c.encode(report.identityID, forKey: .identityID)
-    try c.encode(report.target, forKey: .target)
-    try c.encode(["kind": "text", "text": report.text], forKey: .content)
-    try c.encodeIfPresent(report.scopeID, forKey: .scopeID)
-    try c.encodeIfPresent(report.packetHash, forKey: .packetHash)
-    try c.encode(report.localPath, forKey: .localPath)
-    try c.encode(report.status, forKey: .status)
-    try c.encode(Timestamp(report.sentAt), forKey: .sentAt)
+  /// `backend_transmissions` is fixed to 0, as a report never transmits; the generated type refuses anything else.
+  public init(_ answer: Components.Schemas.LocalSendRecord) throws {
+    id = answer.id
+    clientAttemptID = answer.clientAttemptId
+    path = try same(answer.path)
+    identityID = answer.identityId
+    status = SendStatus(wire: answer.status)
+    matched = answer.matched
+    messageID = answer.messageId
+    createdAt = answer.createdAt
+    updatedAt = answer.updatedAt
   }
 }
 

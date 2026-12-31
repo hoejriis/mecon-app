@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif
@@ -35,34 +36,6 @@ struct RequestBuilder: Sendable {
     }
     guard let url = components.url else { throw ReaderAPIError.invalidArgument("could not build URL") }
     return url
-  }
-
-  /// A pre-session request (`POST /login`): no session exists yet, so it carries no
-  /// CSRF token; the Backend checks `Origin` against its allowlist instead.
-  func postPreSession(_ segments: [String], body: Data) throws -> HTTPRequest {
-    var headers = Self.jsonHeaders
-    headers["Origin"] = origin
-    headers["Content-Type"] = "application/json"
-    return try HTTPRequest(method: .post, url: url(segments: segments), headers: headers,
-                           body: body, timeout: timeout)
-  }
-
-  /// A state-changing request: carries `X-CSRF-Token` and `Origin`, as the contract requires.
-  func post(_ segments: [String], csrfToken: String, body: Data? = nil,
-            extraHeaders: [String: String] = [:]) throws -> HTTPRequest {
-    try change(.post, segments, csrfToken: csrfToken, body: body, extraHeaders: extraHeaders)
-  }
-
-  /// A state-changing request with any method (`PATCH`, `DELETE`), with an optional query.
-  func change(_ method: HTTPMethod, _ segments: [String], query: [(String, String)] = [],
-              csrfToken: String, body: Data? = nil,
-              extraHeaders: [String: String] = [:]) throws -> HTTPRequest {
-    var headers = Self.jsonHeaders.merging(extraHeaders) { _, extra in extra }
-    headers["X-CSRF-Token"] = csrfToken
-    headers["Origin"] = origin
-    if body != nil { headers["Content-Type"] = "application/json" }
-    return try HTTPRequest(method: method, url: url(segments: segments, query: query), headers: headers,
-                           body: body, timeout: timeout)
   }
 
   func events(lastEventID: String?, connectTimeout: Duration) throws -> HTTPRequest {
@@ -106,8 +79,8 @@ func apiError(status: Int, headers: [String: String], body: Data) -> ReaderAPIEr
   case 410: return .gone(parsed)
   case 422:
     if parsed?.code == "over_budget" {
-      let detail = try? JSONDecoder().decode(SendRefusalDetail.self, from: body)
-      return .overBudget(budget: detail?.budget, usedBytes: detail?.usedBytes, parsed)
+      let refusal = try? JSONDecoder().decode(Components.Schemas.SendRefusal.self, from: body)
+      return .overBudget(budget: refusal?.budget.flatMap { try? SendBudget($0) }, usedBytes: refusal?.usedBytes, parsed)
     }
     return .invalidRequest(parsed)
   case 429:

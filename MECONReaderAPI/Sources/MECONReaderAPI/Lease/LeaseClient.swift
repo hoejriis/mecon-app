@@ -1,4 +1,4 @@
-import Foundation
+import MECONReaderClient
 
 /// What `POST /leases` came to. Errors other than these two refusals throw `ReaderAPIError`.
 /// In every case but `issued` offline sending is not permitted; a lease already held stays
@@ -26,7 +26,7 @@ public extension ReaderAPIClient {
   /// every write, with the one retry on 403 `csrf_failed`.
   func createLease() async throws -> LeaseIssueOutcome {
     do {
-      return try await .issued(decode(LeaseIssued.self, from: write(segments: ["leases"], body: nil)))
+      return try await .issued(write(LeaseIssued.init) { try await $0.createLease(headers: .init(xCSRFToken: $1)).ok.body.json })
     } catch let ReaderAPIError.notFound(body) {
       return .notOffered(body)
     } catch let ReaderAPIError.server(status, body) where status == 503 && body?.code == "lease_signing_unavailable" {

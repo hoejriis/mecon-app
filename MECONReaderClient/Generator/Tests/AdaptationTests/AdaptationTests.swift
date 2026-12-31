@@ -5,7 +5,7 @@ import Yams
 /// Each rule of `adapt` on the smallest contract that needs it, and what it must leave alone.
 struct AdaptationTests {
   private func expect(_ contract: String, becomes adapted: String, _ location: SourceLocation = #_sourceLocation) throws {
-    let result = try #require(try Yams.compose(yaml: adapt(contract, openEnums: [])), sourceLocation: location)
+    let result = try #require(try Yams.compose(yaml: adapt(contract, openEnums: [], clearable: [])), sourceLocation: location)
     let wanted = try #require(try Yams.compose(yaml: adapted), sourceLocation: location)
     #expect(result == wanted, sourceLocation: location)
   }
@@ -59,7 +59,7 @@ struct AdaptationTests {
     ("allOf", "[{type: object, properties: {text: {type: string}}}]")
   ]) func `a composition that says more than conditions on the members is an error`(keyword: String, branches: String) {
     #expect(throws: AdaptationError.membersBesideComposition(path: "schemas/T", keyword: keyword)) {
-      try adapt("{schemas: {T: {properties: {kind: {type: string}}, \(keyword): \(branches)}}}", openEnums: [])
+      try adapt("{schemas: {T: {properties: {kind: {type: string}}, \(keyword): \(branches)}}}", openEnums: [], clearable: [])
     }
   }
 
@@ -79,7 +79,7 @@ struct AdaptationTests {
   }
 
   @Test func `the null stays a word, not YAML's null`() throws {
-    let result = try adapt("{oneOf: [{type: string}, {type: 'null'}]}", openEnums: [])
+    let result = try adapt("{oneOf: [{type: string}, {type: 'null'}]}", openEnums: [], clearable: [])
     #expect(result.contains("'null'"), "\(result)")
   }
 
@@ -90,13 +90,13 @@ struct AdaptationTests {
   }
 
   @Test func `only a listed enum becomes a plain string`() throws {
-    let result = try adapt("{a: {type: string, enum: [x]}, b: {type: string, enum: [y]}}", openEnums: ["a"])
+    let result = try adapt("{a: {type: string, enum: [x]}, b: {type: string, enum: [y]}}", openEnums: ["a"], clearable: [])
     #expect(try Yams.compose(yaml: result) == Yams.compose(yaml: "{a: {type: string}, b: {type: string, enum: [y]}}"))
   }
 
   @Test(arguments: ["gone", "a/deeper", "b"]) func `a listed enum that is not there is an error`(path: String) {
     #expect(throws: AdaptationError.noEnum(path: path)) {
-      try adapt("{a: {type: string, enum: [x]}, b: {type: string}}", openEnums: [path])
+      try adapt("{a: {type: string, enum: [x]}, b: {type: string}}", openEnums: [path], clearable: [])
     }
   }
 
@@ -106,5 +106,16 @@ struct AdaptationTests {
                becomes: "{required: [b], properties: {a: {description: Or null., $ref: '#/components/schemas/Timestamp'}, b: {type: string}}}")
     let timestamp = "{components: {schemas: {Timestamp: {type: string, format: date-time}}}}"
     try expect(timestamp, becomes: timestamp)
+  }
+
+  @Test func `a clearable member becomes the reference to ClearableText`() throws {
+    let contract = "{components: {schemas: {U: {properties: {label: {type: [string, 'null'], description: Yours.}, n: {type: integer}}}}}}"
+    let result = try adapt(contract, openEnums: [], clearable: ["components/schemas/U/properties/label"])
+    #expect(try Yams.compose(yaml: result) == Yams.compose(yaml: """
+    {components: {schemas: {U: {properties: {label: {$ref: '#/components/schemas/ClearableText'}, n: {type: integer}}}, ClearableText: {type: string}}}}
+    """))
+    #expect(throws: AdaptationError.noMember(path: "components/schemas/U/properties/gone")) {
+      try adapt(contract, openEnums: [], clearable: ["components/schemas/U/properties/gone"])
+    }
   }
 }
