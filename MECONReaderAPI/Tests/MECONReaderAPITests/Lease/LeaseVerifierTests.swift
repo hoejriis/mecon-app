@@ -194,14 +194,14 @@ import Testing
 
   // MARK: Models
 
-  @Test func `a lease key needs not_after present, null or a time`() throws {
+  @Test func `a lease key has a time in not_after or none`() throws {
     var object: [String: Any] = [
       "key_id": "k", "algorithm": "Ed25519", "public_key": W.pubA, "status": "active", "not_before": "2030-01-01T00:00:00Z", "not_after": NSNull()
     ]
     try expectNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
     object["not_after"] = "2030-02-01T00:00:00Z"
     try expectNotNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
-    object.removeValue(forKey: "not_after")
+    object["not_after"] = "later"
     try expectThrows(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)))
   }
 

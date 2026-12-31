@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 
 // Offline lease (Reader API v1, M3 draft): `POST /leases` and `GET /leases/keys`.
 //
@@ -80,7 +81,7 @@ public struct LeaseIssued: Codable, Sendable, Equatable {
 }
 
 /// `LeaseKey`: one public key that verifies leases.
-public struct LeaseKey: Codable, Sendable, Equatable {
+public struct LeaseKey: ReaderAPIAnswer, Encodable, Sendable, Equatable {
   public var keyID: String
   /// `Ed25519` in this contract; a key with another value never verifies anything.
   public var algorithm: String
@@ -111,18 +112,9 @@ public struct LeaseKey: Codable, Sendable, Equatable {
     self.notAfter = notAfter
   }
 
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    keyID = try c.decode(String.self, forKey: .keyID)
-    algorithm = try c.decode(String.self, forKey: .algorithm)
-    publicKey = try c.decode(String.self, forKey: .publicKey)
-    status = try c.decode(String.self, forKey: .status)
-    notBefore = try c.decode(Timestamp.self, forKey: .notBefore)
-    // Required, but may be null.
-    guard c.contains(.notAfter) else {
-      throw DecodingError.keyNotFound(CodingKeys.notAfter, .init(codingPath: c.codingPath, debugDescription: "not_after is required"))
-    }
-    notAfter = try c.decodeIfPresent(Timestamp.self, forKey: .notAfter)
+  public init(_ answer: Components.Schemas.LeaseKey) {
+    self.init(keyID: answer.keyId, algorithm: answer.algorithm, publicKey: answer.publicKey, status: answer.status,
+              notBefore: answer.notBefore, notAfter: answer.notAfter)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -142,7 +134,7 @@ public struct LeaseKey: Codable, Sendable, Equatable {
 }
 
 /// `LeaseKeyList`: the answer to `GET /leases/keys`. Revoked keys are absent.
-public struct LeaseKeyList: Codable, Sendable, Equatable {
+public struct LeaseKeyList: ReaderAPIAnswer, Encodable, Sendable, Equatable {
   public var keys: [LeaseKey]
   public var asOf: Timestamp
 
@@ -154,5 +146,9 @@ public struct LeaseKeyList: Codable, Sendable, Equatable {
   public init(keys: [LeaseKey], asOf: Timestamp) {
     self.keys = keys
     self.asOf = asOf
+  }
+
+  public init(_ answer: Components.Schemas.LeaseKeyList) {
+    self.init(keys: answer.keys.map(LeaseKey.init), asOf: answer.asOf)
   }
 }

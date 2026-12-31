@@ -71,11 +71,9 @@ struct FixtureTests {
   }
 
   private static func again(_ type: (some Codable).Type, _ data: Data) throws -> NSObject {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    return try plain(encoder.encode(decoder.decode(type, from: data)))
+    let encoded = try JSONEncoder().encode(JSONDecoder().decode(type, from: data))
+    // A time is written with fractional seconds; the examples have whole ones, without.
+    return try plain(Data(String(decoding: encoded, as: UTF8.self).replacing(".000Z\"", with: "Z\"").utf8))
   }
 
   /// The JSON as Foundation objects, without its null members: a generated optional leaves a null out.

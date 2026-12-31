@@ -12,19 +12,61 @@ import Yams
 ///    `properties`, and it does so without a warning.
 /// 3. **`allOf` around one reference**, used for a description beside it. It becomes the reference with that description, so the member has the
 ///    type itself and not a wrapper around it.
-public func adapt(_ contract: String) throws -> String {
+/// 4. **`additionalProperties: false`** goes. The generated decoder refuses a member it does not know, and a newer Backend may add one.
+/// 5. **An enum in `openEnums`** becomes a plain string: a newer Backend may answer a value this contract does not have, and the app reads it as
+///    unknown. As an enum it would fail the whole answer.
+/// 6. **An inline date-time** becomes the reference to `Timestamp`, by rule 1 when it takes a null, so every time has the one type that
+///    `openapi-generator-config.yaml` gives `Timestamp`.
+public func adapt(_ contract: String, openEnums: [String] = openEnums) throws -> String {
   guard let document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
-  return try Yams.serialize(node: schema(document, at: []), width: -1, allowUnicode: true)
+  var adapted = try schema(document, at: [])
+  for path in openEnums {
+    let steps = path.split(separator: "/").map(String.init)
+    guard try openEnum(&adapted, steps[...]) else { throw AdaptationError.noEnum(path: path) }
+  }
+  return try Yams.serialize(node: adapted, width: -1, allowUnicode: true)
+}
+
+/// The enums of rule 5, by their place in the contract.
+public let openEnums = [
+  "components/schemas/SendStatus",
+  "components/schemas/DeviceWrite/properties/status",
+  "components/schemas/Contact/properties/kind",
+  "components/schemas/LeaseKey/properties/algorithm",
+  "components/schemas/LeaseKey/properties/status",
+  "components/schemas/SendOptions/properties/paths/properties/backend/properties/state",
+  "components/schemas/SendOptions/properties/paths/properties/backend/properties/reason",
+  "components/schemas/SendOptions/properties/paths/properties/relay/properties/state",
+  "components/schemas/SendOptions/properties/paths/properties/relay/properties/reason",
+  "components/schemas/SendOptions/properties/paths/properties/direct/properties/state",
+  "components/schemas/SendOptions/properties/paths/properties/direct/properties/reason"
+]
+
+/// Whether there was an enum to open.
+private func openEnum(_ node: inout Node, _ path: ArraySlice<String>) throws -> Bool {
+  guard var object = node.mapping else { return false }
+  if let step = path.first {
+    guard var next = object[step], try openEnum(&next, path.dropFirst()) else { return false }
+    object[step] = next
+  } else {
+    guard object["enum"] != nil else { return false }
+    object.remove("enum")
+  }
+  node = .mapping(object)
+  return true
 }
 
 public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   case empty
   /// The object at this path has members of its own beside a composition that is more than conditions on them.
   case membersBesideComposition(path: String, keyword: String)
+  /// The contract has no enum at this path of `openEnums`.
+  case noEnum(path: String)
 
   public var description: String {
     switch self {
     case .empty: "the contract is empty"
+    case let .noEnum(path): "\(path): no enum here to open; correct openEnums in Adaptation.swift"
     case let .membersBesideComposition(path, keyword):
       "\(path): `\(keyword)` beside `properties` says more than conditions on those members; the generator would drop the members without a warning"
     }
@@ -38,7 +80,9 @@ private func schema(_ node: Node, at path: [String]) throws -> Node {
   case let .mapping(members):
     var object = try Node.Mapping(members.map { try ($0.key, schema($0.value, at: path + [$0.key.string ?? "?"])) }, members.tag, members.style)
     try dropConditions(&object, at: path)
+    if object["additionalProperties"]?.bool == false { object.remove("additionalProperties") }
     unwrapReference(&object)
+    if path != ["components", "schemas", "Timestamp"] { referenceTime(&object) }
     inlineNull(&object)
     optionalReferences(&object)
     return .mapping(object)
@@ -77,6 +121,19 @@ private func unwrapReference(_ object: inout Node.Mapping) {
   else { return }
   object.remove("allOf")
   object["$ref"] = reference
+}
+
+/// Rule 6.
+private func referenceTime(_ object: inout Node.Mapping) {
+  guard object["format"]?.string == "date-time", let type = object["type"] else { return }
+  object.remove("type")
+  object.remove("format")
+  let time = Node([(Node("$ref"), Node("#/components/schemas/Timestamp"))])
+  if type.string == "string" {
+    object["$ref"] = time.mapping?["$ref"]
+  } else {
+    object["oneOf"] = Node([time, Node([(Node("type"), Node("null", Tag(.str), .singleQuoted))])])
+  }
 }
 
 /// The one schema beside a null in a `oneOf`.

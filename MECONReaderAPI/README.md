@@ -1,6 +1,6 @@
 # MECONReaderAPI
 
-A standalone Swift package: the transport and service boundary for the MECON Reader API v1, independent of any UI and of the native radio stack. It has no third-party dependencies on Apple platforms; on Linux swift-crypto stands in for CryptoKit. It builds on iOS 18, macOS 15 and Linux.
+A standalone Swift package: the transport and service boundary for the MECON Reader API v1, independent of any UI and of the native radio stack. It uses the client generated from the contract ([`MECONReaderClient`](../MECONReaderClient/README.md)) and its runtime (swift-openapi-runtime); on Linux swift-crypto stands in for CryptoKit. It builds on iOS 18, macOS 15 and Linux.
 
 Everything here is tested against mock HTTP and server-sent-event transports with synthetic data. One further suite, the Backend journey (below), runs the package against mecon-backend's app test endpoint on its synthetic world, on loopback in CI; the contact and channel writes are verified there too. No test touches a real Backend, a token or a real account. The app's MECON Backend screens use the package (sign-in, the read-only snapshot, sends, and contact and channel writes); they are simulated only, and there is no real Backend login, real Bluetooth test or app release. The compatibility findings below are observations about the pinned contract, not contract rules; they never imply spoofing an origin or bypassing authentication.
 
@@ -32,7 +32,9 @@ The Reader API contract is vendored under `Contract/reader-api-v1/` (the OpenAPI
 
 Also: typed `ReaderAPIError` for every status the contract declares, bounded per-request timeouts, cooperative cancellation, an injectable `Sleeper` for timeouts and backoff, and `ReaderCapabilities` taken from the session. An operation whose capability the Backend reports as `unavailable` or `forbidden` throws `.unsupportedOperation` without a request.
 
-Models decode strictly: a missing required member, a wrong type, a value outside a closed enum or outside a stated pattern or bound fails with `.decoding`. Unknown extra members are ignored, and an unknown event `kind` becomes `.unknown(type:)`.
+Every read goes through the generated client: it builds the request and decodes the answer, and `ReaderAPIClient` is its transport, which keeps the timeout, the size cap, the exchange log and the typed errors (`GeneratedClient.swift`). Writes, events and error bodies are still encoded and decoded here.
+
+Each model is made from its generated type (`ReaderAPIAnswer`). Models decode strictly: a missing required member, a wrong type, a value outside a closed enum or outside a stated pattern or bound fails with `.decoding`. A member that must be present but may be null reads as null when it is absent. Unknown extra members are ignored, and an unknown event `kind` becomes `.unknown(type:)`.
 
 ## Endpoint discovery and failover
 

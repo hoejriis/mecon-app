@@ -76,7 +76,7 @@ jobs:
         run: ci/changed-files.sh ignore '^docs/' '\.md$'
       - name: Reader package (the reader journeys)
         id: reader
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
       - name: App suite due (approved head or `full-ci` label)
         id: app_tests
         if: ${{ github.event_name == 'pull_request' }}
@@ -731,7 +731,7 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
       # The second run of failed tests is a Python script, which the Swift image may not have.
       - name: Python 3
@@ -821,7 +821,7 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
       # The Swift image has neither; the Python runs the Backend's facade.
       - name: Python 3.12 and curl
@@ -878,7 +878,7 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
       # The Swift image has neither; the Python runs the Backend's facade.
       - name: Python 3.12 and curl

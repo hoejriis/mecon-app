@@ -1,5 +1,6 @@
 import Foundation
 @testable import MECONReaderAPI
+import MECONReaderClient
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct ModelTests {
@@ -160,13 +161,11 @@ import Testing
       }
       return object
     }
-    for key in ["status", "commit"] {
-      try assertRejected(Health.self, without("health", [key]), "health.\(key)")
-    }
+    try assertRejected(Health.self, without("health", ["status"]), "health.status")
     for key in ["user", "capabilities", "contract_version", "csrf_token", "expires_at"] {
       try assertRejected(Session.self, without("session-device-user", [key]), "session.\(key)")
     }
-    for key in ["items", "next_cursor", "as_of"] {
+    for key in ["items", "as_of"] {
       try assertRejected(Page<Device>.self, without("devices-one", [key]), "page.\(key)")
     }
     for key in ["id", "identity_id", "target", "title", "unread_count", "last_activity_at"] {
@@ -182,11 +181,62 @@ import Testing
     var caps = try unwrap(session["capabilities"] as? [String: Any]); caps["events"] = nil
     session["capabilities"] = caps
     assertRejected(Session.self, session, "required capability member events")
+  }
 
-    var messages = try Contract.fixtureObject("messages-channel-null-identity")
-    var items = try unwrap(messages["items"] as? [[String: Any]]); items[0]["identity_id"] = nil
-    messages["items"] = items
-    assertRejected(Page<Message>.self, messages, "message.identity_id is required even though it may be null")
+  /// The generated types do not tell the two apart (`MECONReaderClient/README.md`), so an absent member that must be there reads as null.
+  @Test func `an absent member that may be null reads as null`() throws {
+    func without(_ object: [String: Any], _ key: String) -> [String: Any] {
+      object.filter { $0.key != key }
+    }
+    try expectNil(decode(Health.self, without(Contract.fixtureObject("health"), "commit")).commit)
+    try expectNil(decode(Page<Device>.self, without(Contract.fixtureObject("devices-one"), "next_cursor")).nextCursor)
+    let messages = try unwrap(Contract.fixtureObject("messages-channel-null-identity")["items"] as? [[String: Any]])
+    try expectNil(decode(Message.self, without(messages[0], "identity_id")).identityID)
+  }
+
+  @Test func `a member or a capability of a newer contract does not fail an answer`() throws {
+    var conversation = try Contract.fixtureObject("conversation-one"); conversation["colour"] = "green"
+    try expectNoThrow(decode(Conversation.self, conversation))
+    // A closed object of the contract (`additionalProperties: false`).
+    var options = try Contract.fixtureObject("send-options"); options["colour"] = "green"
+    try expectNoThrow(decode(SendOptions.self, options))
+    var session = try Contract.fixtureObject("session-device-user")
+    var capabilities = try unwrap(session["capabilities"] as? [String: Any]); capabilities["telepathy"] = "forbidden"
+    session["capabilities"] = capabilities
+    try expectEqual(decode(Session.self, session).capabilities.states["telepathy"], .forbidden)
+    // Named members keep their wire name.
+    capabilities["send_extensions"] = "available"; session["capabilities"] = capabilities
+    try expectEqual(decode(Session.self, session).capabilities.states["send_extensions"], .available)
+  }
+
+  /// `same` finds the app's value by its name on the wire, at run time: a value the contract gains must be added here too.
+  @Test func `the closed enums have the contract's values`() {
+    func names<E: CaseIterable & RawRepresentable<String>>(_: E.Type) -> [String] {
+      E.allCases.map(\.rawValue)
+    }
+    func knows<E: RawRepresentable<String>>(_: E.Type, _ values: [String]) {
+      expectEqual(values.filter { E(rawValue: $0) == nil }, [], "\(E.self)")
+    }
+    typealias Schemas = Components.Schemas
+    knows(Health.Status.self, names(Schemas.Health.StatusPayload.self))
+    knows(CapabilityState.self, names(Schemas.CapabilityState.self))
+    knows(LoginState.State.self, names(Schemas.LoginState.StatePayload.self))
+    knows(Device.Role.self, names(Schemas.Device.RolePayload.self))
+    knows(Device.Reachability.self, names(Schemas.Device.ReachabilityPayload.self))
+    knows(Identity.SendAuthorization.self, names(Schemas.Identity.SendAuthorizationPayload.self))
+    knows(Identity.Paths.Backend.self, names(Schemas.Identity.PathsPayload.BackendPayload.self))
+    knows(Identity.Paths.Direct.self, names(Schemas.Identity.PathsPayload.DirectPayload.self))
+    knows(Target.Kind.self, names(Schemas.Target.KindPayload.self))
+    knows(Message.Direction.self, names(Schemas.Message.DirectionPayload.self))
+    knows(Message.SourcePath.self, names(Schemas.Message.SourcePathPayload.self))
+    knows(Message.Content.Kind.self, names(Schemas.Message.ContentPayload.KindPayload.self))
+    knows(Channel.Visibility.self, names(Schemas.Channel.VisibilityPayload.self))
+    knows(Channel.Visibility.self, names(Schemas.ChannelCatalogueEntry.VisibilityPayload.self))
+    knows(SendOptions.Authorization.self, names(Schemas.SendOptions.SendAuthorizationPayload.self))
+    knows(SendAttempt.Evidence.Source.self, names(Schemas.SendAttempt.StatusEvidencePayload.SourcePayload.self))
+    knows(DeviceWriteKind.self, names(Schemas.DeviceWriteKind.self))
+    knows(CoverageCredential.State.self, names(Schemas.CoverageCredential.StatePayload.self))
+    knows(CoverageSource.State.self, names(Schemas.CoverageSource.StatePayload.self))
   }
 
   @Test func `wrong types and out of schema values fail`() throws {
@@ -234,7 +284,6 @@ import Testing
 
     var bad = base; bad["public_key_prefix"] = "AB12"; assertRejected(Identity.self, bad, "uppercase prefix")
     bad["public_key_prefix"] = "a"; assertRejected(Identity.self, bad, "prefix too short")
-    bad = base; bad["device_id"] = nil; assertRejected(Identity.self, bad, "device_id required")
     bad = base; bad["send_authorization"] = "sometimes"; assertRejected(Identity.self, bad, "enum")
   }
 
@@ -263,7 +312,7 @@ import Testing
     expectEqual(decoded.relayOrigin?.label, "Synthetic repeater")
     message["packet_hash"] = "0123456789abcdef"
     assertRejected(Message.self, message, "lowercase hash")
-    message["packet_hash"] = "0123456789ABCDEF"; message["heard"] = ["count": 2]
-    assertRejected(Message.self, message, "heard.first_heard_at required")
+    message["packet_hash"] = "0123456789ABCDEF"; message["heard"] = ["count": -1, "first_heard_at": NSNull()]
+    assertRejected(Message.self, message, "heard.count below 0")
   }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 
 // Contact and channel writes (contract `writes`, served only with the capability
 // `contact_channel_writes`): `POST /contacts`, `PATCH` and `DELETE /contacts/{id}`,
@@ -22,7 +23,7 @@ private func isLowerHex(_ text: String, count: Int) -> Bool {
 /// What the Companion did with a write. A value this package does not know decodes as
 /// `unknown`, which is neither applied nor failed: nothing is shown as done until the
 /// Backend says `applied`.
-public enum DeviceWriteStatus: String, Sendable, Equatable, Codable {
+public enum DeviceWriteStatus: String, Sendable, Equatable {
   /// The Companion is offline; the write waits.
   case queued
   case applied
@@ -30,18 +31,13 @@ public enum DeviceWriteStatus: String, Sendable, Equatable, Codable {
   case failed
   case unknown
 
-  public init(from decoder: Decoder) throws {
-    let raw = try decoder.singleValueContainer().decode(String.self)
-    self = DeviceWriteStatus(rawValue: raw) ?? .unknown
-  }
-
   /// Whether nothing more is expected. `unknown` is not final: read the write again.
   public var isFinal: Bool {
     self == .applied || self == .failed
   }
 }
 
-public enum DeviceWriteKind: String, Sendable, Equatable, Codable {
+public enum DeviceWriteKind: String, Sendable, Equatable {
   case contactAdd = "contact_add"
   case contactRemove = "contact_remove"
   case channelAdd = "channel_add"
@@ -49,7 +45,7 @@ public enum DeviceWriteKind: String, Sendable, Equatable, Codable {
 }
 
 /// `DeviceWrite`: what a contact or channel write did on one identity's Companion.
-public struct DeviceWrite: Codable, Sendable, Equatable {
+public struct DeviceWrite: ReaderAPIAnswer, Sendable, Equatable {
   public var id: String
   public var kind: DeviceWriteKind
   public var identityID: String
@@ -74,33 +70,23 @@ public struct DeviceWrite: Codable, Sendable, Equatable {
     return code.isEmpty || code.contains(" ") ? nil : String(code)
   }
 
-  enum CodingKeys: String, CodingKey {
-    case id, kind, target, status, detail, slot
-    case identityID = "identity_id"
-    case createdAt = "created_at"
-    case updatedAt = "updated_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    kind = try c.decode(DeviceWriteKind.self, forKey: .kind)
-    identityID = try c.decode(String.self, forKey: .identityID)
-    target = try c.decode(Target.self, forKey: .target)
-    status = try c.decode(DeviceWriteStatus.self, forKey: .status)
-    detail = try c.decode(String?.self, forKey: .detail)
-    slot = try c.decode(Int?.self, forKey: .slot)
-    createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
-    updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
-    guard (1...128).contains(id.count), (1...128).contains(identityID.count) else {
-      throw invalid(decoder, "id outside 1 to 128 characters")
-    }
-    if let slot, slot < 1 { throw invalid(decoder, "slot below 1") }
+  public init(_ answer: Components.Schemas.DeviceWrite) throws {
+    id = answer.id
+    kind = try same(answer.kind)
+    identityID = answer.identityId
+    target = try Target(answer.target)
+    status = DeviceWriteStatus(rawValue: answer.status) ?? .unknown
+    detail = answer.detail
+    slot = answer.slot
+    createdAt = answer.createdAt
+    updatedAt = answer.updatedAt
+    try check((1...128).contains(id.count) && (1...128).contains(identityID.count), "id outside 1 to 128 characters")
+    try check((slot ?? 1) >= 1, "slot below 1")
   }
 }
 
 /// The answer to `POST /contacts` and `DELETE /contacts/{id}`.
-public struct ContactWrite: Codable, Sendable, Equatable {
+public struct ContactWrite: Decodable, Sendable, Equatable {
   /// The contact as the caller now sees it; nil when a removal left it unlisted.
   public var contact: Contact?
   public var deviceWrite: DeviceWrite
@@ -118,7 +104,7 @@ public struct ContactWrite: Codable, Sendable, Equatable {
 }
 
 /// The answer to `POST /channels` and `DELETE /channels/{id}`.
-public struct ChannelWrite: Codable, Sendable, Equatable {
+public struct ChannelWrite: Decodable, Sendable, Equatable {
   /// The channel as the caller now sees it; nil when leaving left it unlisted.
   public var channel: Channel?
   public var deviceWrite: DeviceWrite
@@ -248,7 +234,7 @@ public struct ContactUpdate: Sendable, Equatable {
 // MARK: Catalogue and invites
 
 /// One channel the caller may join (`ChannelCatalogueEntry`). Never carries a key.
-public struct ChannelCatalogueEntry: Codable, Sendable, Equatable {
+public struct ChannelCatalogueEntry: ReaderAPIAnswer, Sendable, Equatable {
   public var id: String
   public var name: String
   public var visibility: Channel.Visibility
@@ -256,17 +242,14 @@ public struct ChannelCatalogueEntry: Codable, Sendable, Equatable {
   public var joined: Bool
   public var hash: String?
 
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    name = try c.decode(String.self, forKey: .name)
-    visibility = try c.decode(Channel.Visibility.self, forKey: .visibility)
-    joined = try c.decode(Bool.self, forKey: .joined)
-    hash = try c.decodeIfPresent(String.self, forKey: .hash)
-    if let hash, !isLowerHex(hash, count: 2) { throw invalid(decoder, "hash must match ^[0-9a-f]{2}$") }
+  public init(_ answer: Components.Schemas.ChannelCatalogueEntry) throws {
+    id = answer.id
+    name = answer.name
+    visibility = try same(answer.visibility)
+    joined = answer.joined
+    hash = answer.hash
+    try check(hash.map { $0.count == 2 && isLowerHex($0) } ?? true, "hash must match ^[0-9a-f]{2}$")
   }
-
-  enum CodingKeys: String, CodingKey { case id, name, visibility, joined, hash }
 }
 
 /// What a request may ask of an invite: a shorter life or fewer uses than the Backend would
@@ -480,7 +463,7 @@ public extension ReaderAPIClient {
   /// `GET /channel-catalogue`: the channels the caller may join. Not paged.
   func listChannelCatalogue() async throws -> Page<ChannelCatalogueEntry> {
     try await require(.contactChannelWrites, "listChannelCatalogue")
-    return try await get(Page<ChannelCatalogueEntry>.self, ["channel-catalogue"])
+    return try await read({ try Page<ChannelCatalogueEntry>($0.value1, $0.value2.items) }, { try await $0.listChannelCatalogue().ok.body.json })
   }
 
   /// `DELETE /channels/{id}?identity_id=`: takes a channel off one identity's Companion by a
@@ -517,7 +500,7 @@ public extension ReaderAPIClient {
   func getDeviceWrite(id: String) async throws -> DeviceWrite {
     try Self.checkOpaqueID(id, "write_id")
     try await require(.contactChannelWrites, "getDeviceWrite")
-    let write = try await get(DeviceWrite.self, ["device-writes", id])
+    let write = try await read(DeviceWrite.init) { try await $0.getDeviceWrite(path: .init(writeId: id)).ok.body.json }
     guard write.id == id else { throw ReaderAPIError.decoding("answer is another device write") }
     return write
   }
