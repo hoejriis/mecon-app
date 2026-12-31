@@ -116,9 +116,9 @@ public extension ReaderAPIClient {
     let body = try request.body()
     return try await write({ $0 }, { client, token -> NativePushRegistrationResult in
       switch try await client.registerNativePush(headers: .init(xCSRFToken: token), body: .json(body)) {
-      case let .created(answer): return try NativePushRegistrationResult(registration: .init(answer.body.json), created: true)
+      case let .created(answer): try NativePushRegistrationResult(registration: .init(answer.body.json), created: true)
       case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
-      case let other: return try NativePushRegistrationResult(registration: .init(other.ok.body.json), created: false)
+      case let other: try NativePushRegistrationResult(registration: .init(other.ok.body.json), created: false)
       }
     })
   }

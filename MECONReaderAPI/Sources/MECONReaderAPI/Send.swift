@@ -220,13 +220,13 @@ public struct SendOptions: ReaderAPIAnswer, Sendable, Equatable {
     identityID = answer.identityId
     target = try Target(answer.target)
     sendAuthorization = try same(answer.sendAuthorization)
-    scopeID = answer.scopeId
+    scopeID = answer.scopeId.value
     scopes = answer.scopes.map(RegionScope.init)
-    budget = try answer.budget.map(SendBudget.init)
+    budget = try answer.budget.value.map(SendBudget.init)
     paths = Paths(
-      backend: PathState(state: answer.paths.backend.state, reason: answer.paths.backend.reason),
-      relay: answer.paths.relay.map { PathState(state: $0.state, reason: $0.reason) },
-      direct: DirectPath(state: answer.paths.direct.state, deviceID: answer.paths.direct.deviceId, reason: answer.paths.direct.reason)
+      backend: PathState(state: answer.paths.backend.state, reason: answer.paths.backend.reason.value),
+      relay: answer.paths.relay.map { PathState(state: $0.state, reason: $0.reason.value) },
+      direct: DirectPath(state: answer.paths.direct.state, deviceID: answer.paths.direct.deviceId.value, reason: answer.paths.direct.reason.value)
     )
     asOf = answer.asOf
   }
@@ -291,7 +291,7 @@ public struct LocalSendRecord: ReaderAPIAnswer, Sendable, Equatable {
     identityID = answer.identityId
     status = SendStatus(wire: answer.status)
     matched = answer.matched
-    messageID = answer.messageId
+    messageID = answer.messageId.value
     createdAt = answer.createdAt
     updatedAt = answer.updatedAt
   }

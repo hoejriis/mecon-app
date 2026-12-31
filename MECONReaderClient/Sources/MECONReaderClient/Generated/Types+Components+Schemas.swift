@@ -73,7 +73,7 @@ extension Components {
             /// Deployed commit, or null for a local build.
             ///
             /// - Remark: Generated from `#/components/schemas/Health/commit`.
-            public var commit: Swift.String?
+            public var commit: Components.Schemas.NullableString
             /// Creates a new `Health`.
             ///
             /// - Parameters:
@@ -81,7 +81,7 @@ extension Components {
             ///   - commit: Deployed commit, or null for a local build.
             public init(
                 status: Components.Schemas.Health.StatusPayload,
-                commit: Swift.String? = nil
+                commit: Components.Schemas.NullableString
             ) {
                 self.status = status
                 self.commit = commit
@@ -627,7 +627,7 @@ extension Components {
         /// - Remark: Generated from `#/components/schemas/ListMeta`.
         public struct ListMeta: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ListMeta/next_cursor`.
-            public var nextCursor: Swift.String?
+            public var nextCursor: Components.Schemas.NullableString
             /// - Remark: Generated from `#/components/schemas/ListMeta/as_of`.
             public var asOf: Components.Schemas.Timestamp
             /// Creates a new `ListMeta`.
@@ -636,7 +636,7 @@ extension Components {
             ///   - nextCursor:
             ///   - asOf:
             public init(
-                nextCursor: Swift.String? = nil,
+                nextCursor: Components.Schemas.NullableString,
                 asOf: Components.Schemas.Timestamp
             ) {
                 self.nextCursor = nextCursor
@@ -787,7 +787,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/Identity/public_key_prefix`.
             public var publicKeyPrefix: Swift.String
             /// - Remark: Generated from `#/components/schemas/Identity/device_id`.
-            public var deviceId: Swift.String?
+            public var deviceId: Components.Schemas.NullableString
             /// Whether a Backend-path send as this identity is offered now: `true`
             /// exactly when `send_authorization` is `authorized` and the send switch
             /// is on (`capabilities.send` of `GET /session` is `available`). While
@@ -932,7 +932,7 @@ extension Components {
                 id: Components.Schemas.OpaqueId,
                 displayName: Swift.String,
                 publicKeyPrefix: Swift.String,
-                deviceId: Swift.String? = nil,
+                deviceId: Components.Schemas.NullableString,
                 canSend: Swift.Bool,
                 primary: Swift.Bool? = nil,
                 sendAuthorization: Components.Schemas.Identity.SendAuthorizationPayload? = nil,
@@ -1200,7 +1200,7 @@ extension Components {
             ///
             ///
             /// - Remark: Generated from `#/components/schemas/Message/identity_id`.
-            public var identityId: Components.Schemas.OpaqueId?
+            public var identityId: Components.Schemas.NullableOpaqueId
             /// From the caller's perspective, including on the other party's copy in a merged pair.
             ///
             /// - Remark: Generated from `#/components/schemas/Message/direction`.
@@ -1301,7 +1301,7 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/Message/heard/count`.
                 public var count: Swift.Int
                 /// - Remark: Generated from `#/components/schemas/Message/heard/first_heard_at`.
-                public var firstHeardAt: Components.Schemas.Timestamp?
+                public var firstHeardAt: Components.Schemas.NullableTimestamp
                 /// Creates a new `HeardPayload`.
                 ///
                 /// - Parameters:
@@ -1309,7 +1309,7 @@ extension Components {
                 ///   - firstHeardAt:
                 public init(
                     count: Swift.Int,
-                    firstHeardAt: Components.Schemas.Timestamp? = nil
+                    firstHeardAt: Components.Schemas.NullableTimestamp
                 ) {
                     self.count = count
                     self.firstHeardAt = firstHeardAt
@@ -1359,7 +1359,7 @@ extension Components {
             public init(
                 messageId: Components.Schemas.OpaqueId,
                 conversationId: Components.Schemas.OpaqueId,
-                identityId: Components.Schemas.OpaqueId? = nil,
+                identityId: Components.Schemas.NullableOpaqueId,
                 direction: Components.Schemas.Message.DirectionPayload,
                 senderLabel: Swift.String? = nil,
                 sourcePath: Components.Schemas.Message.SourcePathPayload,
@@ -1473,7 +1473,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/Contact/revision`.
             public var revision: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/Contact/last_heard_at`.
-            public var lastHeardAt: Components.Schemas.Timestamp?
+            public var lastHeardAt: Components.Schemas.NullableTimestamp
             /// Creates a new `Contact`.
             ///
             /// - Parameters:
@@ -1493,7 +1493,7 @@ extension Components {
                 favourite: Swift.Bool? = nil,
                 label: Swift.String? = nil,
                 revision: Swift.Int? = nil,
-                lastHeardAt: Components.Schemas.Timestamp? = nil
+                lastHeardAt: Components.Schemas.NullableTimestamp
             ) {
                 self.id = id
                 self.displayName = displayName
@@ -1834,8 +1834,10 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/ContactUpdate`.
         public struct ContactUpdate: Codable, Hashable, Sendable {
+            /// The caller's own label, at most 64 UTF-8 bytes (`maxLength` bounds characters); `null` clears it. Empty after trimming, or over 64 bytes, is 422.
+            ///
             /// - Remark: Generated from `#/components/schemas/ContactUpdate/label`.
-            public var label: Components.Schemas.ClearableText?
+            public var label: Components.Schemas.NullableString?
             /// - Remark: Generated from `#/components/schemas/ContactUpdate/favourite`.
             public var favourite: Swift.Bool?
             /// Applied only when it equals the caller's current `revision` of the contact; otherwise 409 `revision_conflict`.
@@ -1845,11 +1847,11 @@ extension Components {
             /// Creates a new `ContactUpdate`.
             ///
             /// - Parameters:
-            ///   - label:
+            ///   - label: The caller's own label, at most 64 UTF-8 bytes (`maxLength` bounds characters); `null` clears it. Empty after trimming, or over 64 bytes, is 422.
             ///   - favourite:
             ///   - expectedRevision: Applied only when it equals the caller's current `revision` of the contact; otherwise 409 `revision_conflict`.
             public init(
-                label: Components.Schemas.ClearableText? = nil,
+                label: Components.Schemas.NullableString? = nil,
                 favourite: Swift.Bool? = nil,
                 expectedRevision: Swift.Int? = nil
             ) {
@@ -1895,9 +1897,9 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/status`.
             public var status: Swift.String
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/detail`.
-            public var detail: Swift.String?
+            public var detail: Components.Schemas.NullableString
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/slot`.
-            public var slot: Swift.Int?
+            public var slot: Components.Schemas.NullableInt
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/created_at`.
             public var createdAt: Components.Schemas.Timestamp
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/updated_at`.
@@ -1920,8 +1922,8 @@ extension Components {
                 identityId: Components.Schemas.OpaqueId,
                 target: Components.Schemas.Target,
                 status: Swift.String,
-                detail: Swift.String? = nil,
-                slot: Swift.Int? = nil,
+                detail: Components.Schemas.NullableString,
+                slot: Components.Schemas.NullableInt,
                 createdAt: Components.Schemas.Timestamp,
                 updatedAt: Components.Schemas.Timestamp
             ) {
@@ -1952,7 +1954,7 @@ extension Components {
             /// The contact as the caller now sees it, or `null` when a removal left it unlisted.
             ///
             /// - Remark: Generated from `#/components/schemas/ContactWrite/contact`.
-            public var contact: Components.Schemas.Contact?
+            public var contact: Components.Schemas.NullableContact
             /// - Remark: Generated from `#/components/schemas/ContactWrite/device_write`.
             public var deviceWrite: Components.Schemas.DeviceWrite
             /// Creates a new `ContactWrite`.
@@ -1961,7 +1963,7 @@ extension Components {
             ///   - contact: The contact as the caller now sees it, or `null` when a removal left it unlisted.
             ///   - deviceWrite:
             public init(
-                contact: Components.Schemas.Contact? = nil,
+                contact: Components.Schemas.NullableContact,
                 deviceWrite: Components.Schemas.DeviceWrite
             ) {
                 self.contact = contact
@@ -2142,7 +2144,7 @@ extension Components {
             /// The channel as the caller now sees it, or `null` when leaving left it unlisted.
             ///
             /// - Remark: Generated from `#/components/schemas/ChannelWrite/channel`.
-            public var channel: Components.Schemas.Channel?
+            public var channel: Components.Schemas.NullableChannel
             /// - Remark: Generated from `#/components/schemas/ChannelWrite/device_write`.
             public var deviceWrite: Components.Schemas.DeviceWrite
             /// Creates a new `ChannelWrite`.
@@ -2151,7 +2153,7 @@ extension Components {
             ///   - channel: The channel as the caller now sees it, or `null` when leaving left it unlisted.
             ///   - deviceWrite:
             public init(
-                channel: Components.Schemas.Channel? = nil,
+                channel: Components.Schemas.NullableChannel,
                 deviceWrite: Components.Schemas.DeviceWrite
             ) {
                 self.channel = channel
@@ -2543,7 +2545,7 @@ extension Components {
             /// When a push was last accepted by the push service for it, or null.
             ///
             /// - Remark: Generated from `#/components/schemas/PushSubscription/last_delivered_at`.
-            public var lastDeliveredAt: Components.Schemas.Timestamp?
+            public var lastDeliveredAt: Components.Schemas.NullableTimestamp
             /// Creates a new `PushSubscription`.
             ///
             /// - Parameters:
@@ -2557,7 +2559,7 @@ extension Components {
                 endpointOrigin: Swift.String,
                 current: Swift.Bool,
                 createdAt: Components.Schemas.Timestamp,
-                lastDeliveredAt: Components.Schemas.Timestamp? = nil
+                lastDeliveredAt: Components.Schemas.NullableTimestamp
             ) {
                 self.id = id
                 self.endpointOrigin = endpointOrigin
@@ -2825,7 +2827,7 @@ extension Components {
             /// When the credential stops working, or null when it has no expiry. A credential at or past it is `expired` and is refused as an unknown credential (401 `unauthenticated`).
             ///
             /// - Remark: Generated from `#/components/schemas/CoverageCredential/expires_at`.
-            public var expiresAt: Components.Schemas.Timestamp?
+            public var expiresAt: Components.Schemas.NullableTimestamp
             /// - Remark: Generated from `#/components/schemas/CoverageCredential/state`.
             @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case active = "active"
@@ -2837,7 +2839,7 @@ extension Components {
             /// When it was revoked, or null.
             ///
             /// - Remark: Generated from `#/components/schemas/CoverageCredential/revoked_at`.
-            public var revokedAt: Components.Schemas.Timestamp?
+            public var revokedAt: Components.Schemas.NullableTimestamp
             /// Creates a new `CoverageCredential`.
             ///
             /// - Parameters:
@@ -2851,9 +2853,9 @@ extension Components {
                 id: Components.Schemas.OpaqueId,
                 kind: Components.Schemas.CoverageCredential.KindPayload,
                 createdAt: Components.Schemas.Timestamp,
-                expiresAt: Components.Schemas.Timestamp? = nil,
+                expiresAt: Components.Schemas.NullableTimestamp,
                 state: Components.Schemas.CoverageCredential.StatePayload,
-                revokedAt: Components.Schemas.Timestamp? = nil
+                revokedAt: Components.Schemas.NullableTimestamp
             ) {
                 self.id = id
                 self.kind = kind
@@ -2891,7 +2893,7 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential/created_at`.
                 public var createdAt: Components.Schemas.Timestamp
                 /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential/expires_at`.
-                public var expiresAt: Components.Schemas.Timestamp?
+                public var expiresAt: Components.Schemas.NullableTimestamp
                 /// The bearer secret for `POST /api/coverage/v1/observations`. Shown once; never logged by the Backend, never in any later answer, and worth nothing elsewhere. The format is the Backend's.
                 ///
                 /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential/value`.
@@ -2908,7 +2910,7 @@ extension Components {
                     id: Components.Schemas.OpaqueId,
                     kind: Components.Schemas.IssuedCoverageCredential.CredentialPayload.KindPayload,
                     createdAt: Components.Schemas.Timestamp,
-                    expiresAt: Components.Schemas.Timestamp? = nil,
+                    expiresAt: Components.Schemas.NullableTimestamp,
                     value: Swift.String
                 ) {
                     self.id = id
@@ -3102,7 +3104,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/CoverageSource/scope`.
             public var scope: Components.Schemas.CoverageSource.ScopePayload
             /// - Remark: Generated from `#/components/schemas/CoverageSource/label`.
-            public var label: Swift.String?
+            public var label: Components.Schemas.NullableString
             /// - Remark: Generated from `#/components/schemas/CoverageSource/created_at`.
             public var createdAt: Components.Schemas.Timestamp
             /// - Remark: Generated from `#/components/schemas/CoverageSource/state`.
@@ -3113,7 +3115,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/CoverageSource/state`.
             public var state: Components.Schemas.CoverageSource.StatePayload
             /// - Remark: Generated from `#/components/schemas/CoverageSource/consent`.
-            public var consent: Components.Schemas.CoverageConsent?
+            public var consent: Components.Schemas.NullableCoverageConsent
             /// Every credential of the source, newest first, the revoked ones included. At most one is `active`.
             ///
             /// - Remark: Generated from `#/components/schemas/CoverageSource/credentials`.
@@ -3131,10 +3133,10 @@ extension Components {
             public init(
                 sourceId: Components.Schemas.CoverageSourceId,
                 scope: Components.Schemas.CoverageSource.ScopePayload,
-                label: Swift.String? = nil,
+                label: Components.Schemas.NullableString,
                 createdAt: Components.Schemas.Timestamp,
                 state: Components.Schemas.CoverageSource.StatePayload,
-                consent: Components.Schemas.CoverageConsent? = nil,
+                consent: Components.Schemas.NullableCoverageConsent,
                 credentials: [Components.Schemas.CoverageCredential]
             ) {
                 self.sourceId = sourceId
@@ -3703,7 +3705,7 @@ extension Components {
                     /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/PerOriginPayload/status`.
                     public var status: Components.Schemas.SendStatus
                     /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/PerOriginPayload/transmitted_at`.
-                    public var transmittedAt: Components.Schemas.Timestamp?
+                    public var transmittedAt: Components.Schemas.NullableTimestamp
                     /// Creates a new `PerOriginPayloadPayload`.
                     ///
                     /// - Parameters:
@@ -3713,7 +3715,7 @@ extension Components {
                     public init(
                         originOrdinal: Swift.Int,
                         status: Components.Schemas.SendStatus,
-                        transmittedAt: Components.Schemas.Timestamp? = nil
+                        transmittedAt: Components.Schemas.NullableTimestamp
                     ) {
                         self.originOrdinal = originOrdinal
                         self.status = status
@@ -4032,7 +4034,7 @@ extension Components {
             /// The scope `budget` is for: the one asked for, else the default. `null` when there is no scope to name.
             ///
             /// - Remark: Generated from `#/components/schemas/SendOptions/scope_id`.
-            public var scopeId: Components.Schemas.OpaqueId?
+            public var scopeId: Components.Schemas.NullableOpaqueId
             /// The scopes this identity may use for this target. Empty when the identity is not `authorized` or the target takes no scope.
             ///
             /// - Remark: Generated from `#/components/schemas/SendOptions/scopes`.
@@ -4040,7 +4042,7 @@ extension Components {
             /// The budget in `scope_id`; `null` when the identity is not `authorized`.
             ///
             /// - Remark: Generated from `#/components/schemas/SendOptions/budget`.
-            public var budget: Components.Schemas.SendBudget?
+            public var budget: Components.Schemas.NullableSendBudget
             /// `backend`: whether `POST /send-attempts` as this identity is offered
             /// now, and if not why. `direct`: whether the Backend authorizes a
             /// Bluetooth or USB send through `device_id`, and if not why. Neither
@@ -4062,7 +4064,7 @@ extension Components {
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend/state`.
                     public var state: Swift.String
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend/reason`.
-                    public var reason: Swift.String?
+                    public var reason: Components.Schemas.NullableString
                     /// Creates a new `BackendPayload`.
                     ///
                     /// - Parameters:
@@ -4070,7 +4072,7 @@ extension Components {
                     ///   - reason:
                     public init(
                         state: Swift.String,
-                        reason: Swift.String? = nil
+                        reason: Components.Schemas.NullableString
                     ) {
                         self.state = state
                         self.reason = reason
@@ -4116,7 +4118,7 @@ extension Components {
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay/state`.
                     public var state: Swift.String
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay/reason`.
-                    public var reason: Swift.String?
+                    public var reason: Components.Schemas.NullableString
                     /// Creates a new `RelayPayload`.
                     ///
                     /// - Parameters:
@@ -4124,7 +4126,7 @@ extension Components {
                     ///   - reason:
                     public init(
                         state: Swift.String,
-                        reason: Swift.String? = nil
+                        reason: Components.Schemas.NullableString
                     ) {
                         self.state = state
                         self.reason = reason
@@ -4162,9 +4164,9 @@ extension Components {
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/state`.
                     public var state: Swift.String
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/device_id`.
-                    public var deviceId: Swift.String?
+                    public var deviceId: Components.Schemas.NullableString
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/reason`.
-                    public var reason: Swift.String?
+                    public var reason: Components.Schemas.NullableString
                     /// Creates a new `DirectPayload`.
                     ///
                     /// - Parameters:
@@ -4173,8 +4175,8 @@ extension Components {
                     ///   - reason:
                     public init(
                         state: Swift.String,
-                        deviceId: Swift.String? = nil,
-                        reason: Swift.String? = nil
+                        deviceId: Components.Schemas.NullableString,
+                        reason: Components.Schemas.NullableString
                     ) {
                         self.state = state
                         self.deviceId = deviceId
@@ -4234,9 +4236,9 @@ extension Components {
                 identityId: Components.Schemas.OpaqueId,
                 target: Components.Schemas.Target,
                 sendAuthorization: Components.Schemas.SendOptions.SendAuthorizationPayload,
-                scopeId: Components.Schemas.OpaqueId? = nil,
+                scopeId: Components.Schemas.NullableOpaqueId,
                 scopes: [Components.Schemas.RegionScope],
-                budget: Components.Schemas.SendBudget? = nil,
+                budget: Components.Schemas.NullableSendBudget,
                 paths: Components.Schemas.SendOptions.PathsPayload,
                 asOf: Components.Schemas.Timestamp
             ) {
@@ -4461,7 +4463,7 @@ extension Components {
             /// The one history message this record is, or `null` while it is not yet in history.
             ///
             /// - Remark: Generated from `#/components/schemas/LocalSendRecord/message_id`.
-            public var messageId: Components.Schemas.OpaqueId?
+            public var messageId: Components.Schemas.NullableOpaqueId
             /// Always 0. A report is a record; the Backend transmits nothing because of it.
             ///
             /// - Remark: Generated from `#/components/schemas/LocalSendRecord/backend_transmissions`.
@@ -4496,7 +4498,7 @@ extension Components {
                 identityId: Components.Schemas.OpaqueId,
                 status: Components.Schemas.SendStatus,
                 matched: Swift.Bool,
-                messageId: Components.Schemas.OpaqueId? = nil,
+                messageId: Components.Schemas.NullableOpaqueId,
                 backendTransmissions: Components.Schemas.LocalSendRecord.BackendTransmissionsPayload,
                 createdAt: Components.Schemas.Timestamp,
                 updatedAt: Components.Schemas.Timestamp
@@ -4900,7 +4902,7 @@ extension Components {
             /// Null while the key still signs leases.
             ///
             /// - Remark: Generated from `#/components/schemas/LeaseKey/not_after`.
-            public var notAfter: Components.Schemas.Timestamp?
+            public var notAfter: Components.Schemas.NullableTimestamp
             /// Creates a new `LeaseKey`.
             ///
             /// - Parameters:
@@ -4916,7 +4918,7 @@ extension Components {
                 publicKey: Swift.String,
                 status: Swift.String,
                 notBefore: Components.Schemas.Timestamp,
-                notAfter: Components.Schemas.Timestamp? = nil
+                notAfter: Components.Schemas.NullableTimestamp
             ) {
                 self.keyId = keyId
                 self.algorithm = algorithm
@@ -4957,7 +4959,21 @@ extension Components {
                 case asOf = "as_of"
             }
         }
-        /// - Remark: Generated from `#/components/schemas/ClearableText`.
-        public typealias ClearableText = ReaderClearableText
+        /// - Remark: Generated from `#/components/schemas/NullableChannel`.
+        public typealias NullableChannel = ReaderNullable<Components.Schemas.Channel>
+        /// - Remark: Generated from `#/components/schemas/NullableContact`.
+        public typealias NullableContact = ReaderNullable<Components.Schemas.Contact>
+        /// - Remark: Generated from `#/components/schemas/NullableCoverageConsent`.
+        public typealias NullableCoverageConsent = ReaderNullable<Components.Schemas.CoverageConsent>
+        /// - Remark: Generated from `#/components/schemas/NullableInt`.
+        public typealias NullableInt = ReaderNullable<Int>
+        /// - Remark: Generated from `#/components/schemas/NullableOpaqueId`.
+        public typealias NullableOpaqueId = ReaderNullable<Components.Schemas.OpaqueId>
+        /// - Remark: Generated from `#/components/schemas/NullableSendBudget`.
+        public typealias NullableSendBudget = ReaderNullable<Components.Schemas.SendBudget>
+        /// - Remark: Generated from `#/components/schemas/NullableString`.
+        public typealias NullableString = ReaderNullable<String>
+        /// - Remark: Generated from `#/components/schemas/NullableTimestamp`.
+        public typealias NullableTimestamp = ReaderNullable<Components.Schemas.Timestamp>
     }
 }

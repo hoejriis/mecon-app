@@ -161,11 +161,13 @@ import Testing
       }
       return object
     }
-    try assertRejected(Health.self, without("health", ["status"]), "health.status")
+    for key in ["status", "commit"] {
+      try assertRejected(Health.self, without("health", [key]), "health.\(key)")
+    }
     for key in ["user", "capabilities", "contract_version", "csrf_token", "expires_at"] {
       try assertRejected(Session.self, without("session-device-user", [key]), "session.\(key)")
     }
-    for key in ["items", "as_of"] {
+    for key in ["items", "next_cursor", "as_of"] {
       try assertRejected(Page<Device>.self, without("devices-one", [key]), "page.\(key)")
     }
     for key in ["id", "identity_id", "target", "title", "unread_count", "last_activity_at"] {
@@ -183,15 +185,48 @@ import Testing
     assertRejected(Session.self, session, "required capability member events")
   }
 
-  /// The generated types do not tell the two apart (`MECONReaderClient/README.md`), so an absent member that must be there reads as null.
-  @Test func `an absent member that may be null reads as null`() throws {
-    func without(_ object: [String: Any], _ key: String) -> [String: Any] {
-      object.filter { $0.key != key }
+  /// The members that must be there and may be null, by the schema they are in. Read as null, an absent one would be a silent wrong answer:
+  /// a last page, a lease key without an end.
+  @Test func `an absent member that may be null is refused, and a null is not`() throws {
+    func reads(_ type: (some Decodable).Type, _ object: [String: Any], _ path: String...) throws {
+      try expectNoThrow(decode(type, set(object, path[...], NSNull())), "\(type) \(path) null")
+      try assertRejected(type, set(object, path[...], nil), "\(type) \(path) absent")
     }
-    try expectNil(decode(Health.self, without(Contract.fixtureObject("health"), "commit")).commit)
-    try expectNil(decode(Page<Device>.self, without(Contract.fixtureObject("devices-one"), "next_cursor")).nextCursor)
-    let messages = try unwrap(Contract.fixtureObject("messages-channel-null-identity")["items"] as? [[String: Any]])
-    try expectNil(decode(Message.self, without(messages[0], "identity_id")).identityID)
+    func set(_ value: Any, _ path: ArraySlice<String>, _ new: Any?) throws -> [String: Any] {
+      var object = try unwrap(value as? [String: Any]); let key = try unwrap(path.first)
+      object[key] = path.count == 1 ? new : try set(unwrap(object[key]), path.dropFirst(), new)
+      return object
+    }
+    func first(_ fixture: String) throws -> [String: Any] {
+      try unwrap((Contract.fixtureObject(fixture)["items"] as? [[String: Any]])?.first)
+    }
+    let time = "2030-01-01T00:00:00Z"
+    try reads(Health.self, Contract.fixtureObject("health"), "commit")
+    try reads(Page<Device>.self, Contract.fixtureObject("devices-one"), "next_cursor")
+    try reads(CoverageSourceList.self, Contract.fixtureObject("coverage-sources"), "next_cursor")
+    try reads(Identity.self, ["id": "i", "display_name": "n", "public_key_prefix": "0a1b2c3d4e5f", "device_id": "d", "can_send": true], "device_id")
+    var message = try first("messages-channel-null-identity"); message["heard"] = ["count": 1, "first_heard_at": time]
+    try reads(Message.self, message, "identity_id")
+    try reads(Message.self, message, "heard", "first_heard_at")
+    let write = try Contract.fixtureObject("contact-write-queued")
+    try reads(DeviceWrite.self, unwrap(write["device_write"] as? [String: Any]), "detail")
+    try reads(DeviceWrite.self, unwrap(write["device_write"] as? [String: Any]), "slot")
+    try reads(ContactWrite.self, write, "contact")
+    try reads(Contact.self, unwrap(write["contact"] as? [String: Any]), "last_heard_at")
+    let source = try first("coverage-sources")
+    try reads(CoverageSource.self, source, "label")
+    try reads(CoverageSource.self, source, "consent")
+    let credential = try unwrap((source["credentials"] as? [[String: Any]])?.first)
+    try reads(CoverageCredential.self, credential, "expires_at")
+    try reads(CoverageCredential.self, credential, "revoked_at")
+    let options = try Contract.fixtureObject("send-options-relay")
+    try reads(SendOptions.self, options, "scope_id")
+    try reads(SendOptions.self, options, "budget")
+    for path in ["backend", "relay", "direct"] {
+      try reads(SendOptions.self, options, "paths", path, "reason")
+    }
+    try reads(SendOptions.self, options, "paths", "direct", "device_id")
+    try reads(LeaseKey.self, unwrap((Contract.fixtureObject("lease-keys")["keys"] as? [[String: Any]])?.first), "not_after")
   }
 
   @Test func `a member or a capability of a newer contract does not fail an answer`() throws {

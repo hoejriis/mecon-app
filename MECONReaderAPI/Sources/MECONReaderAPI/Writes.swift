@@ -72,8 +72,8 @@ public struct DeviceWrite: ReaderAPIAnswer, Sendable, Equatable {
     identityID = answer.identityId
     target = try Target(answer.target)
     status = DeviceWriteStatus(rawValue: answer.status) ?? .unknown
-    detail = answer.detail
-    slot = answer.slot
+    detail = answer.detail.value
+    slot = answer.slot.value
     createdAt = answer.createdAt
     updatedAt = answer.updatedAt
     try check((1...128).contains(id.count) && (1...128).contains(identityID.count), "id outside 1 to 128 characters")
@@ -88,7 +88,7 @@ public struct ContactWrite: ReaderAPIAnswer, Sendable, Equatable {
   public var deviceWrite: DeviceWrite
 
   public init(_ answer: Components.Schemas.ContactWrite) throws {
-    contact = try answer.contact.map(Contact.init)
+    contact = try answer.contact.value.map(Contact.init)
     deviceWrite = try DeviceWrite(answer.deviceWrite)
   }
 }
@@ -100,7 +100,7 @@ public struct ChannelWrite: ReaderAPIAnswer, Sendable, Equatable {
   public var deviceWrite: DeviceWrite
 
   public init(_ answer: Components.Schemas.ChannelWrite) throws {
-    channel = try answer.channel.map(Channel.init)
+    channel = try answer.channel.value.map(Channel.init)
     deviceWrite = try DeviceWrite(answer.deviceWrite)
   }
 }
@@ -304,9 +304,9 @@ extension Components.Schemas.ChannelSource {
 
 extension Components.Schemas.ContactUpdate {
   init(_ update: ContactUpdate) {
-    let label: ReaderClearableText? = switch update.label {
-    case let .set(text)?: .set(text)
-    case .clear?: .clear
+    let label: ReaderNullable<String>? = switch update.label {
+    case let .set(text)?: .init(text)
+    case .clear?: .init(nil)
     case nil: nil
     }
     self.init(label: label, favourite: update.favourite, expectedRevision: update.expectedRevision)

@@ -17,6 +17,7 @@ import Testing
   private static let encoded = "a%2Fb%3Fc%23d%2520%2B%26%3D%7Bx%7D%20%C3%A9"
 
   private static let reads: [(String, @Sendable (ReaderAPIClient) async throws -> Void)] = [
+    ("session", { _ = try await $0.session() }),
     ("health", { _ = try await $0.health() }),
     ("login/request%2Fsynthetic1", { _ = try await $0.pollLogin(requestID: "request/synthetic1") }),
     ("devices?cursor=\(encoded)&limit=5", { _ = try await $0.devices(cursor: id, limit: 5) }),
@@ -39,7 +40,7 @@ import Testing
 
   @Test(arguments: reads.indices) func `each read asks for its own path, under the base URL and percent-encoded`(index: Int) async throws {
     let (path, read) = Self.reads[index]
-    let transport = backend { _ in HTTPResponse(status: 503) }
+    let transport = path == "session" ? MockTransport { _ in HTTPResponse(status: 503) } : backend { _ in HTTPResponse(status: 503) }
     do { try await read(makeClient(transport)); failTest("no error") } catch ReaderAPIError.server(503, _) {}
     let request = try unwrap(transport.requests.last)
     expectEqual(request.url.absoluteString, baseURL.absoluteString + "/" + path)
@@ -71,12 +72,39 @@ import Testing
     _ = try await json.conversation(id: "c")
   }
 
+  /// The contract declares `Cache-Control: no-store`, and the generated client refuses an answer with another value. What a proxy makes of the
+  /// header is no reason to refuse a session.
+  @Test(arguments: ["no-store, private", "no-cache"]) func `a response header other than the content type does not matter`(value: String) async throws {
+    let headers = ["Content-Type": "application/json", "Cache-Control": value]
+    let client = makeClient(MockTransport { request in
+      guard request.url.path.hasSuffix("/session") else { return try jsonResponse(Contract.fixture("health"), headers: headers) }
+      return jsonResponse(sessionData(), headers: headers)
+    })
+    _ = try await client.session()
+    _ = try await client.health()
+  }
+
   @Test func `a success the contract does not have is a decoding error`() async throws {
     let body = try Contract.fixture("conversation-one")
     for status in [202, 204] {
       let client = makeClient(backend { _ in jsonResponse(status, status == 204 ? Data() : body) })
       do { _ = try await client.conversation(id: "c"); failTest() } catch let ReaderAPIError.decoding(text) { expectTrue(text.contains("\(status)"), text) }
     }
+  }
+
+  /// Read as null, the first would end a list early and the second would let a retired key sign for ever.
+  @Test func `a list without next_cursor and a lease key without not_after are decoding errors`() async throws {
+    var page = try Contract.fixtureObject("conversations-merged-pair"); page["next_cursor"] = nil
+    let short = jsonData(page)
+    do {
+      _ = try await makeClient(backend { _ in jsonResponse(short) }).conversations(); failTest()
+    } catch let ReaderAPIError.decoding(text) { expectTrue(text.contains("next_cursor"), text) }
+    var keys = try Contract.fixtureObject("lease-keys")
+    keys["keys"] = try unwrap(keys["keys"] as? [[String: Any]]).map { $0.filter { $0.key != "not_after" } }
+    let endless = jsonData(keys)
+    do {
+      _ = try await makeClient(backend { _ in jsonResponse(endless) }).leaseKeys(); failTest()
+    } catch let ReaderAPIError.decoding(text) { expectTrue(text.contains("not_after"), text) }
   }
 
   @Test func `a cancelled read is cancelled, not a decoding error`() async throws {

@@ -4,8 +4,7 @@ import Yams
 /// the client then does not compile or refuses a value the contract allows. Each rule below says the same with less, never something else:
 ///
 /// 1. **Nullable by `oneOf`** (`oneOf: [X, {type: 'null'}]`). The generator drops the null, so a null would not decode. An inline X becomes
-///    `type: [x, 'null']`. A referenced X becomes the plain reference and leaves `required`, which makes it an optional that takes both a null and
-///    an absent member. That it must be present is no longer said.
+///    `type: [x, 'null']`. A referenced X becomes the plain reference, for a member that may also be absent.
 /// 2. **Conditions on an object** (`oneOf` or `anyOf` whose branches only name members, such as "one of these is required"). They constrain values
 ///    and describe no type; the generator would drop the whole object or add empty types. They go, and the caller has to keep them. A branch that
 ///    says more, such as a member the object does not have, is an error: beside `oneOf`, `anyOf` or `allOf` the generator drops the object's own
@@ -17,27 +16,58 @@ import Yams
 ///    unknown. As an enum it would fail the whole answer.
 /// 6. **An inline date-time** becomes the reference to `Timestamp`, by rule 1 when it takes a null, so every time has the one type that
 ///    `openapi-generator-config.yaml` gives `Timestamp`.
-/// 7. **A member in `clearable`** becomes the reference to `ClearableText`, a schema this rule adds and a type of our own encodes: in a request its
-///    null clears the value, and a generated optional leaves a null out.
+/// 7. **A required member that may be null** becomes the reference to `NullableX`, a schema this rule adds, and `nullableTypes` gives it the type
+///    `ReaderNullable<X>`. The generator writes an optional for a null and for an absent member alike, so an answer without the member would
+///    read as null. The reference stays required, so the decoder refuses that answer. An optional member in `clearable` becomes it too: in a
+///    request its null clears the value, and an optional alone would leave the null out.
 public func adapt(_ contract: String, openEnums: [String] = openEnums, clearable: [String] = clearable) throws -> String {
-  guard let document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
-  var adapted = try schema(document, at: [])
+  guard var document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
   for path in openEnums {
     let steps = path.split(separator: "/").map(String.init)
-    guard try change(&adapted, steps[...], { node in
-      guard node.mapping?["enum"] != nil else { throw AdaptationError.noEnum(path: path) }
-      node.mapping?.remove("enum")
-    }) else { throw AdaptationError.noEnum(path: path) }
+    guard try openEnum(&document, steps[...]) else { throw AdaptationError.noEnum(path: path) }
   }
-  for path in clearable {
-    let steps = path.split(separator: "/").map(String.init)
-    guard try change(&adapted, steps[...], { $0 = Node([(Node("$ref"), Node("#/components/schemas/ClearableText"))]) }) else {
-      throw AdaptationError.noMember(path: path)
-    }
-    _ = try change(&adapted, ["components", "schemas"]) { $0.mapping?["ClearableText"] = Node([(Node("type"), Node("string"))]) }
-  }
+  var nullable = Nullable(clearable: Set(clearable))
+  var adapted = try schema(document, at: [], &nullable)
+  if let path = nullable.clearable.min() { throw AdaptationError.notClearable(path: path) }
+  try add(nullable.schemas, to: &adapted)
   return try Yams.serialize(node: adapted, width: -1, allowUnicode: true)
 }
+
+/// The Swift type of each schema that rule 7 added to an adapted contract, for the generator's `typeOverrides`.
+public func nullableTypes(_ adapted: String) throws -> [String: String] {
+  let schemas = try Yams.compose(yaml: adapted)?["components"]?["schemas"]?.mapping ?? [:]
+  var types: [String: String] = [:]
+  for (key, value) in schemas {
+    guard let name = key.string, name.hasPrefix(nullablePrefix) else { continue }
+    let plain = String(name.dropFirst(nullablePrefix.count))
+    types[name] = "ReaderNullable<\(value["$ref"] == nil ? plain : "Components.Schemas." + plain)>"
+  }
+  return types
+}
+
+/// The generator's configuration with the types of rule 7 added to its `typeOverrides`.
+public func configuration(_ config: String, for adapted: String) throws -> String {
+  guard var root = try Yams.compose(yaml: config)?.mapping else { throw AdaptationError.empty }
+  var overrides = root["typeOverrides"]?.mapping ?? [:]
+  var schemas = overrides["schemas"]?.mapping ?? [:]
+  for (name, type) in try nullableTypes(adapted).sorted(by: { $0.key < $1.key }) {
+    schemas[name] = Node(type)
+  }
+  overrides["schemas"] = .mapping(schemas)
+  root["typeOverrides"] = .mapping(overrides)
+  return try Yams.serialize(node: .mapping(root))
+}
+
+private let nullablePrefix = "Nullable"
+
+/// What rule 7 has done so far: the schemas to add, and the members of `clearable` it has not met.
+private struct Nullable {
+  var schemas: [String: Node] = [:]
+  var clearable: Set<String>
+}
+
+/// The optional members of rule 7, by their place in the contract.
+public let clearable = ["components/schemas/ContactUpdate/properties/label"]
 
 /// The enums of rule 5, by their place in the contract.
 public let openEnums = [
@@ -56,17 +86,16 @@ public let openEnums = [
   "components/schemas/SendOptions/properties/paths/properties/direct/properties/reason"
 ]
 
-/// The members of rule 7, by their place in the contract.
-public let clearable = ["components/schemas/ContactUpdate/properties/label"]
-
-/// Changes the node at `path`; false when the contract has none there.
-private func change(_ node: inout Node, _ path: ArraySlice<String>, _ body: (inout Node) throws -> Void) throws -> Bool {
-  guard let step = path.first else {
-    try body(&node)
-    return true
+/// Whether there was an enum to open.
+private func openEnum(_ node: inout Node, _ path: ArraySlice<String>) throws -> Bool {
+  guard var object = node.mapping else { return false }
+  if let step = path.first {
+    guard var next = object[step], try openEnum(&next, path.dropFirst()) else { return false }
+    object[step] = next
+  } else {
+    guard object["enum"] != nil else { return false }
+    object.remove("enum")
   }
-  guard var object = node.mapping, var next = object[step], try change(&next, path.dropFirst(), body) else { return false }
-  object[step] = next
   node = .mapping(object)
   return true
 }
@@ -77,13 +106,16 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   case membersBesideComposition(path: String, keyword: String)
   /// The contract has no enum at this path of `openEnums`.
   case noEnum(path: String)
-  /// The contract has nothing at this path of `clearable`.
-  case noMember(path: String)
+  /// The contract has no member at this path of `clearable` that may be null.
+  case notClearable(path: String)
+  /// Rule 7 has no type for this required member that may be null.
+  case nullable(member: String)
 
   public var description: String {
     switch self {
     case .empty: "the contract is empty"
-    case let .noMember(path): "\(path): not in the contract; correct clearable in Adaptation.swift"
+    case let .notClearable(path): "\(path): no member here that may be null; correct clearable in Adaptation.swift"
+    case let .nullable(member): "\(member): required, may be null, and neither a reference nor a plain string, integer, number or boolean"
     case let .noEnum(path): "\(path): no enum here to open; correct openEnums in Adaptation.swift"
     case let .membersBesideComposition(path, keyword):
       "\(path): `\(keyword)` beside `properties` says more than conditions on those members; the generator would drop the members without a warning"
@@ -91,18 +123,18 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   }
 }
 
-private func schema(_ node: Node, at path: [String]) throws -> Node {
+private func schema(_ node: Node, at path: [String], _ nullable: inout Nullable) throws -> Node {
   switch node {
   case let .sequence(items):
-    return try Node(items.enumerated().map { try schema($0.element, at: path + [String($0.offset)]) }, items.tag, items.style)
+    return try Node(items.enumerated().map { try schema($0.element, at: path + [String($0.offset)], &nullable) }, items.tag, items.style)
   case let .mapping(members):
-    var object = try Node.Mapping(members.map { try ($0.key, schema($0.value, at: path + [$0.key.string ?? "?"])) }, members.tag, members.style)
+    var object = try Node.Mapping(members.map { try ($0.key, schema($0.value, at: path + [$0.key.string ?? "?"], &nullable)) }, members.tag, members.style)
     try dropConditions(&object, at: path)
     if object["additionalProperties"]?.bool == false { object.remove("additionalProperties") }
     unwrapReference(&object)
     if path != ["components", "schemas", "Timestamp"] { referenceTime(&object) }
     inlineNull(&object)
-    optionalReferences(&object)
+    try nullableMembers(&object, at: path, &nullable)
     return .mapping(object)
   default:
     return node
@@ -171,22 +203,53 @@ private func inlineNull(_ object: inout Node.Mapping) {
   object["type"] = Node([Node(type), Node("null", Tag(.str), .singleQuoted)])
 }
 
-/// Rule 1, by reference: the member's object holds both the member and `required`.
-private func optionalReferences(_ object: inout Node.Mapping) {
+/// Rule 1 by reference, and rule 7: the member's object holds both the member and `required`.
+private func nullableMembers(_ object: inout Node.Mapping, at path: [String], _ nullable: inout Nullable) throws {
   guard var properties = object["properties"]?.mapping else { return }
-  var optional: Set<String> = []
+  let required = Set(object["required"]?.sequence?.compactMap(\.string) ?? [])
   for (key, value) in properties {
-    guard let name = key.string, var member = value.mapping, let reference = besideNull(member)?["$ref"] else { continue }
-    member.remove("oneOf")
-    member["$ref"] = reference
+    guard let name = key.string, var member = value.mapping else { continue }
+    let mayBeNull = besideNull(member) != nil || member["type"]?.sequence?.contains { $0.string == "null" } == true
+    let isNullable = mayBeNull && (nullable.clearable.remove((path + ["properties", name]).joined(separator: "/")) != nil || required.contains(name))
+    let plain: Node.Mapping
+    if let reference = besideNull(member)?["$ref"] {
+      plain = [Node("$ref"): reference]
+    } else if isNullable, let types = member["type"]?.sequence?.compactMap(\.string), types.contains("null") {
+      guard types.count == 2, member["enum"] == nil, let type = types.first(where: { $0 != "null" }), swiftTypes[type] != nil else {
+        throw AdaptationError.nullable(member: (path + [name]).joined(separator: "/"))
+      }
+      plain = [Node("type"): Node(type)]
+    } else {
+      continue
+    }
+    if isNullable {
+      let target = plain["$ref"]?.string?.split(separator: "/").last.map(String.init) ?? swiftTypes[plain["type"]?.string ?? ""] ?? ""
+      nullable.schemas[nullablePrefix + target] = .mapping(plain)
+      member = member.filter { $0.key.string == "description" }.reduce(into: [:]) { $0[$1.key] = $1.value }
+      member["$ref"] = Node("#/components/schemas/" + nullablePrefix + target)
+    } else {
+      member.remove("oneOf")
+      member["$ref"] = plain["$ref"]
+    }
     properties[key] = .mapping(member)
-    optional.insert(name)
   }
-  guard !optional.isEmpty else { return }
   object["properties"] = .mapping(properties)
-  guard let required = object["required"]?.sequence else { return }
-  let left: [Node] = required.filter { !optional.contains($0.string ?? "") }
-  if left.isEmpty { object.remove("required") } else { object["required"] = Node(left) }
+}
+
+private let swiftTypes = ["string": "String", "integer": "Int", "number": "Double", "boolean": "Bool"]
+
+/// Adds the schemas of rule 7.
+private func add(_ nullable: [String: Node], to contract: inout Node) throws {
+  guard !nullable.isEmpty, var root = contract.mapping else { return }
+  var components = root["components"]?.mapping ?? [:]
+  var schemas = components["schemas"]?.mapping ?? [:]
+  for (name, schema) in nullable.sorted(by: { $0.key < $1.key }) {
+    guard schemas[name] == nil else { throw AdaptationError.nullable(member: "components/schemas/" + name) }
+    schemas[name] = schema
+  }
+  components["schemas"] = .mapping(schemas)
+  root["components"] = .mapping(components)
+  contract = .mapping(root)
 }
 
 private extension Node.Mapping {

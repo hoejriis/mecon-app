@@ -34,8 +34,9 @@ func isLowerHex(_ text: String) -> Bool {
 }
 
 extension ReaderAPIClient {
-  /// One call of the generated client that needs no CSRF token: every read, and the two posts of a sign-in. It builds the request and decodes the answer; everything else (timeout, size cap, exchange log, the
-  /// status mapping to `ReaderAPIError`) is `exchange`, so the generated code only ever sees a 2xx.
+  /// One call of the generated client that needs no CSRF token: every read, and the two posts of a sign-in. The generated client builds the
+  /// request and decodes the answer. Everything else (timeout, size cap, exchange log, the status mapping to `ReaderAPIError`) is `exchange`, so
+  /// the generated code only ever sees a 2xx.
   func read<Answer: Sendable, Model>(_ model: (Answer) throws -> Model, _ call: @Sendable (Client) async throws -> Answer) async throws -> Model {
     // Sorted keys, so a repeated send is byte for byte the same body.
     let configuration = Configuration(jsonEncodingOptions: .sortedKeys)
@@ -63,8 +64,9 @@ private struct ExchangeTransport: ClientTransport {
     -> (HTTPTypes.HTTPResponse, HTTPBody?) {
     guard let method = HTTPMethod(rawValue: request.method.rawValue) else { throw ReaderAPIError.unsupportedOperation(operationID) }
     var headers = RequestBuilder.jsonHeaders
-    for name in [HTTPField.Name("X-CSRF-Token"), HTTPField.Name("Idempotency-Key")] {
-      if let name { headers[name.rawName] = request.headerFields[name] }
+    // The generated client percent-encodes a header's value as it does a path's. The Backend compares both as they were given.
+    for name in ["X-CSRF-Token", "Idempotency-Key"] {
+      headers[name] = HTTPField.Name(name).flatMap { request.headerFields[$0]?.removingPercentEncoding }
     }
     if method != .get { headers["Origin"] = builder.origin }
     var data: Data?
@@ -78,10 +80,9 @@ private struct ExchangeTransport: ClientTransport {
     }
     guard let url = URL(string: base + (request.path ?? "")) else { throw ReaderAPIError.invalidArgument("could not build URL") }
     let answer = try await exchange(HTTPRequest(method: method, url: url, headers: headers, body: data, timeout: builder.timeout))
+    // The generated client checks every header the contract declares, such as `Cache-Control: no-store`; only the content type says how to read the body.
     var fields = HTTPFields()
-    for (name, value) in answer.headers {
-      if let name = HTTPField.Name(name) { fields[name] = value }
-    }
+    fields[.contentType] = answer.header("Content-Type")
     return (HTTPTypes.HTTPResponse(status: .init(code: answer.status), headerFields: fields), HTTPBody(answer.body))
   }
 }

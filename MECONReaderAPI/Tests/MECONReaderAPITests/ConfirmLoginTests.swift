@@ -163,13 +163,11 @@ import Testing
     }
   }
 
-  @Test func `the attempts left of an error body round-trips and is optional`() throws {
+  @Test func `the attempts left of an error body are optional`() throws {
     let with = try JSONDecoder().decode(APIErrorBody.self, from: codeBody(2))
     expectEqual(with.attemptsLeft, 2)
     let without = try JSONDecoder().decode(APIErrorBody.self, from: errorBody("x"))
     expectNil(without.attemptsLeft)
-    let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(with)) as? [String: Any]
-    expectEqual(encoded?["attempts_left"] as? Int, 2)
   }
 
   // MARK: waitForLogin

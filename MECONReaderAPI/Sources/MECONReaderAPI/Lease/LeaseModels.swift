@@ -125,7 +125,7 @@ public struct LeaseKey: ReaderAPIAnswer, Encodable, Sendable, Equatable {
 
   public init(_ answer: Components.Schemas.LeaseKey) {
     self.init(keyID: answer.keyId, algorithm: answer.algorithm, publicKey: answer.publicKey, status: answer.status,
-              notBefore: answer.notBefore, notAfter: answer.notAfter)
+              notBefore: answer.notBefore, notAfter: answer.notAfter.value)
   }
 
   public func encode(to encoder: Encoder) throws {

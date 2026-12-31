@@ -75,9 +75,9 @@ public extension ReaderAPIClient {
     let body = Components.Schemas.CoverageConsentRequest(noticeVersion: noticeVersion, scope: .deploymentStorage)
     let recording = try await write({ $0 }, { client, token -> CoverageConsentRecording in
       switch try await client.recordCoverageConsent(path: .init(sourceId: sourceID), headers: .init(xCSRFToken: token), body: .json(body)) {
-      case let .created(answer): return try .recorded(.init(answer.body.json))
+      case let .created(answer): try .recorded(.init(answer.body.json))
       case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
-      case let other: return try .alreadyGranted(.init(other.ok.body.json))
+      case let other: try .alreadyGranted(.init(other.ok.body.json))
       }
     })
     guard recording.consent.sourceID == sourceID else { throw ReaderAPIError.decoding("answer is another source") }
@@ -109,9 +109,9 @@ public extension ReaderAPIClient {
       switch try await client.rotateCoverageCredential(
         path: .init(sourceId: sourceID), headers: .init(xCSRFToken: token, idempotencyKey: idempotencyKey)
       ) {
-      case let .created(answer): return try .issued(.init(answer.body.json))
+      case let .created(answer): try .issued(.init(answer.body.json))
       case let .undocumented(status, _): throw ReaderAPIError.unexpectedStatus(status, nil)
-      case let other: return try .replayed(.init(other.ok.body.json))
+      case let other: try .replayed(.init(other.ok.body.json))
       }
     })
     guard issue.sourceID == sourceID else { throw ReaderAPIError.decoding("answer is another source") }
