@@ -164,6 +164,8 @@ Every acceptance step on a device starts by confirming the build identity line, 
 
 It is version (build, commit) · the Reader API contract the app was built against · the configured Backend's host with its state (`signed in`, `offline`, `signing in` or `signed out`), or `no Backend`. A build other than a TestFlight build shows `dev` for the commit unless `MECON_COMMIT` was passed to `xcodebuild`. If the line differs from the one the step names, stop and report the line.
 
+The `=== Backend ===` section ends with the last 500 Reader API requests and synchronization steps of the running app, oldest first (`MeconWorkLog`): time, method, path template, status, duration, error kind and request id, or the step's name, outcome, duration and item count. It holds no URL, query, server text, name or message, it is kept in memory only (a restart empties it), and Clear Debug Logs empties it too. The app sends each request with a fresh `X-Request-Id`, so a line here names one request.
+
 ### Simulator acceptance tests
 
 `MC1ScreenshotUITests/AcceptanceTests.swift` checks the acceptance steps a simulator can, one test per step, and saves a screenshot named after its Issue (`acceptance-<issue>-…`). The `acceptance` job of `screenshots.yml` runs them by hand and on every `v*` tag and uploads the screenshots, logs and result bundles. They do not replace a step that needs a device or a radio.

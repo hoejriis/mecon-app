@@ -156,10 +156,15 @@ public actor AccountSync {
     }
     var resume = cursor
     while !Task.isCancelled {
+      // When the connect under way, or the connected stream, began. After a loss it restarts at
+      // `.reconnecting`, before the backoff wait, so a reconnect's duration includes that wait.
+      var streamStep = ContinuousClock.now
       do {
         for try await update in client.events(resumeFrom: resume, configuration: streamConfiguration) {
           switch update {
           case .connected:
+            ReaderAPIPhaseLog.report(.stream, since: streamStep)
+            streamStep = ContinuousClock.now
             streamConnected = true
             await awaitRequestedReload()
             if hasEnded { return }
@@ -167,7 +172,9 @@ public actor AccountSync {
             lastSyncedAt = now()
             set(.live(since: now()))
             startPrefetch()
-          case let .reconnecting(attempt, _, _):
+          case let .reconnecting(attempt, _, reason):
+            ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .failed(reason))
+            streamStep = ContinuousClock.now
             streamConnected = false
             set(.reconnecting(attempt: attempt, lastSyncedAt: lastSyncedAt))
           case let .envelope(envelope):
@@ -176,7 +183,8 @@ public actor AccountSync {
         }
         // The stream ends normally only after `session_revoked`, which `apply` handled.
         return
-      } catch ReaderAPIError.gone {
+      } catch let ReaderAPIError.gone(body) {
+        ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .failed(.gone(body)))
         // Cursor expired: read the snapshot again and reconnect without a cursor.
         streamConnected = false
         set(.reloading)
@@ -186,6 +194,7 @@ public actor AccountSync {
       } catch is CancellationError {
         return
       } catch {
+        ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .failed(error as? ReaderAPIError))
         await stop(on: error)
         return
       }

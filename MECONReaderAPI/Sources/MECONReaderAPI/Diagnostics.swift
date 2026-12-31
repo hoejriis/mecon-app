@@ -132,6 +132,84 @@ public struct ReaderAPIExchange: Sendable {
   /// Nil on success. Also nil for a cancelled request, which has `cancelled` set.
   public var error: ReaderAPIError?
   public var cancelled: Bool
+  /// The `X-Request-Id` this request carried; empty when the value was made without one.
+  public var requestID: String
+
+  public init(
+    method: HTTPMethod, path: String, status: Int?, duration: Duration,
+    error: ReaderAPIError?, cancelled: Bool, requestID: String = ""
+  ) {
+    self.method = method
+    self.path = path
+    self.status = status
+    self.duration = duration
+    self.error = error
+    self.cancelled = cancelled
+    self.requestID = requestID
+  }
+}
+
+/// The header that names one request, a fresh random value on each.
+enum RequestID {
+  static let header = "X-Request-Id"
+
+  static func make() -> String {
+    UUID().uuidString.lowercased()
+  }
+}
+
+/// One step of a synchronization, reduced to what may be logged: a fixed name, a duration,
+/// a number of items and how it ended.
+public struct ReaderAPIPhase: Sendable {
+  public enum Name: String, Sendable, CaseIterable {
+    case session, devices, identities, conversations, contacts, channels, confirm
+    /// The latest page of one conversation's messages.
+    case history
+    /// The event stream: ends when it connects, and again when a connected stream is lost.
+    case stream
+  }
+
+  public enum Outcome: Sendable, Equatable {
+    case succeeded
+    case cancelled
+    /// Nil for an error that is not the client's.
+    case failed(ReaderAPIError?)
+  }
+
+  public var name: Name
+  public var duration: Duration
+  /// Items read; nil where the step reads no list.
+  public var count: Int?
+  public var outcome: Outcome
+
+  public init(name: Name, duration: Duration, count: Int? = nil, outcome: Outcome = .succeeded) {
+    self.name = name
+    self.duration = duration
+    self.count = count
+    self.outcome = outcome
+  }
+}
+
+/// The process-wide observer of synchronization steps.
+public enum ReaderAPIPhaseLog {
+  private final class Box: @unchecked Sendable {
+    let lock = NSLock()
+    var observer: (@Sendable (ReaderAPIPhase) -> Void)?
+  }
+
+  private static let box = Box()
+
+  public static var observer: (@Sendable (ReaderAPIPhase) -> Void)? {
+    get { box.lock.lock(); defer { box.lock.unlock() }; return box.observer }
+    set { box.lock.lock(); defer { box.lock.unlock() }; box.observer = newValue }
+  }
+
+  static func report(
+    _ name: ReaderAPIPhase.Name, since start: ContinuousClock.Instant, count: Int? = nil,
+    outcome: ReaderAPIPhase.Outcome = .succeeded
+  ) {
+    observer?(ReaderAPIPhase(name: name, duration: ContinuousClock.now - start, count: count, outcome: outcome))
+  }
 }
 
 /// The process-wide observer of the client's exchanges. The package has no logger of its own.
@@ -154,7 +232,9 @@ public enum ReaderAPIExchangeLog {
     "conversations", "conversations/:id", "conversations/:id/messages", "conversations/:id/read", "contacts",
     "contacts/:id", "channels", "channels/:id", "channels/:id/invites", "channel-catalogue", "send-options",
     "send-attempts", "send-attempts/:id", "local-send-reports", "device-writes/:id", "leases", "leases/keys",
-    "push/native", "events",
+    "push/native", "events", "coverage-sources", "coverage-sources/:id", "coverage-sources/:id/consent",
+    "coverage-sources/:id/consent/withdraw", "coverage-sources/:id/credentials",
+    "coverage-sources/:id/credentials/:id/revoke",
   ]
 
   /// The template `path` is an instance of, or "unmatched": a segment of an unknown path may

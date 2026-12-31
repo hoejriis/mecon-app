@@ -460,13 +460,16 @@ public actor ReaderAPIClient {
   }
 
   /// `perform`, reported to the exchange observer with its status and duration.
-  private func exchange(_ built: HTTPRequest) async throws -> HTTPResponse {
+  private func exchange(_ request: HTTPRequest) async throws -> HTTPResponse {
+    let requestID = RequestID.make()
+    var built = request
+    built.headers[RequestID.header] = requestID
     let start = ContinuousClock.now
     func report(status: Int?, error: (any Error)?) {
       ReaderAPIExchangeLog.observer?(ReaderAPIExchange(
         method: built.method, path: ReaderAPIExchangeLog.path(of: built.url, under: builder.baseURL),
         status: status, duration: ContinuousClock.now - start,
-        error: error as? ReaderAPIError, cancelled: error is CancellationError
+        error: error as? ReaderAPIError, cancelled: error is CancellationError, requestID: requestID
       ))
     }
     do {

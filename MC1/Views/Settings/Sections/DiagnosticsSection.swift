@@ -101,6 +101,7 @@ struct DiagnosticsSection: View {
     let record = errorRecord
     // MECON lines still on their way are saved first, so that they are deleted too.
     await MeconLog.sink.flush()
+    MeconWorkLog.current.clear()
     do {
       try await DebugLogBuffer.disableCollection(persistenceStore: dataStore)
     } catch {
@@ -136,6 +137,7 @@ struct DiagnosticsSection: View {
     let record = errorRecord
     // MECON lines still on their way are saved first, so that they are deleted too.
     await MeconLog.sink.flush()
+    MeconWorkLog.current.clear()
     do {
       try await dataStore.clearDebugLogEntries()
     } catch {

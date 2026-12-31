@@ -68,9 +68,6 @@ struct EventStreamRunner: Sendable {
       do {
         let request = try builder.events(lastEventID: resumed, connectTimeout: configuration.connectTimeout)
         let response = try await open(request)
-        if !(200..<300).contains(response.status) {
-          throw await apiError(status: response.status, headers: response.headers, body: collect(response))
-        }
         yield(.connected(resumedFrom: resumed))
         await state.beginConnection()
         if try await consume(response, state: state, yield: yield) { return } // session_revoked
@@ -109,9 +106,37 @@ struct EventStreamRunner: Sendable {
     }
   }
 
+  /// Opens the stream and reports it as an exchange whose duration ends at the response head.
+  /// A status outside 2xx is thrown as its typed error.
   private func open(_ request: HTTPRequest) async throws -> HTTPStreamResponse {
     let transport = self.transport
-    return try await withTimeout(request.timeout, sleeper: sleeper) { try await transport.openStream(request) }
+    let requestID = RequestID.make()
+    var named = request
+    named.headers[RequestID.header] = requestID
+    let sent = named
+    let path = ReaderAPIExchangeLog.path(of: sent.url, under: builder.baseURL)
+    let start = ContinuousClock.now
+    func report(status: Int?, duration: Duration, error: (any Error)?) {
+      ReaderAPIExchangeLog.observer?(ReaderAPIExchange(
+        method: sent.method, path: path, status: status, duration: duration,
+        error: error as? ReaderAPIError, cancelled: error is CancellationError, requestID: requestID
+      ))
+    }
+    let response: HTTPStreamResponse
+    do {
+      response = try await withTimeout(sent.timeout, sleeper: sleeper) { try await transport.openStream(sent) }
+    } catch {
+      report(status: nil, duration: ContinuousClock.now - start, error: mapTransportError(error))
+      throw error
+    }
+    let duration = ContinuousClock.now - start
+    guard (200..<300).contains(response.status) else {
+      let error = await apiError(status: response.status, headers: response.headers, body: collect(response))
+      report(status: response.status, duration: duration, error: error)
+      throw error
+    }
+    report(status: response.status, duration: duration, error: nil)
+    return response
   }
 
   private func collect(_ response: HTTPStreamResponse) async -> Data {

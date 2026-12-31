@@ -71,13 +71,18 @@ struct MeconLog: Sendable {
     milliseconds(ContinuousClock.now - start)
   }
 
-  /// Logs every Reader API exchange from now on; installing it again changes nothing.
+  /// Logs every Reader API exchange from now on, and keeps it and every synchronization step in
+  /// `MeconWorkLog`; installing it again changes nothing.
   static func observeReaderAPI() {
     _ = observer
   }
 
   private static let observer: Void = {
-    ReaderAPIExchangeLog.observer = { MeconLog.record($0) }
+    ReaderAPIExchangeLog.observer = {
+      MeconWorkLog.current.add($0)
+      MeconLog.record($0)
+    }
+    ReaderAPIPhaseLog.observer = { MeconWorkLog.current.add($0) }
   }()
 
   /// A request slower than this is logged even when it succeeded.

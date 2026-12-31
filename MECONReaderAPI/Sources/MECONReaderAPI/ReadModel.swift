@@ -108,13 +108,17 @@ public struct ReadModelLoader: Sendable {
   /// Reads the account's lists. No messages are read here: there is one request per
   /// conversation, so each history is read when it is wanted (`history(of:)`).
   public func load() async throws -> ReadSnapshot {
-    let session = try await client.session()
+    let session = try await phase(.session) { try await client.session() }
     let capabilities = ReaderCapabilities(session: session)
     let scope = AccountScope(host: client.host, userID: session.user.id)
     var unserved = Set<String>()
 
-    let devices: [Device] = capabilities.isAvailable(.devices)
-      ? try await all { try await client.devices(cursor: $0, limit: 200) } : []
+    var devices: [Device] = []
+    if capabilities.isAvailable(.devices) {
+      devices = try await phase(.devices, count: \.count) {
+        try await all { try await client.devices(cursor: $0, limit: 200) }
+      }
+    }
 
     var identities: [Identity] = []
     var conversations: [Conversation] = []
@@ -122,13 +126,19 @@ public struct ReadModelLoader: Sendable {
     var channels: [Channel] = []
 
     if capabilities.isAvailable(.messaging) {
-      identities = try await all { _ in try await client.identities() }
-      conversations = try await all { try await client.conversations(cursor: $0, limit: 200) }
-      contacts = try await draft("contacts", &unserved) { try await all { try await client.contacts(cursor: $0, limit: 200) } }
-      channels = try await draft("channels", &unserved) { try await all { _ in try await client.channels() } }
+      identities = try await phase(.identities, count: \.count) { try await all { _ in try await client.identities() } }
+      conversations = try await phase(.conversations, count: \.count) {
+        try await all { try await client.conversations(cursor: $0, limit: 200) }
+      }
+      contacts = try await phase(.contacts, count: \.count) {
+        try await draft("contacts", &unserved) { try await all { try await client.contacts(cursor: $0, limit: 200) } }
+      }
+      channels = try await phase(.channels, count: \.count) {
+        try await draft("channels", &unserved) { try await all { _ in try await client.channels() } }
+      }
     }
 
-    try await confirm(userID: session.user.id)
+    try await phase(.confirm) { try await confirm(userID: session.user.id) }
 
     return ReadSnapshot(
       scope: scope, user: session.user, capabilities: capabilities, devices: devices,
@@ -139,10 +149,30 @@ public struct ReadModelLoader: Sendable {
 
   /// The latest page of one conversation, and whether older messages exist.
   public func history(of conversationID: String) async throws -> (messages: [Message], more: Bool) {
-    let page = try await client.messages(conversationID: conversationID, limit: messagesPerConversation)
-    // A message filed under another conversation is dropped, never shown here.
-    let messages = dedupe(page.items.filter { $0.conversationID == conversationID }, by: \.messageID)
-    return (messages, page.nextCursor != nil)
+    try await phase(.history, count: \.messages.count) {
+      let page = try await client.messages(conversationID: conversationID, limit: messagesPerConversation)
+      // A message filed under another conversation is dropped, never shown here.
+      let messages = dedupe(page.items.filter { $0.conversationID == conversationID }, by: \.messageID)
+      return (messages: messages, more: page.nextCursor != nil)
+    }
+  }
+
+  /// Runs one step and reports how long it took and how it ended.
+  private func phase<T>(
+    _ name: ReaderAPIPhase.Name, count: (T) -> Int? = { _ in nil }, _ body: () async throws -> T
+  ) async throws -> T {
+    let start = ContinuousClock.now
+    do {
+      let value = try await body()
+      ReaderAPIPhaseLog.report(name, since: start, count: count(value))
+      return value
+    } catch is CancellationError {
+      ReaderAPIPhaseLog.report(name, since: start, outcome: .cancelled)
+      throw CancellationError()
+    } catch {
+      ReaderAPIPhaseLog.report(name, since: start, outcome: .failed(error as? ReaderAPIError))
+      throw error
+    }
   }
 
   /// The session must still be the same user after the reads: a sign-in as someone

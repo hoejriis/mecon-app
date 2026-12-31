@@ -29,6 +29,39 @@ private final class Exchanges: @unchecked Sendable {
   }
 }
 
+/// Marks the tasks of one test, so that what other suites report beside it is left out.
+private enum Observed {
+  @TaskLocal static var here = false
+}
+
+/// What one test's client reported, exchanges and phases.
+private final class Reports: Sendable {
+  let exchanges = Lock<[ReaderAPIExchange]>([])
+  let phases = Lock<[ReaderAPIPhase]>([])
+
+  func install() {
+    ReaderAPIExchangeLog.observer = { [exchanges] one in if Observed.here { exchanges.with { $0.append(one) } } }
+    ReaderAPIPhaseLog.observer = { [phases] one in if Observed.here { phases.with { $0.append(one) } } }
+  }
+
+  static func uninstall() {
+    ReaderAPIExchangeLog.observer = nil
+    ReaderAPIPhaseLog.observer = nil
+  }
+
+  /// `name outcome count`, without the durations.
+  var steps: [String] {
+    phases.with { $0 }.map { phase in
+      let outcome = switch phase.outcome {
+      case .succeeded: "ok"
+      case .cancelled: "cancelled"
+      case let .failed(error): error?.kind ?? "error"
+      }
+      return "\(phase.name.rawValue) \(outcome) \(phase.count.map(String.init) ?? "-")"
+    }
+  }
+}
+
 @Suite("Diagnostics", .serialized)
 struct DiagnosticsTests {
   private let body = APIErrorBody(code: "session_expired", message: "secret words", requestID: "req_42", retryable: false)
@@ -101,5 +134,132 @@ struct DiagnosticsTests {
     #expect(try path("devices/\(token)") == "unmatched")
     let hostile = APIErrorBody(code: token, message: "m", requestID: token, retryable: false)
     #expect(ReaderAPIError.conflict(hostile).logDescription == "kind=conflict status=409 code=redacted request_id=redacted")
+  }
+
+  @Test
+  func `every request carries its own id, and the exchange reports the same one`() async throws {
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let transport = MockTransport(handler: ReadModelTests.backend(ReadModelTests.Account(
+      userID: "usr_synthetic_alice", secret: "s", identities: [ReadModelTests.identity("ident_x_1")]
+    )))
+    let client = makeClient(transport)
+    try await Observed.$here.withValue(true) {
+      _ = try await ReadModelLoader(client: client).load()
+      _ = try? await client.startLogin(email: "alice@example.org")
+    }
+
+    let sent = transport.requests.map { $0.header("X-Request-Id") ?? "" }
+    #expect(sent.count >= 8)
+    #expect(sent.allSatisfy { UUID(uuidString: $0) != nil && $0 == $0.lowercased() })
+    #expect(Set(sent).count == sent.count)
+    #expect(reports.exchanges.with { $0 }.map(\.requestID) == sent)
+  }
+
+  @Test
+  func `the event stream request carries an id and is reported as an exchange`() async {
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let transport = MockTransport(
+      scripts: [.status(503, body: errorBody("unavailable")), .frames([], ends: false)],
+      handler: { _ in jsonResponse(sessionData()) }
+    )
+    let client = makeClient(transport)
+    await Observed.$here.withValue(true) {
+      _ = await collect(client.events()) { if case .connected = $0 { true } else { false } }
+    }
+
+    let sent = transport.requests.filter { $0.url.path.hasSuffix("/events") }.map { $0.header("X-Request-Id") ?? "" }
+    let seen = reports.exchanges.with { $0 }.filter { $0.path == "events" }
+    #expect(sent.count == 2)
+    #expect(Set(sent).count == 2)
+    #expect(sent.allSatisfy { UUID(uuidString: $0) != nil })
+    #expect(seen.map(\.requestID) == sent)
+    #expect(seen.map(\.status) == [503, 200])
+    #expect(seen.map { $0.error?.kind } == ["server", nil])
+    #expect(seen.first?.error?.safeRequestID == "req_synthetic_1")
+  }
+
+  @Test
+  func `a stream that cannot be opened is reported without a status`() async {
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    var script = StreamScript()
+    script.openError = ReaderAPIError.invalidArgument("x")
+    let client = makeClient(MockTransport(scripts: [script], handler: { _ in jsonResponse(sessionData()) }))
+    await Observed.$here.withValue(true) {
+      _ = await collect(client.events())
+    }
+
+    let seen = reports.exchanges.with { $0 }.filter { $0.path == "events" }
+    #expect(seen.map(\.status) == [nil])
+    #expect(seen.map { $0.error?.kind } == ["invalid_argument"])
+    #expect(seen.allSatisfy { !$0.requestID.isEmpty })
+  }
+
+  @Test(arguments: [
+    ("coverage-sources", "coverage-sources"),
+    ("coverage-sources/src_1", "coverage-sources/:id"),
+    ("coverage-sources/src_1/consent", "coverage-sources/:id/consent"),
+    ("coverage-sources/src_1/consent/withdraw", "coverage-sources/:id/consent/withdraw"),
+    ("coverage-sources/src_1/credentials", "coverage-sources/:id/credentials"),
+    ("coverage-sources/src_1/credentials/cred_1/revoke", "coverage-sources/:id/credentials/:id/revoke"),
+  ])
+  func `a coverage sources path has its template`(path: String, template: String) {
+    #expect(ReaderAPIExchangeLog.template(of: path) == template)
+  }
+
+  @Test
+  func `loading reports each step with its count, and a history read its messages`() async throws {
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let loader = ReadModelLoader(client: makeClient(MockTransport(handler: ReadModelTests.backend(ReadModelTests.Account(
+      userID: "usr_synthetic_alice", secret: "s", identities: [ReadModelTests.identity("ident_x_1")]
+    )))))
+    try await Observed.$here.withValue(true) {
+      _ = try await loader.load()
+      _ = try await loader.history(of: "conv_x_1")
+    }
+
+    #expect(reports.steps == [
+      "session ok -", "devices ok 1", "identities ok 1", "conversations ok 1", "contacts ok 1", "channels ok 1",
+      "confirm ok -", "history ok 1",
+    ])
+  }
+
+  @Test
+  func `a step that fails is reported with the kind of its error`() async {
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let loader = ReadModelLoader(client: makeClient(MockTransport(handler: { _ in
+      jsonResponse(500, errorBody("boom"))
+    })))
+    await Observed.$here.withValue(true) {
+      _ = try? await loader.load()
+    }
+
+    #expect(reports.steps == ["session server -"])
+  }
+
+  @Test
+  func `synchronizing reports when the stream connects and when it is lost`() async {
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let server = AccountSyncTests.Server()
+    let (sync, _) = AccountSyncTests.make(server, scripts: [.frames([]), .frames([], ends: false)])
+    await Observed.$here.withValue(true) {
+      _ = await AccountSyncTests.run(sync) { updates in
+        AccountSyncTests.statuses(updates).filter { if case .live = $0 { true } else { false } }.count == 2
+      }
+    }
+
+    let stream = reports.steps.filter { $0.hasPrefix("stream") }
+    #expect(stream == ["stream ok -", "stream transport -", "stream ok -"])
   }
 }

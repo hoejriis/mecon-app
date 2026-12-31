@@ -107,6 +107,9 @@ enum MeconDiagnostics {
       + "offline in progress=\(model.offlineSending.count)")
     lines.append("Writes: total=\(model.writes.count), open=\(model.writes.count(where: \.isOpen))")
     lines.append("Last sync error: \(describe(model.lastSyncError))")
+    let work = MeconWorkLog.current.entries
+    lines.append("Recent requests and sync steps (oldest first): \(work.count)")
+    lines += work.map(\.line)
     return lines.joined(separator: "\n")
   }
 
