@@ -16,6 +16,9 @@
 # JOURNEY_HOST=<name> serves the endpoint under that name instead of the address literal (the
 # certificate then also names it, and the origin is https://<name>:<port>): endpoint discovery's
 # public catalogue lists no address literal, so its journey runs with JOURNEY_HOST=localhost.
+# JOURNEY_TRUST_STORE=<file> (Linux) adds the certificate to that CA bundle for the run and puts the bundle back afterwards.
+# Linux Foundation takes trust from /etc/ssl/certs/ca-certificates.crt alone, so the Linux jobs name that file of their
+# throwaway container. Do not use it on a machine that is kept. On macOS the tests trust the certificate themselves.
 # The endpoint's log is deleted with the run's other files, after its tail is shown on a failure.
 # With JOURNEY_OUT=<folder> it is written to <folder>/backend.log instead and kept in every case.
 # With "-- command", runs that command instead of the package suite, with
@@ -54,6 +57,7 @@ cleanup() {
   [ "$status" -eq 0 ] || tail -n 40 "$server_log" 2>/dev/null || true
   [ -n "$relay" ] && kill "$relay" 2>/dev/null || true
   [ -n "$server" ] && kill "$server" 2>/dev/null || true
+  [ ! -f "$work/trust-store" ] || cat "$work/trust-store" >"$JOURNEY_TRUST_STORE"
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -64,6 +68,11 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
   -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" \
   -keyout "$work/key.pem" -out "$work/cert.pem" 2>/dev/null
 chmod 600 "$work/key.pem"
+if [ -n "${JOURNEY_TRUST_STORE:-}" ]; then
+  cp "$JOURNEY_TRUST_STORE" "$work/trust-store"
+  cat "$work/cert.pem" >>"$JOURNEY_TRUST_STORE"
+  export MECON_READER_JOURNEY_TRUST_STORE="$JOURNEY_TRUST_STORE"
+fi
 
 # Not -I: the module is imported from the checkout through PYTHONPATH.
 PYTHONPATH="$backend/reader-backend/src" "$python" -m mecon_reader_backend.app_test \
@@ -115,8 +124,4 @@ MECON_READER_JOURNEY_URL="$url" MECON_READER_JOURNEY_CA="$work/cert.pem" \
   >"$work/test.log" 2>&1 || status=$?
 cat "$work/test.log"
 [ "$status" -eq 0 ] || exit "$status"
-# A suite that skipped itself would also pass; require that the journey actually ran.
-grep -q "Test run with 11 tests in 1 suite passed" "$work/test.log" || {
-  echo "the journey tests did not run" >&2
-  exit 1
-}
+"$here/require-tests.sh" "$work/test.log" 11

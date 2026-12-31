@@ -54,3 +54,16 @@ func unwrap<T>(_ a: @autoclosure () throws -> T?, sourceLocation: SourceLocation
   }
   return value
 }
+
+/// Ends the test without a result where Swift Testing can (Swift 6.3), and as a failure with an older one.
+func cancelTest(_ reason: String) throws -> Never {
+  #if compiler(>=6.3)
+    try Test.cancel("\(reason)")
+  #else
+    throw CannotRun(reason: reason)
+  #endif
+}
+
+struct CannotRun: Error {
+  let reason: String
+}

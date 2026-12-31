@@ -695,6 +695,11 @@ import Testing
     let (sync, transport) = Self.make(server, scripts: [], prefetch: 10) { request in
       guard request.url.path.hasSuffix("/messages") else { return try await base(request) }
       flight.with { $0.now += 1; $0.most = max($0.most, $0.now) }
+      // Held until as many as are allowed are under way, so a busy host cannot answer one before the next is asked; then a moment more,
+      // in which one too many would show. A sync that asks fewer at once is let go by the deadline and fails below.
+      while flight.with({ $0.most }) < AccountSync.maximumConcurrentPrefetches {
+        try await Task.sleep(for: .milliseconds(5))
+      }
       try await Task.sleep(for: .milliseconds(20))
       flight.with { $0.now -= 1 }
       return try await base(request)

@@ -128,6 +128,96 @@ final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
   #endif
 }
 
+#if canImport(FoundationNetworking)
+  /// One streaming request on Linux: the response head, then the body bytes as they arrive. Redirects are refused, so a 3xx is the head.
+  /// Ending the stream, or cancelling the task that waits for the head, cancels the request.
+  final class StreamDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    typealias Bytes = AsyncThrowingStream<Data, Error>
+    private let lock = NSLock()
+    private var head: CheckedContinuation<HTTPURLResponse, Error>?
+    /// Why the request ended, when it did so before anyone waited for its head: a caller cancelled before it asks makes that possible.
+    private var endedEarly: Error?
+    private let body: Bytes.Continuation
+
+    private init(body: Bytes.Continuation) {
+      self.body = body
+    }
+
+    /// The configuration's cookie storage is shared with the session it comes from, so both see the same session cookie.
+    static func open(_ request: URLRequest, configuration: URLSessionConfiguration) async throws -> (HTTPURLResponse, Bytes) {
+      let (stream, continuation) = Bytes.makeStream()
+      let delegate = StreamDelegate(body: continuation)
+      let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+      let task = session.dataTask(with: request)
+      // The session keeps its delegate until it is invalidated.
+      session.finishTasksAndInvalidate()
+      continuation.onTermination = { _ in task.cancel() }
+      let response = try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { waiting in
+          if let error = delegate.wait(for: waiting) {
+            waiting.resume(throwing: error)
+          } else {
+            task.resume()
+          }
+        }
+      } onCancel: {
+        task.cancel()
+      }
+      return (response, stream)
+    }
+
+    /// Keeps the caller until the head arrives, or says why it never will.
+    private func wait(for waiting: CheckedContinuation<HTTPURLResponse, Error>) -> Error? {
+      lock.withLock {
+        if endedEarly == nil { head = waiting }
+        return endedEarly
+      }
+    }
+
+    /// The waiting caller, once.
+    private func takeHead() -> CheckedContinuation<HTTPURLResponse, Error>? {
+      lock.withLock {
+        defer { head = nil }
+        return head
+      }
+    }
+
+    func urlSession(
+      _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+      newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+      completionHandler(nil)
+    }
+
+    func urlSession(
+      _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+      completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+      guard let http = response as? HTTPURLResponse else {
+        takeHead()?.resume(throwing: ReaderAPIError.transport("response was not HTTP"))
+        return completionHandler(.cancel)
+      }
+      takeHead()?.resume(returning: http)
+      completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+      body.yield(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+      let reason = error ?? ReaderAPIError.transport("the stream ended before its response")
+      let waiting = lock.withLock {
+        defer { head = nil }
+        if head == nil { endedEarly = reason }
+        return head
+      }
+      waiting?.resume(throwing: reason)
+      body.finish(throwing: error)
+    }
+  }
+#endif
+
 /// `URLSession` implementation of both transports.
 ///
 /// The session is ephemeral with its own cookie storage, so the session cookie never
@@ -197,20 +287,24 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
     guard let http = response as? HTTPURLResponse else {
       throw ReaderAPIError.transport("response was not HTTP")
     }
-    try persistCookie(for: request.url, status: http.statusCode)
+    try persistCookie(for: request.url, response: http)
     return HTTPResponse(status: http.statusCode, headers: Self.headers(http), body: data)
   }
 
   public func openStream(_ request: HTTPRequest) async throws -> HTTPStreamResponse {
     #if canImport(FoundationNetworking)
-      throw ReaderAPIError.transport("streaming is not implemented for URLSession on this platform")
+      // `URLSession.bytes(for:)` does not exist here: a session of its own hands over each piece as its delegate gets it.
+      try restoreCookie(for: request.url)
+      let (http, stream) = try await StreamDelegate.open(Self.urlRequest(request), configuration: session.configuration)
+      try persistCookie(for: request.url, response: http)
+      return HTTPStreamResponse(status: http.statusCode, headers: Self.headers(http), bytes: stream)
     #else
       try restoreCookie(for: request.url)
       let (bytes, response) = try await session.bytes(for: Self.urlRequest(request), delegate: RedirectRefusal())
       guard let http = response as? HTTPURLResponse else {
         throw ReaderAPIError.transport("response was not HTTP")
       }
-      try persistCookie(for: request.url, status: http.statusCode)
+      try persistCookie(for: request.url, response: http)
       let stream = AsyncThrowingStream<Data, Error> { continuation in
         let task = Task {
           do {
@@ -256,10 +350,22 @@ public final class URLSessionTransport: HTTPTransport, EventStreamTransport, Sen
     }
   }
 
+  #if canImport(FoundationNetworking)
+    /// Foundation on Linux keeps the cookies of a header written `Set-Cookie` only. Header names have no case, and HTTP servers also send
+    /// it in lower case, so the response's cookies are put into the private jar here. `HTTPURLResponse` gives the name in one form.
+    private func keepCookies(of response: HTTPURLResponse, for url: URL) {
+      let cookies = HTTPCookie.cookies(withResponseHeaderFields: Self.headers(response), for: url)
+      session.configuration.httpCookieStorage?.setCookies(cookies, for: url, mainDocumentURL: nil)
+    }
+  #endif
+
   /// Mirrors the private jar's session cookie into the store after a response.
-  private func persistCookie(for url: URL, status: Int) throws {
+  private func persistCookie(for url: URL, response: HTTPURLResponse) throws {
+    #if canImport(FoundationNetworking)
+      keepCookies(of: response, for: url)
+    #endif
     guard let cookieStore else { return }
-    if status == 401 {
+    if response.statusCode == 401 {
       try clearSession()
       return
     }

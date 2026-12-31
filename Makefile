@@ -126,6 +126,7 @@ test-scripts: ## Run the Python script tests (the scripts job)
 	python3 scripts/tests/test_low_priority.py -v
 	python3 scripts/tests/test_test_summary.py -v
 	python3 scripts/tests/test_retry_failed_tests.py -v
+	python3 scripts/tests/test_journey_ran.py -v
 
 test-packages: test-meshcore test-services ## Run both Swift package suites on the macOS host
 
