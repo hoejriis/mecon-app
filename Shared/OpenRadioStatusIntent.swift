@@ -10,7 +10,7 @@ import AppIntents
 /// belt-and-suspenders UX choice; the real send gate lives on
 /// `SendMessageIntent` in the app process.
 struct OpenRadioStatusIntent: AppIntent {
-  static let title = LocalizedStringResource("Open MeshCore One")
+  static let title = LocalizedStringResource("intent.openApp.title", table: "MeconIdentity")
   /// Kept so iOS 18 still foregrounds the control; iOS 26 uses `supportedModes`.
   static let openAppWhenRun = true
 

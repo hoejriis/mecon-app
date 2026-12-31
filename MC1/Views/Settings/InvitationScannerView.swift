@@ -13,8 +13,8 @@ struct InvitationScannerView: View {
       Group {
         if cameraDenied {
           ContentUnavailableView(
-            L10n.Settings.MeconBackend.Join.Scanner.title, systemImage: "camera",
-            description: Text(L10n.Settings.MeconBackend.Join.Scanner.denied)
+            L10n.MeconBackend.Join.Scanner.title, systemImage: "camera",
+            description: Text(L10n.MeconBackend.Join.Scanner.denied)
           )
           .meconIdentifier(.scannerDenied)
         } else if QRDataScannerView.isSupported, QRDataScannerView.isAvailable {
@@ -27,17 +27,17 @@ struct InvitationScannerView: View {
           .meconIdentifier(.scannerCamera)
         } else {
           ContentUnavailableView(
-            L10n.Settings.MeconBackend.Join.Scanner.title, systemImage: "qrcode.viewfinder",
-            description: Text(L10n.Settings.MeconBackend.Join.Scanner.unavailable)
+            L10n.MeconBackend.Join.Scanner.title, systemImage: "qrcode.viewfinder",
+            description: Text(L10n.MeconBackend.Join.Scanner.unavailable)
           )
           .meconIdentifier(.scannerUnavailable)
         }
       }
-      .navigationTitle(L10n.Settings.MeconBackend.Join.Scanner.title)
+      .navigationTitle(L10n.MeconBackend.Join.Scanner.title)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(L10n.Settings.MeconBackend.Join.Scanner.cancel, action: onCancel)
+          Button(L10n.MeconBackend.Join.Scanner.cancel, action: onCancel)
             .meconIdentifier(.scannerCancel)
         }
       }

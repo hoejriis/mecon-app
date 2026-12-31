@@ -179,11 +179,11 @@
 
 /* Sheet body when one device is paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessage" = "Dit apparaat is gekoppeld met iPhone. Je moet het vergeten voordat je het aan MeshContinuum toevoegt.";
+"deviceSelection.setupMessage" = "Dit apparaat is gekoppeld met iPhone. Je moet het vergeten voordat je het aan MeshCore One toevoegt.";
 
 /* Sheet body when several devices are paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessagePlural" = "Deze apparaten zijn gekoppeld met iPhone. Je moet ze vergeten voordat je een radio aan MeshContinuum toevoegt.";
+"deviceSelection.setupMessagePlural" = "Deze apparaten zijn gekoppeld met iPhone. Je moet ze vergeten voordat je een radio aan MeshCore One toevoegt.";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 /* AI-translated - please verify with native speakers. */
@@ -199,11 +199,11 @@
 
 /* Footer under Previously Paired when one needs-setup row is present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooter" = "Vergeet dit apparaat om het aan MeshContinuum toe te voegen.";
+"deviceSelection.setupFooter" = "Vergeet dit apparaat om het aan MeshCore One toe te voegen.";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooterPlural" = "Vergeet deze apparaten om ze aan MeshContinuum toe te voegen.";
+"deviceSelection.setupFooterPlural" = "Vergeet deze apparaten om ze aan MeshCore One toe te voegen.";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 /* AI-translated - please verify with native speakers. */
@@ -722,6 +722,9 @@
 
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Debuglogboeken verzamelen";
+
+/* Footer shown when debug log collection is off */
+"diagnostics.footer.disabled" = "Lokale debuglogboeken worden niet verzameld.";
 
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Verzamelen uitschakelen";
@@ -2413,11 +2416,72 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Back-up opgeslagen als %@";
 
+/* Error shown when applying a theme the user does not own */
+"Support.Error.ThemeNotOwned" = "Je bezit dit thema niet.";
+
+/* VoiceOver announcement when a refund reverts the active theme to the default */
+"Appearance.Accessibility.ThemeReverted" = "Thema teruggezet naar het standaardthema.";
+
+/* MARK: Support (purchase) screen */
+"Support.Title" = "Steun MeshCore One";
+"Support.Header.Body" = "MeshCore One is gratis en open source. Ontgrendel extra thema's of geef een fooi om het werk te blijven steunen.";
+"Support.Row.Subtitle" = "Optionele thema's en fooien";
+"Support.Row.SupporterSubtitle" = "Bedankt voor je steun";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
+"Support.Themes.Title" = "Thema's";
+"Support.Themes.Owned" = "In bezit";
+"Support.Themes.PurchasedFooter" = "Pas je nieuwe thema toe in Instellingen → Weergave.";
+"Support.Themes.AllUnlocked" = "Alle thema's ontgrendeld!";
+"Support.Bundle.Title" = "Alle thema's";
+"Support.Bundle.Subtitle" = "Inclusief later toegevoegde thema's.";
+"Support.Contributions.Title" = "Bijdragen";
+"Support.Contributions.Footer" = "Een fooi als bedankje die de ontwikkeling van MC1 steunt. Geen fysieke goederen, geen lidmaatschapsvoordelen.";
+"Support.Contributions.HighValueConfirm" = "Een %@ sturen?";
+"Support.Contributions.ConfirmButton" = "%@ bijdragen";
+"Support.Restore.Button" = "Aankopen herstellen";
+"Support.Restore.Syncing" = "Herstellen…";
+"Support.Refund.Link" = "Terugbetaling aanvragen";
+"Support.Pending.Banner" = "Wacht op goedkeuring — je aankoop wordt geactiveerd zodra deze is goedgekeurd.";
+"Support.Pending.Button" = "Wacht op goedkeuring";
+"Support.Contact.Link" = "Contact opnemen met support";
+"Support.ThankYou.Title" = "Bedankt!";
+"Support.ThankYou.Body" = "Dank je voor je steun, het betekent veel. Ik blijf hard werken om MC1 beter te maken!";
+
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Feedback";
-"Feedback.Header.Body" = "Meld fouten en ideeën als GitHub Issue.";
+"Feedback.Header.Body" = "GitHub Issues heeft de voorkeur, maar e-mail werkt ook.";
 "Feedback.GitHub.Link" = "Open een GitHub Issue";
+"Feedback.Email.Link" = "Stuur de ontwikkelaar een e-mail";
+
+/* MARK: Theme display names */
+"Support.Theme.Default" = "Standaard";
+"Support.Theme.Ember" = "Ember";
+"Support.Theme.Fern" = "Fern";
+"Support.Theme.Marine" = "Marine";
+"Support.Theme.Olive" = "Olive";
+"Support.Theme.Lavender" = "Lavender";
+"Support.Theme.Spruce" = "Spruce";
+
+/* MARK: Support error messages (mapped from StoreServiceError) */
+"Support.Error.ProductsNotLoaded" = "Producten konden niet worden geladen.";
+"Support.Error.ProductNotFound" = "Product niet gevonden.";
+"Support.Error.PurchaseFailed" = "Aankoop mislukt: %@";
+"Support.Error.NetworkUnavailable" = "Netwerk niet beschikbaar.";
+"Support.Error.VerificationFailed" = "Kon je aankoop niet verifiëren.";
+"Support.Error.NotEntitled" = "Aankopen zijn beperkt op dit apparaat. Controleer de inhoudsbeperkingen van Schermtijd.";
+"Support.Error.StorefrontUnavailable" = "Dit product is niet beschikbaar in jouw regio.";
+"Support.Error.Unsupported" = "In-app-aankopen worden niet ondersteund op dit apparaat.";
+
+/* MARK: Support accessibility (label = identity+state, hint = action) */
+"Support.Accessibility.ThemeCard.LockedLabel" = "Thema %@, vergrendeld";
+"Support.Accessibility.ThemeCard.OwnedLabel" = "Thema %@, in bezit";
+"Support.Accessibility.BundleCard.LockedLabel" = "Pakket Alle thema's, vergrendeld, %@";
+"Support.Accessibility.BundleCard.LockedHint" = "Koopt het pakket Alle thema's";
+"Support.Accessibility.BundleCard.LoadingLabel" = "Alle thema's-bundel, prijs laden";
+"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
+"Support.Accessibility.ContributionRow.Hint" = "Stuurt een fooi als bedankje";
+"Support.Accessibility.TipConfirmAnnouncement" = "Bedankt voor je fooi.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Weergave";
@@ -2425,6 +2489,35 @@
 "Appearance.Scheme.System" = "Systeem";
 "Appearance.Scheme.Light" = "Licht";
 "Appearance.Scheme.Dark" = "Donker";
+"Appearance.Themes.Header" = "Kies een thema";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
+"Appearance.Themes.Selected" = "Geselecteerd";
+"Appearance.MoreThemes.Link" = "Alle thema's ontgrendelen";
+"Appearance.Themes.Footer" = "Inclusief alle huidige en later toegevoegde thema's. Steunt MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "Alle thema's ontgrendeld. Bedankt voor je steun.";
+"Appearance.Preview.DualMode" = "Licht en Donker";
+"Appearance.Preview.DarkOnly" = "Alleen donker";
+"Appearance.Preview.UnlockButton" = "Alle thema's ontgrendelen — %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Alle thema's ontgrendelen";
+"Appearance.Preview.Footnote" = "Eenmalige aankoop. Inclusief later toegevoegde thema's.";
+"Appearance.Preview.Badge" = "Voorbeeld";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Signaalcheck";
+"Appearance.Preview.SampleOutgoing" = "Ontvangen op 2 hops afstand";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Voorbeeldgesprek met het thema %@";
+
+/* MARK: Appearance accessibility */
+"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Thema %@, in bezit";
+"Appearance.Accessibility.ThemeCard.OwnedHint" = "Past dit thema toe";
+"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Thema %@, momenteel geselecteerd";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Opent een voorbeeld van dit thema";
+"Appearance.Accessibility.Swatch.DualMode" = "%@, licht- en donkervarianten";
+"Appearance.Accessibility.Swatch.DarkOnly" = "%@, alleen donker";
 
 // MARK: - Quick Replies
 

@@ -36,9 +36,9 @@ struct MeconBackendView: View {
     List {
       // One section, so the account and its conversations stay near the top of the page.
       Section {
-        Picker(L10n.Settings.MeconBackend.Mode.header, selection: $mode) {
-          Text(L10n.Settings.MeconBackend.Mode.join).tag(Mode.join)
-          Text(L10n.Settings.MeconBackend.Mode.single).tag(Mode.single)
+        Picker(L10n.MeconBackend.Mode.header, selection: $mode) {
+          Text(L10n.MeconBackend.Mode.join).tag(Mode.join)
+          Text(L10n.MeconBackend.Mode.single).tag(Mode.single)
         }
         .pickerStyle(.menu)
         // Leave the Deployment first; a typed endpoint never mixes with a joined one.
@@ -49,7 +49,7 @@ struct MeconBackendView: View {
         case .single: endpointRows
         }
       } header: {
-        Text(L10n.Settings.MeconBackend.Mode.header)
+        Text(L10n.MeconBackend.Mode.header)
       } footer: {
         Text(connectionFooter)
       }
@@ -59,7 +59,7 @@ struct MeconBackendView: View {
         Section {
           accountRows
         } header: {
-          Text(L10n.Settings.MeconBackend.Account.header)
+          Text(L10n.MeconBackend.Account.header)
         }
         .themedRowBackground(theme)
       }
@@ -76,7 +76,7 @@ struct MeconBackendView: View {
       }
     }
     .themedCanvas(theme)
-    .navigationTitle(L10n.Settings.MeconBackend.title)
+    .navigationTitle(L10n.MeconBackend.title)
     .navigationBarTitleDisplayMode(.inline)
     .sheet(isPresented: $scanning) {
       InvitationScannerView { payload in
@@ -107,38 +107,38 @@ struct MeconBackendView: View {
 
   /// What the two choices mean until there is an account; then what the chosen one does.
   private var connectionFooter: String {
-    guard model.endpoint != nil || join.phase != .idle else { return L10n.Settings.MeconBackend.Mode.footer }
-    return mode == .join ? L10n.Settings.MeconBackend.Join.footer : L10n.Settings.MeconBackend.Endpoint.footer
+    guard model.endpoint != nil || join.phase != .idle else { return L10n.MeconBackend.Mode.footer }
+    return mode == .join ? L10n.MeconBackend.Join.footer : L10n.MeconBackend.Endpoint.footer
   }
 
   @ViewBuilder
   private var joinRows: some View {
     switch join.phase {
     case .idle:
-      Button(L10n.Settings.MeconBackend.Join.scan, systemImage: "qrcode.viewfinder") {
+      Button(L10n.MeconBackend.Join.scan, systemImage: "qrcode.viewfinder") {
         scanning = true
       }
       .meconIdentifier(.backendScan)
-      Button(L10n.Settings.MeconBackend.Join.paste, systemImage: "doc.on.clipboard") {
+      Button(L10n.MeconBackend.Join.paste, systemImage: "doc.on.clipboard") {
         let text = UIPasteboard.general.string ?? ""
         Task { await join.join(text: text) }
       }
       .meconIdentifier(.backendPaste)
     case .joining:
-      Text(L10n.Settings.MeconBackend.Join.joining).foregroundStyle(.secondary)
+      Text(L10n.MeconBackend.Join.joining).foregroundStyle(.secondary)
         .meconIdentifier(.backendJoining)
     case let .joined(deployment):
-      Text(L10n.Settings.MeconBackend.Join.joined(deployment))
+      Text(L10n.MeconBackend.Join.joined(deployment))
         .font(.footnote.monospaced())
         .meconIdentifier(.backendJoined)
       if let endpoint = model.discovery?.endpoint {
-        Text(L10n.Settings.MeconBackend.Join.endpoint(endpoint.origin)).foregroundStyle(.secondary)
+        Text(L10n.MeconBackend.Join.endpoint(endpoint.origin)).foregroundStyle(.secondary)
           .meconIdentifier(.backendJoinedEndpoint)
       } else {
-        Text(L10n.Settings.MeconBackend.Join.searching).foregroundStyle(.secondary)
+        Text(L10n.MeconBackend.Join.searching).foregroundStyle(.secondary)
           .meconIdentifier(.backendSearching)
       }
-      Button(L10n.Settings.MeconBackend.Join.leave, role: .destructive) {
+      Button(L10n.MeconBackend.Join.leave, role: .destructive) {
         Task { await join.leave() }
       }
       .meconIdentifier(.backendLeave)
@@ -151,19 +151,19 @@ struct MeconBackendView: View {
 
   @ViewBuilder
   private var endpointRows: some View {
-    TextField(L10n.Settings.MeconBackend.Endpoint.placeholder, text: $endpointText)
+    TextField(L10n.MeconBackend.Endpoint.placeholder, text: $endpointText)
       .keyboardType(.URL)
       .textContentType(.URL)
       .textInputAutocapitalization(.never)
       .autocorrectionDisabled()
       .meconIdentifier(.backendEndpoint)
-    Button(L10n.Settings.MeconBackend.Endpoint.save) {
+    Button(L10n.MeconBackend.Endpoint.save) {
       Task { await model.useEndpoint(endpointText) }
     }
     .disabled(endpointText.isEmpty || model.isBusy || endpointText == model.endpoint?.absoluteString)
     .meconIdentifier(.backendEndpointSave)
     if model.endpoint != nil {
-      Button(L10n.Settings.MeconBackend.Endpoint.remove, role: .destructive) {
+      Button(L10n.MeconBackend.Endpoint.remove, role: .destructive) {
         Task {
           await model.removeEndpoint()
           endpointText = ""
@@ -180,7 +180,7 @@ struct MeconBackendView: View {
         syncRow
         if let snapshot = model.snapshot {
           if snapshot.conversations.isEmpty {
-            Text(L10n.Settings.MeconBackend.Conversations.empty)
+            Text(L10n.MeconBackend.Conversations.empty)
               .foregroundStyle(.secondary)
               .meconIdentifier(.backendNoConversations)
           }
@@ -194,9 +194,9 @@ struct MeconBackendView: View {
           }
         }
       } header: {
-        Text(L10n.Settings.MeconBackend.Conversations.header)
+        Text(L10n.MeconBackend.Conversations.header)
       } footer: {
-        Text(L10n.Settings.MeconBackend.Conversations.footer)
+        Text(L10n.MeconBackend.Conversations.footer)
       }
       .themedRowBackground(theme)
 
@@ -207,7 +207,7 @@ struct MeconBackendView: View {
               .meconIdentifier(.backendIdentity)
           }
         } header: {
-          Text(L10n.Settings.MeconBackend.Identities.header)
+          Text(L10n.MeconBackend.Identities.header)
         }
         .themedRowBackground(theme)
 
@@ -216,20 +216,20 @@ struct MeconBackendView: View {
             NavigationLink {
               MeconBackendContactsView(model: model, identityID: identity.id)
             } label: {
-              writesLink(L10n.Settings.MeconBackend.Writes.contacts, identity: identity)
+              writesLink(L10n.MeconBackend.Writes.contacts, identity: identity)
             }
             .meconIdentifier(.backendContacts)
             NavigationLink {
               MeconBackendChannelsView(model: model, identityID: identity.id)
             } label: {
-              writesLink(L10n.Settings.MeconBackend.Writes.channels, identity: identity)
+              writesLink(L10n.MeconBackend.Writes.channels, identity: identity)
             }
             .meconIdentifier(.backendChannels)
           }
         } header: {
-          Text(L10n.Settings.MeconBackend.Writes.header)
+          Text(L10n.MeconBackend.Writes.header)
         } footer: {
-          Text(model.offersWrites ? L10n.Settings.MeconBackend.Writes.footer : L10n.Settings.MeconBackend.Writes.notOffered)
+          Text(model.offersWrites ? L10n.MeconBackend.Writes.footer : L10n.MeconBackend.Writes.notOffered)
         }
         .themedRowBackground(theme)
       }
@@ -239,29 +239,29 @@ struct MeconBackendView: View {
   @ViewBuilder
   private var accountRows: some View {
     if model.isOffline {
-      Text(L10n.Settings.MeconBackend.Sync.offline)
+      Text(L10n.MeconBackend.Sync.offline)
         .foregroundStyle(.secondary)
         .meconIdentifier(.backendOffline)
     }
     switch model.state {
     case let .signedIn(session):
-      Text(L10n.Settings.MeconBackend.signedIn(session.user.displayName))
+      Text(L10n.MeconBackend.signedIn(session.user.displayName))
         .meconIdentifier(.backendSignedIn)
-      Button(L10n.Settings.MeconBackend.signOut, role: .destructive) {
+      Button(L10n.MeconBackend.signOut, role: .destructive) {
         Task { await model.signOut() }
       }
       .meconIdentifier(.backendSignOut)
     case let .awaitingApproval(expiresAt):
-      Text(L10n.Settings.MeconBackend.awaiting(expiresAt.formatted(date: .omitted, time: .shortened)))
+      Text(L10n.MeconBackend.awaiting(expiresAt.formatted(date: .omitted, time: .shortened)))
         .meconIdentifier(.backendAwaitingApproval)
-      Button(L10n.Settings.MeconBackend.cancel) {
+      Button(L10n.MeconBackend.cancel) {
         model.cancelSignIn()
       }
       .meconIdentifier(.backendApprovalCancel)
     case let .awaitingCode(expiresAt, attemptsLeft):
-      Text(L10n.Settings.MeconBackend.Code.prompt(expiresAt.formatted(date: .omitted, time: .shortened)))
+      Text(L10n.MeconBackend.Code.prompt(expiresAt.formatted(date: .omitted, time: .shortened)))
         .meconIdentifier(.backendCodePrompt)
-      TextField(L10n.Settings.MeconBackend.Code.placeholder, text: $code)
+      TextField(L10n.MeconBackend.Code.placeholder, text: $code)
         .textContentType(.oneTimeCode)
         .textInputAutocapitalization(.characters)
         .autocorrectionDisabled()
@@ -269,18 +269,18 @@ struct MeconBackendView: View {
         .font(.body.monospaced())
         .onSubmit { confirmCode() }
       if let attemptsLeft, model.errorText == nil {
-        Text(L10n.Settings.MeconBackend.Code.attemptsLeft(attemptsLeft))
+        Text(L10n.MeconBackend.Code.attemptsLeft(attemptsLeft))
           .foregroundStyle(.secondary)
           .meconIdentifier(.backendCodeAttemptsLeft)
       } else {
-        Text(L10n.Settings.MeconBackend.Code.hint)
+        Text(L10n.MeconBackend.Code.hint)
           .font(.footnote)
           .foregroundStyle(.secondary)
       }
-      Button(L10n.Settings.MeconBackend.Code.confirm) { confirmCode() }
+      Button(L10n.MeconBackend.Code.confirm) { confirmCode() }
         .disabled(MeconBackendModel.normalizedCode(code) == nil || model.isBusy)
         .meconIdentifier(.backendCodeConfirm)
-      Button(L10n.Settings.MeconBackend.cancel) {
+      Button(L10n.MeconBackend.cancel) {
         code = ""
         model.cancelSignIn()
         Task { await model.signOut() }
@@ -292,13 +292,13 @@ struct MeconBackendView: View {
           .foregroundStyle(.secondary)
           .meconIdentifier(.backendEnded)
       }
-      TextField(L10n.Settings.MeconBackend.Email.placeholder, text: $email)
+      TextField(L10n.MeconBackend.Email.placeholder, text: $email)
         .keyboardType(.emailAddress)
         .textContentType(.emailAddress)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .meconIdentifier(.backendEmail)
-      Button(L10n.Settings.MeconBackend.signIn) {
+      Button(L10n.MeconBackend.signIn) {
         model.signIn(email: email)
       }
       .disabled(email.isEmpty || model.isBusy)
@@ -319,18 +319,18 @@ struct MeconBackendView: View {
   private var syncRow: some View {
     switch model.syncStatus {
     case .connecting, nil:
-      syncText(L10n.Settings.MeconBackend.Sync.connecting)
+      syncText(L10n.MeconBackend.Sync.connecting)
     case .loading:
-      syncText(L10n.Settings.MeconBackend.Sync.loading)
+      syncText(L10n.MeconBackend.Sync.loading)
     case .live:
-      syncText(L10n.Settings.MeconBackend.Sync.live)
+      syncText(L10n.MeconBackend.Sync.live)
     case .reconnecting:
-      syncText(L10n.Settings.MeconBackend.Sync.reconnecting)
+      syncText(L10n.MeconBackend.Sync.reconnecting)
     case .reloading:
-      syncText(L10n.Settings.MeconBackend.Sync.reloading)
+      syncText(L10n.MeconBackend.Sync.reloading)
     case .ended:
-      syncText(L10n.Settings.MeconBackend.Sync.stopped)
-      Button(L10n.Settings.MeconBackend.Sync.retry) {
+      syncText(L10n.MeconBackend.Sync.stopped)
+      Button(L10n.MeconBackend.Sync.retry) {
         Task { await model.retrySync() }
       }
       .meconIdentifier(.backendSyncRetry)
@@ -372,26 +372,26 @@ struct MeconBackendView: View {
 
   private static func label(for role: IdentityRole) -> String {
     switch role {
-    case .primary: L10n.Settings.MeconBackend.Role.primary
-    case .alternate: L10n.Settings.MeconBackend.Role.alternate
-    case .receiveOnly: L10n.Settings.MeconBackend.Role.receiveOnly
-    case .deviceAbsent: L10n.Settings.MeconBackend.Role.deviceAbsent
+    case .primary: L10n.MeconBackend.Role.primary
+    case .alternate: L10n.MeconBackend.Role.alternate
+    case .receiveOnly: L10n.MeconBackend.Role.receiveOnly
+    case .deviceAbsent: L10n.MeconBackend.Role.deviceAbsent
     }
   }
 
   /// A conversation's unread count; a count the Backend capped reads as "N+ unread".
   static func unreadText(_ conversation: MECONReaderAPI.Conversation) -> String {
-    let strings = L10n.Settings.MeconBackend.Conversations.self
+    let strings = L10n.MeconBackend.Conversations.self
     return conversation.unreadCountCapped ? strings.unreadCapped(conversation.unreadCount) : strings.unread(conversation.unreadCount)
   }
 
   private static func message(for reason: ReaderAccount.EndReason) -> String {
     switch reason {
-    case .sessionExpired: L10n.Settings.MeconBackend.Ended.sessionExpired
-    case .approvalLost: L10n.Settings.MeconBackend.Ended.approvalLost
-    case .linkExpired: L10n.Settings.MeconBackend.Ended.linkExpired
-    case .accessDenied: L10n.Settings.MeconBackend.Ended.accessDenied
-    case .codeAttemptsExhausted: L10n.Settings.MeconBackend.Ended.codeAttemptsExhausted
+    case .sessionExpired: L10n.MeconBackend.Ended.sessionExpired
+    case .approvalLost: L10n.MeconBackend.Ended.approvalLost
+    case .linkExpired: L10n.MeconBackend.Ended.linkExpired
+    case .accessDenied: L10n.MeconBackend.Ended.accessDenied
+    case .codeAttemptsExhausted: L10n.MeconBackend.Ended.codeAttemptsExhausted
     }
   }
 }

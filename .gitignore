@@ -71,6 +71,9 @@ scripts/
 ## User settings
 xcuserdata/
 
+## SwiftGen (make strings)
+MC1/Resources/Generated/
+
 ## Xcodegen
 *.xcodeproj
 dev.yml

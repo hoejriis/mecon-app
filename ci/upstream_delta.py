@@ -7,6 +7,8 @@ the "Pinned revision" table of the same page.
 
 Usage: upstream_delta.py [REV]        check REV (default HEAD); exit 1 on any difference
        upstream_delta.py --print-pin  print the pinned upstream commit
+
+In CI the counts also go to the run summary.
 """
 
 import argparse
@@ -103,6 +105,8 @@ def check(name_status, register, doc):
         for key in change:
             if key not in keys:
                 problems.append(f"unknown change key '{key}': {path}")
+    problems += [f"an upstream string table is edited, use a Mecon*.strings table: {path}"
+                 for path in sorted(changed) if path.endswith((".strings", ".stringsdict"))]
     statuses = list(changed.values())
     counts = {
         "modified": statuses.count("M"),
@@ -120,6 +124,17 @@ def git_name_status(pin, rev):
     if result.returncode != 0:
         raise Problem(f"git diff failed (is the pinned commit fetched?): {result.stderr.strip()}")
     return result.stdout
+
+
+def summarize(counts, problems):
+    """Append the counts to the run summary, when there is one."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("### Difference from upstream\n\n| Paths | Count |\n|---|---|\n")
+        f.writelines(f"| {name} | {count} |\n" for name, count in counts.items())
+        f.write(f"| problems | {len(problems)} |\n")
 
 
 def read(path):
@@ -145,6 +160,7 @@ def main(argv=None, name_status=git_name_status, read_file=read):
     for problem in problems:
         print(problem)
     print("upstream delta: " + ", ".join(f"{name} {count}" for name, count in counts.items()))
+    summarize(counts, problems)
     if problems:
         print(f"upstream delta: {len(problems)} problem(s); update {REGISTER} (see {DOC})")
         return 1

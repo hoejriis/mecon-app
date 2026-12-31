@@ -41,7 +41,7 @@ struct MeconConversationView: View {
         }
       } footer: {
         if model.snapshot?.moreHistory.contains(conversationID) == true {
-          Text(L10n.Settings.MeconBackend.History.more)
+          Text(L10n.MeconBackend.History.more)
             .meconIdentifier(.conversationMoreHistory)
         }
       }
@@ -54,14 +54,14 @@ struct MeconConversationView: View {
   }
 
   private static func sender(of message: MECONReaderAPI.Message) -> String {
-    if message.direction == .outbound { return L10n.Settings.MeconBackend.Message.you }
+    if message.direction == .outbound { return L10n.MeconBackend.Message.you }
     return message.senderLabel ?? ""
   }
 }
 
 /// Shown in place of a history that is not read yet.
 struct BackendHistoryStatus: View {
-  private typealias Strings = L10n.Chats.Chats.Backend.History
+  private typealias Strings = L10n.MeconChats.Backend.History
   let failed: Bool
   let retry: () -> Void
 

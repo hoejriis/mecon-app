@@ -1,0 +1,10 @@
+/* The first-launch choices MECON adds. MECON's own strings, in English only. */
+
+/* Location: WelcomeView.swift - Button to skip the sign-in and pairing choices */
+"continueWithout" = "Continue without";
+
+/* Location: WelcomeView.swift - Button to start the radio pairing flow */
+"pairRadio" = "Pair a radio";
+
+/* Location: WelcomeView.swift - Button to open the MECON Backend sign-in */
+"signInBackend" = "Sign in to a MECON Backend";

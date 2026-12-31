@@ -6,7 +6,7 @@ import SwiftUI
 /// Companion. Separate from the radio's own Channels. A channel key typed here is sent once
 /// and never shown again.
 struct MeconBackendChannelsView: View {
-  private typealias Strings = L10n.Settings.MeconBackend.Channels
+  private typealias Strings = L10n.MeconBackend.Channels
 
   @Environment(\.appTheme) private var theme
   let model: MeconBackendModel
@@ -45,7 +45,7 @@ struct MeconBackendChannelsView: View {
           channelRow(channel)
         }
       } header: {
-        Text(L10n.Settings.MeconBackend.Writes.channels)
+        Text(L10n.MeconBackend.Writes.channels)
       } footer: {
         if model.offersWrites, channels.contains(where: { $0.canShare == true }) {
           Text(Strings.Invite.note)
@@ -60,7 +60,7 @@ struct MeconBackendChannelsView: View {
     }
     .themedCanvas(theme)
     .confirmationDialog(
-      leaving.map { L10n.Settings.MeconBackend.Writes.Kind.leaveChannel($0.name) } ?? "",
+      leaving.map { L10n.MeconBackend.Writes.Kind.leaveChannel($0.name) } ?? "",
       isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
       titleVisibility: .visible,
       presenting: leaving
@@ -72,7 +72,7 @@ struct MeconBackendChannelsView: View {
       Button(L10n.Localizable.Common.cancel, role: .cancel) {}
         .meconIdentifier(.channelsLeaveCancel)
     }
-    .navigationTitle(L10n.Settings.MeconBackend.Writes.channels)
+    .navigationTitle(L10n.MeconBackend.Writes.channels)
     .navigationBarTitleDisplayMode(.inline)
     .task {
       if model.offersWrites { await model.loadCatalogue() }

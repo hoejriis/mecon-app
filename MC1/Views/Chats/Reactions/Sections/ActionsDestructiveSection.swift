@@ -13,7 +13,7 @@ struct ActionsDestructiveSection: View {
       ActionsGroupedCard {
         if availability.canReport {
           ActionButton(
-            title: L10n.Chats.Chats.Report.action,
+            title: L10n.MeconChats.Report.action,
             icon: "exclamationmark.bubble",
             isDestructive: true,
             action: { onSelectAction(.report) }

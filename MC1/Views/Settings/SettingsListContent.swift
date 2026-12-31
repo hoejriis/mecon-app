@@ -139,15 +139,15 @@ struct SettingsListContent: View {
       }
 
       SettingsDetailRow(detail: .meconBackend) {
-        TintedLabel(L10n.Settings.MeconBackend.title, systemImage: "server.rack")
+        TintedLabel(L10n.MeconBackend.title, systemImage: "server.rack")
       }
 
       SettingsDetailRow(detail: .receptionCapture) {
-        TintedLabel(L10n.Settings.ReceptionCapture.title, systemImage: "antenna.radiowaves.left.and.right")
+        TintedLabel(L10n.MeconReceptionCapture.title, systemImage: "antenna.radiowaves.left.and.right")
       }
 
       SettingsDetailRow(detail: .coverage) {
-        TintedLabel(L10n.Settings.Coverage.title, systemImage: "location.viewfinder")
+        TintedLabel(L10n.MeconCoverage.title, systemImage: "location.viewfinder")
       }
     } header: {
       Text(L10n.Settings.AppSettings.header)

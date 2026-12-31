@@ -45,9 +45,9 @@ enum BackendHeaderState: Hashable, CaseIterable {
     case .connecting: L10n.Settings.BleStatus.Status.connecting
     case .connected: L10n.Settings.BleStatus.Status.connected
     case .reconnecting: L10n.Settings.BleStatus.Status.reconnecting
-    case .offline: L10n.Settings.MeconBackend.Header.offline
-    case .stopped: L10n.Settings.MeconBackend.Header.stopped
-    case .signedOut: L10n.Settings.MeconBackend.Header.signedOut
+    case .offline: L10n.MeconBackend.Header.offline
+    case .stopped: L10n.MeconBackend.Header.stopped
+    case .signedOut: L10n.MeconBackend.Header.signedOut
     }
   }
 
@@ -67,8 +67,8 @@ enum StatusPillSource {
   func title(_ state: StatusPillState) -> String {
     guard state != .hidden else { return "" }
     return switch self {
-    case .radio: L10n.Settings.MeconBackend.Header.Pill.radio(state.displayText)
-    case .backend: L10n.Settings.MeconBackend.Header.Pill.backend(state.displayText)
+    case .radio: L10n.MeconBackend.Header.Pill.radio(state.displayText)
+    case .backend: L10n.MeconBackend.Header.Pill.backend(state.displayText)
     }
   }
 }

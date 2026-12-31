@@ -98,8 +98,8 @@ struct BackendHeaderStateTests {
       .connecting, .reconnecting, .waitingToReconnect, .syncing, .syncingMessages, .ready, .disconnected, .failed(message: "Synthetic")
     ]
     for state in states {
-      #expect(StatusPillSource.radio.title(state) == L10n.Settings.MeconBackend.Header.Pill.radio(state.displayText))
-      #expect(StatusPillSource.backend.title(state) == L10n.Settings.MeconBackend.Header.Pill.backend(state.displayText))
+      #expect(StatusPillSource.radio.title(state) == L10n.MeconBackend.Header.Pill.radio(state.displayText))
+      #expect(StatusPillSource.backend.title(state) == L10n.MeconBackend.Header.Pill.backend(state.displayText))
       #expect(StatusPillSource.radio.title(state) != StatusPillSource.backend.title(state))
       #expect(StatusPillSource.radio.title(state).contains(state.displayText))
     }

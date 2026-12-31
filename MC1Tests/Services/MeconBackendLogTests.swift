@@ -524,8 +524,8 @@ struct MeconBackendLogTests {
   func `what the user reads is a sentence, with a short reference at most`() {
     let body = APIErrorBody(code: "session_expired", message: "private words", requestID: "req_4242abcdef", retryable: false)
     let refused: any Error = ReaderAPIError.unauthenticated(body)
-    #expect(refused.localizedDescription == "\(L10n.Settings.MeconBackend.Failure.request) (ref req_4242)")
-    #expect((ReaderAPIError.timeout as any Error).localizedDescription == L10n.Settings.MeconBackend.Failure.connection)
+    #expect(refused.localizedDescription == "\(L10n.MeconBackend.Failure.request) (ref req_4242)")
+    #expect((ReaderAPIError.timeout as any Error).localizedDescription == L10n.MeconBackend.Failure.connection)
     let all: [ReaderAPIError] = [
       .unauthenticated(body), .forbidden(body), .conflict(body), .server(status: 500, body), .rateLimited(retryAfter: 3, body),
       .decoding("private words"), .transport("-1009: private words"), .invalidArgument("private words"), .timeout,

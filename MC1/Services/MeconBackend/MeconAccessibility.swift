@@ -23,8 +23,8 @@ enum MeconState: String, CaseIterable {
 
   var text: String {
     switch self {
-    case .favourite: L10n.Settings.MeconBackend.Contacts.favourite
-    case .shellUnlocking: L10n.Chats.Chats.Backend.A11y.unlocking
+    case .favourite: L10n.MeconBackend.Contacts.favourite
+    case .shellUnlocking: L10n.MeconChats.Backend.A11y.unlocking
     }
   }
 }

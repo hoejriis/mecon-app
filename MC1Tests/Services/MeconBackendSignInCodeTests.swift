@@ -23,16 +23,16 @@ struct MeconBackendSignInCodeTests {
 
   @Test func `a wrong code says how many attempts are left; the last one leaves it to the state`() throws {
     let two = try body(#"{"code":"code_rejected","message":"wrong code","request_id":"req_1","retryable":false,"attempts_left":2}"#)
-    #expect(MeconBackendModel.confirmErrorText(.invalidRequest(two)) == L10n.Settings.MeconBackend.Code.attemptsLeft(2))
+    #expect(MeconBackendModel.confirmErrorText(.invalidRequest(two)) == L10n.MeconBackend.Code.attemptsLeft(2))
     let none = try body(#"{"code":"code_rejected","message":"wrong code","request_id":"req_1","retryable":false,"attempts_left":0}"#)
     #expect(MeconBackendModel.confirmErrorText(.invalidRequest(none)) == nil)
   }
 
   @Test func `not approved, throttled and ended answers read as such`() throws {
     let notApproved = try body(#"{"code":"not_approved","message":"m","request_id":"req_1","retryable":false}"#)
-    #expect(MeconBackendModel.confirmErrorText(.conflict(notApproved)) == L10n.Settings.MeconBackend.Code.notApproved)
-    #expect(MeconBackendModel.confirmErrorText(.rateLimited(retryAfter: 4.2, nil)) == L10n.Settings.MeconBackend.Code.throttled(5))
-    #expect(MeconBackendModel.confirmErrorText(.rateLimited(retryAfter: nil, nil)) == L10n.Settings.MeconBackend.Code.throttledPlain)
+    #expect(MeconBackendModel.confirmErrorText(.conflict(notApproved)) == L10n.MeconBackend.Code.notApproved)
+    #expect(MeconBackendModel.confirmErrorText(.rateLimited(retryAfter: 4.2, nil)) == L10n.MeconBackend.Code.throttled(5))
+    #expect(MeconBackendModel.confirmErrorText(.rateLimited(retryAfter: nil, nil)) == L10n.MeconBackend.Code.throttledPlain)
     #expect(MeconBackendModel.confirmErrorText(.notFound(nil)) == nil)
   }
 }

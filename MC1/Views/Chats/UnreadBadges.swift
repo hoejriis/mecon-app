@@ -16,8 +16,8 @@ struct UnreadBadges: View {
   /// The badge text: the exact count up to `maxExactCount`, else the capped text. A count its
   /// source capped reads as "N+", since the true count is higher.
   nonisolated static func countText(_ count: Int, capped: Bool = false) -> String {
-    if count > maxExactCount { return L10n.Chats.Chats.Unread.capped }
-    return capped ? L10n.Chats.Chats.Unread.atLeast(count) : count.formatted(.number)
+    if count > maxExactCount { return L10n.MeconChats.Unread.capped }
+    return capped ? L10n.MeconChats.Unread.atLeast(count) : count.formatted(.number)
   }
 
   /// The fills and text colour of the badges for a notification level. An active badge is the

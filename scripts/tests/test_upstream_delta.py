@@ -4,7 +4,9 @@ import contextlib
 import io
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "ci"))
@@ -99,6 +101,12 @@ class Check(unittest.TestCase):
         self.assertEqual(self.problems(register=swapped),
                          ["line 4: out of order (the register is sorted by path): Theme/A.json"])
 
+    def test_an_edited_upstream_string_table_fails_even_when_registered(self):
+        path = "MC1/Resources/Localization/de.lproj/Settings.strings"
+        problems = self.problems(name_status=f"M\t{path}\n" + NAME_STATUS,
+                                 register=REGISTER.replace("README.md\t", f"{path}\tM\treadme\nREADME.md\t"))
+        self.assertEqual(problems, [f"an upstream string table is edited, use a Mecon*.strings table: {path}"])
+
     def test_duplicate_and_malformed_lines_fail(self):
         problems = self.problems(register=REGISTER + "README.md\tM\treadme\nbroken line\n")
         self.assertEqual(len(problems), 2)
@@ -128,6 +136,15 @@ class Main(unittest.TestCase):
         code, out, _ = self.run_main(["abc"], name_status=NAME_STATUS + "M\tMC1/App.swift\n")
         self.assertEqual(code, 1)
         self.assertIn("MC1/App.swift", out)
+
+    def test_the_counts_go_to_the_run_summary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "summary.md")
+            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": path}):
+                self.run_main([])
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        self.assertIn("| modified | 1 |\n| deleted | 1 |\n| renamed | 1 |\n| added | 1 |", text)
 
     def test_print_pin_needs_no_git(self):
         code, out, calls = self.run_main(["--print-pin"])

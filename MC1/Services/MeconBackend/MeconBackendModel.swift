@@ -255,7 +255,7 @@ final class MeconBackendModel {
     guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
           (try? ReaderAPIClient.validate(baseURL: url)) != nil
     else {
-      errorText = L10n.Settings.MeconBackend.Endpoint.invalid
+      errorText = L10n.MeconBackend.Endpoint.invalid
       MeconLog.backend.warning("endpoint refused: not a usable URL")
       return false
     }
@@ -306,7 +306,7 @@ final class MeconBackendModel {
         MeconLog.backend.info("sign-in cancelled")
       } catch {
         MeconLog.backend.error("sign-in failed \(MeconLog.describe(error))")
-        self?.errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
+        self?.errorText = L10n.MeconBackend.error(error.localizedDescription)
       }
       let ended = await account.state
       MeconLog.backend.info("sign-in step ended state=\(MeconDiagnostics.describe(ended)) "
@@ -327,7 +327,7 @@ final class MeconBackendModel {
   func confirm(code text: String) async {
     errorText = nil
     guard let code = Self.normalizedCode(text) else {
-      errorText = L10n.Settings.MeconBackend.Code.invalid
+      errorText = L10n.MeconBackend.Code.invalid
       return
     }
     isBusy = true
@@ -340,7 +340,7 @@ final class MeconBackendModel {
       errorText = Self.confirmErrorText(error)
     } catch {
       MeconLog.backend.error("sign-in code not sent \(MeconLog.describe(error))")
-      errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
+      errorText = L10n.MeconBackend.error(error.localizedDescription)
     }
     await sync()
     await recordDiscoverySignIn()
@@ -351,19 +351,19 @@ final class MeconBackendModel {
     case let .invalidRequest(body) where body?.code == "code_rejected":
       // With attempts left the page says how many; the last one ends the sign-in.
       guard let left = body?.attemptsLeft, left > 0 else { return nil }
-      return L10n.Settings.MeconBackend.Code.attemptsLeft(left)
+      return L10n.MeconBackend.Code.attemptsLeft(left)
     case let .conflict(body) where body?.code == "not_approved":
-      return L10n.Settings.MeconBackend.Code.notApproved
+      return L10n.MeconBackend.Code.notApproved
     case let .rateLimited(retryAfter, _):
-      guard let retryAfter else { return L10n.Settings.MeconBackend.Code.throttledPlain }
-      return L10n.Settings.MeconBackend.Code.throttled(Int(retryAfter.rounded(.up)))
+      guard let retryAfter else { return L10n.MeconBackend.Code.throttledPlain }
+      return L10n.MeconBackend.Code.throttled(Int(retryAfter.rounded(.up)))
     case .notFound:
       // The sign-in ended; `state` says why.
       return nil
     case .invalidArgument:
-      return L10n.Settings.MeconBackend.Code.invalid
+      return L10n.MeconBackend.Code.invalid
     default:
-      return L10n.Settings.MeconBackend.error(error.localizedDescription)
+      return L10n.MeconBackend.error(error.localizedDescription)
     }
   }
 
@@ -464,7 +464,7 @@ final class MeconBackendModel {
       try await body()
     } catch {
       MeconLog.backend.error("account operation failed \(MeconLog.describe(error))")
-      errorText = L10n.Settings.MeconBackend.error(error.localizedDescription)
+      errorText = L10n.MeconBackend.error(error.localizedDescription)
     }
     await sync()
   }

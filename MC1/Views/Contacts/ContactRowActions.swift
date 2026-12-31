@@ -100,7 +100,7 @@ struct ContactRowActions: View {
     Button {
       viewModel.reportingContact = contact
     } label: {
-      Label(L10n.Chats.Chats.Report.action, systemImage: "exclamationmark.bubble")
+      Label(L10n.MeconChats.Report.action, systemImage: "exclamationmark.bubble")
     }
     .disabled(!isConnected)
   }

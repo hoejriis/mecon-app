@@ -19,11 +19,11 @@ struct MeconBackendWriteRow: View {
           .foregroundStyle(write.isDone ? Color.primary : Color.secondary)
           .meconIdentifier(.writesStatus, item: write.id)
         if write.canTryAgain {
-          Button(L10n.Settings.MeconBackend.Writes.tryAgain) { checkAgain(write.id) }
+          Button(L10n.MeconBackend.Writes.tryAgain) { checkAgain(write.id) }
             .buttonStyle(.borderless)
             .meconIdentifier(.writesTryAgain, item: write.id)
         } else if write.canCheckAgain {
-          Button(L10n.Settings.MeconBackend.Writes.checkAgain) { checkAgain(write.id) }
+          Button(L10n.MeconBackend.Writes.checkAgain) { checkAgain(write.id) }
             .buttonStyle(.borderless)
             .meconIdentifier(.writesCheckAgain, item: write.id)
         }
@@ -49,9 +49,9 @@ struct MeconBackendWritesSection: View {
           MeconBackendWriteRow(write: write, checkAgain: checkAgain)
         }
       } header: {
-        Text(L10n.Settings.MeconBackend.Writes.Changes.header)
+        Text(L10n.MeconBackend.Writes.Changes.header)
       } footer: {
-        Text(L10n.Settings.MeconBackend.Writes.Changes.footer)
+        Text(L10n.MeconBackend.Writes.Changes.footer)
       }
       .themedRowBackground(theme)
     }
@@ -67,7 +67,7 @@ struct MeconBackendReadOnlyNote: View {
   var body: some View {
     if !model.canWrite(as: identityID) {
       Section {
-        Text(model.offersWrites ? L10n.Settings.MeconBackend.Writes.identityReadOnly : L10n.Settings.MeconBackend.Writes.notOffered)
+        Text(model.offersWrites ? L10n.MeconBackend.Writes.identityReadOnly : L10n.MeconBackend.Writes.notOffered)
           .foregroundStyle(.secondary)
           .meconIdentifier(.writesReadOnly)
       }

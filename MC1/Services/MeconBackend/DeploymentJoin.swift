@@ -166,7 +166,7 @@ final class DeploymentJoin {
     guard phase != .joining else { return false }
     // Joining another Deployment would sign out of this one: that is the user's own step.
     if case .joined = phase {
-      errorText = L10n.Settings.MeconBackend.Join.alreadyJoined
+      errorText = L10n.MeconBackend.Join.alreadyJoined
       return false
     }
     errorText = nil
@@ -178,7 +178,7 @@ final class DeploymentJoin {
     } catch {
       phase = .idle
       MeconLog.backend.error("join failed: discovery store \(MeconLog.describe(error))")
-      errorText = L10n.Settings.MeconBackend.Join.Failed.storage
+      errorText = L10n.MeconBackend.Join.Failed.storage
       return false
     }
     self.driver = driver
@@ -255,20 +255,20 @@ final class DeploymentJoin {
 
   static func message(for refusal: InvitationRefusal) -> String {
     switch refusal {
-    case .notHttps: L10n.Settings.MeconBackend.Join.Refusal.notHttps
-    case .missingField: L10n.Settings.MeconBackend.Join.Refusal.missingField
-    case .badField: L10n.Settings.MeconBackend.Join.Refusal.badField
-    case .repeatedField: L10n.Settings.MeconBackend.Join.Refusal.repeatedField
-    case .unsupportedVersion: L10n.Settings.MeconBackend.Join.Refusal.unsupportedVersion
-    case .tooLong: L10n.Settings.MeconBackend.Join.Refusal.tooLong
-    case .badOrigin: L10n.Settings.MeconBackend.Join.Refusal.badOrigin
+    case .notHttps: L10n.MeconBackend.Join.Refusal.notHttps
+    case .missingField: L10n.MeconBackend.Join.Refusal.missingField
+    case .badField: L10n.MeconBackend.Join.Refusal.badField
+    case .repeatedField: L10n.MeconBackend.Join.Refusal.repeatedField
+    case .unsupportedVersion: L10n.MeconBackend.Join.Refusal.unsupportedVersion
+    case .tooLong: L10n.MeconBackend.Join.Refusal.tooLong
+    case .badOrigin: L10n.MeconBackend.Join.Refusal.badOrigin
     }
   }
 
   static func message(forEnrolmentFailure reason: String?) -> String {
     switch reason {
-    case "unreachable", "malformed", nil: L10n.Settings.MeconBackend.Join.Failed.unreachable
-    default: L10n.Settings.MeconBackend.Join.Failed.unverified(reason ?? "")
+    case "unreachable", "malformed", nil: L10n.MeconBackend.Join.Failed.unreachable
+    default: L10n.MeconBackend.Join.Failed.unverified(reason ?? "")
     }
   }
 }

@@ -11,10 +11,10 @@ struct MC1RadioControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: Self.kind) {
       ControlWidgetButton(action: OpenRadioStatusIntent()) {
-        Label("Open MeshCore One", systemImage: "antenna.radiowaves.left.and.right")
+        Label(LocalizedStringResource("intent.openApp.title", table: "MeconIdentity"), systemImage: "antenna.radiowaves.left.and.right")
       }
     }
     .displayName("MeshContinuum")
-    .description("Open MeshCore One")
+    .description(LocalizedStringResource("intent.openApp.title", table: "MeconIdentity"))
   }
 }

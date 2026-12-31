@@ -68,7 +68,7 @@ xcrun simctl uninstall "$sim" "$bundle" >/dev/null 2>&1 || true
 
 # What `make generate` does, without needing GNU Make 3.82+.
 [ -f "$repo/dev.yml" ] || printf 'settings:\n  base:\n    DEVELOPMENT_TEAM: ""\n' >"$repo/dev.yml"
-(cd "$repo" && xcodegen generate >"$out/xcodebuild.log" 2>&1) || {
+(cd "$repo" && { mkdir -p MC1/Resources/Generated && swiftgen config run --config swiftgen.yml && xcodegen generate; } >"$out/xcodebuild.log" 2>&1) || {
   echo "could not generate the Xcode project; see $out/xcodebuild.log" >&2
   exit 1
 }

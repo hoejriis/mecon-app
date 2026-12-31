@@ -5,7 +5,7 @@ import SwiftUI
 /// The MECON Backend section's offline shell in Chats. Before trusted unlock it names no
 /// account and shows nothing kept; Unlock asks for Face ID, Touch ID or the device passcode.
 struct BackendOfflineShellRow: View {
-  private typealias Strings = L10n.Chats.Chats.Backend.Offline
+  private typealias Strings = L10n.MeconChats.Backend.Offline
   let model: MeconBackendModel
 
   var body: some View {
@@ -49,7 +49,7 @@ struct BackendOfflineShellRow: View {
 /// Companion received since (when the lease permits receiving), the offline send attempts with
 /// their state, and the offline composer. Shown only after trusted unlock.
 struct OfflineBackendChatView: View {
-  private typealias Strings = L10n.Chats.Chats.Backend
+  private typealias Strings = L10n.MeconChats.Backend
   @Environment(\.appState) private var appState
   @Environment(\.appTheme) private var theme
   let model: MeconBackendModel
@@ -196,7 +196,7 @@ struct OfflineBackendChatView: View {
 /// send time. Otherwise the text is kept as a draft, with the reason shown, for the user to send
 /// once the Backend answers again. Nothing goes through the Backend offline.
 struct OfflineBackendComposer: View {
-  private typealias Strings = L10n.Chats.Chats.Backend
+  private typealias Strings = L10n.MeconChats.Backend
   @Environment(\.appState) private var appState
   let model: MeconBackendModel
   let conversation: CachedConversation
@@ -314,7 +314,7 @@ struct OfflineBackendComposer: View {
   }
 
   static func text(for block: OfflineSendBlock) -> String {
-    typealias Reason = L10n.Chats.Chats.Backend.Offline.Reason
+    typealias Reason = L10n.MeconChats.Backend.Offline.Reason
     switch block {
     case .locked: return Reason.locked
     case .conversationUnknown, .identityUnknown: return Reason.notKept

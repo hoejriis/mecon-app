@@ -116,9 +116,9 @@ struct ChatsSearchFilterTests {
     defer { host.tearDown() }
     try await settle(host)
     let labels = accessNodes(in: host.window).map(\.label)
-    #expect(labels.contains(L10n.Chats.Chats.Backend.section))
+    #expect(labels.contains(L10n.MeconChats.Backend.section))
     #expect(labels.contains { $0.localizedStandardContains("Backend synthetic chat") })
-    #expect(labels.contains { $0.localizedStandardContains(L10n.Chats.Chats.Backend.source) })
+    #expect(labels.contains { $0.localizedStandardContains(L10n.MeconChats.Backend.source) })
     #expect(!labels.contains(L10n.Chats.Chats.EmptyState.NoConversations.title))
 
     probe.selectedFilter = .rooms
@@ -135,7 +135,7 @@ struct ChatsSearchFilterTests {
     defer { host.tearDown() }
     try await settle(host)
     let labels = accessNodes(in: host.window).map(\.label)
-    #expect(!labels.contains(L10n.Chats.Chats.Backend.section))
+    #expect(!labels.contains(L10n.MeconChats.Backend.section))
     #expect(!labels.contains(L10n.Chats.Chats.EmptyState.NoConversations.title))
   }
 
@@ -146,9 +146,9 @@ struct ChatsSearchFilterTests {
     defer { host.tearDown() }
     try await settle(host)
     let labels = accessNodes(in: host.window).map(\.label)
-    #expect(labels.contains(L10n.Chats.Chats.EmptyState.NotConnected.title))
-    #expect(labels.contains(L10n.Chats.Chats.EmptyState.NotConnected.signIn))
-    #expect(labels.contains(L10n.Chats.Chats.EmptyState.NotConnected.pairRadio))
+    #expect(labels.contains(L10n.MeconChats.EmptyState.NotConnected.title))
+    #expect(labels.contains(L10n.MeconChats.EmptyState.NotConnected.signIn))
+    #expect(labels.contains(L10n.MeconChats.EmptyState.NotConnected.pairRadio))
     #expect(progressIndicators(in: host.window).isEmpty)
   }
 

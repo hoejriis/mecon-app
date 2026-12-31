@@ -1,0 +1,2 @@
+/* Control Center button: opens the app */
+"intent.openApp.title" = "Відкрити MeshContinuum";

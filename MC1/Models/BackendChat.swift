@@ -30,7 +30,7 @@ struct BackendChat: Hashable, Sendable {
   /// The row's second line.
   var previewText: String {
     if let preview { return preview }
-    return isHistoryLoaded ? L10n.Chats.Chats.Row.noMessages : L10n.Chats.Chats.Backend.Row.loading
+    return isHistoryLoaded ? L10n.Chats.Chats.Row.noMessages : L10n.MeconChats.Backend.Row.loading
   }
 
   var isUnread: Bool {
@@ -45,7 +45,7 @@ struct BackendChat: Hashable, Sendable {
   }
 
   nonisolated static func displayTitle(forTitle title: String) -> String {
-    L10n.Chats.Chats.Backend.titled(title)
+    L10n.MeconChats.Backend.titled(title)
   }
 
   /// Every conversation of the snapshot, newest activity first.

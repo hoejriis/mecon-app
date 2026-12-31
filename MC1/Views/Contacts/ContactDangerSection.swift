@@ -28,7 +28,7 @@ struct ContactDangerSection: View {
 
         if !currentContact.isBlocked {
           Button(action: onReport) {
-            Label(L10n.Chats.Chats.Report.action, systemImage: "exclamationmark.bubble")
+            Label(L10n.MeconChats.Report.action, systemImage: "exclamationmark.bubble")
           }
           .radioDisabled(for: appState.connectionState)
           .modifier(ContactDetailRowPosition(section: .danger, onPosition: onRowPosition))

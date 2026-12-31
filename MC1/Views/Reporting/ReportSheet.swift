@@ -38,26 +38,26 @@ struct ReportSheet: View {
           form
         }
       }
-      .navigationTitle(L10n.Chats.Chats.Report.title(senderName))
+      .navigationTitle(L10n.MeconChats.Report.title(senderName))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         if outcome == nil {
           ToolbarItem(placement: .cancellationAction) {
-            Button(L10n.Chats.Chats.Report.cancel) { dismiss() }
+            Button(L10n.MeconChats.Report.cancel) { dismiss() }
               .disabled(isSubmitting)
           }
           ToolbarItem(placement: .destructiveAction) {
-            Button(L10n.Chats.Chats.Report.confirm, role: .destructive) { submit() }
+            Button(L10n.MeconChats.Report.confirm, role: .destructive) { submit() }
               .disabled(isSubmitting)
           }
         }
       }
       .task { await loadMatchingContacts() }
       .alert(
-        L10n.Chats.Chats.Report.Error.title,
+        L10n.MeconChats.Report.Error.title,
         isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
       ) {
-        Button(L10n.Chats.Chats.Report.done, role: .cancel) {}
+        Button(L10n.MeconChats.Report.done, role: .cancel) {}
       } message: {
         Text(errorMessage ?? "")
       }
@@ -73,7 +73,7 @@ struct ReportSheet: View {
         details
       } else {
         Section {} footer: {
-          Text(L10n.Chats.Chats.Report.Radio.footer)
+          Text(L10n.MeconChats.Report.Radio.footer)
         }
       }
       if nameMatchRadioID != nil {
@@ -109,8 +109,8 @@ struct ReportSheet: View {
 
   @ViewBuilder
   private var details: some View {
-    Section(L10n.Chats.Chats.Report.Reason.header) {
-      Picker(L10n.Chats.Chats.Report.Reason.header, selection: $reason) {
+    Section(L10n.MeconChats.Report.Reason.header) {
+      Picker(L10n.MeconChats.Report.Reason.header, selection: $reason) {
         ForEach(ReportReason.allCases, id: \.self) { reason in
           Text(reason.title).tag(reason)
         }
@@ -120,7 +120,7 @@ struct ReportSheet: View {
     }
 
     Section {
-      TextField(L10n.Chats.Chats.Report.Note.header, text: $note, axis: .vertical)
+      TextField(L10n.MeconChats.Report.Note.header, text: $note, axis: .vertical)
         .lineLimit(3...8)
         .onChange(of: note) { _, newValue in
           if newValue.count > ReportAction.maxNoteLength {
@@ -128,10 +128,10 @@ struct ReportSheet: View {
           }
         }
     } header: {
-      Text(L10n.Chats.Chats.Report.Note.header)
+      Text(L10n.MeconChats.Report.Note.header)
     } footer: {
       VStack(alignment: .leading, spacing: 8) {
-        Text(L10n.Chats.Chats.Report.Note.counter(note.count, ReportAction.maxNoteLength))
+        Text(L10n.MeconChats.Report.Note.counter(note.count, ReportAction.maxNoteLength))
       }
     }
   }
@@ -142,13 +142,13 @@ struct ReportSheet: View {
         .font(.largeTitle)
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)
-      Text(L10n.Chats.Chats.Report.Blocked.title)
+      Text(L10n.MeconChats.Report.Blocked.title)
         .font(.headline)
-      Text(L10n.Chats.Chats.Report.Blocked.message(senderName))
+      Text(L10n.MeconChats.Report.Blocked.message(senderName))
         .font(.subheadline)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
-      Button(L10n.Chats.Chats.Report.done) { dismiss() }
+      Button(L10n.MeconChats.Report.done) { dismiss() }
         .buttonStyle(.borderedProminent)
     }
     .padding()
@@ -175,11 +175,11 @@ struct ReportSheet: View {
 private extension ReportReason {
   var title: String {
     switch self {
-    case .spam: L10n.Chats.Chats.Report.Reason.spam
-    case .abuse: L10n.Chats.Chats.Report.Reason.abuse
-    case .harassment: L10n.Chats.Chats.Report.Reason.harassment
-    case .illegal: L10n.Chats.Chats.Report.Reason.illegal
-    case .other: L10n.Chats.Chats.Report.Reason.other
+    case .spam: L10n.MeconChats.Report.Reason.spam
+    case .abuse: L10n.MeconChats.Report.Reason.abuse
+    case .harassment: L10n.MeconChats.Report.Reason.harassment
+    case .illegal: L10n.MeconChats.Report.Reason.illegal
+    case .other: L10n.MeconChats.Report.Reason.other
     }
   }
 }

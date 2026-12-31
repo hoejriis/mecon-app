@@ -30,7 +30,7 @@ struct WelcomeView: View {
         Button {
           appState.completeOnboardingToBackendSignIn()
         } label: {
-          Text(L10n.Onboarding.Welcome.signInBackend)
+          Text(L10n.MeconOnboarding.signInBackend)
             .font(.headline)
             .frame(maxWidth: .infinity)
             .padding()
@@ -40,14 +40,14 @@ struct WelcomeView: View {
         Button {
           appState.onboarding.onboardingPath.append(.permissions)
         } label: {
-          Text(L10n.Onboarding.Welcome.pairRadio)
+          Text(L10n.MeconOnboarding.pairRadio)
             .font(.headline)
             .frame(maxWidth: .infinity)
             .padding()
         }
         .liquidGlassSecondaryButtonStyle()
 
-        Button(L10n.Onboarding.Welcome.continueWithout) {
+        Button(L10n.MeconOnboarding.continueWithout) {
           appState.completeOnboardingWithoutRadio()
         }
         .buttonStyle(.plain)

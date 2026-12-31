@@ -631,7 +631,7 @@
 "contacts.qr.title" = "Partager le contact";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Share subject */
-"contacts.qr.shareSubject" = "Contact MeshContinuum";
+"contacts.qr.shareSubject" = "Contact MeshCore One";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Copy button when not copied */
 "contacts.qr.copy" = "Copier";
@@ -643,7 +643,7 @@
 "contacts.qr.share" = "Partager";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Contact label in share text, %@ is contact name */
-"contacts.share.contactLabel" = "Contact MeshContinuum : %@";
+"contacts.share.contactLabel" = "Contact MeshCore One : %@";
 
 /* Location: ContactQRShareSheet.swift - Purpose: Key label in share text, %@ is hex public key */
 "contacts.share.keyLabel" = "Clé : %@";

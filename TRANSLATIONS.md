@@ -114,7 +114,18 @@ Localization/
 
 The sections below are for code contributors adding new strings or working with pluralization. If you're only translating, you can stop here.
 
+### MECON strings
+
+Do not edit the tables listed above to change or add a text: they are upstream's, and CI fails when one differs from upstream.
+
+- **A new string** goes into the `Mecon*.strings` table of its feature in `en.lproj/`, and is used as `L10n.MeconBackend.…`, `L10n.MeconChats.…` and so on. A new table is also listed in `swiftgen.yml` and `project.yml`.
+- **Another wording of an upstream string** goes into `MeconIdentity.strings` in every language, under `"<table>.<key>"`. `L10n` finds it by itself.
+
+`L10n.swift` is generated (`make strings`, and by `make generate` and every build) and not committed.
+
 ### Adding New Strings
+
+This is upstream's own procedure; in this repository, use the tables above.
 
 #### Step 1: Add to English .strings File
 

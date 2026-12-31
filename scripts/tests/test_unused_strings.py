@@ -1,4 +1,7 @@
-"""Every string of the app is used by a source of the app: through its `L10n` name, or by its key as a literal."""
+"""Every MECON string is used by a source of the app, and every upstream string that names upstream's app has MECON's wording.
+
+The upstream tables are upstream's own and hold texts this app no longer shows, so they are not checked for use.
+"""
 
 import glob
 import os
@@ -6,61 +9,44 @@ import re
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-L10N = "MC1/Resources/Generated/L10n.swift"
-SOURCES = ("MC1", "MC1Widgets", "MC1Services/Sources")
-# Keys the sources build at run time (`RegionalAreas.swift`).
-BUILT = ("region.subdivision.",)
-# App Intents' parameter summaries: the system looks them up under the text of `Summary("…")`.
-SUMMARIES = {"Send ${message} to ${target}", "Send a ${reach} advert"}
+TABLES = os.path.join(ROOT, "MC1", "Resources", "Localization")
+OVERRIDES = "MeconIdentity"
+SOURCES = ("MC1", "MC1Widgets", "MC1Services/Sources", "Shared")
+ENTRY = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;', re.M)
+PLACEHOLDER = re.compile(r"%(?:\d+\$)?(?:@|l*[du])")
 # Strings that were unused before this check. Nothing is added here: a string that is no longer used is removed.
 KNOWN = {
-    "Chats: chats.input.removeCharacters",
-    "Chats: chats.input.tooLong",
-    "Chats: chats.input.typeFirst",
-    "Chats: chats.meshseq.detail.type",
-    "Chats: chats.message.action.viewPath",
-    "Chats: chats.path.map",
-    "Chats: chats.repeats.row.accessibility",
-    "Chats: chats.repeats.row.accessibilityValue",
-    "Chats: chats.repeats.unknownRepeater",
-    "Chats: chats.row.actionsMenu.accessibilityLabel",
-    "Contacts: contacts.share.contactLabel",
-    "Contacts: contacts.share.keyLabel",
-    "Localizable: tabs.chatsUnreadAccessibilityValue",
-    "Onboarding: welcome.getStarted",
-    "RemoteNodes: remoteNodes.auth.passwordTooLongRepeaters",
-    "RemoteNodes: remoteNodes.auth.passwordTooLongRooms",
-    "RemoteNodes: remoteNodes.settings.dbm",
-    "RemoteNodes: remoteNodes.settings.regions.homeRegion",
-    "RemoteNodes: remoteNodes.settings.txPowerDbm",
-    "Settings: bleStatus.accessibilityHint.disconnected",
-    "Settings: configImport.thisDevice",
-    "Settings: mecon_backend.conversations.unread",
-    "Settings: mecon_backend.conversations.unread_capped",
-    "Settings: mecon_backend.endpoint.header",
-    "Settings: mecon_backend.join.header",
-    "Settings: notifications.discoveryContact",
-    "Settings: offlineMaps.error.insufficientDiskSpace",
-    "Settings: offlineMaps.exceedsStorage",
-    "Settings: offlineMaps.layers",
-    "Settings: offlineMaps.topographyDetail",
-    "Settings: textRules.archive.myNode",
-    "Settings: textRules.archive.unknownConversation",
-    "Tools: tools.selectTool",
+    "MeconBackend: conversations.unread",
+    "MeconBackend: conversations.unread_capped",
+    "MeconBackend: endpoint.header",
+    "MeconBackend: join.header",
 }
+# Upstream texts that name upstream's app and that this app does not show: purchases, themes and the old What's New.
+NOT_SHOWN = re.compile(r"Support\.|Appearance\.|whatsNew\.spruce\.|Open MeshCore One$")
 
 
-def keys(text):
-    """`L10n` path -> (table, key), from the generated file."""
-    enums, name, found = [], None, {}
-    for line in text.splitlines():
-        if m := re.match(r"( *)public enum `?(\w+)", line):
-            enums = enums[:len(m[1]) // 2] + [m[2]]
-        elif m := re.match(r"( *)public static (?:let|func) `?(\w+)", line):
-            name = ".".join(enums[:len(m[1]) // 2] + [m[2]])
-        if m := re.search(r'L10n\.tr\("(\w+)", "((?:[^"\\]|\\.)*)"', line):
-            found[name] = (m[1], m[2])
-    return found
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def pretty(name):
+    return "".join(p[0].upper() + p[1:] for p in re.split(r"[^\w]|_", name) if p)
+
+
+def path_of(table, key):
+    """The `L10n` path SwiftGen's structured template gives a key: `signed_out` becomes `signedOut`."""
+    *parents, name = key.split(".")
+    name = pretty(name)
+    return ".".join(["L10n", table, *map(pretty, parents), name[0].lower() + name[1:]])
+
+
+def entries(language, table):
+    return dict(ENTRY.findall(read(os.path.join(TABLES, f"{language}.lproj", f"{table}.strings"))))
+
+
+def tables(language="en"):
+    return sorted(os.path.basename(f)[:-len(".strings")] for f in glob.glob(os.path.join(TABLES, f"{language}.lproj", "*.strings")))
 
 
 def used(source):
@@ -75,59 +61,69 @@ def used(source):
     return {".".join(p.split(".")[:n]) for p in paths for n in range(2, p.count(".") + 2)}
 
 
-def unused(l10n, sources):
-    names, literals = set(), set()
-    for source in sources:
-        names |= used(source)
-        literals |= set(re.findall(r'"((?:[^"\\\n]|\\.)*)"', source))
-    return {f"{table}: {key}" for name, (table, key) in keys(l10n).items()
-            if name not in names and key not in literals | SUMMARIES and not key.startswith(BUILT)}
+def unused(table, names_in_table, sources):
+    names = set().union(*map(used, sources))
+    return {f"{table}: {key}" for key in names_in_table if path_of(table, key) not in names}
 
 
-def read(path):
-    with open(path, encoding="utf-8") as f:
-        return f.read()
-
-
-class UnusedStrings(unittest.TestCase):
-    def test_no_string_of_the_app_is_unused(self):
-        l10n = read(os.path.join(ROOT, L10N))
+class MeconStrings(unittest.TestCase):
+    def test_no_mecon_string_is_unused(self):
         files = [f for d in SOURCES for f in glob.glob(os.path.join(ROOT, d, "**", "*.swift"), recursive=True)
                  if os.sep + "Generated" + os.sep not in f]
+        own = [t for t in tables() if t.startswith("Mecon") and t != OVERRIDES]
         # Guards against a scan that finds nothing to read.
-        self.assertGreater(len(keys(l10n)), 3000)
+        self.assertGreater(sum(len(entries("en", t)) for t in own), 300)
         self.assertGreater(len(files), 500)
-        found = unused(l10n, map(read, files))
-        self.assertEqual(sorted(found - KNOWN), [], "unused: remove them from the .strings file of every language and run swiftgen")
+        sources = [read(f) for f in files]
+        found = set().union(*(unused(t, entries("en", t), sources) for t in own))
+        self.assertEqual(sorted(found - KNOWN), [], "unused: remove them from the table")
         self.assertEqual(sorted(KNOWN - found), [], "used again or gone: take them out of KNOWN")
 
+    def test_every_mecon_table_is_generated(self):
+        for file, prefix in (("swiftgen.yml", "- "), ("project.yml", "- $(PROJECT_DIR)/")):
+            text = read(os.path.join(ROOT, file))
+            for table in tables():
+                line = f"{prefix}MC1/Resources/Localization/en.lproj/{table}.strings\n"
+                self.assertEqual(line in text, table != OVERRIDES, f"{file}: {table}")
+
     def test_a_use_is_seen_in_each_form(self):
-        l10n = """
-public enum L10n {
-  public enum Settings {
-    public static let title = L10n.tr("Settings", "title", fallback: "Title")
-    public enum Row {
-      public static func count(_ p1: Int) -> String {
-        return L10n.tr("Settings", "row.count", p1, fallback: "%d")
-      }
-      public static let `default` = L10n.tr("Settings", "row.default", fallback: "Default")
-    }
-    public enum Footer {
-      public static let disabled = L10n.tr("Settings", "footer.disabled", fallback: "Off")
-    }
-  }
-}
-"""
-        every = {"Settings: title", "Settings: row.count", "Settings: row.default", "Settings: footer.disabled"}
+        keys = ["title", "row.count", "row.signed_out", "footer.disabled"]
         for source, sees in (
-            ("Text(L10n.Settings.title)", {"Settings: title"}),
-            ("L10n.Settings\n  .Row\n  .count(2)", {"Settings: row.count"}),
-            ("typealias Strings = L10n.Settings.Row\nText(Strings.default)", {"Settings: row.default"}),
-            ('LocalizedStringResource("footer.disabled", table: "Settings")', {"Settings: footer.disabled"}),
-            ("L10n.Settings.Footer.self", set()),
+            ("Text(L10n.MeconBackend.title)", {"title"}),
+            ("L10n.MeconBackend\n  .Row\n  .count(2)", {"row.count"}),
+            ("typealias Strings = L10n.MeconBackend.Row\nText(Strings.signedOut)", {"row.signed_out"}),
+            ("L10n.MeconBackend.Footer.self", set()),
         ):
             with self.subTest(source=source):
-                self.assertEqual(unused(l10n, [source]), every - sees)
+                self.assertEqual(unused("MeconBackend", keys, [source]), {f"MeconBackend: {k}" for k in keys if k not in sees})
+
+
+class Overrides(unittest.TestCase):
+    """`MeconIdentity.strings`: MECON's wording of an upstream string, under `<table>.<key>`."""
+
+    def test_every_language_has_the_same_overrides_of_strings_that_exist(self):
+        wanted = set(entries("en", OVERRIDES))
+        for language in LANGUAGES:
+            own = entries(language, OVERRIDES)
+            self.assertEqual(set(own), wanted, language)
+            for name, text in own.items():
+                if name == "intent.openApp.title":  # MECON's own, read by the system
+                    continue
+                table, key = name.split(".", 1)
+                upstream = entries(language, table)
+                self.assertIn(key, upstream, f"{language}: overrides nothing")
+                self.assertEqual(PLACEHOLDER.findall(text), PLACEHOLDER.findall(upstream[key]), f"{language}: {name}")
+
+    def test_no_shown_string_names_the_upstream_app(self):
+        for language in LANGUAGES:
+            own = entries(language, OVERRIDES)
+            for table in tables(language):
+                for key, text in entries(language, table).items():
+                    if "MeshCore One" in text and not NOT_SHOWN.match(key):
+                        self.assertIn(f"{table}.{key}", own, f"{language}: add MECON's wording to {OVERRIDES}.strings")
+
+
+LANGUAGES = sorted(d[:-len(".lproj")] for d in os.listdir(TABLES) if d.endswith(".lproj"))
 
 
 if __name__ == "__main__":

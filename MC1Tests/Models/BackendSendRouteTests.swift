@@ -133,7 +133,7 @@ struct BackendSendRouteTests {
     let other = Data([0xEE, 0xEE] + Array(repeating: 0, count: 30))
     #expect(try decide(Fixture.identity(), canSend: false, options: Fixture.options(), key: other)
       == .unavailable(.notOffered))
-    #expect(BackendComposer.text(for: .noDevice) == L10n.Chats.Chats.Backend.Send.Unavailable.noDevice)
+    #expect(BackendComposer.text(for: .noDevice) == L10n.MeconChats.Backend.Send.Unavailable.noDevice)
   }
 
   @Test func `a private channel the Backend cannot send to is refused with its reason`() throws {
@@ -196,9 +196,9 @@ struct BackendOutgoingTests {
     }
     #expect(!Fixture.outgoing("a", .notConfirmed, path: Fixture.local).isOpen)
     #expect(Fixture.outgoing("a", .notConfirmed, path: Fixture.local).statusText
-      == L10n.Chats.Chats.Backend.Send.Status.notConfirmedLocally)
+      == L10n.MeconChats.Backend.Send.Status.notConfirmedLocally)
     #expect(Fixture.outgoing("a", .failedLocally, path: Fixture.local).statusText
-      == L10n.Chats.Chats.Backend.Send.Status.failedLocally)
+      == L10n.MeconChats.Backend.Send.Status.failedLocally)
   }
 
   @Test func `only an unconfirmed or open send offers check again`() throws {
@@ -226,20 +226,20 @@ struct BackendOutgoingTests {
     #expect(BackendOutgoing.refusal(for: .notFound(nil)) == .gone)
     #expect(BackendOutgoing.refusal(for: .invalidRequest(nil)) == .other)
     #expect(BackendOutgoing.statusText(.refused(.overBudget(usedBytes: 93, maxBytes: 85)))
-      == L10n.Chats.Chats.Backend.Send.Refused.tooLongBytes(93, 85))
+      == L10n.MeconChats.Backend.Send.Refused.tooLongBytes(93, 85))
   }
 
   @Test func `an acked channel send reads as sent, and timed out is never failed`() throws {
     let channel = try Fixture.outgoing("a", .accepted(Fixture.attempt("s", client: "a", status: "acked")), kind: .channel)
-    #expect(channel.statusText == L10n.Chats.Chats.Backend.Send.Status.transmitted)
+    #expect(channel.statusText == L10n.MeconChats.Backend.Send.Status.transmitted)
     let contact = try Fixture.outgoing("a", .accepted(Fixture.attempt("s", client: "a", status: "acked")))
-    #expect(contact.statusText == L10n.Chats.Chats.Backend.Send.Status.acked)
+    #expect(contact.statusText == L10n.MeconChats.Backend.Send.Status.acked)
     let timedOut = try Fixture.outgoing("a", .accepted(Fixture.attempt("s", client: "a", status: "timed_out")))
-    #expect(timedOut.statusText == L10n.Chats.Chats.Backend.Send.Status.timedOut)
+    #expect(timedOut.statusText == L10n.MeconChats.Backend.Send.Status.timedOut)
     let failed = try Fixture.outgoing("a", .accepted(Fixture.attempt("s", client: "a", status: "failed",
                                                                      detail: "contact_not_held: Synthetic")))
-    #expect(failed.statusText == "\(L10n.Chats.Chats.Backend.Send.Status.failed) (contact_not_held)")
-    #expect(Fixture.outgoing("a", .notConfirmed).statusText == L10n.Chats.Chats.Backend.Send.Status.notConfirmed)
+    #expect(failed.statusText == "\(L10n.MeconChats.Backend.Send.Status.failed) (contact_not_held)")
+    #expect(Fixture.outgoing("a", .notConfirmed).statusText == L10n.MeconChats.Backend.Send.Status.notConfirmed)
   }
 }
 

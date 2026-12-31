@@ -194,11 +194,11 @@
 
 /* Sheet body when one device is paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessage" = "Dieses Gerät ist mit dem iPhone gekoppelt. Du musst es vergessen, bevor du es zu MeshContinuum hinzufügen kannst.";
+"deviceSelection.setupMessage" = "Dieses Gerät ist mit dem iPhone gekoppelt. Du musst es vergessen, bevor du es zu MeshCore One hinzufügen kannst.";
 
 /* Sheet body when several devices are paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessagePlural" = "Diese Geräte sind mit dem iPhone gekoppelt. Du musst sie vergessen, bevor du ein Funkgerät zu MeshContinuum hinzufügen kannst.";
+"deviceSelection.setupMessagePlural" = "Diese Geräte sind mit dem iPhone gekoppelt. Du musst sie vergessen, bevor du ein Funkgerät zu MeshCore One hinzufügen kannst.";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 /* AI-translated - please verify with native speakers. */
@@ -214,11 +214,11 @@
 
 /* Footer under Previously Paired when one needs-setup row is present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooter" = "Vergiss dieses Gerät, um es zu MeshContinuum hinzuzufügen.";
+"deviceSelection.setupFooter" = "Vergiss dieses Gerät, um es zu MeshCore One hinzuzufügen.";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooterPlural" = "Vergiss diese Geräte, um sie zu MeshContinuum hinzuzufügen.";
+"deviceSelection.setupFooterPlural" = "Vergiss diese Geräte, um sie zu MeshCore One hinzuzufügen.";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 /* AI-translated - please verify with native speakers. */
@@ -722,6 +722,9 @@
 
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Debug-Protokolle erfassen";
+
+/* Footer shown when debug log collection is off */
+"diagnostics.footer.disabled" = "Lokale Debug-Protokolle werden nicht erfasst.";
 
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Erfassung deaktivieren";
@@ -2413,11 +2416,72 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Sicherung gespeichert als %@";
 
+/* Error shown when applying a theme the user does not own */
+"Support.Error.ThemeNotOwned" = "Du besitzt dieses Design nicht.";
+
+/* VoiceOver announcement when a refund reverts the active theme to the default */
+"Appearance.Accessibility.ThemeReverted" = "Design auf den Standard zurückgesetzt.";
+
+/* MARK: Support (purchase) screen */
+"Support.Title" = "MeshCore One unterstützen";
+"Support.Header.Body" = "MeshCore One ist kostenlos und Open Source. Schalte zusätzliche Designs frei oder hinterlasse ein Trinkgeld, um die laufende Arbeit zu unterstützen.";
+"Support.Row.Subtitle" = "Optionale Designs und Trinkgelder";
+"Support.Row.SupporterSubtitle" = "Danke für deine Unterstützung";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
+"Support.Themes.Title" = "Designs";
+"Support.Themes.Owned" = "Im Besitz";
+"Support.Themes.PurchasedFooter" = "Wende dein neues Design unter Einstellungen → Erscheinungsbild an.";
+"Support.Themes.AllUnlocked" = "Alle Designs freigeschaltet!";
+"Support.Bundle.Title" = "Alle Designs";
+"Support.Bundle.Subtitle" = "Einschließlich später hinzugefügter Designs.";
+"Support.Contributions.Title" = "Beiträge";
+"Support.Contributions.Footer" = "Ein Dankeschön-Trinkgeld, das die Entwicklung von MC1 unterstützt. Keine physischen Waren, keine Mitgliedsvorteile.";
+"Support.Contributions.HighValueConfirm" = "%@ senden?";
+"Support.Contributions.ConfirmButton" = "%@ beitragen";
+"Support.Restore.Button" = "Käufe wiederherstellen";
+"Support.Restore.Syncing" = "Wird wiederhergestellt…";
+"Support.Refund.Link" = "Erstattung anfordern";
+"Support.Pending.Banner" = "Warten auf Genehmigung – dein Kauf wird nach der Genehmigung aktiviert.";
+"Support.Pending.Button" = "Warten auf Genehmigung";
+"Support.Contact.Link" = "Support kontaktieren";
+"Support.ThankYou.Title" = "Danke!";
+"Support.ThankYou.Body" = "Danke für deine Unterstützung, das bedeutet mir viel. Ich arbeite weiter daran, MC1 noch besser zu machen!";
+
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Feedback";
-"Feedback.Header.Body" = "Bitte melde Fehler und Ideen als GitHub Issue.";
+"Feedback.Header.Body" = "Am liebsten über GitHub Issues, aber E-Mail ist auch willkommen.";
 "Feedback.GitHub.Link" = "GitHub Issue eröffnen";
+"Feedback.Email.Link" = "E-Mail an den Entwickler";
+
+/* MARK: Theme display names */
+"Support.Theme.Default" = "Standard";
+"Support.Theme.Ember" = "Ember";
+"Support.Theme.Fern" = "Fern";
+"Support.Theme.Marine" = "Marine";
+"Support.Theme.Olive" = "Olive";
+"Support.Theme.Lavender" = "Lavender";
+"Support.Theme.Spruce" = "Spruce";
+
+/* MARK: Support error messages (mapped from StoreServiceError) */
+"Support.Error.ProductsNotLoaded" = "Produkte konnten nicht geladen werden.";
+"Support.Error.ProductNotFound" = "Produkt nicht gefunden.";
+"Support.Error.PurchaseFailed" = "Kauf fehlgeschlagen: %@";
+"Support.Error.NetworkUnavailable" = "Netzwerk nicht verfügbar.";
+"Support.Error.VerificationFailed" = "Dein Kauf konnte nicht überprüft werden.";
+"Support.Error.NotEntitled" = "Käufe sind auf diesem Gerät eingeschränkt. Überprüfe die Inhaltsbeschränkungen unter Bildschirmzeit.";
+"Support.Error.StorefrontUnavailable" = "Dieses Produkt ist in deiner Region nicht verfügbar.";
+"Support.Error.Unsupported" = "In-App-Käufe werden auf diesem Gerät nicht unterstützt.";
+
+/* MARK: Support accessibility (label = identity+state, hint = action) */
+"Support.Accessibility.ThemeCard.LockedLabel" = "Design %@, gesperrt";
+"Support.Accessibility.ThemeCard.OwnedLabel" = "Design %@, im Besitz";
+"Support.Accessibility.BundleCard.LockedLabel" = "Paket „Alle Designs“, gesperrt, %@";
+"Support.Accessibility.BundleCard.LockedHint" = "Kauft das Paket „Alle Designs“";
+"Support.Accessibility.BundleCard.LoadingLabel" = "Paket „Alle Designs“, Preis wird geladen";
+"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
+"Support.Accessibility.ContributionRow.Hint" = "Sendet ein Dankeschön-Trinkgeld";
+"Support.Accessibility.TipConfirmAnnouncement" = "Danke für dein Trinkgeld.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Erscheinungsbild";
@@ -2425,6 +2489,35 @@
 "Appearance.Scheme.System" = "System";
 "Appearance.Scheme.Light" = "Hell";
 "Appearance.Scheme.Dark" = "Dunkel";
+"Appearance.Themes.Header" = "Design auswählen";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
+"Appearance.Themes.Selected" = "Ausgewählt";
+"Appearance.MoreThemes.Link" = "Alle Designs freischalten";
+"Appearance.Themes.Footer" = "Enthält alle aktuellen und zukünftigen Designs und unterstützt MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "Alle Designs freigeschaltet. Danke für deine Unterstützung.";
+"Appearance.Preview.DualMode" = "Hell und Dunkel";
+"Appearance.Preview.DarkOnly" = "Nur Dunkel";
+"Appearance.Preview.UnlockButton" = "Alle Designs freischalten – %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Alle Designs freischalten";
+"Appearance.Preview.Footnote" = "Einmalkauf. Enthält zukünftige Designs.";
+"Appearance.Preview.Badge" = "Vorschau";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Funkcheck";
+"Appearance.Preview.SampleOutgoing" = "Hab dich 2 Hops entfernt gehört";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Vorschau einer Beispielunterhaltung mit dem Design %@";
+
+/* MARK: Appearance accessibility */
+"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Design %@, im Besitz";
+"Appearance.Accessibility.ThemeCard.OwnedHint" = "Wendet dieses Design an";
+"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Design %@, derzeit ausgewählt";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Zeigt eine Vorschau dieses Designs";
+"Appearance.Accessibility.Swatch.DualMode" = "%@, helle und dunkle Variante";
+"Appearance.Accessibility.Swatch.DarkOnly" = "%@, nur dunkel";
 
 // MARK: - Quick Replies
 

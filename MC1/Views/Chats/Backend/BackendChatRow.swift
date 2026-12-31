@@ -3,7 +3,7 @@ import SwiftUI
 /// A MECON Backend conversation in the Chats list. The cloud mark and the identity line
 /// say where it comes from: the Backend account, as which of the user's identities.
 struct BackendChatRow: View {
-  private typealias Strings = L10n.Chats.Chats.Backend
+  private typealias Strings = L10n.MeconChats.Backend
   let chat: BackendChat
   var referenceDate: Date?
 

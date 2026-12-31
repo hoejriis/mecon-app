@@ -83,7 +83,7 @@ struct MeconBackendStagedLoadTests {
     }
     let unread = try #require(model.chats.first { $0.conversationID == "conv_1" })
     let empty = try #require(model.chats.first { $0.conversationID == "conv_extra_0" })
-    let loading = L10n.Chats.Chats.Backend.Row.loading
+    let loading = L10n.MeconChats.Backend.Row.loading
     let noMessages = L10n.Chats.Chats.Row.noMessages
 
     let host = try SettingsTabHarness.make(connected: false)
@@ -125,8 +125,8 @@ struct MeconBackendStagedLoadTests {
     backend.stage { $0.holdingLists = true }
     let model = try makeModel(backend)
     await model.loadIfNeeded()
-    let failed = L10n.Chats.Chats.Backend.History.failed
-    let loading = L10n.Chats.Chats.Backend.History.loading
+    let failed = L10n.MeconChats.Backend.History.failed
+    let loading = L10n.MeconChats.Backend.History.loading
 
     let host = try SettingsTabHarness.make(connected: false)
     defer { host.tearDown() }
@@ -180,7 +180,7 @@ struct MeconBackendStagedLoadTests {
     let labels = try await rendered(view, in: host) { Self.shows($0, "Companion copy") }
     #expect(model.snapshot?.isHistoryLoaded("conv_1") == false)
     #expect(Self.shows(labels, "Companion copy"), "drawn: \(labels)")
-    #expect(Self.shows(labels, L10n.Chats.Chats.Backend.History.loading), "drawn: \(labels)")
+    #expect(Self.shows(labels, L10n.MeconChats.Backend.History.loading), "drawn: \(labels)")
 
     backend.stage { $0.holdingMessages = false }
     try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }

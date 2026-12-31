@@ -53,8 +53,8 @@ struct ChatsContentColumn: View {
     switch selectedFilter {
     case .all where showsRadioNotConnected:
       (
-        L10n.Chats.Chats.EmptyState.RadioNotConnected.title,
-        L10n.Chats.Chats.EmptyState.RadioNotConnected.description,
+        L10n.MeconChats.EmptyState.RadioNotConnected.title,
+        L10n.MeconChats.EmptyState.RadioNotConnected.description,
         "antenna.radiowaves.left.and.right.slash"
       )
     case .all:

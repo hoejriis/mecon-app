@@ -319,7 +319,7 @@ enum BackendCatalogue: Equatable {
 // MARK: How a write reads
 
 extension BackendWrite {
-  private typealias Strings = L10n.Settings.MeconBackend.Writes
+  private typealias Strings = L10n.MeconBackend.Writes
 
   /// The change, by kind and the target's name: "Join Ops".
   var titleText: String {
@@ -356,7 +356,7 @@ extension BackendWrite {
 }
 
 extension BackendWriteRefusal {
-  private typealias Strings = L10n.Settings.MeconBackend.Writes.Refused
+  private typealias Strings = L10n.MeconBackend.Writes.Refused
 
   var text: String {
     switch self {

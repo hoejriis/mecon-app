@@ -59,6 +59,7 @@ targets:
               echo "error: SwiftGen not installed. Install with: brew install swiftgen"
               exit 1
           fi
+          mkdir -p "${PROJECT_DIR}/MC1/Resources/Generated"
           swiftgen config run --config "${PROJECT_DIR}/swiftgen.yml"
         inputFiles:
           - $(PROJECT_DIR)/swiftgen.yml
@@ -71,6 +72,11 @@ targets:
           - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/Onboarding.strings
           - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/RemoteNodes.strings
           - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/WhatsNew.strings
+          - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/MeconBackend.strings
+          - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/MeconChats.strings
+          - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/MeconCoverage.strings
+          - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/MeconOnboarding.strings
+          - $(PROJECT_DIR)/MC1/Resources/Localization/en.lproj/MeconReceptionCapture.strings
         outputFiles:
           - $(PROJECT_DIR)/MC1/Resources/Generated/L10n.swift
         basedOnDependencyAnalysis: false

@@ -1,0 +1,186 @@
+/* Coverage. MECON's own strings, in English only. */
+
+/* Settings row and navigation title for the coverage page */
+"title" = "Coverage";
+
+/* Coverage: header of the mode section */
+"mode.header" = "Mode";
+
+/* Coverage: footer under the mode list */
+"mode.footer" = "Each mode that sends anything asks for its own consent. You can switch it off or withdraw at any time; that also deletes everything waiting to be sent.";
+
+/* Coverage: mode that sends nothing */
+"mode.off" = "Off";
+
+/* Coverage: mode that reports each received packet with the phone's position */
+"mode.passive" = "Passive";
+
+/* Coverage: mode where the user starts a short coverage test */
+"mode.active" = "Active";
+
+/* Coverage: explanation under the Active mode */
+"mode.active.detail" = "A short test you start: your radio asks nearby repeaters to answer, and what it hears is recorded with your phone's position.";
+
+/* Coverage: explanation under the Passive mode */
+"mode.passive.detail" = "Reports where your phone was when your radio heard a repeater.";
+
+/* Coverage: shown when Passive is on but reception capture is off, so nothing is built */
+"requirement.capture" = "Reception capture is off. Turn on Capture Received Packets in Reception Capture; until then nothing is collected.";
+
+/* Coverage: shown when Passive is on but location is not allowed, so nothing is built */
+"requirement.location" = "Location is not allowed while the app is in use. Allow it in the system Settings; until then nothing is collected.";
+
+/* Coverage: header of the status section */
+"status.header" = "Status";
+
+/* Coverage: label of the consent row */
+"status.consent" = "Consent";
+
+/* Coverage: consent value when the user has agreed */
+"status.consent.given" = "Given";
+
+/* Coverage: consent value when the user has not agreed */
+"status.consent.none" = "Not given";
+
+/* Coverage: count of observations waiting to be sent */
+"status.queued" = "Waiting to Send";
+
+/* Coverage: count of observations the outbox refused or could not store */
+"status.failed" = "Could Not Be Stored";
+
+/* Coverage: note shown when no upload credential is available */
+"status.no_credential" = "There is no upload credential yet, so nothing is uploaded. Observations wait on this device until one can be issued.";
+
+/* Coverage: shown when turning Passive on failed because the secure storage could not be opened */
+"status.setup_failed" = "Coverage could not be turned on: the encrypted queue on this device could not be opened.";
+
+/* Coverage: shown when the queue could not be deleted after switching off */
+"status.purge_failed" = "Coverage is off, but the queue on this device could not be deleted. Try Withdraw again.";
+
+/* Coverage: state of the upload credential held on this device */
+"credential.label" = "Upload Credential";
+
+"credential.none" = "None";
+
+"credential.held" = "Held on this device";
+
+"credential.revoked" = "Revoked by the Backend";
+
+"credential.pending_revoke" = "Revoke pending";
+
+/* Coverage: a step with the Backend failed; nothing is retried by itself */
+"credential.failed.issue" = "The Backend did not issue an upload credential. Nothing is uploaded; try again.";
+
+"credential.failed.store" = "The upload credential could not be kept on this device, so it is being revoked. Try again.";
+
+"credential.failed.consent" = "The Backend did not record your consent. Nothing is uploaded; try again.";
+
+"credential.failed.withdraw" = "The Backend did not record that you withdrew. It will be tried again at the next sign-in to this account.";
+
+"credential.failed.revoke" = "The Backend could not be reached to revoke the credential. It is removed here and will be revoked at the next sign-in to this account.";
+
+"credential.failed.unavailable" = "This Backend does not offer coverage upload for this account, so nothing is uploaded.";
+
+"credential.retry" = "Get Upload Credential";
+
+/* Coverage: header of the section counting packets that were not used */
+"skipped.header" = "Packets Not Used";
+
+/* Coverage: footer under the skipped counts */
+"skipped.footer" = "A packet is used only when it was relayed by a repeater and the phone had an accurate position within ten seconds of hearing it.";
+
+/* Coverage: skipped because the packet could not be read */
+"skipped.not_parsed" = "Unreadable";
+
+/* Coverage: skipped because the packet was sent directly, not flooded */
+"skipped.not_flood" = "Not Flooded";
+
+/* Coverage: skipped because the packet had no repeater in its path */
+"skipped.no_hops" = "No Repeater";
+
+/* Coverage: skipped because the path was not in a usable format */
+"skipped.bad_hop_size" = "Unusable Path";
+
+/* Coverage: skipped because the radio's key was refused */
+"skipped.device_key_refused" = "Radio Key Refused";
+
+/* Coverage: skipped because there was no accurate recent position */
+"skipped.no_fix" = "No Accurate Position";
+
+/* Coverage: skipped because the observation failed its checks */
+"skipped.invalid" = "Failed Checks";
+
+/* Coverage: destructive button that withdraws consent and deletes what is waiting */
+"withdraw.button" = "Withdraw and Delete Queue";
+
+/* Coverage: title of the consent sheet for Passive mode */
+"consent.title" = "Passive Coverage";
+
+/* Coverage: what Passive mode sends, on the consent sheet */
+"consent.sends" = "For each packet your radio hears from a repeater, the app sends: your phone's position, the time, the repeater's short identifier, the signal-to-noise ratio and the radio settings.";
+
+/* Coverage: what Passive mode never sends, on the consent sheet */
+"consent.never" = "It never sends message content or packet bytes.";
+
+/* Coverage: where the data goes, on the consent sheet */
+"consent.where" = "Observations are stored on the Backend you sign in to. Until an upload credential can be issued, nothing is sent and they wait on this device in an encrypted queue.";
+
+/* Coverage: how to stop, on the consent sheet */
+"consent.withdraw" = "You can withdraw at any time. Withdrawing deletes everything still waiting to be sent.";
+
+/* Coverage: button that accepts the mode the consent sheet describes */
+"consent.accept" = "Agree and Turn On";
+
+/* Coverage: button that cancels the consent sheet */
+"consent.cancel" = "Not Now";
+
+/* Coverage: title of the Active mode consent sheet */
+"consent.active.title" = "Active Coverage";
+
+/* Coverage: what Active mode sends */
+"consent.active.sends" = "Each time you run a coverage test, the app sends: your phone's position, the time, and for every repeater or room that answered its short identifier, its public key, and the signal-to-noise ratio and signal strength measured. If nothing answers, it sends that nothing was heard.";
+
+/* Coverage: what Active mode never does */
+"consent.active.never" = "It never sends message content or packet bytes, and it sends no message to any channel. A test is one short discovery request that only repeaters and rooms nearby answer. It runs only when you tap the button, at most once a minute.";
+
+/* Coverage: section title of the Active test */
+"active.header" = "Coverage Test";
+
+/* Coverage: button that runs one Active test */
+"active.run" = "Run Coverage Test";
+
+/* Coverage: button label while a test is running */
+"active.running" = "Testing…";
+
+/* Coverage: button label while the one-per-minute limit applies; the argument is the seconds left */
+"active.wait" = "Run Again in %ds";
+
+/* Coverage: explanation under the test button */
+"active.footer" = "One test sends one short request and listens for about fifteen seconds. Nothing runs by itself.";
+
+/* Coverage: Active needs its consent */
+"active.missing.consent" = "Agree to Active coverage first.";
+
+/* Coverage: Active needs a connected radio */
+"active.missing.companion" = "Connect your radio to run a test.";
+
+/* Coverage: Active needs location */
+"active.missing.location" = "Location is not allowed while the app is in use. Allow it in the system Settings to run a test.";
+
+/* Coverage: result of a test; the arguments are how many repeaters or rooms answered and how many were queued */
+"active.result.heard" = "%d heard, %d queued to send.";
+
+/* Coverage: result of a test that nothing answered */
+"active.result.none_heard" = "Nothing answered. That was recorded.";
+
+/* Coverage: a test that was not recorded because the phone had no accurate position */
+"active.result.no_fix" = "Not recorded: no accurate position of your phone was available. Wait for a better position and try again.";
+
+/* Coverage: a test whose items failed the checks */
+"active.result.invalid" = "Not recorded: the result failed its checks.";
+
+/* Coverage: a test whose result could not be stored */
+"active.result.not_stored" = "The result could not be stored on this device.";
+
+/* Coverage: a test whose request could not be sent */
+"active.result.failed" = "The test could not be sent. Check your radio connection.";

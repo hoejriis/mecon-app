@@ -245,7 +245,7 @@ struct MeconBackendJourneyTests {
     let aliceList = try await rendered(
       ChatsContentColumn(viewModel: ChatViewModel(), backendModel: alice).environment(\.appState, AppState())
     ) { Self.shows($0, Self.aliceConversation) }
-    #expect(aliceList.contains(L10n.Chats.Chats.Backend.section), "labels: \(aliceList)")
+    #expect(aliceList.contains(L10n.MeconChats.Backend.section), "labels: \(aliceList)")
     #expect(Self.shows(aliceList, Self.aliceConversation), "labels: \(aliceList); chats: \(alice.chats.map(\.title))")
     let carolChats = carol.chats
     #expect(!carolChats.isEmpty)
@@ -261,12 +261,12 @@ struct MeconBackendJourneyTests {
     let newest = try #require(alice.snapshot?.history(of: unread.conversationID).first)
     // Wait while the view is on screen: its mark-read task ends when it disappears.
     let history = try await rendered(BackendChatView(model: alice, conversationID: unread.conversationID)) {
-      Self.shows($0, newest.content.text) && Self.shows($0, L10n.Chats.Chats.Backend.Send.Route.backend)
+      Self.shows($0, newest.content.text) && Self.shows($0, L10n.MeconChats.Backend.Send.Route.backend)
         && alice.chats.first { $0.id == unread.id }?.unreadCount == 0
     }
     #expect(Self.shows(history, newest.content.text))
     // Alice's identity may send and no Companion is connected: the Backend path is shown.
-    #expect(Self.shows(history, L10n.Chats.Chats.Backend.Send.Route.backend))
+    #expect(Self.shows(history, L10n.MeconChats.Backend.Send.Route.backend))
     #expect(alice.chats.first { $0.id == unread.id }?.unreadCount == 0)
 
     await alice.signOut()
@@ -293,10 +293,10 @@ struct MeconBackendJourneyTests {
     let history = try await rendered(BackendChatView(model: carol, conversationID: erin.conversationID)) { labels in
       let current = carol.outgoing.first { $0.id == id }
       return labels.filter { $0.contains(text) }.count == 1 && current.map { Self.shows(labels, $0.statusText) } == true
-        && Self.shows(labels, L10n.Chats.Chats.Backend.Send.Route.backend)
+        && Self.shows(labels, L10n.MeconChats.Backend.Send.Route.backend)
     }
     #expect(history.filter { $0.contains(text) }.count == 1)
-    #expect(Self.shows(history, L10n.Chats.Chats.Backend.Send.Route.backend))
+    #expect(Self.shows(history, L10n.MeconChats.Backend.Send.Route.backend))
 
     await carol.signOut()
     #expect(carol.outgoing.isEmpty)
@@ -373,7 +373,7 @@ struct MeconBackendJourneyTests {
     #expect(alice.contactEdits.isEmpty)
   }
 
-  private typealias Strings = L10n.Settings.MeconBackend
+  private typealias Strings = L10n.MeconBackend
 
   private static func wait(_ what: String, _ condition: () -> Bool) async throws -> Bool {
     for _ in 0..<600 {

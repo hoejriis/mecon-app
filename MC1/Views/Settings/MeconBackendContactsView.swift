@@ -5,7 +5,7 @@ import SwiftUI
 /// Companion through the Backend. Separate from the radio's own Contacts: nothing here
 /// goes over Bluetooth, and a radio edit never becomes a Backend change.
 struct MeconBackendContactsView: View {
-  private typealias Strings = L10n.Settings.MeconBackend.Contacts
+  private typealias Strings = L10n.MeconBackend.Contacts
 
   @Environment(\.appTheme) private var theme
   let model: MeconBackendModel
@@ -54,7 +54,7 @@ struct MeconBackendContactsView: View {
           }
         }
       } header: {
-        Text(L10n.Settings.MeconBackend.Writes.contacts)
+        Text(L10n.MeconBackend.Writes.contacts)
       }
       .themedRowBackground(theme)
 
@@ -63,7 +63,7 @@ struct MeconBackendContactsView: View {
       }
     }
     .themedCanvas(theme)
-    .navigationTitle(L10n.Settings.MeconBackend.Writes.contacts)
+    .navigationTitle(L10n.MeconBackend.Writes.contacts)
     .navigationBarTitleDisplayMode(.inline)
   }
 
@@ -126,7 +126,7 @@ struct MeconBackendContactRow: View {
         if contact.favourite == true {
           Image(systemName: "star.fill")
             .foregroundStyle(.yellow)
-            .accessibilityLabel(L10n.Settings.MeconBackend.Contacts.favourite)
+            .accessibilityLabel(L10n.MeconBackend.Contacts.favourite)
             .meconIdentifier(.contactsFavourite)
             .accessibilityHidden(starIsRowValue)
         }
@@ -143,7 +143,7 @@ struct MeconBackendContactRow: View {
 /// One Backend contact: the user's own label and favourite, and adding it to or removing
 /// it from the identity's Companion.
 struct MeconBackendContactView: View {
-  private typealias Strings = L10n.Settings.MeconBackend.Contacts
+  private typealias Strings = L10n.MeconBackend.Contacts
 
   @Environment(\.appTheme) private var theme
   let model: MeconBackendModel

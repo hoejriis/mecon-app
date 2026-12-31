@@ -55,7 +55,7 @@ struct DiagnosticsSection: View {
     } footer: {
       VStack(alignment: .leading, spacing: 8) {
         Text(L10n.Settings.Diagnostics.footer)
-        Text(L10n.Settings.MeconBackend.Logs.kept)
+        Text(L10n.MeconBackend.Logs.kept)
       }
     }
     .themedRowBackground(theme, flatten: isSidebar)

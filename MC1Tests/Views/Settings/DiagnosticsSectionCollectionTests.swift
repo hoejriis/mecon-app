@@ -191,7 +191,7 @@ struct DiagnosticsSectionCollectionTests {
     #expect(self.labelMatches(Self.exportText))
     #expect(self.labelMatches(Self.clearText))
     #expect(self.labelMatches(Self.footerOnText))
-    #expect(self.labelMatches(L10n.Settings.MeconBackend.Logs.kept))
+    #expect(self.labelMatches(L10n.MeconBackend.Logs.kept))
     #expect(self.collectionSwitch(in: root)?.isOn == true)
   }
 
@@ -217,7 +217,7 @@ struct DiagnosticsSectionCollectionTests {
 
     #expect(self.labelMatches(Self.exportText))
     #expect(self.labelMatches(Self.clearText))
-    #expect(self.labelMatches(L10n.Settings.MeconBackend.Logs.kept))
+    #expect(self.labelMatches(L10n.MeconBackend.Logs.kept))
     #expect(self.collectionSwitch(in: root)?.isOn == false)
   }
 

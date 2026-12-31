@@ -21,7 +21,7 @@ private struct MeconBackendIndicatorView: View {
   let state: BackendHeaderState
 
   var body: some View {
-    let title = L10n.Settings.BleStatus.accessibilityValue(L10n.Settings.MeconBackend.title, state.text)
+    let title = L10n.Settings.BleStatus.accessibilityValue(L10n.MeconBackend.title, state.text)
     Button {
       appState.navigation.navigateToSetting(.meconBackend)
     } label: {
@@ -36,7 +36,7 @@ private struct MeconBackendIndicatorView: View {
       .tint(color)
     }
     .accessibilityLabel(title)
-    .accessibilityHint(L10n.Settings.MeconBackend.Header.hint)
+    .accessibilityHint(L10n.MeconBackend.Header.hint)
     .meconIdentifier(.headerBackend)
   }
 

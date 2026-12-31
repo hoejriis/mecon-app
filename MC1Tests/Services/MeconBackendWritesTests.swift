@@ -319,12 +319,12 @@ struct MeconBackendWritesTests {
     let id = try #require(model.joinChannel(.catalogue(channelID: "chan_social"), title: "Social", as: "ident_1"))
     try await waitUntil("accepted") { write(model, id)?.outcome == .queued }
     #expect(write(model, id)?.isDone == false)
-    #expect(write(model, id)?.statusText == L10n.Settings.MeconBackend.Writes.Status.queued)
+    #expect(write(model, id)?.statusText == L10n.MeconBackend.Writes.Status.queued)
     #expect(model.snapshot?.channels.contains { $0.id == "chan_social" } == false)
 
     backend.setPolledStatus("applied")
     try await waitUntil("applied") { write(model, id)?.isDone == true }
-    #expect(write(model, id)?.statusText == L10n.Settings.MeconBackend.Writes.Status.applied)
+    #expect(write(model, id)?.statusText == L10n.MeconBackend.Writes.Status.applied)
     try await waitUntil("lists read again") { model.snapshot?.channels.contains { $0.id == "chan_social" } == true }
     #expect(backend.contactListReads > readsBefore)
     #expect(backend.deviceWriteRequests.count == 1)
@@ -353,13 +353,13 @@ struct MeconBackendWritesTests {
     #expect(!failed.isDone)
     #expect(failed.outcome == .failed("no_free_slot"))
     #expect(!failed.canCheckAgain)
-    #expect(failed.statusText == L10n.Settings.MeconBackend.Writes.Status.failedReason(L10n.Settings.MeconBackend.Writes.Reason.noFreeSlot))
+    #expect(failed.statusText == L10n.MeconBackend.Writes.Status.failedReason(L10n.MeconBackend.Writes.Reason.noFreeSlot))
     let unknown = try accepted(.unknown)
     #expect(unknown.outcome == .unknown)
     #expect(!unknown.isDone)
     #expect(unknown.canCheckAgain)
-    #expect(unknown.statusText == L10n.Settings.MeconBackend.Writes.Status.unknown)
-    #expect(unknown.statusText != L10n.Settings.MeconBackend.Writes.Status.failed)
+    #expect(unknown.statusText == L10n.MeconBackend.Writes.Status.unknown)
+    #expect(unknown.statusText != L10n.MeconBackend.Writes.Status.failed)
   }
 
   @Test
@@ -405,7 +405,7 @@ struct MeconBackendWritesTests {
     let id = try #require(model.joinChannel(.catalogue(channelID: "chan_social"), title: "Social", as: "ident_1"))
     try await waitUntil("refused") { write(model, id)?.outcome == .refused(.identityDeviceAbsent) }
     #expect(write(model, id)?.request == nil)
-    #expect(write(model, id)?.statusText == L10n.Settings.MeconBackend.Writes.Refused.identityDeviceAbsent)
+    #expect(write(model, id)?.statusText == L10n.MeconBackend.Writes.Refused.identityDeviceAbsent)
     #expect(write(model, id)?.canTryAgain == false)
     #expect(write(model, id)?.canCheckAgain == false)
     model.checkWriteAgain(id)

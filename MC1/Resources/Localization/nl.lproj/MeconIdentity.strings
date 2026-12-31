@@ -1,0 +1,17 @@
+/* Upstream strings that MECON words differently, as "<table>.<key>" (MeconStrings.swift). */
+
+"Contacts.contacts.qr.shareSubject" = "MeshContinuum-contact";
+"Contacts.contacts.share.contactLabel" = "MeshContinuum-contact: %@";
+"Localizable.error.intent.notConnected" = "Er is geen radio verbonden. Verbind een radio in MeshContinuum en probeer het opnieuw.";
+"Onboarding.welcome.title" = "MeshContinuum";
+"Settings.Feedback.Header.Body" = "Meld fouten en ideeën als GitHub Issue.";
+"Settings.deviceSelection.setupFooter" = "Vergeet dit apparaat om het aan MeshContinuum toe te voegen.";
+"Settings.deviceSelection.setupFooterPlural" = "Vergeet deze apparaten om ze aan MeshContinuum toe te voegen.";
+"Settings.deviceSelection.setupMessage" = "Dit apparaat is gekoppeld met iPhone. Je moet het vergeten voordat je het aan MeshContinuum toevoegt.";
+"Settings.deviceSelection.setupMessagePlural" = "Deze apparaten zijn gekoppeld met iPhone. Je moet ze vergeten voordat je een radio aan MeshContinuum toevoegt.";
+"Tools.intent.send.foreground" = "Open MeshContinuum om dit bericht te versturen.";
+"Tools.intent.status.dialog.notReady" = "MeshContinuum start nog op. Probeer het zo opnieuw.";
+"Tools.tools.cli.welcomeLine1" = "MeshContinuum CLI";
+
+/* Title of the intent behind the Control Center button; the system reads it */
+"intent.openApp.title" = "MeshContinuum openen";

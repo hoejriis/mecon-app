@@ -175,10 +175,10 @@
 "deviceSelection.setupTitleGeneric" = "Set Up";
 
 /* Sheet body when one device is paired with iPhone */
-"deviceSelection.setupMessage" = "This device is paired with iPhone. You'll need to forget it before adding it to MeshContinuum.";
+"deviceSelection.setupMessage" = "This device is paired with iPhone. You'll need to forget it before adding it to MeshCore One.";
 
 /* Sheet body when several devices are paired with iPhone */
-"deviceSelection.setupMessagePlural" = "These devices are paired with iPhone. You'll need to forget them before adding a radio to MeshContinuum.";
+"deviceSelection.setupMessagePlural" = "These devices are paired with iPhone. You'll need to forget them before adding a radio to MeshCore One.";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 "deviceSelection.setupConversations" = "This will not delete your conversations.";
@@ -190,10 +190,10 @@
 "deviceSelection.forgetTheseDevices" = "Forget These Devices";
 
 /* Footer under Previously Paired when one needs-setup row is present */
-"deviceSelection.setupFooter" = "Forget this device to add it to MeshContinuum.";
+"deviceSelection.setupFooter" = "Forget this device to add it to MeshCore One.";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
-"deviceSelection.setupFooterPlural" = "Forget these devices to add them to MeshContinuum.";
+"deviceSelection.setupFooterPlural" = "Forget these devices to add them to MeshCore One.";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 "deviceSelection.accessibility.setupLabel" = "%@, paired with iPhone";
@@ -711,6 +711,9 @@
 
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Collect Debug Logs";
+
+/* Footer shown when debug log collection is off */
+"diagnostics.footer.disabled" = "Local debug logs are not collected.";
 
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Disable Collection";
@@ -2419,10 +2422,71 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Backup saved as %@";
 
+/* Error shown when applying a theme the user does not own */
+"Support.Error.ThemeNotOwned" = "You don't own this theme.";
+
+/* VoiceOver announcement when a refund reverts the active theme to the default */
+"Appearance.Accessibility.ThemeReverted" = "Theme reverted to the default.";
+
+/* MARK: Support (purchase) screen */
+"Support.Title" = "Support MeshCore One";
+"Support.Header.Body" = "MeshCore One is free and open source. Unlock extra themes or leave a tip to support ongoing work.";
+"Support.Row.Subtitle" = "Optional themes and tips";
+"Support.Row.SupporterSubtitle" = "Thank you for your support";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
+"Support.Themes.Title" = "Themes";
+"Support.Themes.Owned" = "Owned";
+"Support.Themes.PurchasedFooter" = "Apply your new theme in Settings → Appearance.";
+"Support.Themes.AllUnlocked" = "All themes unlocked!";
+"Support.Bundle.Title" = "All Themes";
+"Support.Bundle.Subtitle" = "Including any themes added later.";
+"Support.Contributions.Title" = "Tips";
+"Support.Contributions.Footer" = "Tips are a thank-you and support MC1's development. They don't include any goods, services, or membership benefits.";
+"Support.Contributions.HighValueConfirm" = "Send a %@?";
+"Support.Contributions.ConfirmButton" = "Contribute %@";
+"Support.Restore.Button" = "Restore Purchases";
+"Support.Restore.Syncing" = "Restoring…";
+"Support.Refund.Link" = "Request a refund";
+"Support.Pending.Banner" = "Waiting for approval. Your purchase unlocks as soon as it's approved.";
+"Support.Pending.Button" = "Awaiting approval";
+"Support.Contact.Link" = "Email the developer";
+"Support.ThankYou.Title" = "Thank you!";
+"Support.ThankYou.Body" = "Thanks for your support, it means a lot. I'll keep working on making MC1 better!";
+
 /* MARK: Feedback screen */
 "Feedback.Title" = "Feedback";
-"Feedback.Header.Body" = "Please report bugs and ideas as a GitHub Issue.";
+"Feedback.Header.Body" = "GitHub Issues is the preferred method, but email works too.";
 "Feedback.GitHub.Link" = "Open a GitHub Issue";
+"Feedback.Email.Link" = "Email the developer";
+
+/* MARK: Theme display names */
+"Support.Theme.Default" = "Default";
+"Support.Theme.Ember" = "Ember";
+"Support.Theme.Fern" = "Fern";
+"Support.Theme.Marine" = "Marine";
+"Support.Theme.Olive" = "Olive";
+"Support.Theme.Lavender" = "Lavender";
+"Support.Theme.Spruce" = "Spruce";
+
+/* MARK: Support error messages (mapped from StoreServiceError) */
+"Support.Error.ProductsNotLoaded" = "Products could not be loaded.";
+"Support.Error.ProductNotFound" = "Product not found.";
+"Support.Error.PurchaseFailed" = "Purchase failed: %@";
+"Support.Error.NetworkUnavailable" = "Network unavailable.";
+"Support.Error.VerificationFailed" = "Could not verify your purchase.";
+"Support.Error.NotEntitled" = "Purchases are restricted on this device. Check Screen Time content restrictions.";
+"Support.Error.StorefrontUnavailable" = "This product isn't available in your region.";
+"Support.Error.Unsupported" = "In-app purchases aren't supported on this device.";
+
+/* MARK: Support accessibility (label = identity+state, hint = action) */
+"Support.Accessibility.ThemeCard.LockedLabel" = "Theme %@, locked";
+"Support.Accessibility.ThemeCard.OwnedLabel" = "Theme %@, owned";
+"Support.Accessibility.BundleCard.LockedLabel" = "All Themes bundle, locked, %@";
+"Support.Accessibility.BundleCard.LockedHint" = "Purchases the All Themes bundle";
+"Support.Accessibility.BundleCard.LoadingLabel" = "All Themes bundle, loading price";
+"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
+"Support.Accessibility.ContributionRow.Hint" = "Sends a thank-you tip";
+"Support.Accessibility.TipConfirmAnnouncement" = "Thank you for your tip.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Appearance";
@@ -2430,786 +2494,32 @@
 "Appearance.Scheme.System" = "System";
 "Appearance.Scheme.Light" = "Light";
 "Appearance.Scheme.Dark" = "Dark";
-
-
-// MARK: - MECON Backend
-
-/* Settings row and navigation title for the MECON Backend account page */
-"mecon_backend.title" = "MECON Backend";
-
-/* Section header for the Backend endpoint */
-"mecon_backend.endpoint.header" = "Endpoint";
-
-/* Placeholder for the Backend endpoint address */
-"mecon_backend.endpoint.placeholder" = "https://example.org/api/reader/v1";
-
-/* Button that saves the entered Backend endpoint */
-"mecon_backend.endpoint.save" = "Use Endpoint";
-
-/* Footer explaining the Backend endpoint */
-"mecon_backend.endpoint.footer" = "The app works without a Backend. A Backend adds online messaging and is reached over HTTPS only.";
-
-/* Error when the entered endpoint is not an https address */
-"mecon_backend.endpoint.invalid" = "Enter an https address.";
-
-/* Button that removes the Backend endpoint and signs out of it */
-"mecon_backend.endpoint.remove" = "Remove Endpoint";
-
-/* Section header for the Backend account */
-"mecon_backend.account.header" = "Account";
-
-/* Placeholder for the e-mail address used to sign in */
-"mecon_backend.email.placeholder" = "Email";
-
-/* Button that asks the Backend to send a sign-in link */
-"mecon_backend.sign_in" = "Send Sign-in Link";
-
-/* Shown while waiting for the sign-in link to be opened; %@ is the expiry time */
-"mecon_backend.awaiting" = "Open the sign-in link sent to your email and confirm there. It expires at %@.";
-
-/* Button that stops waiting for the sign-in link */
-"mecon_backend.cancel" = "Stop Waiting";
-
-/* Shown when signed in; %@ is the account's display name */
-"mecon_backend.signed_in" = "Signed in as %@";
-
-/* Button that signs out of the Backend */
-"mecon_backend.sign_out" = "Sign Out";
-
-/* Shown when a stored session is no longer valid */
-"mecon_backend.ended.session_expired" = "Your session has ended. Sign in again.";
-
-/* Shown when the link was opened but this app did not receive the sign-in */
-"mecon_backend.ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
-
-/* Shown when the sign-in link expired */
-"mecon_backend.ended.link_expired" = "The link expired before it was opened. Send a new link.";
-
-/* Shown when the Backend refused access */
-"mecon_backend.ended.access_denied" = "The Backend refused access.";
-
-/* Shown when five wrong confirmation codes ended the sign-in */
-"mecon_backend.ended.code_attempts_exhausted" = "Too many wrong codes. Send a new link.";
-
-/* Shown once the link is confirmed: type the code the link's page shows; %@ is the expiry time */
-"mecon_backend.code.prompt" = "Enter the code the sign-in page shows. It expires at %@.";
-
-/* Placeholder of the confirmation code field */
-"mecon_backend.code.placeholder" = "8-character code";
-
-/* Button that sends the confirmation code */
-"mecon_backend.code.confirm" = "Sign In";
-
-/* Hint under the code field */
-"mecon_backend.code.hint" = "Letters and digits; the code has no 0, O, 1, I or L.";
-
-/* Attempts left after a wrong code; %d is the number */
-"mecon_backend.code.attempts_left" = "Wrong code. %d attempts left.";
-
-/* The code is not in the expected form */
-"mecon_backend.code.invalid" = "Enter the 8-character code the sign-in page shows.";
-
-/* The link was not confirmed yet */
-"mecon_backend.code.not_approved" = "Confirm on the sign-in page first, then enter its code.";
-
-/* Too many tries; %d is the seconds to wait */
-"mecon_backend.code.throttled" = "Too many tries. Try again in %d seconds.";
-
-/* Too many tries, no wait given */
-"mecon_backend.code.throttled_plain" = "Too many tries. Try again shortly.";
-
-/* Shown when the Backend could not be reached; %@ is the error */
-"mecon_backend.error" = "Could not reach the Backend: %@";
-
-/* A request the Backend answered with an error, or whose answer could not be used */
-"mecon_backend.failure.request" = "The request did not succeed.";
-
-/* A request that got no answer */
-"mecon_backend.failure.connection" = "The connection failed or timed out.";
-
-// The header (toolbar indicator and status pills)
-
-/* VoiceOver hint of the header's Backend button */
-"mecon_backend.header.hint" = "Opens the MECON Backend settings";
-
-/* The header's Backend state: the Backend does not answer */
-"mecon_backend.header.offline" = "Offline";
-
-/* The header's Backend state: an endpoint is set and nobody is signed in */
-"mecon_backend.header.signed_out" = "Signed out";
-
-/* The header's Backend state: signed in, but the Backend refused the last request */
-"mecon_backend.header.stopped" = "Stopped by an error";
-
-/* Status pill about the Backend; %@ is its state, for example Reconnecting… */
-"mecon_backend.header.pill.backend" = "Backend: %@";
-
-/* Status pill about the radio; %@ is its state, for example Syncing */
-"mecon_backend.header.pill.radio" = "Radio: %@";
-
-/* Note under the debug log controls, shown whether or not collection is on */
-"mecon_backend.logs.kept" = "MECON Backend status lines (no message text, email addresses or full tokens) are always kept on this device for up to 7 days and are part of an export. Clear Debug Logs deletes them.";
-
-/* MECON Backend: read-only conversations from the Backend */
-"mecon_backend.conversations.header" = "Backend Conversations";
-
-/* MECON Backend: footer under the Backend conversations */
-"mecon_backend.conversations.footer" = "Read-only here. To send, open the conversation in Chats.";
-
-/* MECON Backend: no conversations on the Backend */
-"mecon_backend.conversations.empty" = "No conversations.";
-
-/* MECON Backend: unread count of a conversation */
-"mecon_backend.conversations.unread" = "%d unread";
-
-/* MECON Backend: unread count of a conversation that the Backend capped; the true count is higher */
-"mecon_backend.conversations.unread_capped" = "%d+ unread";
-
-/* MECON Backend: identities section header */
-"mecon_backend.identities.header" = "Identities";
-
-/* MECON Backend: identity role, the user's primary identity */
-"mecon_backend.role.primary" = "Primary";
-
-/* MECON Backend: identity role, another identity the user may send from */
-"mecon_backend.role.alternate" = "Alternate";
-
-/* MECON Backend: identity role, receive only */
-"mecon_backend.role.receive_only" = "Receive only";
-
-/* MECON Backend: identity role, no device holds it */
-"mecon_backend.role.device_absent" = "No device";
-
-/* MECON Backend: sync status, connecting */
-"mecon_backend.sync.connecting" = "Connecting…";
-
-/* MECON Backend: sync status, reading the account's lists for the first time */
-"mecon_backend.sync.loading" = "Loading conversations…";
-
-/* MECON Backend: sync status, live */
-"mecon_backend.sync.live" = "Up to date";
-
-/* MECON Backend: sync status, reconnecting */
-"mecon_backend.sync.reconnecting" = "Reconnecting…";
-
-/* Location: MeconBackendView.swift - Sync status while no MECON Backend endpoint answers */
-"mecon_backend.sync.offline" = "Offline: no MECON Backend endpoint answers. Chats can show what this device kept.";
-
-/* MECON Backend: sync status, reloading */
-"mecon_backend.sync.reloading" = "Reloading…";
-
-/* MECON Backend: sync status, stopped after an error */
-"mecon_backend.sync.stopped" = "Updates stopped. The list may be out of date.";
-
-/* MECON Backend: retry a stopped sync */
-"mecon_backend.sync.retry" = "Retry";
-
-/* MECON Backend: sender label for the user's own messages */
-"mecon_backend.message.you" = "You";
-
-/* MECON Backend: footer when older messages are not loaded */
-"mecon_backend.history.more" = "Older messages are not loaded.";
-
-/* MECON Backend: Section header for choosing how the app connects to a MECON Backend */
-"mecon_backend.mode.header" = "Connection";
-
-/* MECON Backend: Choice: join a MECON Deployment from an invitation */
-"mecon_backend.mode.join" = "Join a Deployment";
-
-/* MECON Backend: Choice: one Backend address the user enters, for a self-hosted Backend */
-"mecon_backend.mode.single" = "Single endpoint (self-hosted)";
-
-/* MECON Backend: Footer explaining the two ways to connect to a MECON Backend */
-"mecon_backend.mode.footer" = "Join a Deployment from the invitation its administrator sent you, as a link or a QR code. A single endpoint is one Backend address you enter yourself.";
-
-/* MECON Backend: Section header for joining a Deployment from an invitation */
-"mecon_backend.join.header" = "Invitation";
-
-/* MECON Backend: Button that opens the camera to scan an invitation QR code */
-"mecon_backend.join.scan" = "Scan Invitation QR";
-
-/* MECON Backend: Button that joins with the invitation link on the clipboard */
-"mecon_backend.join.paste" = "Paste Invitation";
-
-/* MECON Backend: Footer under the invitation buttons */
-"mecon_backend.join.footer" = "An invitation names the Deployment and where to reach it. The app checks the Deployment's signature before using any of its addresses.";
-
-/* MECON Backend: Shown while the app enrols in a Deployment */
-"mecon_backend.join.joining" = "Joining…";
-
-/* MECON Backend: Shown once enrolled; %@ is the Deployment id */
-"mecon_backend.join.joined" = "Joined Deployment %@";
-
-/* MECON Backend: Shown while no endpoint of the joined Deployment is chosen yet */
-"mecon_backend.join.searching" = "Looking for an endpoint of the Deployment…";
-
-/* MECON Backend: Shown with the endpoint in use; %@ is its address */
-"mecon_backend.join.endpoint" = "Connected through %@";
-
-/* MECON Backend: Button that leaves the joined Deployment */
-"mecon_backend.join.leave" = "Leave Deployment";
-
-/* MECON Backend: Navigation title of the invitation QR scanner */
-"mecon_backend.join.scanner.title" = "Scan Invitation";
-
-/* MECON Backend: Button that closes the invitation QR scanner */
-"mecon_backend.join.scanner.cancel" = "Cancel";
-
-/* MECON Backend: Shown when the camera scanner is not available */
-"mecon_backend.join.scanner.unavailable" = "The camera scanner is not available on this device. Paste the invitation instead.";
-
-/* MECON Backend: Shown when camera access is denied */
-"mecon_backend.join.scanner.denied" = "Camera access is off. Allow it in the Settings app, or paste the invitation instead.";
-
-/* MECON Backend: Invitation refused: not an https link */
-"mecon_backend.join.refusal.not_https" = "This is not an invitation: an invitation is an https link.";
-
-/* MECON Backend: Invitation refused: a required field is missing */
-"mecon_backend.join.refusal.missing_field" = "The invitation is incomplete: it does not name the Deployment or where to reach it.";
-
-/* MECON Backend: Invitation refused: a field is malformed */
-"mecon_backend.join.refusal.bad_field" = "The invitation is damaged: one of its fields is not in the expected form.";
-
-/* MECON Backend: Invitation refused: a field appears twice */
-"mecon_backend.join.refusal.repeated_field" = "The invitation is damaged: one of its fields appears twice.";
-
-/* MECON Backend: Invitation refused: another format version */
-"mecon_backend.join.refusal.unsupported_version" = "This invitation is in a format this version of the app does not read. Update the app and try again.";
-
-/* MECON Backend: Invitation refused: longer than allowed */
-"mecon_backend.join.refusal.too_long" = "The invitation is too long to be genuine.";
-
-/* MECON Backend: Invitation refused: the Deployment address is not a plain https origin */
-"mecon_backend.join.refusal.bad_origin" = "The invitation's Deployment address is not a valid https address.";
-
-/* MECON Backend: Enrolment failed: the Deployment could not be reached */
-"mecon_backend.join.failed.unreachable" = "The Deployment could not be reached. Check the connection and try again.";
-
-/* MECON Backend: Enrolment failed: the catalogue was refused; %@ is the reason code */
-"mecon_backend.join.failed.unverified" = "The Deployment's signed catalogue was refused (%@). Nothing from it is used.";
-
-/* MECON Backend: Enrolment failed: the secure store could not be opened */
-"mecon_backend.join.failed.storage" = "The app could not open its storage for the Deployment.";
-
-/* MECON Backend: Shown when an invitation arrives while a Deployment is already joined */
-"mecon_backend.join.already_joined" = "This app has already joined a Deployment. Leave it before joining from another invitation.";
-// MARK: - MECON Backend contact and channel writes
-
-/* MECON Backend: section header for the links to an identity's Backend contacts and channels */
-"mecon_backend.writes.header" = "Contacts and Channels";
-
-/* MECON Backend: footer saying Backend contacts and channels are separate from the radio's */
-"mecon_backend.writes.footer" = "Changes here go through the Backend to the identity's Companion, never over Bluetooth. The radio's own Contacts and Channels are separate.";
-
-/* MECON Backend: link to an identity's Backend contacts; also the page title */
-"mecon_backend.writes.contacts" = "Contacts";
-
-/* MECON Backend: link to an identity's Backend channels; also the page title */
-"mecon_backend.writes.channels" = "Channels";
-
-/* MECON Backend: note when the Backend does not offer contact and channel changes */
-"mecon_backend.writes.not_offered" = "This Backend does not offer edits. The lists are read-only.";
-
-/* MECON Backend: note when the identity may not change its Companion's contacts and channels */
-"mecon_backend.writes.identity_read_only" = "This identity cannot change its Companion's contacts and channels. The lists are read-only.";
-
-/* MECON Backend: section header for the contact and channel changes made from this app */
-"mecon_backend.writes.changes.header" = "Changes";
-
-/* MECON Backend: footer explaining the states of a change */
-"mecon_backend.writes.changes.footer" = "A change is done only when it reads Done. Try Again sends the same request once more; nothing is sent again by itself.";
-
-/* MECON Backend: a change that adds a contact; the argument is its name */
-"mecon_backend.writes.kind.add_contact" = "Add %@";
-
-/* MECON Backend: a change that removes a contact; the argument is its name */
-"mecon_backend.writes.kind.remove_contact" = "Remove %@";
-
-/* MECON Backend: a change that joins a channel; the argument is its name */
-"mecon_backend.writes.kind.join_channel" = "Join %@";
-
-/* MECON Backend: a change that leaves a channel; the argument is its name */
-"mecon_backend.writes.kind.leave_channel" = "Leave %@";
-
-/* MECON Backend: a change on its way to the Backend */
-"mecon_backend.writes.status.sending" = "Sending…";
-
-/* MECON Backend: a change with no answer that proves either way */
-"mecon_backend.writes.status.not_confirmed" = "No answer. The Backend may have it.";
-
-/* MECON Backend: a change the Backend holds until the Companion is online */
-"mecon_backend.writes.status.queued" = "Waiting for the Companion";
-
-/* MECON Backend: a change the Companion has taken */
-"mecon_backend.writes.status.applied" = "Done";
-
-/* MECON Backend: a change the Companion did not take */
-"mecon_backend.writes.status.failed" = "Failed. Nothing changed.";
-
-/* MECON Backend: a change the Companion did not take, with the reason */
-"mecon_backend.writes.status.failed_reason" = "Failed: %@. Nothing changed.";
-
-/* MECON Backend: a change whose state this app does not know */
-"mecon_backend.writes.status.unknown" = "State unknown. Check again.";
-
-/* MECON Backend: button that reads a change's state again */
-"mecon_backend.writes.check_again" = "Check Again";
-
-/* MECON Backend: button that sends a change with no answer once more, with the same key */
-"mecon_backend.writes.try_again" = "Try Again";
-
-/* MECON Backend: failure reason, the Companion has no room for more contacts */
-"mecon_backend.writes.reason.device_full" = "the Companion is full";
-
-/* MECON Backend: failure reason, the Companion has no free channel slot */
-"mecon_backend.writes.reason.no_free_slot" = "no free channel slot";
-
-/* MECON Backend: failure reason, the Companion stayed offline too long */
-"mecon_backend.writes.reason.queue_expired" = "the Companion stayed offline too long";
-
-/* MECON Backend refusal: the Backend does not offer edits */
-"mecon_backend.writes.refused.not_offered" = "This Backend does not offer edits.";
-
-/* MECON Backend refusal: the identity may only receive */
-"mecon_backend.writes.refused.identity_receive_only" = "This identity may only receive.";
-
-/* MECON Backend refusal: no Companion carries the identity */
-"mecon_backend.writes.refused.identity_device_absent" = "No Companion carries this identity, so nothing was changed.";
-
-/* MECON Backend refusal: the Companion already holds the contact */
-"mecon_backend.writes.refused.already_held" = "The Companion already holds this contact.";
-
-/* MECON Backend refusal: the Companion does not hold the contact */
-"mecon_backend.writes.refused.not_held" = "The Companion does not hold this contact.";
-
-/* MECON Backend refusal: the Companion already carries the channel */
-"mecon_backend.writes.refused.already_member" = "The Companion already carries this channel.";
-
-/* MECON Backend refusal: the Companion does not carry the channel */
-"mecon_backend.writes.refused.not_member" = "The Companion does not carry this channel.";
-
-/* MECON Backend refusal: the public channel cannot be left */
-"mecon_backend.writes.refused.public_channel_fixed" = "The public channel cannot be left.";
-
-/* MECON Backend refusal: the user may not share the channel */
-"mecon_backend.writes.refused.not_shareable" = "You may not share this channel.";
-
-/* MECON Backend refusal: the contact changed elsewhere */
-"mecon_backend.writes.refused.revision_conflict" = "Changed elsewhere. Reload, then change it again.";
-
-/* MECON Backend refusal: the contact or invite link is not valid */
-"mecon_backend.writes.refused.invalid_link" = "The link is not valid.";
-
-/* MECON Backend refusal: the change's key belongs to another request */
-"mecon_backend.writes.refused.key_reused" = "The Backend holds another request under this change's key. Nothing was changed.";
-
-/* MECON Backend refusal: not found, or an invite expired or used up */
-"mecon_backend.writes.refused.not_found" = "Not found or no longer available. An invite may have expired or been used up.";
-
-/* MECON Backend refusal: the device's identity changed */
-"mecon_backend.writes.refused.identity_changed" = "The device's identity changed, so nothing was changed. Try again.";
-
-/* MECON Backend refusal: not allowed */
-"mecon_backend.writes.refused.not_allowed" = "Not allowed.";
-
-/* MECON Backend refusal: the input was not accepted */
-"mecon_backend.writes.refused.invalid_input" = "The Backend did not accept this input.";
-
-/* MECON Backend refusal: too many changes */
-"mecon_backend.writes.refused.rate_limited" = "Too many changes. Try again shortly.";
-
-/* MECON Backend refusal: signed out, nothing was sent */
-"mecon_backend.writes.refused.signed_out" = "Signed out. Nothing was sent.";
-
-/* MECON Backend refusal: another refusal, with the Backend's code */
-"mecon_backend.writes.refused.other" = "Refused (%@). Nothing was changed.";
-
-/* MECON Backend refusal: another refusal, without a code */
-"mecon_backend.writes.refused.other_plain" = "Refused. Nothing was changed.";
-
-/* MECON Backend contacts: shown when the list is empty */
-"mecon_backend.contacts.empty" = "No contacts.";
-
-/* MECON Backend contacts: label for the start of a contact's public key */
-"mecon_backend.contacts.key_prefix" = "Key starts with";
-
-/* MECON Backend contacts: section header for adding a contact */
-"mecon_backend.contacts.add.header" = "Add Contact";
-
-/* MECON Backend contacts: placeholder for a contact's full public key */
-"mecon_backend.contacts.add.key_placeholder" = "Public key (64 hex digits)";
-
-/* MECON Backend contacts: placeholder for a new contact's name */
-"mecon_backend.contacts.add.name_placeholder" = "Name";
-
-/* MECON Backend contacts: button that adds a contact by public key and name */
-"mecon_backend.contacts.add.by_key" = "Add by Key";
-
-/* MECON Backend contacts: placeholder for a contact link */
-"mecon_backend.contacts.add.link_placeholder" = "Contact link";
-
-/* MECON Backend contacts: button that adds a contact by link */
-"mecon_backend.contacts.add.by_link" = "Add by Link";
-
-/* MECON Backend contacts: name of a change that adds a contact from a link */
-"mecon_backend.contacts.add.link_title" = "contact from link";
-
-/* MECON Backend contacts: marker for a favourite contact */
-"mecon_backend.contacts.favourite" = "Favourite";
-
-/* MECON Backend contacts: section header for the user's own label and favourite */
-"mecon_backend.contacts.label.header" = "Your Label";
-
-/* MECON Backend contacts: placeholder for the user's own label of a contact */
-"mecon_backend.contacts.label.placeholder" = "Label";
-
-/* MECON Backend contacts: button that saves the label */
-"mecon_backend.contacts.label.save" = "Save Label";
-
-/* MECON Backend contacts: button that clears the label */
-"mecon_backend.contacts.label.clear" = "Clear Label";
-
-/* MECON Backend contacts: button that marks the contact a favourite */
-"mecon_backend.contacts.label.mark_favourite" = "Mark as Favourite";
-
-/* MECON Backend contacts: button that removes the contact from the favourites */
-"mecon_backend.contacts.label.unmark_favourite" = "Remove from Favourites";
-
-/* MECON Backend contacts: a label change on its way */
-"mecon_backend.contacts.label.saving" = "Saving…";
-
-/* MECON Backend contacts: a label change the Backend saved */
-"mecon_backend.contacts.label.saved" = "Saved";
-
-/* MECON Backend contacts: a label change with no answer */
-"mecon_backend.contacts.label.not_confirmed" = "No answer. Reload to see whether it was saved.";
-
-/* MECON Backend contacts: button that reads the contacts again */
-"mecon_backend.contacts.label.reload" = "Reload";
-
-/* MECON Backend contacts: section header for the identity's Companion */
-"mecon_backend.contacts.companion.header" = "Companion";
-
-/* MECON Backend contacts: button that adds the contact to the identity's Companion */
-"mecon_backend.contacts.companion.add" = "Add to Companion";
-
-/* MECON Backend contacts: button that removes the contact from the identity's Companion */
-"mecon_backend.contacts.companion.remove" = "Remove from Companion";
-
-/* MECON Backend channels: shown when the list is empty */
-"mecon_backend.channels.empty" = "No channels.";
-
-/* MECON Backend channels: a public channel */
-"mecon_backend.channels.public" = "Public";
-
-/* MECON Backend channels: a private channel */
-"mecon_backend.channels.private" = "Private";
-
-/* MECON Backend channels: button that leaves a channel */
-"mecon_backend.channels.leave" = "Leave";
-
-/* MECON Backend channels: section header for joining a channel */
-"mecon_backend.channels.join.header" = "Join a Channel";
-
-/* MECON Backend channels: button that joins a channel of the catalogue */
-"mecon_backend.channels.join.join" = "Join";
-
-/* MECON Backend channels: shown while the catalogue is read */
-"mecon_backend.channels.join.loading" = "Loading…";
-
-/* MECON Backend channels: shown when every channel of the catalogue is joined */
-"mecon_backend.channels.join.empty" = "No other channels to join.";
-
-/* MECON Backend channels: shown when the catalogue could not be read */
-"mecon_backend.channels.join.failed" = "Could not read the channels you may join.";
-
-/* MECON Backend channels: placeholder for an invite link */
-"mecon_backend.channels.join.invite_placeholder" = "Invite link";
-
-/* MECON Backend channels: button that joins a channel by invite */
-"mecon_backend.channels.join.by_invite" = "Join by Invite";
-
-/* MECON Backend channels: name of a change that joins a channel by invite */
-"mecon_backend.channels.join.invite_title" = "channel from invite";
-
-/* MECON Backend channels: placeholder for a private channel's name */
-"mecon_backend.channels.join.name_placeholder" = "Channel name";
-
-/* MECON Backend channels: placeholder for a private channel's key */
-"mecon_backend.channels.join.key_placeholder" = "Channel key (32 hex digits)";
-
-/* MECON Backend channels: button that joins a private channel by name and key */
-"mecon_backend.channels.join.by_key" = "Join by Key";
-
-/* MECON Backend channels: footer about the channel key */
-"mecon_backend.channels.join.key_footer" = "The key is sent once and is never shown again.";
-
-/* MECON Backend channels: button that creates an invite to a channel */
-"mecon_backend.channels.invite.create" = "Create Invite";
-
-/* MECON Backend channels: note that each creation makes another invite */
-"mecon_backend.channels.invite.note" = "Each tap creates another invite. Share it only with people who may join.";
-
-/* MECON Backend channels: an invite being created */
-"mecon_backend.channels.invite.creating" = "Creating invite…";
-
-/* MECON Backend channels: a created invite; the arguments are its end and its uses */
-"mecon_backend.channels.invite.created" = "Invite valid until %@, for %d uses.";
-
-/* MECON Backend channels: button that shares a created invite */
-"mecon_backend.channels.invite.share" = "Share Invite";
-
-/* MECON Backend channels: an invite request with no answer */
-"mecon_backend.channels.invite.not_confirmed" = "No answer. An invite may have been created; creating again makes another.";
-
-// MARK: - Reception Capture
-
-/* Settings row and navigation title for the local reception capture page */
-"reception_capture.title" = "Reception Capture";
-
-/* Reception capture: toggle that turns capture on and off */
-"reception_capture.toggle" = "Capture Received Packets";
-
-/* Reception capture: footer under the toggle */
-"reception_capture.footer" = "Stores the raw packets your radio receives and their signal measurements on this device only; nothing is sent.";
-
-/* Reception capture: header of the counts section */
-"reception_capture.status.header" = "Status";
-
-/* Reception capture: count of packets captured since the radio connected */
-"reception_capture.status.captured" = "Captured This Connection";
-
-/* Reception capture: count of packets lost because the buffer or the store was full or unreadable */
-"reception_capture.status.dropped" = "Dropped";
-
-/* Reception capture: count of packets stored on this device */
-"reception_capture.status.stored" = "Stored on Device";
-
-/* Reception capture: label of the row naming where captured packets come from */
-"reception_capture.status.source" = "Source";
-
-/* Reception capture: source value when only the radio's raw packet log is used */
-"reception_capture.status.source.rx_log" = "Radio Packet Log";
-
-/* Reception capture: source value when the radio's observations stream is used as well */
-"reception_capture.status.source.observations" = "Packet Log and Observations";
-
-/* Reception capture: count of observations the radio itself did not send (over its rate or lost on the link) */
-"reception_capture.status.radio_dropped" = "Not Sent by Radio";
-
-/* Reception capture: label of the row saying whether the radio proved its key */
-"reception_capture.status.device_key" = "Device Key";
-
-/* Reception capture: device key value when the radio signed this app's challenge with the key it reports */
-"reception_capture.status.device_key.proven" = "Proven";
-
-/* Reception capture: device key value when the radio offered no proof or its proof failed; capture continues */
-"reception_capture.status.device_key.not_proven" = "Device key not proven";
-
-/* Reception capture: count of radio signatures that failed or were replayed on this connection */
-"reception_capture.status.signature_failures" = "Signature Failures";
-
-/* Reception capture: button that deletes the stored packets */
-"reception_capture.clear.button" = "Clear Captured Data";
-
-/* Reception capture: title of the clear confirmation */
-"reception_capture.clear.confirm_title" = "Clear captured data?";
-
-/* Reception capture: message of the clear confirmation */
-"reception_capture.clear.confirm_message" = "This deletes every captured packet stored on this device. Capture stays on or off as it is.";
-
-/* Reception capture: destructive button in the clear confirmation */
-"reception_capture.clear.confirm" = "Clear";
-
-/* Reception capture: shown when clearing fails */
-"reception_capture.clear.failed" = "The captured data could not be cleared.";
-
-// MARK: - Coverage
-
-/* Settings row and navigation title for the coverage page */
-"coverage.title" = "Coverage";
-
-/* Coverage: header of the mode section */
-"coverage.mode.header" = "Mode";
-
-/* Coverage: footer under the mode list */
-"coverage.mode.footer" = "Each mode that sends anything asks for its own consent. You can switch it off or withdraw at any time; that also deletes everything waiting to be sent.";
-
-/* Coverage: mode that sends nothing */
-"coverage.mode.off" = "Off";
-
-/* Coverage: mode that reports each received packet with the phone's position */
-"coverage.mode.passive" = "Passive";
-
-/* Coverage: mode where the user starts a short coverage test */
-"coverage.mode.active" = "Active";
-
-/* Coverage: explanation under the Active mode */
-"coverage.mode.active.detail" = "A short test you start: your radio asks nearby repeaters to answer, and what it hears is recorded with your phone's position.";
-
-/* Coverage: explanation under the Passive mode */
-"coverage.mode.passive.detail" = "Reports where your phone was when your radio heard a repeater.";
-
-/* Coverage: shown when Passive is on but reception capture is off, so nothing is built */
-"coverage.requirement.capture" = "Reception capture is off. Turn on Capture Received Packets in Reception Capture; until then nothing is collected.";
-
-/* Coverage: shown when Passive is on but location is not allowed, so nothing is built */
-"coverage.requirement.location" = "Location is not allowed while the app is in use. Allow it in the system Settings; until then nothing is collected.";
-
-/* Coverage: header of the status section */
-"coverage.status.header" = "Status";
-
-/* Coverage: label of the consent row */
-"coverage.status.consent" = "Consent";
-
-/* Coverage: consent value when the user has agreed */
-"coverage.status.consent.given" = "Given";
-
-/* Coverage: consent value when the user has not agreed */
-"coverage.status.consent.none" = "Not given";
-
-/* Coverage: count of observations waiting to be sent */
-"coverage.status.queued" = "Waiting to Send";
-
-/* Coverage: count of observations the outbox refused or could not store */
-"coverage.status.failed" = "Could Not Be Stored";
-
-/* Coverage: note shown when no upload credential is available */
-"coverage.status.no_credential" = "There is no upload credential yet, so nothing is uploaded. Observations wait on this device until one can be issued.";
-
-/* Coverage: shown when turning Passive on failed because the secure storage could not be opened */
-"coverage.status.setup_failed" = "Coverage could not be turned on: the encrypted queue on this device could not be opened.";
-
-/* Coverage: shown when the queue could not be deleted after switching off */
-"coverage.status.purge_failed" = "Coverage is off, but the queue on this device could not be deleted. Try Withdraw again.";
-
-/* Coverage: state of the upload credential held on this device */
-"coverage.credential.label" = "Upload Credential";
-
-"coverage.credential.none" = "None";
-
-"coverage.credential.held" = "Held on this device";
-
-"coverage.credential.revoked" = "Revoked by the Backend";
-
-"coverage.credential.pending_revoke" = "Revoke pending";
-
-/* Coverage: a step with the Backend failed; nothing is retried by itself */
-"coverage.credential.failed.issue" = "The Backend did not issue an upload credential. Nothing is uploaded; try again.";
-
-"coverage.credential.failed.store" = "The upload credential could not be kept on this device, so it is being revoked. Try again.";
-
-"coverage.credential.failed.consent" = "The Backend did not record your consent. Nothing is uploaded; try again.";
-
-"coverage.credential.failed.withdraw" = "The Backend did not record that you withdrew. It will be tried again at the next sign-in to this account.";
-
-"coverage.credential.failed.revoke" = "The Backend could not be reached to revoke the credential. It is removed here and will be revoked at the next sign-in to this account.";
-
-"coverage.credential.failed.unavailable" = "This Backend does not offer coverage upload for this account, so nothing is uploaded.";
-
-"coverage.credential.retry" = "Get Upload Credential";
-
-/* Coverage: header of the section counting packets that were not used */
-"coverage.skipped.header" = "Packets Not Used";
-
-/* Coverage: footer under the skipped counts */
-"coverage.skipped.footer" = "A packet is used only when it was relayed by a repeater and the phone had an accurate position within ten seconds of hearing it.";
-
-/* Coverage: skipped because the packet could not be read */
-"coverage.skipped.not_parsed" = "Unreadable";
-
-/* Coverage: skipped because the packet was sent directly, not flooded */
-"coverage.skipped.not_flood" = "Not Flooded";
-
-/* Coverage: skipped because the packet had no repeater in its path */
-"coverage.skipped.no_hops" = "No Repeater";
-
-/* Coverage: skipped because the path was not in a usable format */
-"coverage.skipped.bad_hop_size" = "Unusable Path";
-
-/* Coverage: skipped because the radio's key was refused */
-"coverage.skipped.device_key_refused" = "Radio Key Refused";
-
-/* Coverage: skipped because there was no accurate recent position */
-"coverage.skipped.no_fix" = "No Accurate Position";
-
-/* Coverage: skipped because the observation failed its checks */
-"coverage.skipped.invalid" = "Failed Checks";
-
-/* Coverage: destructive button that withdraws consent and deletes what is waiting */
-"coverage.withdraw.button" = "Withdraw and Delete Queue";
-
-/* Coverage: title of the consent sheet for Passive mode */
-"coverage.consent.title" = "Passive Coverage";
-
-/* Coverage: what Passive mode sends, on the consent sheet */
-"coverage.consent.sends" = "For each packet your radio hears from a repeater, the app sends: your phone's position, the time, the repeater's short identifier, the signal-to-noise ratio and the radio settings.";
-
-/* Coverage: what Passive mode never sends, on the consent sheet */
-"coverage.consent.never" = "It never sends message content or packet bytes.";
-
-/* Coverage: where the data goes, on the consent sheet */
-"coverage.consent.where" = "Observations are stored on the Backend you sign in to. Until an upload credential can be issued, nothing is sent and they wait on this device in an encrypted queue.";
-
-/* Coverage: how to stop, on the consent sheet */
-"coverage.consent.withdraw" = "You can withdraw at any time. Withdrawing deletes everything still waiting to be sent.";
-
-/* Coverage: button that accepts the mode the consent sheet describes */
-"coverage.consent.accept" = "Agree and Turn On";
-
-/* Coverage: button that cancels the consent sheet */
-"coverage.consent.cancel" = "Not Now";
-
-/* Coverage: title of the Active mode consent sheet */
-"coverage.consent.active.title" = "Active Coverage";
-
-/* Coverage: what Active mode sends */
-"coverage.consent.active.sends" = "Each time you run a coverage test, the app sends: your phone's position, the time, and for every repeater or room that answered its short identifier, its public key, and the signal-to-noise ratio and signal strength measured. If nothing answers, it sends that nothing was heard.";
-
-/* Coverage: what Active mode never does */
-"coverage.consent.active.never" = "It never sends message content or packet bytes, and it sends no message to any channel. A test is one short discovery request that only repeaters and rooms nearby answer. It runs only when you tap the button, at most once a minute.";
-
-/* Coverage: section title of the Active test */
-"coverage.active.header" = "Coverage Test";
-
-/* Coverage: button that runs one Active test */
-"coverage.active.run" = "Run Coverage Test";
-
-/* Coverage: button label while a test is running */
-"coverage.active.running" = "Testing…";
-
-/* Coverage: button label while the one-per-minute limit applies; the argument is the seconds left */
-"coverage.active.wait" = "Run Again in %ds";
-
-/* Coverage: explanation under the test button */
-"coverage.active.footer" = "One test sends one short request and listens for about fifteen seconds. Nothing runs by itself.";
-
-/* Coverage: Active needs its consent */
-"coverage.active.missing.consent" = "Agree to Active coverage first.";
-
-/* Coverage: Active needs a connected radio */
-"coverage.active.missing.companion" = "Connect your radio to run a test.";
-
-/* Coverage: Active needs location */
-"coverage.active.missing.location" = "Location is not allowed while the app is in use. Allow it in the system Settings to run a test.";
-
-/* Coverage: result of a test; the arguments are how many repeaters or rooms answered and how many were queued */
-"coverage.active.result.heard" = "%d heard, %d queued to send.";
-
-/* Coverage: result of a test that nothing answered */
-"coverage.active.result.none_heard" = "Nothing answered. That was recorded.";
-
-/* Coverage: a test that was not recorded because the phone had no accurate position */
-"coverage.active.result.no_fix" = "Not recorded: no accurate position of your phone was available. Wait for a better position and try again.";
-
-/* Coverage: a test whose items failed the checks */
-"coverage.active.result.invalid" = "Not recorded: the result failed its checks.";
-
-/* Coverage: a test whose result could not be stored */
-"coverage.active.result.not_stored" = "The result could not be stored on this device.";
-
-/* Coverage: a test whose request could not be sent */
-"coverage.active.result.failed" = "The test could not be sent. Check your radio connection.";
+"Appearance.Themes.Header" = "Choose a theme";
+"Appearance.Themes.SectionTitle" = "Theme";
+"Appearance.Themes.Selected" = "Selected";
+"Appearance.MoreThemes.Link" = "Unlock All Themes";
+"Appearance.Themes.Footer" = "Includes all current and future themes and supports MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "All themes unlocked. Thank you for your support.";
+"Appearance.Preview.DualMode" = "Light and Dark";
+"Appearance.Preview.DarkOnly" = "Dark Only";
+"Appearance.Preview.UnlockButton" = "Unlock All Themes — %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Unlock All Themes";
+"Appearance.Preview.Footnote" = "One-time purchase. Includes future themes.";
+"Appearance.Preview.Badge" = "Preview";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Signal check";
+"Appearance.Preview.SampleOutgoing" = "Received 2 hops away";
+"Appearance.Preview.SampleSender" = "Alice";
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Sample conversation preview using the %@ theme";
+
+/* MARK: Appearance accessibility */
+"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Theme %@, owned";
+"Appearance.Accessibility.ThemeCard.OwnedHint" = "Applies this theme";
+"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Theme %@, currently selected";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Previews this theme";
+"Appearance.Accessibility.Swatch.DualMode" = "%@, light and dark variants";
+"Appearance.Accessibility.Swatch.DarkOnly" = "%@, dark only";
 
 // MARK: - Quick Replies
 

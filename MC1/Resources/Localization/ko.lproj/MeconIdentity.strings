@@ -1,0 +1,17 @@
+/* Upstream strings that MECON words differently, as "<table>.<key>" (MeconStrings.swift). */
+
+"Contacts.contacts.qr.shareSubject" = "MeshContinuum 연락처";
+"Contacts.contacts.share.contactLabel" = "MeshContinuum 연락처: %@";
+"Localizable.error.intent.notConnected" = "연결된 무선 기기가 없습니다. MeshContinuum에서 무선 기기를 연결한 후 다시 시도하십시오.";
+"Onboarding.welcome.title" = "MeshContinuum";
+"Settings.Feedback.Header.Body" = "버그와 아이디어는 GitHub Issue로 알려 주세요.";
+"Settings.deviceSelection.setupFooter" = "MeshContinuum에 추가하려면 이 기기를 지우십시오.";
+"Settings.deviceSelection.setupFooterPlural" = "MeshContinuum에 추가하려면 이 기기들을 지우십시오.";
+"Settings.deviceSelection.setupMessage" = "이 기기는 iPhone과 페어링되어 있습니다. MeshContinuum에 추가하려면 먼저 이 기기를 지워야 합니다.";
+"Settings.deviceSelection.setupMessagePlural" = "이 기기들은 iPhone과 페어링되어 있습니다. MeshContinuum에 무선 기기를 추가하려면 먼저 이 기기들을 지워야 합니다.";
+"Tools.intent.send.foreground" = "이 메시지 전송을 완료하려면 MeshContinuum을 여십시오.";
+"Tools.intent.status.dialog.notReady" = "MeshContinuum이 아직 시작 중입니다. 잠시 후 다시 시도하십시오.";
+"Tools.tools.cli.welcomeLine1" = "MeshContinuum CLI";
+
+/* Title of the intent behind the Control Center button; the system reads it */
+"intent.openApp.title" = "MeshContinuum 열기";

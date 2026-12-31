@@ -10,7 +10,7 @@ import SwiftUI
 /// region scope, never widens the scope without asking, and never uses another scope
 /// when the chosen one is not offered.
 struct BackendComposer: View {
-  private typealias Strings = L10n.Chats.Chats.Backend.Send
+  private typealias Strings = L10n.MeconChats.Backend.Send
   @Environment(\.appState) private var appState
   let model: MeconBackendModel
   let conversation: MECONReaderAPI.Conversation
@@ -331,7 +331,7 @@ struct BackendComposer: View {
 
 /// How one send's state reads.
 extension BackendOutgoing {
-  private typealias Strings = L10n.Chats.Chats.Backend.Send
+  private typealias Strings = L10n.MeconChats.Backend.Send
 
   var statusText: String {
     switch phase {

@@ -6,8 +6,8 @@ import MECONReaderAPI
 extension ReaderAPIError: @retroactive LocalizedError {
   public var errorDescription: String? {
     let sentence = switch self {
-    case .timeout, .transport: L10n.Settings.MeconBackend.Failure.connection
-    default: L10n.Settings.MeconBackend.Failure.request
+    case .timeout, .transport: L10n.MeconBackend.Failure.connection
+    default: L10n.MeconBackend.Failure.request
     }
     guard let reference = safeRequestID?.prefix(8) else { return sentence }
     return "\(sentence) (ref \(reference))"

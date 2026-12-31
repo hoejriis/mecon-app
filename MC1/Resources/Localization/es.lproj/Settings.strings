@@ -179,11 +179,11 @@
 
 /* Sheet body when one device is paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessage" = "Este dispositivo está emparejado con iPhone. Tendrás que olvidarlo antes de añadirlo a MeshContinuum.";
+"deviceSelection.setupMessage" = "Este dispositivo está emparejado con iPhone. Tendrás que olvidarlo antes de añadirlo a MeshCore One.";
 
 /* Sheet body when several devices are paired with iPhone */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupMessagePlural" = "Estos dispositivos están emparejados con iPhone. Tendrás que olvidarlos antes de añadir una radio a MeshContinuum.";
+"deviceSelection.setupMessagePlural" = "Estos dispositivos están emparejados con iPhone. Tendrás que olvidarlos antes de añadir una radio a MeshCore One.";
 
 /* Reassurance that forgetting the iPhone pairing does not delete conversations */
 /* AI-translated - please verify with native speakers. */
@@ -199,11 +199,11 @@
 
 /* Footer under Previously Paired when one needs-setup row is present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooter" = "Olvida este dispositivo para añadirlo a MeshContinuum.";
+"deviceSelection.setupFooter" = "Olvida este dispositivo para añadirlo a MeshCore One.";
 
 /* Footer under Previously Paired when several needs-setup rows are present */
 /* AI-translated - please verify with native speakers. */
-"deviceSelection.setupFooterPlural" = "Olvida estos dispositivos para añadirlos a MeshContinuum.";
+"deviceSelection.setupFooterPlural" = "Olvida estos dispositivos para añadirlos a MeshCore One.";
 
 /* VoiceOver label for a needs-setup row. %@ is the accessory name */
 /* AI-translated - please verify with native speakers. */
@@ -722,6 +722,9 @@
 
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Recopilar registros de depuración";
+
+/* Footer shown when debug log collection is off */
+"diagnostics.footer.disabled" = "No se recopilan registros de depuración locales.";
 
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Desactivar recopilación";
@@ -2413,11 +2416,72 @@
 /* VoiceOver announcement when the export success sheet appears; %@ is the filename */
 "settings.backup.export.success.announcement" = "Copia de seguridad guardada como %@";
 
+/* Error shown when applying a theme the user does not own */
+"Support.Error.ThemeNotOwned" = "No tienes este tema.";
+
+/* VoiceOver announcement when a refund reverts the active theme to the default */
+"Appearance.Accessibility.ThemeReverted" = "Tema restablecido al predeterminado.";
+
+/* MARK: Support (purchase) screen */
+"Support.Title" = "Apoyar MeshCore One";
+"Support.Header.Body" = "MeshCore One es gratis y de código abierto. Desbloquea temas adicionales o deja una propina para apoyar el desarrollo continuo.";
+"Support.Row.Subtitle" = "Temas y propinas opcionales";
+"Support.Row.SupporterSubtitle" = "Gracias por tu apoyo";
+"Support.Row.SideloadSubtitle" = "GitHub Sponsors";
+"Support.Themes.Title" = "Temas";
+"Support.Themes.Owned" = "Adquirido";
+"Support.Themes.PurchasedFooter" = "Aplica tu nuevo tema en Ajustes → Apariencia.";
+"Support.Themes.AllUnlocked" = "¡Todos los temas desbloqueados!";
+"Support.Bundle.Title" = "Todos los temas";
+"Support.Bundle.Subtitle" = "Incluye los temas que se añadan en el futuro.";
+"Support.Contributions.Title" = "Contribuciones";
+"Support.Contributions.Footer" = "Una propina de agradecimiento que apoya el desarrollo de MC1. Sin bienes físicos ni beneficios de membresía.";
+"Support.Contributions.HighValueConfirm" = "¿Enviar %@?";
+"Support.Contributions.ConfirmButton" = "Contribuir %@";
+"Support.Restore.Button" = "Restaurar compras";
+"Support.Restore.Syncing" = "Restaurando…";
+"Support.Refund.Link" = "Solicitar un reembolso";
+"Support.Pending.Banner" = "Esperando aprobación: tu compra se activará cuando se apruebe.";
+"Support.Pending.Button" = "Esperando aprobación";
+"Support.Contact.Link" = "Contactar con soporte";
+"Support.ThankYou.Title" = "¡Gracias!";
+"Support.ThankYou.Body" = "Gracias por tu apoyo, significa mucho. ¡Seguiré trabajando para mejorar MC1!";
+
 /* MARK: Feedback screen */
 /* AI-translated - please verify with native speakers. */
 "Feedback.Title" = "Comentarios";
-"Feedback.Header.Body" = "Informa de errores e ideas en una GitHub Issue.";
+"Feedback.Header.Body" = "Preferimos GitHub Issues, pero el correo también va bien.";
 "Feedback.GitHub.Link" = "Abrir un GitHub Issue";
+"Feedback.Email.Link" = "Escribir al desarrollador";
+
+/* MARK: Theme display names */
+"Support.Theme.Default" = "Predeterminado";
+"Support.Theme.Ember" = "Brasa";
+"Support.Theme.Fern" = "Helecho";
+"Support.Theme.Marine" = "Marino";
+"Support.Theme.Olive" = "Oliva";
+"Support.Theme.Lavender" = "Lavanda";
+"Support.Theme.Spruce" = "Pícea";
+
+/* MARK: Support error messages (mapped from StoreServiceError) */
+"Support.Error.ProductsNotLoaded" = "No se pudieron cargar los productos.";
+"Support.Error.ProductNotFound" = "Producto no encontrado.";
+"Support.Error.PurchaseFailed" = "La compra falló: %@";
+"Support.Error.NetworkUnavailable" = "Red no disponible.";
+"Support.Error.VerificationFailed" = "No se pudo verificar tu compra.";
+"Support.Error.NotEntitled" = "Las compras están restringidas en este dispositivo. Comprueba las restricciones de contenido de Tiempo de uso.";
+"Support.Error.StorefrontUnavailable" = "Este producto no está disponible en tu región.";
+"Support.Error.Unsupported" = "Las compras dentro de la app no son compatibles con este dispositivo.";
+
+/* MARK: Support accessibility (label = identity+state, hint = action) */
+"Support.Accessibility.ThemeCard.LockedLabel" = "Tema %@, bloqueado";
+"Support.Accessibility.ThemeCard.OwnedLabel" = "Tema %@, adquirido";
+"Support.Accessibility.BundleCard.LockedLabel" = "Paquete Todos los temas, bloqueado, %@";
+"Support.Accessibility.BundleCard.LockedHint" = "Compra el paquete Todos los temas";
+"Support.Accessibility.BundleCard.LoadingLabel" = "Paquete Todos los temas, cargando precio";
+"Support.Accessibility.ContributionRow.Label" = "%1$@, %2$@";
+"Support.Accessibility.ContributionRow.Hint" = "Envía una propina de agradecimiento";
+"Support.Accessibility.TipConfirmAnnouncement" = "Gracias por tu propina.";
 
 /* MARK: Appearance (selection) screen */
 "Appearance.Title" = "Apariencia";
@@ -2425,6 +2489,35 @@
 "Appearance.Scheme.System" = "Sistema";
 "Appearance.Scheme.Light" = "Claro";
 "Appearance.Scheme.Dark" = "Oscuro";
+"Appearance.Themes.Header" = "Elige un tema";
+/* TODO: translate */
+"Appearance.Themes.SectionTitle" = "Theme";
+"Appearance.Themes.Selected" = "Seleccionado";
+"Appearance.MoreThemes.Link" = "Desbloquear todos los temas";
+"Appearance.Themes.Footer" = "Incluye todos los temas actuales y futuros y apoya MeshCore One.";
+"Appearance.Themes.AllUnlockedFooter" = "¡Todos los temas desbloqueados! Gracias por tu apoyo.";
+"Appearance.Preview.DualMode" = "Claro y oscuro";
+"Appearance.Preview.DarkOnly" = "Solo oscuro";
+"Appearance.Preview.UnlockButton" = "Desbloquear todos los temas — %@";
+"Appearance.Preview.UnlockButtonNoPrice" = "Desbloquear todos los temas";
+"Appearance.Preview.Footnote" = "Compra única. Incluye los temas futuros.";
+"Appearance.Preview.Badge" = "Vista previa";
+"Appearance.Preview.SampleChannel" = "#public";
+"Appearance.Preview.SampleIncoming" = "Prueba de señal";
+"Appearance.Preview.SampleOutgoing" = "Recibido a 2 saltos";
+/* TODO: translate */
+"Appearance.Preview.SampleSender" = "Alice";
+/* TODO: translate */
+"Appearance.Preview.SampleMessage" = "Test";
+"Appearance.Preview.Accessibility.SampleLabel" = "Vista previa de una conversación de ejemplo con el tema %@";
+
+/* MARK: Appearance accessibility */
+"Appearance.Accessibility.ThemeCard.OwnedLabel" = "Tema %@, adquirido";
+"Appearance.Accessibility.ThemeCard.OwnedHint" = "Aplica este tema";
+"Appearance.Accessibility.ThemeCard.SelectedLabel" = "Tema %@, seleccionado actualmente";
+"Appearance.Accessibility.ThemeCard.LockedHint" = "Muestra la vista previa de este tema";
+"Appearance.Accessibility.Swatch.DualMode" = "%@, variantes clara y oscura";
+"Appearance.Accessibility.Swatch.DarkOnly" = "%@, solo oscuro";
 
 // MARK: - Quick Replies
 

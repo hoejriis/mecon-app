@@ -12,7 +12,7 @@ This guide provides information for developers who want to contribute to this pr
   ```bash
   brew install xcodegen
   ```
-- **SwiftGen**: Required for localization code generation (runs as an Xcode pre-build script).
+- **SwiftGen**: Required for localization code generation (`make strings`; `make generate` and an Xcode pre-build script run it too, and `L10n.swift` is not committed).
   ```bash
   brew install swiftgen
   ```

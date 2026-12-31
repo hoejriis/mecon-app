@@ -59,7 +59,7 @@ XCSIFT_WITH_HEARTBEAT = { \
 	}
 
 .DEFAULT_GOAL := help
-.PHONY: help generate test test-packages test-meshcore test-services test-app mecp-sync lint test-scripts check
+.PHONY: help generate strings test test-packages test-meshcore test-services test-app mecp-sync lint test-scripts check
 # Package suites run on the host.
 # .NOTPARALLEL keeps `make -j` from colliding on shared builds and simulators.
 .NOTPARALLEL:
@@ -79,7 +79,11 @@ dev.yml:
 	@echo "dev.yml not found, creating empty stub (set DEVELOPMENT_TEAM for local signing)"
 	@echo "$$DEV_YML_STUB" > dev.yml
 
-generate: dev.yml ## Regenerate MC1.xcodeproj from project.yml (xcodegen)
+strings: ## Generate L10n.swift from the string tables (swiftgen); it is not committed
+	mkdir -p MC1/Resources/Generated
+	swiftgen config run --config swiftgen.yml
+
+generate: dev.yml strings ## Regenerate MC1.xcodeproj from project.yml (xcodegen)
 	xcodegen generate
 
 mecp-sync: ## Vendor MECP language packs and conformance vectors for VER=vX.Y.Z
@@ -97,12 +101,12 @@ CI_ONLY_JOBS := changes reader-linux reader-client reader-journey reader-discove
 
 check: $(foreach j,$(CHECK_JOBS),$(word 2,$(subst :, ,$j))) ## Run the gating CI checks a Mac host can run, in CI's order
 
-lint: ## Lint, format check and generated-code check (the linting job)
+lint: ## Lint, format check and string generation (the linting job)
 	swiftlint lint --strict
 	swiftformat --version
 	swiftformat --lint --strict .
+	mkdir -p MC1/Resources/Generated
 	swiftgen config run --config swiftgen.yml
-	git diff --exit-code
 
 test-scripts: ## Run the Python script tests (the scripts job)
 	python3 scripts/tests/test_testflight_gate.py -v

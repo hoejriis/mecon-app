@@ -150,17 +150,12 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: command -v swiftgen >/dev/null 2>&1 || brew install swiftgen
 
-      - name: Regenerate
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: swiftgen config run --config swiftgen.yml
-
-      - name: Verify no generated changes
+      # L10n.swift is not committed; the app jobs generate it again before they build.
+      - name: Generate L10n.swift
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: |
-          if ! git diff --exit-code; then
-            echo "::error::Generated files are out of date. Run 'swiftgen config run --config swiftgen.yml' and commit the result."
-            exit 1
-          fi
+          mkdir -p MC1/Resources/Generated
+          swiftgen config run --config swiftgen.yml
 
   scripts:
     name: Script tests

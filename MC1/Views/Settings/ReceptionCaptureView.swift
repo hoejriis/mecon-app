@@ -13,59 +13,59 @@ struct ReceptionCaptureView: View {
   var body: some View {
     List {
       Section {
-        Toggle(L10n.Settings.ReceptionCapture.toggle, isOn: enabledBinding)
+        Toggle(L10n.MeconReceptionCapture.toggle, isOn: enabledBinding)
           .meconIdentifier(.captureToggle)
       } footer: {
-        Text(L10n.Settings.ReceptionCapture.footer)
+        Text(L10n.MeconReceptionCapture.footer)
       }
       .themedRowBackground(theme)
 
       Section {
-        LabeledContent(L10n.Settings.ReceptionCapture.Status.captured, value: count(\.capturedCount))
+        LabeledContent(L10n.MeconReceptionCapture.Status.captured, value: count(\.capturedCount))
           .meconIdentifier(.captureCaptured)
-        LabeledContent(L10n.Settings.ReceptionCapture.Status.dropped, value: count(\.droppedCount))
+        LabeledContent(L10n.MeconReceptionCapture.Status.dropped, value: count(\.droppedCount))
           .meconIdentifier(.captureDropped)
-        LabeledContent(L10n.Settings.ReceptionCapture.Status.stored, value: count(\.storedCount))
+        LabeledContent(L10n.MeconReceptionCapture.Status.stored, value: count(\.storedCount))
           .meconIdentifier(.captureStored)
-        LabeledContent(L10n.Settings.ReceptionCapture.Status.source, value: sourceText)
+        LabeledContent(L10n.MeconReceptionCapture.Status.source, value: sourceText)
           .meconIdentifier(.captureSource)
         if summary?.observationsActive == true {
-          LabeledContent(L10n.Settings.ReceptionCapture.Status.radioDropped, value: count(\.radioDroppedCount))
+          LabeledContent(L10n.MeconReceptionCapture.Status.radioDropped, value: count(\.radioDroppedCount))
             .meconIdentifier(.captureRadioDropped)
         }
-        LabeledContent(L10n.Settings.ReceptionCapture.Status.deviceKey, value: deviceKeyText)
+        LabeledContent(L10n.MeconReceptionCapture.Status.deviceKey, value: deviceKeyText)
           .meconIdentifier(.captureDeviceKey)
         if let failures = summary?.signatureFailureCount, failures > 0 {
-          LabeledContent(L10n.Settings.ReceptionCapture.Status.signatureFailures, value: failures.formatted())
+          LabeledContent(L10n.MeconReceptionCapture.Status.signatureFailures, value: failures.formatted())
             .meconIdentifier(.captureSignatureFailures)
         }
       } header: {
-        Text(L10n.Settings.ReceptionCapture.Status.header)
+        Text(L10n.MeconReceptionCapture.Status.header)
       }
       .themedRowBackground(theme)
 
       Section {
-        Button(L10n.Settings.ReceptionCapture.Clear.button, role: .destructive) {
+        Button(L10n.MeconReceptionCapture.Clear.button, role: .destructive) {
           showingClearConfirmation = true
         }
         .disabled(isClearing)
         .meconIdentifier(.captureClear)
         .confirmationDialog(
-          L10n.Settings.ReceptionCapture.Clear.confirmTitle,
+          L10n.MeconReceptionCapture.Clear.confirmTitle,
           isPresented: $showingClearConfirmation,
           titleVisibility: .visible
         ) {
-          Button(L10n.Settings.ReceptionCapture.Clear.confirm, role: .destructive) {
+          Button(L10n.MeconReceptionCapture.Clear.confirm, role: .destructive) {
             clear()
           }
           .meconIdentifier(.captureClearConfirm)
           Button(L10n.Localizable.Common.cancel, role: .cancel) {}
             .meconIdentifier(.captureClearCancel)
         } message: {
-          Text(L10n.Settings.ReceptionCapture.Clear.confirmMessage)
+          Text(L10n.MeconReceptionCapture.Clear.confirmMessage)
         }
         if clearFailed {
-          Text(L10n.Settings.ReceptionCapture.Clear.failed)
+          Text(L10n.MeconReceptionCapture.Clear.failed)
             .foregroundStyle(.red)
             .meconIdentifier(.captureClearFailed)
         }
@@ -73,7 +73,7 @@ struct ReceptionCaptureView: View {
       .themedRowBackground(theme)
     }
     .themedCanvas(theme)
-    .navigationTitle(L10n.Settings.ReceptionCapture.title)
+    .navigationTitle(L10n.MeconReceptionCapture.title)
     .navigationBarTitleDisplayMode(.inline)
     .task {
       while !Task.isCancelled {
@@ -102,15 +102,15 @@ struct ReceptionCaptureView: View {
   private var sourceText: String {
     guard let summary else { return "–" }
     return summary.observationsActive
-      ? L10n.Settings.ReceptionCapture.Status.Source.observations
-      : L10n.Settings.ReceptionCapture.Status.Source.rxLog
+      ? L10n.MeconReceptionCapture.Status.Source.observations
+      : L10n.MeconReceptionCapture.Status.Source.rxLog
   }
 
   private var deviceKeyText: String {
     guard let summary else { return "–" }
     return summary.deviceKeyProof == .proven
-      ? L10n.Settings.ReceptionCapture.Status.DeviceKey.proven
-      : L10n.Settings.ReceptionCapture.Status.DeviceKey.notProven
+      ? L10n.MeconReceptionCapture.Status.DeviceKey.proven
+      : L10n.MeconReceptionCapture.Status.DeviceKey.notProven
   }
 
   private func refresh() async {

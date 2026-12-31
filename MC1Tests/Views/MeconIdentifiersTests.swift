@@ -187,8 +187,8 @@ struct MeconIdentifiersTests {
 
   private static func tableEntry(_ state: MeconState) -> (table: String, key: String) {
     switch state {
-    case .favourite: ("Settings", "mecon_backend.contacts.favourite")
-    case .shellUnlocking: ("Chats", "chats.backend.a11y.unlocking")
+    case .favourite: ("MeconBackend", "contacts.favourite")
+    case .shellUnlocking: ("MeconChats", "backend.a11y.unlocking")
     }
   }
 

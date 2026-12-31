@@ -10,7 +10,7 @@ import SwiftUI
 /// conversation read on the Backend. When the conversation is gone (signed out, revoked,
 /// another user), Chats closes it; until then it shows nothing stale.
 struct BackendChatView: View {
-  private typealias Strings = L10n.Chats.Chats.Backend
+  private typealias Strings = L10n.MeconChats.Backend
   @Environment(\.appTheme) private var theme
   @Environment(\.appState) private var appState
   let model: MeconBackendModel
@@ -230,7 +230,7 @@ struct BackendChatView: View {
 
 /// One Backend message: sender, text, time, and the path it was seen on.
 private struct BackendMessageRow: View {
-  private typealias Strings = L10n.Chats.Chats.Backend
+  private typealias Strings = L10n.MeconChats.Backend
   let message: MECONReaderAPI.Message
   /// The user's own send this message records, if it was sent from this app.
   var send: BackendOutgoing?
@@ -294,7 +294,7 @@ private struct BackendMessageRow: View {
 /// A message only the connected Companion has, from the time the account was linked: it
 /// is shown with the Companion's own evidence of how it arrived.
 private struct BackendLocalRow: View {
-  private typealias Strings = L10n.Chats.Chats.Backend
+  private typealias Strings = L10n.MeconChats.Backend
   let entry: TimelineEntry
 
   var body: some View {
@@ -357,7 +357,7 @@ private struct BackendSendStatus: View {
       Text(item.statusText)
         .meconIdentifier(.chatSendStatus, item: item.id)
       if item.canCheckAgain {
-        Button(L10n.Chats.Chats.Backend.Send.checkAgain) { checkAgain(item.id) }
+        Button(L10n.MeconChats.Backend.Send.checkAgain) { checkAgain(item.id) }
           .buttonStyle(.borderless)
           .meconIdentifier(.chatCheckAgain, item: item.id)
       }

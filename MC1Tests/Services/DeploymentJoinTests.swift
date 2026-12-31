@@ -168,7 +168,7 @@ struct DeploymentJoinTests {
 
     // Another invitation while joined is refused: leaving is the user's own step.
     #expect(await join.join(text: Self.link) == false)
-    #expect(join.errorText == L10n.Settings.MeconBackend.Join.alreadyJoined)
+    #expect(join.errorText == L10n.MeconBackend.Join.alreadyJoined)
     #expect(driver.enrolled.count == 1)
     #expect(join.phase == .joined(deploymentID: Self.deployment))
 
@@ -214,13 +214,13 @@ struct DeploymentJoinTests {
     let driver = FakeDiscoveryDriver(choosing: nil, refusal: "genesis_mismatch")
     let join = makeJoin(model, driver)
     #expect(await join.join(text: Self.link) == false)
-    #expect(join.errorText == L10n.Settings.MeconBackend.Join.Failed.unverified("genesis_mismatch"))
+    #expect(join.errorText == L10n.MeconBackend.Join.Failed.unverified("genesis_mismatch"))
     #expect(join.phase == .idle)
     #expect(model.discovery == nil)
 
     let unreachable = makeJoin(model, FakeDiscoveryDriver(choosing: nil, refusal: "unreachable"))
     #expect(await unreachable.join(text: Self.link) == false)
-    #expect(unreachable.errorText == L10n.Settings.MeconBackend.Join.Failed.unreachable)
+    #expect(unreachable.errorText == L10n.MeconBackend.Join.Failed.unreachable)
   }
 
   @Test

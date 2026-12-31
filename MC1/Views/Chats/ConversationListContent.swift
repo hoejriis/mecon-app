@@ -145,15 +145,15 @@ struct ConversationListContent: View {
       LazyVStack(spacing: 0) {
         Section {} header: { filterHeader }
         ContentUnavailableView {
-          Label(L10n.Chats.Chats.EmptyState.NotConnected.title, systemImage: "antenna.radiowaves.left.and.right.slash")
+          Label(L10n.MeconChats.EmptyState.NotConnected.title, systemImage: "antenna.radiowaves.left.and.right.slash")
         } description: {
-          Text(L10n.Chats.Chats.EmptyState.NotConnected.description)
+          Text(L10n.MeconChats.EmptyState.NotConnected.description)
         } actions: {
           if let onSignIn {
-            Button(L10n.Chats.Chats.EmptyState.NotConnected.signIn, action: onSignIn)
+            Button(L10n.MeconChats.EmptyState.NotConnected.signIn, action: onSignIn)
           }
           if let onPairRadio {
-            Button(L10n.Chats.Chats.EmptyState.NotConnected.pairRadio, action: onPairRadio)
+            Button(L10n.MeconChats.EmptyState.NotConnected.pairRadio, action: onPairRadio)
           }
         }
         .containerRelativeFrame([.horizontal, .vertical])
@@ -290,10 +290,10 @@ struct ConversationListContent: View {
         }
       } header: {
         HStack(spacing: 8) {
-          Text(L10n.Chats.Chats.Backend.section)
+          Text(L10n.MeconChats.Backend.section)
             .meconIdentifier(.chatsBackendHeader)
           if backendOffline != nil {
-            Label(L10n.Chats.Chats.Backend.Offline.header, systemImage: "icloud.slash")
+            Label(L10n.MeconChats.Backend.Offline.header, systemImage: "icloud.slash")
               .font(.subheadline)
               .meconIdentifier(.chatsOffline)
           }
