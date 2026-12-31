@@ -111,6 +111,6 @@ make generate          # writes MC1.xcodeproj and an empty dev.yml for local sig
 make test-packages     # MeshCore and MC1Services package tests on the macOS host
 ```
 
-CI runs on the forge's `xcode-27` Mac runner and Linux runners with no signing secrets. The single workflow `ci.yml` runs on every pull request to `main` and every push to `main`: lint, format and code-generation checks, the script tests, the MeshCore and MC1Services package tests, the full app test suite, the MeshCore Linux build, and the `MECONReaderAPI` package tests and journeys on Linux and macOS, ending in a `gate` job. A separate advisory `App Tests` workflow runs the app suite by hand and weekly on `main`; see [Testing](Testing.md).
+CI runs on the forge's `xcode-27` Mac runner and Linux runners with no signing secrets. The single workflow `ci.yml` runs on every pull request to `main` and every push to `main`: lint, format and code-generation checks, the script tests, the MeshCore and MC1Services package tests, the full app test suite (on a pull request, only for an approved head or with the `full-ci` label), the MeshCore Linux build, and the `MECONReaderAPI` package tests and journeys on Linux and macOS, ending in a `gate` job. A separate advisory `App Tests` workflow runs the app suite by hand and weekly on `main`; see [Testing](Testing.md).
 
 The app has its own identity: display name MeshContinuum, bundle prefix `io.github.hoejriis.mecon`, URL scheme `mecon://`, and no in-app purchases (see the local-changes table).

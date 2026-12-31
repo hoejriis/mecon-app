@@ -15,8 +15,9 @@ run, the gate stays red, and the author retries.
 The answer goes to $GITHUB_OUTPUT (stdout when unset) as `due=true` or `due=false`, the reason
 to stderr; the script exits 0 either way.
 
-Reads GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SERVER_URL and GITHUB_REPOSITORY. The public
-API needs no credential; FORGE_TOKEN is sent when set.
+Reads GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SERVER_URL and GITHUB_REPOSITORY. The
+reviews are read without a credential, which works only while the repository is public. If it
+becomes private, the step in ci.yml must pass the job token as FORGE_TOKEN, which is sent when set.
 """
 
 from __future__ import annotations

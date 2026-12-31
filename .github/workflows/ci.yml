@@ -36,11 +36,14 @@ env:
   CI_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
 concurrency:
-  # A new push to a pull request cancels the superseded run. So does adding a label (any
-  # label): the new run of the same head takes over. A push to main has its own
-  # group per commit and is never cancelled, so every main commit gets a gate status.
+  # A new push to a pull request cancels the superseded run. So does adding `app-tests` or
+  # `full-ci`: the new run of the same head takes over, with the app suite. Any other label
+  # event waits for the run in progress instead of cancelling it; its run is not skipped,
+  # because a skipped gate would read as passed. The forge triggers on `labeled` but calls the
+  # action `label_updated`. A push to main has its own group per commit and is never
+  # cancelled, so every main commit gets a gate status.
   group: ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (!contains(github.event.action, 'label') || (github.event.action == 'labeled' || github.event.action == 'label_updated') && (github.event.label.name == 'app-tests' || github.event.label.name == 'full-ci')) }}
 
 jobs:
   changes:
@@ -923,7 +926,8 @@ jobs:
           outputs = needs.get("changes", {}).get("outputs") or {}
           if os.environ["EVENT"] == "pull_request" and outputs.get("code") != "false" and outputs.get("app_tests") == "false":
               print("::error title=ci gate::app tests wait for an approval of this head; once approved, "
-                    "add the app-tests label (or remove and add it) to run them")
+                    "add the app-tests label (or remove and add it) to run them; on a pull request from a fork "
+                    "a maintainer adds it")
               sys.exit(1)
           PY
 

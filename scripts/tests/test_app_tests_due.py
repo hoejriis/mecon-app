@@ -155,6 +155,36 @@ class Workflow(unittest.TestCase):
         self.assertIn("needs.changes.outputs.app_tests != 'false'", job)
         self.assertRegex(self.ci, re.compile(r"^    types: \[opened, synchronize, reopened, labeled\]$", re.M))
 
+    def job(self, name):
+        return re.split(r"\n  [\w-]+:\n", self.ci.split(f"\n  {name}:\n", 1)[1], maxsplit=1)[0]
+
+    def test_the_gate_and_the_changes_job_are_wired_as_the_tests_above_assume(self):
+        self.assertIn("\n          EVENT: ${{ github.event_name }}\n", self.job("gate"))
+        changes = self.job("changes")
+        self.assertIn("\n      app_tests: ${{ steps.tested.outputs.tested == 'true' && 'false' || steps.app_tests.outputs.due"
+                      " || 'true' }}\n", changes)
+        step = next(s for s in changes.split("\n      - ") if "\n        run: python3 ci/app_tests_due.py\n" in s + "\n")
+        self.assertIn("\n        id: app_tests\n", step)
+        self.assertIn("\n        if: ${{ github.event_name == 'pull_request' }}\n", step)
+
+    def cancels(self, action, label="", event="pull_request"):
+        """Evaluate the workflow's cancel-in-progress expression for one event."""
+        expression = re.search(r"^  cancel-in-progress: \$\{\{ (.+) \}\}$", self.ci, re.M).group(1)
+        for name, value in (("github.event.label.name", label), ("github.event.action", action), ("github.event_name", event)):
+            expression = expression.replace(name, repr(value))
+        expression = expression.replace("&&", " and ").replace("||", " or ").replace("!contains", "not contains")
+        return eval(expression, {"contains": lambda text, part: part in text})
+
+    def test_only_a_push_or_a_label_that_starts_the_suite_cancels_the_run_in_progress(self):
+        self.assertTrue(self.cancels("synchronize"))
+        for action in ("labeled", "label_updated"):  # GitHub's name for the action, and this forge's
+            self.assertTrue(self.cancels(action, "app-tests"))
+            self.assertTrue(self.cancels(action, "full-ci"))
+            self.assertFalse(self.cancels(action, "bug"))
+            self.assertFalse(self.cancels(action))
+        self.assertFalse(self.cancels("label_cleared", "app-tests"))
+        self.assertFalse(self.cancels("", event="push"))
+
 
 if __name__ == "__main__":
     unittest.main()
