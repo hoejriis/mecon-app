@@ -50,8 +50,11 @@ public actor ReaderAccount {
   }
 
   public enum EndReason: Sendable, Equatable {
-    /// A stored session is no longer valid (expired or revoked).
+    /// A stored session is no longer valid: it expired, or a plain 401 gave no reason.
     case sessionExpired
+    /// The Backend answered that the session or the credential was revoked
+    /// (`OfflineCache.revocationCodes`). The account's offline store goes too.
+    case revoked
     /// The link was opened, but the approval went to an earlier poll.
     case approvalLost
     /// The link was not opened in time, or the request ended before the code was accepted.
@@ -234,6 +237,11 @@ public actor ReaderAccount {
     do {
       state = try await .signedIn(client.session())
       sessionUnreachable = false
+    } catch let error as ReaderAPIError where OfflineCache.isConfirmedRevocation(error) {
+      // A revocation, not an expiry: the caller purges the account's offline store.
+      sessionUnreachable = false
+      try? cookies.clear()
+      state = .ended(.revoked)
     } catch ReaderAPIError.unauthenticated {
       sessionUnreachable = false
       try? cookies.clear()
