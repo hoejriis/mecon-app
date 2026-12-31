@@ -457,8 +457,9 @@ jobs:
           --skip-build --filter FakeCompanionEndToEndTests
 
       - name: Test MECONReaderAPI
-        # On macOS for what only Apple platforms have: the Keychain and the pin of a TLS handshake. The same tests run on Linux
-        # in reader-linux. The journeys skip themselves here (no URL is set), so no live event stream is read on macOS (#212).
+        # On macOS for what only Apple platforms have: the Keychain, the pin of a TLS handshake and the event stream through
+        # URLSession.bytes (DarwinEventStreamTests). The same tests run on Linux in reader-linux. The journeys skip themselves here
+        # (no URL is set).
         if: ${{ steps.changes.outputs.changed == 'true' && needs.changes.outputs.reader != 'false' }}
         run: |
           d=$(ci/cache-dir.sh reader)
