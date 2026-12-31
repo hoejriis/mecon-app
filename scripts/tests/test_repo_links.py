@@ -1,6 +1,6 @@
 """Documentation links to this owner's repositories use GitHub, which mirrors each forge repository.
 
-Tracker links (Issues, new Issue, releases) and the in-app Feedback link stay on the forge, where Issues, pull
+Tracker links (Issues, new Issue, milestones, releases) and the in-app Feedback link stay on the forge, where Issues, pull
 requests, CI and releases live. No forge ``src/branch`` documentation link may remain in tracked
 text files, except in the vendored contract copies, which are never edited here.
 """
@@ -50,7 +50,7 @@ class RepoLinks(unittest.TestCase):
             for number, line in lines(path):
                 for link in FORGE_LINK.findall(line):
                     self.assertTrue(
-                        link.endswith(("/issues", "/releases")) or link.rstrip("/.") == "git.deimos.dk/hoejriis/mecon-app",
+                        link.endswith(("/issues", "/milestones", "/releases")) or link.rstrip("/.") == "git.deimos.dk/hoejriis/mecon-app",
                         f"{path}:{number}: {link}",
                     )
                 count += line.count("github.com/hoejriis/")

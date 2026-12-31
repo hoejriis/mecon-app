@@ -468,7 +468,7 @@ jobs:
         id: client
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/Contract/reader-api-v1/' '^\.github/workflows/ci\.yml$'
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/reader-api-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
 
       - name: Test MECONReaderClient
         # That the committed client is what the contract gives is checked on Linux (reader-client).
@@ -778,13 +778,13 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/Contract/reader-api-v1/' '^\.github/workflows/ci\.yml$'
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/reader-api-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
 
-      - name: The committed client is what the contract gives
+      - name: The committed client and reference are what the contract gives
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: MECONReaderClient/generate.sh --check
 
-      - name: Test the contract's adaptation
+      - name: Test the generator's own parts
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: swift test --package-path MECONReaderClient/Generator
 

@@ -8,8 +8,8 @@ Every Markdown file in the repository, with its purpose. The DocC articles of th
 | `CONTRIBUTING.md` | How to contribute; upstream's guidance kept as labelled reference. |
 | `SECURITY.md` | How to report a security problem. |
 | `TRANSLATIONS.md` | How to contribute and check translations. |
-| `docs/ARCHITECTURE.md` | The app's place in MECON, its boundaries, interfaces, messaging and trust rules, and what is built. |
-| `docs/ROADMAP.md` | Phases, what is shipped in each, what waits on other work, principles. |
+| `docs/ARCHITECTURE.md` | The app's place in MECON, its boundaries, interfaces, messaging, trust, offline, capture and coverage rules, as shipped. |
+| `docs/ROADMAP.md` | What the app is, what is shipped, the principles, and the tracker for planned work. |
 | `docs/Development.md` | Building, coding conventions, linting and diagnostics. |
 | `docs/Testing.md` | Running tests, the Backend journey, CI scripts and the tag and TestFlight flow. |
 | `docs/UPSTREAM.md` | The pinned MeshCore One baseline, how upstream releases are merged, local changes, license inventory. |
@@ -22,7 +22,9 @@ Every Markdown file in the repository, with its purpose. The DocC articles of th
 | `docs/DOCS_INVENTORY.md` | This index. |
 | `.github/ISSUE_TEMPLATE/bug_report.md` | Bug report template. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | Feature request template. |
-| `MECONReaderAPI/README.md` | The Reader API package: what it implements, its journeys, compatibility findings. |
+| `MECONReaderAPI/README.md` | The Reader API package: where to start, what a caller must know, security options, tests. |
+| `MECONReaderAPI/REFERENCE.md` | Every operation and schema of the pinned Reader API contract; generated, never edited. |
+| `MECONReaderAPI/COMPATIBILITY.md` | Where the Reader API contract is awkward for a native client. |
 | `MECONReaderAPI/Contract/PIN.md` | The one pin (Backend release tag and commit) and the checksums of the three vendored contracts. |
 | `MECONReaderAPI/Contract/coverage-ingestion-v1/README.md` | Vendored contract text; never edited here. |
 | `MECONReaderAPI/Contract/endpoint-discovery-v1/README.md` | Vendored contract text; never edited here. |
