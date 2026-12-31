@@ -24,7 +24,7 @@ public struct Health: ReaderAPIAnswer, Sendable, Equatable {
   }
 
   public init(_ answer: Components.Schemas.Health) throws {
-    try self.init(status: same(answer.status), commit: answer.commit)
+    try self.init(status: same(answer.status), commit: answer.commit.value)
   }
 }
 
@@ -99,7 +99,7 @@ public struct Page<Item: Sendable & Equatable>: Sendable, Equatable {
   }
 
   init(_ meta: Components.Schemas.ListMeta, _ items: [Item.Answer]) throws where Item: ReaderAPIAnswer {
-    try self.init(items: items.map(Item.init), nextCursor: meta.nextCursor, asOf: meta.asOf)
+    try self.init(items: items.map(Item.init), nextCursor: meta.nextCursor.value, asOf: meta.asOf)
   }
 }
 
@@ -159,7 +159,7 @@ public struct Identity: ReaderAPIAnswer, Sendable, Equatable {
     id = answer.id
     displayName = answer.displayName
     publicKeyPrefix = answer.publicKeyPrefix
-    deviceID = answer.deviceId
+    deviceID = answer.deviceId.value
     canSend = answer.canSend
     primary = answer.primary
     sendAuthorization = try answer.sendAuthorization.map(same)
@@ -249,7 +249,7 @@ public struct Message: ReaderAPIAnswer, Sendable, Equatable {
   public init(_ answer: Components.Schemas.Message) throws {
     messageID = answer.messageId
     conversationID = answer.conversationId
-    identityID = answer.identityId
+    identityID = answer.identityId.value
     direction = try same(answer.direction)
     senderLabel = answer.senderLabel
     sourcePath = try same(answer.sourcePath)
@@ -257,7 +257,7 @@ public struct Message: ReaderAPIAnswer, Sendable, Equatable {
     content = try Content(kind: same(answer.content.kind), text: answer.content.text)
     attemptID = answer.attemptId
     packetHash = answer.packetHash
-    heard = answer.heard.map { Heard(count: $0.count, firstHeardAt: $0.firstHeardAt) }
+    heard = answer.heard.map { Heard(count: $0.count, firstHeardAt: $0.firstHeardAt.value) }
     relayOrigin = answer.relayOrigin.map(RelayOrigin.init)
     let hex = Set("0123456789ABCDEF")
     try check(packetHash.map { $0.count == 16 && $0.allSatisfy(hex.contains) } ?? true, "packet_hash must match ^[0-9A-F]{16}$")
@@ -288,7 +288,7 @@ public struct Contact: ReaderAPIAnswer, Sendable, Equatable {
     favourite = answer.favourite
     label = answer.label
     revision = answer.revision
-    lastHeardAt = answer.lastHeardAt
+    lastHeardAt = answer.lastHeardAt.value
     try check((2...16).contains(publicKeyPrefix.count) && isLowerHex(publicKeyPrefix), "public_key_prefix must match ^[0-9a-f]{2,16}$")
     try check((revision ?? 0) >= 0, "revision below 0")
   }

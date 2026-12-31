@@ -76,8 +76,8 @@ public struct DeviceWrite: ReaderAPIAnswer, Sendable, Equatable {
     identityID = answer.identityId
     target = try Target(answer.target)
     status = DeviceWriteStatus(rawValue: answer.status) ?? .unknown
-    detail = answer.detail
-    slot = answer.slot
+    detail = answer.detail.value
+    slot = answer.slot.value
     createdAt = answer.createdAt
     updatedAt = answer.updatedAt
     try check((1...128).contains(id.count) && (1...128).contains(identityID.count), "id outside 1 to 128 characters")

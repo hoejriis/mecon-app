@@ -62,9 +62,9 @@ public struct CoverageCredential: ReaderAPIAnswer, Sendable, Equatable {
     id = answer.id
     kind = answer.kind.rawValue
     createdAt = answer.createdAt
-    expiresAt = answer.expiresAt
+    expiresAt = answer.expiresAt.value
     state = try same(answer.state)
-    revokedAt = answer.revokedAt
+    revokedAt = answer.revokedAt.value
     try check((1...128).contains(id.count), "credential id must be 1 to 128 characters")
   }
 }
@@ -189,10 +189,10 @@ public struct CoverageSource: ReaderAPIAnswer, Sendable, Equatable {
   public init(_ answer: Components.Schemas.CoverageSource) throws {
     sourceID = answer.sourceId
     scope = answer.scope.rawValue
-    label = answer.label
+    label = answer.label.value
     createdAt = answer.createdAt
     state = try same(answer.state)
-    consent = try answer.consent.map(CoverageConsent.init)
+    consent = try answer.consent.value.map(CoverageConsent.init)
     credentials = try answer.credentials.map(CoverageCredential.init)
     try check(CoverageSourceIDPattern.isValid(sourceID), "source_id must match ^src_[0-9a-f]{16}$")
     try check((label?.count ?? 0) <= 64, "label longer than 64")
@@ -207,7 +207,7 @@ public struct CoverageSourceList: ReaderAPIAnswer, Sendable, Equatable {
 
   public init(_ answer: Components.Schemas.CoverageSourceList) throws {
     items = try answer.value2.items.map(CoverageSource.init)
-    nextCursor = answer.value1.nextCursor
+    nextCursor = answer.value1.nextCursor.value
     asOf = answer.value1.asOf
   }
 }

@@ -17,8 +17,8 @@ done
 bin=$(swift build --package-path Generator --show-bin-path)
 
 "$bin/WriteReference" "$contract" "$work/REFERENCE.md"
-"$bin/PrepareContract" "$contract" "$work/openapi.yaml"
-"$bin/swift-openapi-generator" generate --config Generator/openapi-generator-config.yaml --output-directory "$work/out" "$work/openapi.yaml" \
+"$bin/PrepareContract" "$contract" Generator/openapi-generator-config.yaml "$work"
+"$bin/swift-openapi-generator" generate --config "$work/config.yaml" --output-directory "$work/out" "$work/openapi.yaml" \
   2>&1 | tee "$work/log"
 # A warning is a part of the contract the generator left out: it needs a rule in Generator/Sources/Adaptation.
 if grep -q "warning:" "$work/log"; then

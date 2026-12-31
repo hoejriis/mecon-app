@@ -10,10 +10,10 @@ struct AdaptationTests {
     #expect(result == wanted, sourceLocation: location)
   }
 
-  @Test func `a null beside a reference makes the member optional`() throws {
+  @Test func `a null beside a reference makes an optional member the reference`() throws {
     try expect("""
     type: object
-    required: [id, note]
+    required: [id]
     properties:
       id: {type: string}
       note:
@@ -28,13 +28,71 @@ struct AdaptationTests {
     """)
   }
 
-  @Test func `the null may come first, and an empty required list goes`() throws {
-    try expect("{required: [a], properties: {a: {oneOf: [{type: 'null'}, {$ref: '#/A'}]}}}", becomes: "{properties: {a: {$ref: '#/A'}}}")
+  @Test func `a null beside an inline type becomes a type with null`() throws {
+    try expect("{properties: {h: {oneOf: [{type: string, pattern: '^a$'}, {type: 'null'}]}}}",
+               becomes: "{properties: {h: {type: [string, 'null'], pattern: '^a$'}}}")
   }
 
-  @Test func `a null beside an inline type becomes a type with null, still required`() throws {
-    try expect("{required: [h], properties: {h: {oneOf: [{type: string, pattern: '^a$'}, {type: 'null'}]}}}",
-               becomes: "{required: [h], properties: {h: {type: [string, 'null'], pattern: '^a$'}}}")
+  @Test func `a required member that may be null stays required, with a type of its own`() throws {
+    let contract = """
+    components:
+      schemas:
+        A: {type: object}
+        T:
+          type: object
+          required: [first, last, text, count, at]
+          properties:
+            first: {description: Or null., oneOf: [{type: 'null'}, {$ref: '#/components/schemas/A'}]}
+            last: {oneOf: [{$ref: '#/components/schemas/A'}, {type: 'null'}]}
+            text: {type: [string, 'null'], maxLength: 5}
+            count: {oneOf: [{type: integer}, {type: 'null'}]}
+            at: {type: [string, 'null'], format: date-time}
+            free: {type: [string, 'null']}
+    """
+    try expect(contract, becomes: """
+    components:
+      schemas:
+        A: {type: object}
+        T:
+          type: object
+          required: [first, last, text, count, at]
+          properties:
+            first: {description: Or null., $ref: '#/components/schemas/NullableA'}
+            last: {$ref: '#/components/schemas/NullableA'}
+            text: {$ref: '#/components/schemas/NullableString'}
+            count: {$ref: '#/components/schemas/NullableInt'}
+            at: {$ref: '#/components/schemas/NullableTimestamp'}
+            free: {type: [string, 'null']}
+        NullableA: {$ref: '#/components/schemas/A'}
+        NullableInt: {type: integer}
+        NullableString: {type: string}
+        NullableTimestamp: {$ref: '#/components/schemas/Timestamp'}
+    """)
+    let config = try configuration("{generate: [types], typeOverrides: {schemas: {Timestamp: Own}}}", for: adapt(contract, openEnums: []))
+    #expect(try Yams.compose(yaml: config) == Yams.compose(yaml: """
+    generate: [types]
+    typeOverrides:
+      schemas:
+        Timestamp: Own
+        NullableA: ReaderNullable<Components.Schemas.A>
+        NullableInt: ReaderNullable<Int>
+        NullableString: ReaderNullable<String>
+        NullableTimestamp: ReaderNullable<Components.Schemas.Timestamp>
+    """))
+  }
+
+  /// It would lose the check that the member is there.
+  @Test(arguments: ["{type: [string, 'null'], enum: [x, null]}", "{type: [object, 'null']}", "{type: [string, integer, 'null']}"])
+  func `a required member that may be null and has no such type is an error`(member: String) {
+    #expect(throws: AdaptationError.nullable(member: "T/m")) {
+      try adapt("{components: {schemas: {}}, T: {required: [m], properties: {m: \(member)}}}", openEnums: [])
+    }
+  }
+
+  @Test func `a schema of the contract with the name of an added one is an error`() {
+    #expect(throws: AdaptationError.nullable(member: "components/schemas/NullableInt")) {
+      try adapt("{components: {schemas: {NullableInt: {}, T: {required: [m], properties: {m: {type: [integer, 'null']}}}}}}", openEnums: [])
+    }
   }
 
   @Test func `conditions on an object's members go`() throws {
@@ -102,7 +160,7 @@ struct AdaptationTests {
 
   @Test func `an inline time becomes the reference to Timestamp`() throws {
     try expect("{type: string, format: date-time, description: When.}", becomes: "{description: When., $ref: '#/components/schemas/Timestamp'}")
-    try expect("{required: [a, b], properties: {a: {type: [string, 'null'], format: date-time, description: Or null.}, b: {type: string}}}",
+    try expect("{required: [b], properties: {a: {type: [string, 'null'], format: date-time, description: Or null.}, b: {type: string}}}",
                becomes: "{required: [b], properties: {a: {description: Or null., $ref: '#/components/schemas/Timestamp'}, b: {type: string}}}")
     let timestamp = "{components: {schemas: {Timestamp: {type: string, format: date-time}}}}"
     try expect(timestamp, becomes: timestamp)

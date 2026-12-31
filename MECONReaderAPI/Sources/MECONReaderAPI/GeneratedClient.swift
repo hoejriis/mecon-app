@@ -66,10 +66,9 @@ private struct ExchangeTransport: ClientTransport {
     }
     guard let url = URL(string: base + (request.path ?? "")) else { throw ReaderAPIError.invalidArgument("could not build URL") }
     let answer = try await exchange(HTTPRequest(method: .get, url: url, headers: RequestBuilder.jsonHeaders, timeout: builder.timeout))
+    // The generated client checks every header the contract declares, such as `Cache-Control: no-store`; only the content type says how to read the body.
     var fields = HTTPFields()
-    for (name, value) in answer.headers {
-      if let name = HTTPField.Name(name) { fields[name] = value }
-    }
+    fields[.contentType] = answer.header("Content-Type")
     return (HTTPTypes.HTTPResponse(status: .init(code: answer.status), headerFields: fields), HTTPBody(answer.body))
   }
 }
