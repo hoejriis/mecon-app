@@ -6,6 +6,9 @@
 enum MeconIdentifiers: String, CaseIterable {
   case settingsBuildIdentity = "mecon.settings.buildIdentity"
 
+  case headerBackend = "mecon.header.backend"
+  case headerBackendPill = "mecon.header.backendPill"
+
   case backendMode = "mecon.backend.mode"
   case backendScan = "mecon.backend.scan"
   case backendPaste = "mecon.backend.paste"
@@ -187,7 +190,7 @@ enum MeconIdentifiers: String, CaseIterable {
   /// The screens: the middle part of an identifier. `writes` and `history` are parts shared
   /// by several screens.
   enum Screen: String, CaseIterable {
-    case settings, backend, contacts, contact, channels, writes, conversation, history, chats, chat, composer
+    case settings, header, backend, contacts, contact, channels, writes, conversation, history, chats, chat, composer
     case offlineShell, offlineChat, offlineComposer, coverage, coverageConsent, scanner, capture
   }
 

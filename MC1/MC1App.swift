@@ -178,9 +178,11 @@ struct MC1App: App {
       // Bypass onboarding
       appState.onboarding.hasCompletedOnboarding = true
 
-      // Persist simulator device ID for auto-reconnect
+      // Persist simulator device ID for auto-reconnect; `-screenshotNoRadio` remembers a radio
+      // that is not there instead, so the app starts with none connected.
+      let noRadio = ProcessInfo.processInfo.arguments.contains("-screenshotNoRadio")
       UserDefaults.standard.set(
-        MockDataProvider.simulatorDeviceID.uuidString,
+        noRadio ? "00000000-0000-4000-8000-000000000145" : MockDataProvider.simulatorDeviceID.uuidString,
         forKey: PersistenceKeys.lastConnectedDeviceID
       )
 

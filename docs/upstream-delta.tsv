@@ -24,7 +24,7 @@ MC1/Info-Debug.plist	M	identity-rename,privacy-manifest,join-links,push,coverage
 MC1/Info.plist	M	identity-rename,privacy-manifest,join-links,push,coverage,offline,testflight-workflow,build-identity
 MC1/Intents/IntentError.swift	M	identity-rename
 MC1/Intents/MC1AppShortcutsProvider.swift	M	identity-rename
-MC1/MC1App.swift	M	offline,iap-removal,identity-rename,join-links,push
+MC1/MC1App.swift	M	offline,iap-removal,identity-rename,join-links,push,header-backend
 MC1/Models/WhatsNew/WhatsNewCatalog.swift	M	theme-removal
 MC1/Resources/Assets.xcassets/AppAccentColor.colorset/Contents.json	D	theme-removal
 MC1/Resources/Assets.xcassets/HashtagDefault.colorset/Contents.json	D	theme-removal
@@ -85,7 +85,7 @@ MC1/Resources/Assets.xcassets/Theme/Spruce/Card.colorset/Contents.json	R	theme-r
 MC1/Resources/Assets.xcassets/Theme/Spruce/Contents.json	D	theme-removal
 MC1/Resources/Assets.xcassets/Theme/Spruce/Hashtag.colorset/Contents.json	D	theme-removal
 MC1/Resources/Assets.xcassets/Theme/Spruce/OutgoingText.colorset/Contents.json	D	theme-removal
-MC1/Resources/Generated/L10n.swift	M	theme-removal,iap-removal,identity-rename,backend-settings,backend-chats,coverage,reception-capture,report,offline,join-links,first-launch,feedback-links,chats-loading,unread-badges,mecon-logging
+MC1/Resources/Generated/L10n.swift	M	theme-removal,iap-removal,identity-rename,backend-settings,backend-chats,coverage,reception-capture,report,offline,join-links,first-launch,feedback-links,chats-loading,unread-badges,mecon-logging,header-backend
 MC1/Resources/Localization/de.lproj/Contacts.strings	M	identity-rename
 MC1/Resources/Localization/de.lproj/Localizable.strings	M	identity-rename
 MC1/Resources/Localization/de.lproj/Onboarding.strings	M	identity-rename
@@ -96,7 +96,7 @@ MC1/Resources/Localization/en.lproj/Chats.strings	M	backend-chats,report,chats-l
 MC1/Resources/Localization/en.lproj/Contacts.strings	M	identity-rename
 MC1/Resources/Localization/en.lproj/Localizable.strings	M	identity-rename
 MC1/Resources/Localization/en.lproj/Onboarding.strings	M	identity-rename,first-launch
-MC1/Resources/Localization/en.lproj/Settings.strings	M	identity-rename,iap-removal,theme-removal,feedback-links,backend-settings,coverage,reception-capture,offline,join-links,mecon-logging
+MC1/Resources/Localization/en.lproj/Settings.strings	M	identity-rename,iap-removal,theme-removal,feedback-links,backend-settings,coverage,reception-capture,offline,join-links,mecon-logging,header-backend
 MC1/Resources/Localization/en.lproj/Tools.strings	M	identity-rename
 MC1/Resources/Localization/en.lproj/WhatsNew.strings	M	theme-removal
 MC1/Resources/Localization/es.lproj/Contacts.strings	M	identity-rename
@@ -220,8 +220,12 @@ MC1/Views/Chats/Search/GlobalSearchResultsView.swift	M	backend-chats
 MC1/Views/Chats/Sheets/BlockSenderSheet.swift	M	report
 MC1/Views/Chats/UnreadBadges.swift	M	unread-badges
 MC1/Views/Chats/ViewModel/ChatViewModel+ConversationList.swift	M	chats-loading
+MC1/Views/Components/BLEStatusIndicatorView.swift	M	header-backend
+MC1/Views/Components/BLEStatusToolbarItem.swift	M	header-backend
 MC1/Views/Components/ContactAvatar.swift	M	theme-removal
 MC1/Views/Components/NodeAvatar.swift	M	theme-removal
+MC1/Views/Components/SyncingPillOverlay.swift	M	header-backend
+MC1/Views/Components/SyncingPillView.swift	M	header-backend
 MC1/Views/Contacts/ContactDangerSection.swift	M	report
 MC1/Views/Contacts/ContactDetailContent.swift	M	report
 MC1/Views/Contacts/ContactDetailPresenter.swift	M	report
@@ -347,6 +351,7 @@ MC1Tests/Views/SettingsTabHarness+Actions.swift	M	test-timing
 MC1Tests/Views/SettingsTabNavigationTests+Helpers.swift	M	test-timing
 MC1Tests/Views/SettingsTabNavigationTests.swift	M	test-determinism
 MC1Tests/Views/Support/SupportAccessibilityTests.swift	D	iap-removal
+MC1Tests/Views/SyncingPillViewTests.swift	M	header-backend
 MC1Widgets/Info.plist	M	identity-rename
 MC1Widgets/MC1RadioControl.swift	M	identity-rename
 MC1Widgets/MeshStatusLiveActivity.swift	M	identity-rename

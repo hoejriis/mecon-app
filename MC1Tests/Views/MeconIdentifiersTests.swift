@@ -15,6 +15,7 @@ struct MeconIdentifiersTests {
     "Chats/Backend/BackendOfflineViews.swift": [.offlineShell, .offlineChat, .offlineComposer],
     // An upstream file, listed for its MECON Backend section.
     "Chats/ConversationListContent.swift": [.chats],
+    "Components/MeconHeaderStatus.swift": [.header],
     "Settings/CoverageView.swift": [.coverage, .coverageConsent],
     "Settings/InvitationScannerView.swift": [.scanner],
     "Settings/MeconBackendChannelsView.swift": [.channels],

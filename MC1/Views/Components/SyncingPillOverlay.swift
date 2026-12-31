@@ -33,7 +33,7 @@ struct SyncingPillOverlay: ViewModifier {
   private var pillAnimation: Animation? {
     if reduceMotion { return nil }
 
-    switch appState.statusPillState {
+    switch appState.headerPillState {
     case .ready:
       return .spring(duration: readySpringDuration, bounce: readySpringBounce)
     case .failed, .disconnected:
@@ -58,20 +58,21 @@ struct SyncingPillOverlay: ViewModifier {
         }
       }
       .overlay(alignment: .top) {
-        ZStack(alignment: .top) {
+        VStack(spacing: 6) {
           // Mounted only while visible so launch and idle states hold no backdrop or symbol effects.
-          if appState.statusPillState != .hidden {
+          if appState.headerPillState != .hidden {
             SyncingPillView(
-              state: appState.statusPillState,
+              state: appState.headerPillState,
               onDisconnectedTap: onDisconnectedTap
             )
-            .animation(contentAnimation, value: appState.statusPillState)
-            .padding(.top, displayTopPadding)
+            .animation(contentAnimation, value: appState.headerPillState)
             .frame(maxWidth: .infinity, alignment: .top)
             .transition(.offset(y: offscreenOffset).combined(with: .opacity))
           }
+          MeconBackendPill()
         }
-        .animation(pillAnimation, value: appState.statusPillState)
+        .padding(.top, displayTopPadding)
+        .animation(pillAnimation, value: appState.headerPillState)
       }
   }
 

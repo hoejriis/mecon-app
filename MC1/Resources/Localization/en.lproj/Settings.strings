@@ -2527,6 +2527,26 @@
 /* A request that got no answer */
 "mecon_backend.failure.connection" = "The connection failed or timed out.";
 
+// The header (toolbar indicator and status pills)
+
+/* VoiceOver hint of the header's Backend button */
+"mecon_backend.header.hint" = "Opens the MECON Backend settings";
+
+/* The header's Backend state: the Backend does not answer */
+"mecon_backend.header.offline" = "Offline";
+
+/* The header's Backend state: an endpoint is set and nobody is signed in */
+"mecon_backend.header.signed_out" = "Signed out";
+
+/* The header's Backend state: signed in, but the Backend refused the last request */
+"mecon_backend.header.stopped" = "Stopped by an error";
+
+/* Status pill about the Backend; %@ is its state, for example Reconnecting… */
+"mecon_backend.header.pill.backend" = "Backend: %@";
+
+/* Status pill about the radio; %@ is its state, for example Syncing */
+"mecon_backend.header.pill.radio" = "Radio: %@";
+
 /* Note under the debug log controls, shown whether or not collection is on */
 "mecon_backend.logs.kept" = "MECON Backend status lines (no message text, email addresses or full tokens) are always kept on this device for up to 7 days and are part of an export. Clear Debug Logs deletes them.";
 

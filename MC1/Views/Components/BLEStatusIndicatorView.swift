@@ -139,14 +139,16 @@ struct BLEStatusIndicatorView: View {
   }
 
   private var accessibilityLabel: String {
-    let value = appState.connectionManager.connectionActivity?.accessibilityValue ?? statusTitle
+    let value = appState.headerHidesRadioSearch
+      ? L10n.Settings.BleStatus.Status.disconnected
+      : appState.connectionManager.connectionActivity?.accessibilityValue ?? statusTitle
     return L10n.Settings.BleStatus.accessibilityValue(L10n.Settings.BleStatus.accessibilityLabel, value)
   }
 
   // MARK: - Computed Properties
 
   private var iconName: String {
-    switch appState.connectionState {
+    switch appState.headerConnectionState {
     case .disconnected:
       "antenna.radiowaves.left.and.right.slash"
     case .connecting, .connected, .syncing, .ready:
@@ -158,7 +160,7 @@ struct BLEStatusIndicatorView: View {
     if appState.connectedDevice?.clientRepeat == true {
       return AppColors.Radio.repeatMode
     }
-    switch appState.connectionState {
+    switch appState.headerConnectionState {
     case .disconnected:
       return .secondary
     case .connecting, .connected, .syncing:
@@ -169,7 +171,7 @@ struct BLEStatusIndicatorView: View {
   }
 
   private var isAnimating: Bool {
-    appState.connectionState == .connecting && !reduceMotion && scenePhase == .active
+    appState.headerConnectionState == .connecting && !reduceMotion && scenePhase == .active
   }
 
   private var statusTitle: String {

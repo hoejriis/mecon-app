@@ -6,6 +6,7 @@ struct SyncingPillView: View {
   @Environment(\.scenePhase) private var scenePhase
 
   let state: StatusPillState
+  var source: StatusPillSource = .radio
   var onDisconnectedTap: (() -> Void)?
 
   var body: some View {
@@ -23,7 +24,7 @@ struct SyncingPillView: View {
   private var pillBody: some View {
     HStack(spacing: 8) {
       icon
-      Text(state.displayText)
+      Text(source.title(state))
         .font(.subheadline)
         .fontWeight(state.isFailure ? .bold : .medium)
         .foregroundStyle(state.textColor)
@@ -38,7 +39,7 @@ struct SyncingPillView: View {
         .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
     }
     .accessibilityElement(children: .combine)
-    .accessibilityLabel(state.displayText)
+    .accessibilityLabel(source.title(state))
     .accessibilityAddTraits(state.isFailure ? [] : .updatesFrequently)
   }
 

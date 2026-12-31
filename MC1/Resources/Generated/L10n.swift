@@ -6274,6 +6274,26 @@ public enum L10n {
         /// A request the Backend answered with an error, or whose answer could not be used
         public static let request = L10n.tr("Settings", "mecon_backend.failure.request", fallback: "The request did not succeed.")
       }
+      public enum Header {
+        /// VoiceOver hint of the header's Backend button
+        public static let hint = L10n.tr("Settings", "mecon_backend.header.hint", fallback: "Opens the MECON Backend settings")
+        /// The header's Backend state: the Backend does not answer
+        public static let offline = L10n.tr("Settings", "mecon_backend.header.offline", fallback: "Offline")
+        /// The header's Backend state: an endpoint is set and nobody is signed in
+        public static let signedOut = L10n.tr("Settings", "mecon_backend.header.signed_out", fallback: "Signed out")
+        /// The header's Backend state: signed in, but the Backend refused the last request
+        public static let stopped = L10n.tr("Settings", "mecon_backend.header.stopped", fallback: "Stopped by an error")
+        public enum Pill {
+          /// Status pill about the Backend; %@ is its state, for example Reconnecting…
+          public static func backend(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.header.pill.backend", String(describing: p1), fallback: "Backend: %@")
+          }
+          /// Status pill about the radio; %@ is its state, for example Syncing
+          public static func radio(_ p1: Any) -> String {
+            return L10n.tr("Settings", "mecon_backend.header.pill.radio", String(describing: p1), fallback: "Radio: %@")
+          }
+        }
+      }
       public enum History {
         /// MECON Backend: footer when older messages are not loaded
         public static let more = L10n.tr("Settings", "mecon_backend.history.more", fallback: "Older messages are not loaded.")

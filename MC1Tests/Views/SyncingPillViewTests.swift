@@ -263,19 +263,19 @@ struct SyncingPillOverlayLifecycleTests {
     try await Task.sleep(for: Layout.pollStep)
     host.window.layoutIfNeeded()
     let baselineLayers = recursiveLayerCount(in: host.controller.view.layer)
-    #expect(!accessibilityLabels(in: host.window).contains(StatusPillState.syncing.displayText))
+    #expect(!accessibilityLabels(in: host.window).contains(StatusPillSource.radio.title(.syncing)))
 
     appState.connectionUI.simulateSyncStarted()
     try await waitUntil {
       host.window.layoutIfNeeded()
-      return accessibilityLabels(in: host.window).contains(StatusPillState.syncing.displayText)
+      return accessibilityLabels(in: host.window).contains(StatusPillSource.radio.title(.syncing))
         && recursiveLayerCount(in: host.controller.view.layer) > baselineLayers
     }
 
     appState.connectionUI.simulateSyncEnded()
     try await waitUntil {
       host.window.layoutIfNeeded()
-      return !accessibilityLabels(in: host.window).contains(StatusPillState.syncing.displayText)
+      return !accessibilityLabels(in: host.window).contains(StatusPillSource.radio.title(.syncing))
         && recursiveLayerCount(in: host.controller.view.layer) <= baselineLayers
     }
   }
@@ -289,14 +289,14 @@ struct SyncingPillOverlayLifecycleTests {
     appState.connectionUI.simulateSyncStarted()
     try await waitUntil {
       host.window.layoutIfNeeded()
-      return accessibilityLabels(in: host.window).contains(StatusPillState.syncing.displayText)
+      return accessibilityLabels(in: host.window).contains(StatusPillSource.radio.title(.syncing))
     }
 
     appState.connectionUI.simulateSyncEnded()
     try await Task.sleep(for: Layout.pollStep)
     appState.connectionUI.showSyncFailedPill()
 
-    let failedLabel = StatusPillState.failed(message: L10n.Localizable.StatusPill.syncFailed).displayText
+    let failedLabel = StatusPillSource.radio.title(.failed(message: L10n.Localizable.StatusPill.syncFailed))
     try await Task.sleep(for: Layout.settleDelay)
     try await waitUntil {
       host.window.layoutIfNeeded()

@@ -158,6 +158,78 @@ final class AcceptanceTests: AcceptanceTestCase {
     capture(app, "acceptance-build-identity")
   }
 
+  // MARK: - Issue #145
+
+  /// Backend connected, no radio: the header says both, and no text says the radio reconnects.
+  /// Every tab has the Backend's button, and it opens Settings > MECON Backend.
+  func testIssue145BackendConnectedWithNoRadio() {
+    let app = launchDemo(["-screenshotNoRadio"])
+    waitForBackend(app, "Connected")
+    let pill = headerElement(app, "Radio: Disconnected")
+    XCTAssertTrue(pill.waitForExistence(timeout: Self.timeout), "no pill says the radio is not connected")
+    XCTAssertTrue(radioButton(app, "Disconnected").exists, "the radio button does not read as disconnected")
+    let reconnecting = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'reconnecting'"))
+    XCTAssertEqual(reconnecting.count, 0, "the header still says reconnecting")
+    capture(app, "acceptance-145-backend-only")
+
+    for name in ["Nodes", "Map", "Tools", "Settings"] {
+      app.tabBars.buttons[name].firstMatch.tap()
+      // Map asks for the location; its last button declines.
+      if name == "Map" { answerSystemAlert(timeout: 3) { $0 - 1 } }
+      waitForBackend(app, "Connected")
+    }
+    capture(app, "acceptance-145-backend-only-settings")
+    element(app, .headerBackend).tap()
+    XCTAssertTrue(
+      app.navigationBars["MECON Backend"].waitForExistence(timeout: Self.timeout),
+      "the Backend button did not open Settings > MECON Backend"
+    )
+  }
+
+  /// Both connected: no pill stays, and each button says so.
+  func testIssue145BothConnected() {
+    let app = launchDemo()
+    waitForBackend(app, "Connected")
+    XCTAssertTrue(radioButton(app, "Ready").waitForExistence(timeout: Self.timeout), "the radio is not ready")
+    let pills = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH 'Radio: ' OR label BEGINSWITH 'Backend: '")).firstMatch
+    XCTAssertTrue(pills.waitForNonExistence(timeout: Self.timeout), "a status pill stayed: \(pills.label)")
+    capture(app, "acceptance-145-both-connected")
+  }
+
+  /// Neither: the Backend's button turns to offline, and the pill still names the radio.
+  func testIssue145NeitherConnected() {
+    try? FileManager.default.removeItem(at: offlineFile)
+    let app = launchDemo(["-screenshotNoRadio", "-screenshotOfflineFile", offlineFile.path])
+    waitForBackend(app, "Connected")
+    XCTAssertNoThrow(try Data().write(to: offlineFile))
+    waitForBackend(app, "Offline", timeout: 60)
+    XCTAssertTrue(
+      headerElement(app, "Radio: Disconnected").waitForExistence(timeout: Self.timeout),
+      "no pill says the radio is not connected"
+    )
+    capture(app, "acceptance-145-neither-connected")
+  }
+
+  /// Waits for the header's Backend button to say `state`.
+  private func waitForBackend(_ app: XCUIApplication, _ state: String, timeout: TimeInterval = AcceptanceTestCase.timeout) {
+    let button = element(app, .headerBackend)
+    XCTAssertTrue(button.waitForExistence(timeout: timeout), "no Backend button in the header")
+    let says = expectation(for: NSPredicate(format: "label == %@", "MECON Backend, \(state)"), evaluatedWith: button)
+    wait(for: [says], timeout: timeout)
+  }
+
+  /// The header's radio button, when it says `state`.
+  private func radioButton(_ app: XCUIApplication, _ state: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH 'Bluetooth connection status' AND label ENDSWITH %@", state)
+    ).firstMatch
+  }
+
+  private func headerElement(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+  }
+
   // MARK: - Issue #50
 
   /// Settings > Coverage: choosing Active and accepting asks for location; once allowed, the test
