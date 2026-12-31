@@ -71,6 +71,14 @@ import Testing
     _ = try await json.conversation(id: "c")
   }
 
+  @Test func `a success the contract does not have is a decoding error`() async throws {
+    let body = try Contract.fixture("conversation-one")
+    for status in [202, 204] {
+      let client = makeClient(backend { _ in jsonResponse(status, status == 204 ? Data() : body) })
+      do { _ = try await client.conversation(id: "c"); failTest() } catch let ReaderAPIError.decoding(text) { expectTrue(text.contains("\(status)"), text) }
+    }
+  }
+
   @Test func `a cancelled read is cancelled, not a decoding error`() async throws {
     let client = makeClient(backend { _ in throw CancellationError() })
     do { _ = try await client.conversations(); failTest() } catch is CancellationError {}

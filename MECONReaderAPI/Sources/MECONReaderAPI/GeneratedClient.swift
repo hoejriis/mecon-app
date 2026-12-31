@@ -40,10 +40,9 @@ extension ReaderAPIClient {
     let client = Client(serverURL: builder.baseURL, transport: ExchangeTransport(builder: builder) { try await self.exchange($0) })
     do {
       return try await model(call(client))
-    } catch let error as DecodingError {
-      throw ReaderAPIError.decoding(Self.describe(error))
-    } catch let error as ClientError {
-      switch error.underlyingError {
+    } catch {
+      // The generated client wraps what its transport and its decoding throw. What it says of a 2xx the contract does not have, it does not wrap.
+      switch (error as? ClientError)?.underlyingError ?? error {
       case let error as ReaderAPIError: throw error
       case let error as CancellationError: throw error
       case let error as DecodingError: throw ReaderAPIError.decoding(Self.describe(error))
