@@ -46,7 +46,7 @@ Out of scope:
 | Endpoint that is not the one named | A signed identity proof over Deployment, instance, host and a nonce. An endpoint is chosen, and given a session in normal use, only after it | The invite token is sent on the first catalogue fetch, before any proof. Discovery's `signOut()` sends each session to its endpoint, a `refused` one included. The proof does not bind the later Reader API connection. The nonce is derived from the time and the endpoint id, not random |
 | Phone read while locked | The store is AES-256-GCM under a random key held in the Keychain as `WhenUnlockedThisDeviceOnly`, never synchronised. The file has complete protection and is excluded from backups (`OfflineCache/OfflineCacheCipher.swift`, `OfflineCacheStorage.swift`) | This covers the offline store. The discovery sessions (Keychain, `AfterFirstUnlockThisDeviceOnly`) and the discovery file (`completeUntilFirstUserAuthentication`) are readable on a locked phone that has been unlocked once since it started (`EndpointDiscovery/DiscoveryPersistence.swift`) |
 | Phone held unlocked | Offline reading and sending need Face ID, Touch ID or the device passcode first (`OfflineCache/OfflineCacheUnlocker.swift`); without an unlocker the store stays locked | The unlock is a gate in the app, not a key: the store's key is readable whenever the phone is unlocked. Once unlocked, it stays unlocked until the app is online again or the account closes, including across a move to the background |
-| Revoked session or credential | Online, the `session_revoked` event deletes the store, its key and the remembered account. So does a 401 with `session_revoked` or `credential_revoked` from the event stream, the initial load, an event's refetch, a history read or the lease calls. So does a lease whose key the Backend no longer serves | Offline, a revocation cannot be known: the lease's lifetime, at most 7 days, bounds how long a revoked account can still send through its Companion. Cached history has no such bound. A revocation seen by a session read, a send, a write or mark-read does not purge today (see section 5) |
+| Revoked session or credential | Online, the `session_revoked` event deletes the store, its key and the remembered account. So does a 401 with `session_revoked` or `credential_revoked` from the event stream, the initial load, an event's refetch, a history read, a session read or the lease calls. So does a lease whose key the Backend no longer serves | Offline, a revocation cannot be known: the lease's lifetime, at most 7 days, bounds how long a revoked account can still send through its Companion. Cached history has no such bound. A revocation seen by a send, a write or mark-read does not purge today (see section 5) |
 | Clock set back to reuse an expired lease | A high-water mark of trusted time that never moves back. A clock below it refuses every lease (`Lease/LeaseVerifier.swift`) | Moving the clock forward is not detected, and does not help an attacker. Time that passed while the app never ran is not seen |
 | A command sent twice | An offline attempt id is recorded before transmission and never transmitted again. A Backend send keeps its idempotency key and is checked again only on the same instance, and only when the user asks. An endpoint switch turns a submitting send into not confirmed | Backend-path attempts live in memory only, so a restart loses the not-confirmed record |
 
@@ -61,7 +61,8 @@ noEndpoint ──configure──▶ signedOut ──start sign-in──▶ await
 
 awaitingApproval ──▶ ended(approvalLost | linkExpired | accessDenied)
 awaitingCode     ──▶ ended(linkExpired | codeAttemptsExhausted)
-session read     ──▶ ended(sessionExpired) on 401 with a stored session, ended(accessDenied) on 403
+session read     ──▶ ended(sessionExpired) on 401 with a stored session, ended(revoked) on 401 with
+                     session_revoked or credential_revoked, ended(accessDenied) on 403
 sign out ──▶ signedOut        remove endpoint ──▶ noEndpoint
 ```
 
@@ -103,7 +104,7 @@ The lease is renewed, when it is missing or past half its lifetime, each time a 
 ## 3. What is built today
 
 - **Offline store:** one sealed file and one key per user and Deployment or host. It holds history (at most 30 days and 50 MB), the lease, lease keys, the high-water mark, drafts (at most 100 of 16 KiB) and attempts (at most 200).
-  - It is deleted on sign-out, endpoint removal, leaving the Deployment, another user on the same scope, the stream's revoked end, and a revoked lease key.
+  - It is deleted on sign-out, endpoint removal, leaving the Deployment, another user on the same scope, the stream's revoked end, a session read that answers revoked, and a revoked lease key.
   - A sign-out keeps the configured endpoint and the discovery enrolment. The manual endpoint is cleared only by removing it, the enrolment by leaving the Deployment. Changing the manual endpoint to another host keeps the old host's store and key.
 - **Lease verification:** Ed25519 over `MECON-LEASE-1\0` and the payload, by an active or retired key from `GET /leases/keys`, checked before the payload is parsed. Further checks:
   - `key_id` matches;
@@ -131,7 +132,7 @@ Each line is a check that runs in CI today, or one to add. The test files are un
 | Lease signature, key, lifetime, version, user and time rules | `LeaseVerifierTests`, `LeaseEd25519Tests`, and `LeaseCaseReplayTests`, which replays the contract's lease cases | Covered |
 | A lease issued while the device clock is slightly behind the Backend's is accepted | `OfflineCacheTests` (a Backend 1 s and 30 s ahead, 61 s ahead refused, a slow request) and `LeaseVerifierTests` (the allowance's bounds) | Covered |
 | Offline send only under a valid lease and matching Companion key, at most once | `OfflineModeTests`, `MeconBackendOfflineModeTests` | Covered |
-| Revocation seen by any path purges | `AccountSyncTests` shows the read model discarded; `OfflineCacheTests` and `MeconBackendOfflineCacheTests` show the store purged | Stream and lease calls covered; session read, send, write and mark-read do not purge yet |
+| Revocation seen by any path purges | `AccountSyncTests` shows the read model discarded; `OfflineCacheTests` and `MeconBackendOfflineCacheTests` show the store purged | Stream, lease calls and session read covered (`ReaderAccountTests`, `MeconBackendOfflineModeTests`); send, write and mark-read do not purge yet |
 | Unlock gates offline read and send | `MeconBackendOfflineModeTests`, with a fake unlocker | Covered; the real `LAContext` path has no automated test |
 | Catalogue checks, pinning, identity proof, preference, failover | `EndpointDiscovery/` tests (Catalogue, Ed25519, JCS, Pin, SPKIPinHandshake, Client, Conformance, WireVector, Journey) and `MeconBackendDiscoveryTests` | Covered for the package; the app wiring is partly covered |
 | Never resend an uncertain command across endpoints | `MeconBackendDiscoveryTests` (the endpoint switch and overtaken-send cases) | Covered for the Backend path inside one run of the app |
@@ -141,7 +142,7 @@ Each line is a check that runs in CI today, or one to add. The test files are un
 
 Measured against the vendored contracts at the pin in `MECONReaderAPI/Contract/PIN.md`.
 
-1. **Revocation outside the stream, loads and lease calls.** `ReaderAccount.refreshSession` treats every 401 as an expired session. A `session_revoked` or `credential_revoked` seen there clears the cookie, but it leaves the store, the lease and the remembered account. The same answer to a send, a write or mark-read does not purge either. Until something else purges, cached history can still be read after the unlock, with or without a lease, within the 30-day retention. Offline send and receive end with the lease.
+1. **Revocation seen by a send, a write or mark-read.** A `session_revoked` or `credential_revoked` answer to these does not purge the store, the lease or the remembered account. Until something else purges, cached history can still be read after the unlock, with or without a lease, within the 30-day retention. Offline send and receive end with the lease.
 2. **Network changes are not passed to discovery.** The discovery client's `networkChanged()` and `clockJumped()` have no caller in the app.
 3. **Sign-out ends only the current endpoint's session.** The other sessions stay in the discovery store. From the code (not tested), a later endpoint switch can follow one of them and sign back in.
 4. **Reader API traffic is not pinned.** Discovery ranks a trusted Local endpoint first and pins its key, but the app's Reader API client does not take a pin yet. Its traffic, the session cookie included, uses system trust only, and a pinned endpoint whose certificate the system does not trust cannot serve it.
