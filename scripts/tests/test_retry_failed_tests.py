@@ -254,13 +254,33 @@ class Retry(Base):
         self.plan(BUILD_FAILURE)
         self.assert_red_without_a_second_run(self.retry_script(), "no event stream")
 
-    def test_a_crash_is_not_retried(self):
+    def test_a_crash_is_not_retried_and_names_the_signal_and_the_test(self):
+        # As main run 470 had it: the crash is written into the middle of another line, and the suite is open too.
+        suite = "MeshCoreTests.FrameTests"
+        opened = [{"kind": "test", "payload": {"kind": "suite", "id": suite, "name": "FrameTests"}},
+                  {"kind": "event", "payload": {"kind": "testStarted", "testID": suite}},
+                  {"kind": "event", "payload": {"kind": "testStarted", "testID": SLOW[0]}}]
+        events = stream(ran=[numbered(1)], skipped=[SLOW], ended=False)
+        for tail in ("", '{"kind": "event", "payl'):  # the stream can stop anywhere
+            with self.subTest(tail=tail):
+                self.plan({"log": "◇ Test run started.\n✔ Test \"a fraerror: Process 'x' exited with unexpected signal code 11\n",
+                           "events": events + "".join(json.dumps(r) + "\n" for r in opened) + tail, "status": 1})
+                self.assert_red_without_a_second_run(
+                    self.retry_script(), 'Failed: the test process crashed (signal 11) while running "drops a frame".')
+                os.remove(os.path.join(self.tmp, "calls.jsonl"))
+
+    def test_a_crash_between_tests_names_the_signal(self):
         self.plan(CRASH)
-        self.assert_red_without_a_second_run(self.retry_script(), "did not end")
+        self.assert_red_without_a_second_run(self.retry_script(), "Failed: the test process crashed (signal 11).")
+
+    def test_a_run_that_stopped_names_the_test_that_was_running(self):
+        started = json.dumps({"kind": "event", "payload": {"kind": "testStarted", "testID": SLOW[0]}}) + "\n"
+        self.plan({"log": "◇ Test run started.\n", "events": stream(skipped=[SLOW], ended=False) + started, "status": 1})
+        self.assert_red_without_a_second_run(self.retry_script(), 'crashed or hung while running "drops a frame".')
 
     def test_a_crash_after_a_named_failure_is_not_retried(self):
         self.plan({**FIRST, "log": FIRST["log"] + "error: Exited with unexpected signal code 5\n"})
-        self.assert_red_without_a_second_run(self.retry_script(), "the log shows a crash")
+        self.assert_red_without_a_second_run(self.retry_script(), "crashed (signal 5)")
 
     def test_a_signal_is_not_retried(self):
         self.plan({**FIRST, "status": 139})

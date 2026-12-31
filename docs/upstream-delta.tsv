@@ -279,6 +279,8 @@ MC1Services/Sources/MC1Services/Sync/SyncCoordinator+MessageHandlers.swift	M	pac
 MC1Services/Tests/MC1ServicesTests/Helpers/ConnectionManagerRadioTestHarness.swift	M	reception-capture
 MC1Services/Tests/MC1ServicesTests/RegionalAreasTests.swift	M	test-determinism
 MC1Services/Tests/MC1ServicesTests/Services/MessageServiceACKFinalizationTests.swift	M	test-timing
+MC1Services/Tests/MC1ServicesTests/Transport/BLEStateMachineRestorationAndTeardownTests.swift	M	test-determinism
+MC1Services/Tests/MC1ServicesTests/Transport/BLEStateMachineTests.swift	M	test-determinism
 MC1Tests/AppState/AppStateEnvironmentDefaultTests.swift	M	iap-removal
 MC1Tests/AppState/NavigationCoordinatorTests.swift	M	iap-removal
 MC1Tests/AppState/OnboardingStateTests.swift	M	first-launch

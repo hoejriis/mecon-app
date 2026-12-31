@@ -33,6 +33,7 @@ SUMMARY_HEADING = "Tests that passed only on a second run (each needs a flake Is
 SUMMARY_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ci", "test-summary.sh")
 
 CRASH = re.compile(r"unexpected signal|Fatal error: |^error: Exited with", re.M)
+SIGNAL = re.compile(r"unexpected signal code (\d+)")
 RUN_LINE = re.compile(r"^\S+ Test run with (\d+) tests?\b", re.M)
 XCTEST_COUNT = re.compile(r"Executed (\d+) tests?\b")
 XCTEST_LINE = re.compile(r"^Test Case '(.*)' (passed|failed)\b", re.M)
@@ -70,6 +71,37 @@ def read_events(path):
     return tests, events
 
 
+def unfinished(events_path):
+    """The names of the tests that started and did not end, from an event stream that may stop anywhere."""
+    names, open_tests = {}, []
+    try:
+        lines = read(events_path).splitlines()
+    except OSError:
+        return []
+    for line in lines:
+        try:
+            record = json.loads(line)
+            payload = record["payload"]
+            if record["kind"] == "test":
+                if payload.get("kind") == "function":  # a suite also starts, and stays open around its tests
+                    names[payload["id"]] = payload.get("displayName") or payload["name"]
+            elif payload.get("kind") == "testStarted" and payload.get("testID") in names:
+                open_tests.append(payload["testID"])
+            elif payload.get("kind") == "testEnded" and payload.get("testID") in open_tests:
+                open_tests.remove(payload["testID"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return [names[test] for test in open_tests]
+
+
+def where_it_stopped(log, events_path):
+    """What ended a run early, and the tests that were running: a crash and a hang need different work."""
+    signal = SIGNAL.search(log)
+    how = f"the test process crashed (signal {signal[1]})" if signal else "the log shows a crash"
+    running = [f'"{name}"' for name in unfinished(events_path)]
+    return how + (f" while running {', '.join(running)}" if running else "")
+
+
 def is_failure(event):
     if event.get("kind") != "issueRecorded":
         return False
@@ -81,10 +113,16 @@ def failed_tests(status, log_path, events_path):
     """{name for people: (filter regex, Swift Testing id or None, XCTest name or None)}"""
     if status < 0 or status >= 128:
         raise NoRetry(f"the test command was ended by a signal (status {status})")
-    tests, events = read_events(events_path)
     log = read(log_path)
+    try:
+        tests, events = read_events(events_path)
+    except NoRetry as why:
+        if CRASH.search(log) and os.path.exists(events_path):
+            raise NoRetry(where_it_stopped(log, events_path)) from None
+        running = [f'"{name}"' for name in unfinished(events_path)]
+        raise NoRetry(f"{why}" + (f" while running {', '.join(running)}" if running else "")) from None
     if CRASH.search(log):
-        raise NoRetry("the log shows a crash")
+        raise NoRetry(where_it_stopped(log, events_path))
     # One event stream file holds one test product's run; a second product would overwrite it.
     if len(RUN_LINE.findall(log)) != 1:
         raise NoRetry("the log does not hold exactly one Swift Testing run")

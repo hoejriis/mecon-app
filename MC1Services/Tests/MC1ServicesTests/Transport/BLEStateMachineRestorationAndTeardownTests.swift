@@ -17,26 +17,6 @@ struct BLEStateMachineRestorationAndTeardownTests {
     NSError(domain: CBErrorDomain, code: CBError.peerRemovedPairingInformation.rawValue)
   }
 
-  /// Spins up a suspended `CheckedContinuation` so a phase can own a live
-  /// continuation without the test blocking on it.
-  private func suspendedContinuation() async -> (ContinuationBox, Task<Void, Never>) {
-    let box = ContinuationBox()
-    let driver = Task {
-      do {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-          box.continuation = continuation
-        }
-        box.outcome = .success(())
-      } catch {
-        box.outcome = .failure(error)
-      }
-    }
-    while box.continuation == nil {
-      await Task.yield()
-    }
-    return (box, driver)
-  }
-
   private func isConnectionFailed(_ outcome: Result<Void, Error>?) -> Bool {
     guard case let .failure(error) = outcome,
           let bleError = error as? BLEError,
@@ -50,13 +30,13 @@ struct BLEStateMachineRestorationAndTeardownTests {
   func `willRestoreState resumes a parked waitingForBluetooth continuation before claiming the machine`() async {
     let sm = BLEStateMachine()
     let peripheral = makeLeakedPeripheral(RestorationDisconnectedPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
-    await sm.primeWaitingForBluetooth(box: box)
+    let parked = await ParkedContinuation.park()
+    await sm.primeWaitingForBluetooth(parked: parked)
 
     await sm.handleWillRestoreState(peripheral)
-    await driver.value
+    #expect(await parked.waitUntilResumed())
 
-    #expect(isConnectionFailed(box.outcome))
+    #expect(isConnectionFailed(parked.outcome))
     #expect(await sm.currentPhase.name == "restoringState")
   }
 
@@ -91,8 +71,8 @@ struct BLEStateMachineRestorationAndTeardownTests {
   func `isReconnecting disconnect in waitingForBluetooth resumes the parked continuation instead of leaking it`() async {
     let sm = BLEStateMachine()
     let peripheral = makeLeakedPeripheral(RestorationDisconnectedPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
-    await sm.primeWaitingForBluetooth(box: box)
+    let parked = await ParkedContinuation.park()
+    await sm.primeWaitingForBluetooth(parked: parked)
 
     await sm.handleDidDisconnect(
       peripheral,
@@ -100,9 +80,9 @@ struct BLEStateMachineRestorationAndTeardownTests {
       isReconnecting: true,
       error: nil
     )
-    await driver.value
+    #expect(await parked.waitUntilResumed())
 
-    #expect(box.isResumed)
+    #expect(parked.isResumed)
     #expect(await sm.currentPhase.name == "idle")
     #expect(await sm.isAutoReconnecting == false)
   }
@@ -154,17 +134,17 @@ struct BLEStateMachineRestorationAndTeardownTests {
   func `stale didWriteValue callback is dropped instead of resuming the newer write`() async {
     let sm = BLEStateMachine()
     let peripheral = makeLeakedPeripheral(RestorationConnectedPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
-    await sm.primePendingWrite(box: box, sequence: 7)
+    let parked = await ParkedContinuation.park()
+    await sm.primePendingWrite(parked: parked, sequence: 7)
 
     await sm.handleDidWriteValue(peripheral, characteristic: makeTxCharacteristic(), error: nil, writeSequence: 6)
 
-    #expect(!box.isResumed)
+    #expect(!parked.isResumed)
 
     // The matching callback still completes the write normally.
     await sm.handleDidWriteValue(peripheral, characteristic: makeTxCharacteristic(), error: nil, writeSequence: 7)
-    await driver.value
-    guard case .success = box.outcome else {
+    #expect(await parked.waitUntilResumed())
+    guard case .success = parked.outcome else {
       Issue.record("Expected the matching callback to resume the write successfully")
       return
     }
@@ -174,8 +154,8 @@ struct BLEStateMachineRestorationAndTeardownTests {
   func `write error carrying a bond-invalidation code surfaces as authenticationFailed`() async {
     let sm = BLEStateMachine()
     let peripheral = makeLeakedPeripheral(RestorationConnectedPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
-    await sm.primePendingWrite(box: box, sequence: 1)
+    let parked = await ParkedContinuation.park()
+    await sm.primePendingWrite(parked: parked, sequence: 1)
 
     await sm.handleDidWriteValue(
       peripheral,
@@ -183,11 +163,11 @@ struct BLEStateMachineRestorationAndTeardownTests {
       error: NSError(domain: CBATTErrorDomain, code: CBATTError.insufficientEncryption.rawValue),
       writeSequence: 1
     )
-    await driver.value
+    #expect(await parked.waitUntilResumed())
 
-    guard case let .failure(error) = box.outcome,
+    guard case let .failure(error) = parked.outcome,
           case .authenticationFailed = error as? BLEError else {
-      Issue.record("Expected authenticationFailed, got \(String(describing: box.outcome))")
+      Issue.record("Expected authenticationFailed, got \(String(describing: parked.outcome))")
       return
     }
   }
@@ -196,8 +176,8 @@ struct BLEStateMachineRestorationAndTeardownTests {
   func `write error without an auth code stays a writeError`() async {
     let sm = BLEStateMachine()
     let peripheral = makeLeakedPeripheral(RestorationConnectedPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
-    await sm.primePendingWrite(box: box, sequence: 1)
+    let parked = await ParkedContinuation.park()
+    await sm.primePendingWrite(parked: parked, sequence: 1)
 
     await sm.handleDidWriteValue(
       peripheral,
@@ -205,11 +185,11 @@ struct BLEStateMachineRestorationAndTeardownTests {
       error: NSError(domain: CBATTErrorDomain, code: CBATTError.writeNotPermitted.rawValue),
       writeSequence: 1
     )
-    await driver.value
+    #expect(await parked.waitUntilResumed())
 
-    guard case let .failure(error) = box.outcome,
+    guard case let .failure(error) = parked.outcome,
           case .writeError = error as? BLEError else {
-      Issue.record("Expected writeError, got \(String(describing: box.outcome))")
+      Issue.record("Expected writeError, got \(String(describing: parked.outcome))")
       return
     }
   }
@@ -225,16 +205,6 @@ struct BLEStateMachineRestorationAndTeardownTests {
 }
 
 // MARK: - Test doubles and seams
-
-/// Carries a phase continuation across the actor boundary and records how the
-/// state machine ultimately resumed it (or that it was left suspended).
-private final class ContinuationBox: @unchecked Sendable {
-  var continuation: CheckedContinuation<Void, Error>?
-  var outcome: Result<Void, Error>?
-  var isResumed: Bool {
-    outcome != nil
-  }
-}
 
 /// Retains mock peripherals for the process lifetime. `CBPeripheral` has no
 /// public initializer and its `-dealloc` touches internals that a runtime-
@@ -280,8 +250,8 @@ private func makeLeakedPeripheral<T: CBPeripheral>(_ type: T.Type) -> T {
 /// Actor-isolated seams that install the phases these handlers switch on,
 /// then let tests drive the real handlers.
 private extension BLEStateMachine {
-  func primeWaitingForBluetooth(box: ContinuationBox) {
-    guard let continuation = box.continuation else { return }
+  func primeWaitingForBluetooth(parked: ParkedContinuation) {
+    guard let continuation = parked.continuation else { return }
     phase = .waitingForBluetooth(continuation: continuation)
     phaseStartTime = Date()
   }
@@ -303,8 +273,8 @@ private extension BLEStateMachine {
     phaseStartTime = Date()
   }
 
-  func primePendingWrite(box: ContinuationBox, sequence: UInt64) {
-    guard let continuation = box.continuation else { return }
+  func primePendingWrite(parked: ParkedContinuation, sequence: UInt64) {
+    guard let continuation = parked.continuation else { return }
     pendingWriteContinuation = continuation
     pendingWriteSequence = sequence
   }

@@ -15,7 +15,7 @@ summary() {
     /^✘ / && !/ known issue/ { if (/ recorded an issue/) issue[++i] = $0; else other[++o] = $0; detail = / recorded an issue/; next }
     detail && /^(↳|  )/ { issue[++i] = $0; next }
     { detail = 0 }
-    /^error: |: error: |: Fatal error: |^Fatal error: |^Test Case .* failed/ { other[++o] = $0 }
+    /^error: |: error: |: Fatal error: |^Fatal error: |^Test Case .* failed|exited with unexpected signal/ { other[++o] = $0 }
     END {
       for (n = 1; n <= i && total < 150; n++) { print issue[n]; total++ }
       for (n = 1; n <= o && total < 150; n++) { print other[n]; total++ }

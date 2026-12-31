@@ -149,7 +149,7 @@ private let watchdogNonFiringTimeout: TimeInterval = 3600
 private let watchdogReArmFiringTimeout: TimeInterval = 0.02
 
 /// Bounds the wait for the re-armed watchdog so a dropped re-arm fails fast instead of hanging.
-private let watchdogReArmObservationWindow: TimeInterval = 5
+private let watchdogReArmObservationWindow: Duration = .seconds(5)
 
 /// Retains mock peripherals for the process lifetime. `CBPeripheral` has no
 /// public initializer and its `-dealloc` touches internals that a runtime-
@@ -192,16 +192,6 @@ private func makeLeakedPeripheral<T: CBPeripheral>(_ type: T.Type) -> T {
   return peripheral
 }
 
-/// Carries the discovery-phase continuation across the actor boundary and records
-/// how the state machine ultimately resumed it (or that it was left suspended).
-private final class WatchdogContinuationBox: @unchecked Sendable {
-  var continuation: CheckedContinuation<Void, Error>?
-  var outcome: Result<Void, Error>?
-  var isResumed: Bool {
-    outcome != nil
-  }
-}
-
 /// Actor-isolated test seams that install the exact state
 /// `armServiceDiscoveryTimeout` would produce, then drive the real handler.
 extension BLEStateMachine {
@@ -213,8 +203,8 @@ extension BLEStateMachine {
     reconnectPolicy.discoveryTimeoutExtensions = count
   }
 
-  fileprivate func primeDiscoveringServices(peripheral: CBPeripheral, box: WatchdogContinuationBox, extensionsUsed: Int) {
-    guard let continuation = box.continuation else { return }
+  fileprivate func primeDiscoveringServices(peripheral: CBPeripheral, parked: ParkedContinuation, extensionsUsed: Int) {
+    guard let continuation = parked.continuation else { return }
     phase = .discoveringServices(peripheral: peripheral, continuation: continuation)
     phaseStartTime = Date()
     reconnectPolicy.discoveryTimeoutExtensions = extensionsUsed
@@ -233,27 +223,6 @@ extension BLEStateMachine {
 
 @Suite("BLEStateMachine service-discovery watchdog")
 struct BLEStateMachineDiscoveryWatchdogTests {
-  /// Spins up a suspended `CheckedContinuation` and returns a box holding it plus the
-  /// task awaiting it, so the discovery phase can own a live continuation without the
-  /// test blocking on it.
-  private func suspendedContinuation() async -> (WatchdogContinuationBox, Task<Void, Never>) {
-    let box = WatchdogContinuationBox()
-    let driver = Task {
-      do {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-          box.continuation = continuation
-        }
-        box.outcome = .success(())
-      } catch {
-        box.outcome = .failure(error)
-      }
-    }
-    while box.continuation == nil {
-      await Task.yield()
-    }
-    return (box, driver)
-  }
-
   private func isConnectionTimeout(_ outcome: Result<Void, Error>?) -> Bool {
     guard case let .failure(error) = outcome,
           let bleError = error as? BLEError,
@@ -268,25 +237,14 @@ struct BLEStateMachineDiscoveryWatchdogTests {
     return true
   }
 
-  /// Polls until the discovery continuation is resumed or the window elapses, so a
-  /// re-arm that never fired fails the assertion instead of suspending the test.
-  private func awaitResumed(_ box: WatchdogContinuationBox, within timeout: TimeInterval) async -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while !box.isResumed {
-      if Date() > deadline { return false }
-      try? await Task.sleep(for: .milliseconds(5))
-    }
-    return true
-  }
-
   @Test
   func `connected peripheral mid-discovery extends the window instead of tearing down`() async {
     let sm = BLEStateMachine(serviceDiscoveryTimeout: watchdogNonFiringTimeout)
     await sm.injectTestCentralManager()
     let peripheral = makeLeakedPeripheral(ConnectedTestPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
+    let parked = await ParkedContinuation.park()
 
-    await sm.primeDiscoveringServices(peripheral: peripheral, box: box, extensionsUsed: 0)
+    await sm.primeDiscoveringServices(peripheral: peripheral, parked: parked, extensionsUsed: 0)
     await sm.fireServiceDiscoveryTimeout(for: peripheral)
 
     // The live link survives: the phase stays in discovery, the extension budget
@@ -294,16 +252,16 @@ struct BLEStateMachineDiscoveryWatchdogTests {
     let phaseName = await sm.currentPhase.name
     #expect(phaseName == "discoveringServices")
     #expect(await sm.currentDiscoveryTimeoutExtensions == 1)
-    #expect(!box.isResumed)
+    #expect(!parked.isResumed)
 
     // Release the still-suspended continuation and the re-armed watchdog. The
     // phase distinguishes the branch taken, so the continuation is resumed
     // exactly once: the extend branch leaves it suspended here, while a
     // teardown branch already resumed it.
     if phaseName == "discoveringServices" {
-      box.continuation?.resume()
+      parked.continuation?.resume()
     }
-    await driver.value
+    #expect(await parked.waitUntilResumed())
     await sm.cancelServiceDiscoveryTimeoutForTesting()
   }
 
@@ -317,20 +275,20 @@ struct BLEStateMachineDiscoveryWatchdogTests {
     let sm = BLEStateMachine(serviceDiscoveryTimeout: watchdogNonFiringTimeout)
     await sm.injectTestCentralManager()
     let peripheral = makeLeakedPeripheral(ConnectedTestPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
+    let parked = await ParkedContinuation.park()
 
     await sm.primeDiscoveringServices(
       peripheral: peripheral,
-      box: box,
+      parked: parked,
       extensionsUsed: ReconnectPolicy.maxDiscoveryTimeoutExtensions
     )
     await sm.fireServiceDiscoveryTimeout(for: peripheral)
-    await driver.value
+    #expect(await parked.waitUntilResumed())
 
     #expect(await sm.currentPhase.name == "idle")
     // The extension budget stays bounded: it is never pushed past its ceiling.
     #expect(await sm.currentDiscoveryTimeoutExtensions == ReconnectPolicy.maxDiscoveryTimeoutExtensions)
-    #expect(isAuthenticationFailed(box.outcome))
+    #expect(isAuthenticationFailed(parked.outcome))
   }
 
   /// The extend branch must re-arm the watchdog, not merely consume a budget unit.
@@ -342,27 +300,27 @@ struct BLEStateMachineDiscoveryWatchdogTests {
     let sm = BLEStateMachine(serviceDiscoveryTimeout: watchdogReArmFiringTimeout)
     await sm.injectTestCentralManager()
     let peripheral = makeLeakedPeripheral(ConnectedTestPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
+    let parked = await ParkedContinuation.park()
 
     await sm.primeDiscoveringServices(
       peripheral: peripheral,
-      box: box,
+      parked: parked,
       extensionsUsed: ReconnectPolicy.maxDiscoveryTimeoutExtensions - 1
     )
     await sm.fireServiceDiscoveryTimeout(for: peripheral)
 
-    let tornDown = await awaitResumed(box, within: watchdogReArmObservationWindow)
+    let tornDown = await parked.waitUntilResumed(within: watchdogReArmObservationWindow)
     #expect(tornDown, "Extending must re-arm the watchdog; without the re-arm the link keeps a spent budget and no live timeout")
 
     if tornDown {
       #expect(await sm.currentPhase.name == "idle")
       #expect(await sm.currentDiscoveryTimeoutExtensions == ReconnectPolicy.maxDiscoveryTimeoutExtensions)
-      #expect(isAuthenticationFailed(box.outcome))
+      #expect(isAuthenticationFailed(parked.outcome))
     } else {
-      // Release the still-suspended continuation so the driver task can finish.
-      box.continuation?.resume()
+      // Release the still-suspended continuation.
+      parked.continuation?.resume()
     }
-    await driver.value
+    #expect(await parked.waitUntilResumed())
     await sm.cancelServiceDiscoveryTimeoutForTesting()
   }
 
@@ -371,15 +329,15 @@ struct BLEStateMachineDiscoveryWatchdogTests {
     let sm = BLEStateMachine(serviceDiscoveryTimeout: watchdogNonFiringTimeout)
     await sm.injectTestCentralManager()
     let peripheral = makeLeakedPeripheral(DisconnectedTestPeripheral.self)
-    let (box, driver) = await suspendedContinuation()
+    let parked = await ParkedContinuation.park()
 
-    await sm.primeDiscoveringServices(peripheral: peripheral, box: box, extensionsUsed: 0)
+    await sm.primeDiscoveringServices(peripheral: peripheral, parked: parked, extensionsUsed: 0)
     await sm.fireServiceDiscoveryTimeout(for: peripheral)
-    await driver.value
+    #expect(await parked.waitUntilResumed())
 
     #expect(await sm.currentPhase.name == "idle")
     #expect(await sm.currentDiscoveryTimeoutExtensions == 0)
-    #expect(isConnectionTimeout(box.outcome))
+    #expect(isConnectionTimeout(parked.outcome))
   }
 }
 

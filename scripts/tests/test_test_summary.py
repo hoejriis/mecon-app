@@ -62,6 +62,11 @@ class TestSummary(unittest.TestCase):
         self.assertIn("No failure line recognised", r.stdout)
         self.assertIn("boom", r.stdout.split("No failure line recognised")[1])
 
+    def test_a_crash_written_into_the_middle_of_a_line_is_shown(self):
+        crash = "✔ Test \"a fraerror: Process 'x' exited with unexpected signal code 11"
+        r = self.run_command(["bash", SCRIPT, "run", self.fake(f"{crash}\n{PASSES}", 1), "test"])
+        self.assertEqual(r.stdout.splitlines()[-3:], ["===== Failed tests =====", crash, "===== End of failed tests ====="])
+
     def test_a_crash_keeps_its_reason(self):
         crash = 'Foo.swift:3: Fatal error: boom\nerror: Exited with unexpected signal code 5\n'
         r = self.run_command(["bash", SCRIPT, "run", self.fake(PASSES + crash, 1), "test"])
