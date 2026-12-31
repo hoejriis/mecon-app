@@ -287,6 +287,30 @@ import Testing
     bad = base; bad["send_authorization"] = "sometimes"; assertRejected(Identity.self, bad, "enum")
   }
 
+  @Test func `a length or number outside its bounds fails`() throws {
+    func item(_ fixture: String) throws -> [String: Any] {
+      try unwrap((Contract.fixtureObject(fixture)["items"] as? [[String: Any]])?.first)
+    }
+    /// Each case breaks one member of an object that decodes without the change.
+    func refuses(_ type: (some Decodable).Type, _ object: [String: Any], _ cases: [(String, Any)]) throws {
+      try expectNoThrow(decode(type, object))
+      for (key, value) in cases {
+        assertRejected(type, object.merging([key: value]) { $1 }, "\(type).\(key) = \(value)")
+      }
+    }
+    let long = String(repeating: "x", count: 129)
+    try refuses(Device.self, item("devices-one"), [("id", ""), ("id", long)])
+    let contact = try unwrap(Contract.fixtureObject("contact-write-queued")["contact"] as? [String: Any])
+    try refuses(Contact.self, contact, [("revision", -1)])
+    try refuses(DeviceWrite.self, Contract.fixtureObject("device-write-failed"), [("id", ""), ("id", long), ("identity_id", ""), ("identity_id", long)])
+    let source = try item("coverage-sources")
+    try refuses(CoverageSource.self, source, [("source_id", "src_1"), ("label", String(repeating: "x", count: 65))])
+    let credential = try unwrap((source["credentials"] as? [[String: Any]])?.first)
+    try refuses(CoverageCredential.self, credential, [("id", ""), ("id", long)])
+    let consent = try Contract.fixtureObject("coverage-consent")
+    try refuses(CoverageConsent.self, consent, [("source_id", "src_1"), ("granted_by", ""), ("granted_by", String(repeating: "x", count: 65))])
+  }
+
   @Test func `an inbound message carries a packet hash`() throws {
     // Draft 26: `packet_hash` is defined for inbound messages as well; same pattern, no outbound-only restriction.
     var message = try unwrap(((Contract.fixtureObject("messages-channel-null-identity"))["items"] as? [[String: Any]])?.last)

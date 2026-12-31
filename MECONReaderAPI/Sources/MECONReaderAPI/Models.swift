@@ -79,8 +79,7 @@ public struct Session: ReaderAPIAnswer, Sendable, Equatable {
               "contract_version must match ^1\\.[0-9]+$: \(contractVersion)")
     // The cookie session has a CSRF token and no credential; an agent token session the reverse (draft 20).
     if credential == nil {
-      try check(csrfToken != nil, "csrf_token is required for a cookie session")
-      try check((csrfToken?.count ?? 0) >= 16, "csrf_token shorter than 16")
+      try check((csrfToken?.count ?? 0) >= 16, "a cookie session needs a csrf_token of at least 16 characters")
     } else {
       try check(csrfToken == nil, "an agent token session has no csrf_token")
     }
