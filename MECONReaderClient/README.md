@@ -3,7 +3,7 @@
 A Reader API client generated from the vendored reader-api contract ([`MECONReaderAPI/Contract`](../MECONReaderAPI/Contract/PIN.md), the one Backend pin). [`MECONReaderAPI`](../MECONReaderAPI/README.md) uses it for every read and wraps it in the models the app uses.
 
 - `Sources/MECONReaderClient/Generated/`: the generated types and client. Do not edit them.
-- `generate.sh`: writes them again. Run it after each new pin and commit the result. `generate.sh --check` only compares; CI runs it.
+- `generate.sh`: writes them again, and the contract's [reference](../MECONReaderAPI/REFERENCE.md). Run it after each new pin and commit the result. `generate.sh --check` only compares; CI runs it.
 - `Generator/`: the tools, in a package of their own, so a build of the client does not build the generator.
 
 ## Choices
@@ -17,9 +17,9 @@ A Reader API client generated from the vendored reader-api contract ([`MECONRead
 The caller has to know these. `MECONReaderAPI` checks the first and the last of an answer; the second cannot be checked after decoding:
 
 - Patterns, lengths and number bounds.
-- That a nullable member given by reference is present: null and absent both read as `nil` (`Message.identity_id`, for example). Sent in a request, `nil` leaves the member out and never sends null.
+- That a nullable member is present: null and absent both read as `nil` (`Message.identity_id`, for example). Sent in a request, `nil` leaves the member out and never sends null.
 - Conditions between members, such as "a contact update has a label or a favourite" and "a message report has no contact id".
 
 ## Tests
 
-`swift test --package-path MECONReaderClient` decodes every example of the contract with its generated type, encodes it again and compares, so a member the types lost is found. A null counts as absent there, so a member that is null in every example is not checked. `swift test --package-path MECONReaderClient/Generator` tests the adaptation rules.
+`swift test --package-path MECONReaderClient` decodes every example of the contract with its generated type, encodes it again and compares, so a member the types lost is found. A null counts as absent there, so a member that is null in every example is not checked. `swift test --package-path MECONReaderClient/Generator` tests the adaptation rules and the reference.

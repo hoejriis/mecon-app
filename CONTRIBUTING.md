@@ -18,6 +18,7 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 - Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
 - Run `swiftlint lint` and fix warnings and errors. CI also checks formatting and generated code.
 - State how you tested it and on which simulator or device. CI runs lint and the package tests on every pull request, and the full app suite on an approved head (below; see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
+- Docs change in the pull request that ships the behaviour, and nowhere else. `docs/ARCHITECTURE.md` describes what is shipped; planned work is an Issue, not a sentence in `docs/`.
 - Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.
 - Do not edit the vendored contract files under `MECONReaderAPI/Contract/`; they are pinned and checksummed (see `MECONReaderAPI/Contract/PIN.md`).
 - Merging upstream releases follows [docs/UPSTREAM.md](docs/UPSTREAM.md) and uses a merge commit, never a squash or rebase.
