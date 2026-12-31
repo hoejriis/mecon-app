@@ -291,7 +291,7 @@ import Testing
     func item(_ fixture: String) throws -> [String: Any] {
       try unwrap((Contract.fixtureObject(fixture)["items"] as? [[String: Any]])?.first)
     }
-    /// Each case breaks one member of an object that decodes without the change.
+    // Each case breaks one member of an object that decodes without the change.
     func refuses(_ type: (some Decodable).Type, _ object: [String: Any], _ cases: [(String, Any)]) throws {
       try expectNoThrow(decode(type, object))
       for (key, value) in cases {
