@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Собирать отладочные логи";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "Локальные отладочные логи не собираются.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Отключить сбор";
 

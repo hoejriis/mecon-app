@@ -44,10 +44,37 @@ private enum MeconLogGuard {
     "PushAppDelegate.swift": ["NativePush.hex(deviceToken).prefix(8)"],
     "MeconDiagnostics.swift": [#"code.flatMap(identifier) ?? "no code""#],
     "BackendWrites.swift": [],
+    // The package's own describer: fixed texts, numbers, and the two values `LogIdentifier.filter` has passed.
+    "Diagnostics.swift": ["kind", #"httpStatus.map(String.init) ?? "none""#, #"safeCode ?? "none""#,
+                          #"safeRequestID ?? "none""#, "number", "limit.rawValue"],
   ]
 
   /// Files where a line is built up in a variable called `line`, which is checked instead.
   static let lineBuilders: Set<String> = ["MeconLog.swift", "LoggingCoverageTransport.swift"]
+
+  /// Where a line or something it calls may be written: the app and the packages it is built from.
+  static let folders = ["MC1", "MC1Widgets", "MC1Services/Sources", "MeshCore/Sources", "MECONReaderAPI/Sources"]
+
+  /// The bodies whose text a line may hold. In the package's `Diagnostics.swift` also the `kind` its describer names.
+  static func describers(in file: String) -> String {
+    let kind = file == "Diagnostics.swift" ? "var kind|" : ""
+    return "(" + kind + #"var logName|var logDescription|func logName|func describe\(_ (result|state))[^{\n]*\{"#
+  }
+
+  /// Every source that writes a line or declares a describer.
+  static func sources(under root: URL) throws -> [(file: String, source: String)] {
+    var sources: [(file: String, source: String)] = []
+    for folder in folders {
+      let files = FileManager.default.enumerator(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+      while let url = files?.nextObject() as? URL {
+        guard url.pathExtension == "swift" else { continue }
+        let source = try String(contentsOf: url, encoding: .utf8)
+        guard source.contains("MeconLog") || source.contains("logName") || source.contains("logDescription") else { continue }
+        sources.append((url.lastPathComponent, source))
+      }
+    }
+    return sources
+  }
 
   static func allows(_ expression: String, in file: String) -> Bool {
     if rawValues.contains(expression) || perFile[file]?.contains(expression) == true { return true }
@@ -95,7 +122,7 @@ private enum MeconLogGuard {
       }
     }
     // The vetted describers the lines call.
-    for match in matches(#"(var logName|var logDescription|func logName|func describe\(_ (result|state))[^{\n]*\{"#, in: text) {
+    for match in matches(describers(in: file), in: text) {
       var index = text.distance(from: text.startIndex, to: match.upperBound)
       var depth = 1
       while index < code.count, depth > 0 {
@@ -199,23 +226,15 @@ struct MeconLogGuardTests {
   func `every MECON log line in the sources holds only allowed values`() throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
       .deletingLastPathComponent()
-    var scanned = 0
-    var calls = 0
-    var found: [String] = []
-    for folder in ["MC1", "MC1Widgets", "MC1Services/Sources"] {
-      let files = FileManager.default.enumerator(at: root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
-      while let url = files?.nextObject() as? URL {
-        guard url.pathExtension == "swift" else { continue }
-        let source = try String(contentsOf: url, encoding: .utf8)
-        guard source.contains("MeconLog") else { continue }
-        scanned += 1
-        calls += source.components(separatedBy: "MeconLog.").count - 1
-        found += MeconLogGuard.violations(in: source, file: url.lastPathComponent)
-      }
-    }
-    // Guards against the scan finding nothing to read.
-    #expect(scanned >= 10)
+    let sources = try MeconLogGuard.sources(under: root)
+    let calls = sources.reduce(0) { $0 + $1.source.components(separatedBy: "MeconLog.").count - 1 }
+    let found = sources.flatMap { MeconLogGuard.violations(in: $0.source, file: $0.file) }
+    // Guards against the scan finding nothing to read, or leaving out a describer: one in the package, one in a
+    // file that writes no line itself.
+    #expect(sources.count >= 10)
     #expect(calls > 80)
+    #expect(sources.contains { $0.file == "Diagnostics.swift" && $0.source.contains("var logDescription") })
+    #expect(sources.contains { $0.file == "PushRefresh.swift" })
     #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
   }
 
@@ -236,6 +255,15 @@ struct MeconLogGuardTests {
   ])
   func `the guard refuses`(source: String) {
     #expect(!MeconLogGuard.violations(in: source, file: "Probe.swift").isEmpty)
+  }
+
+  @Test(arguments: [
+    #"var logDescription: String { "kind=\(kind) message=\(errorBody?.message ?? "none")" }"#,
+    #"var logDescription: String { "code=\(errorBody?.code ?? "none")" }"#,
+    #"var kind: String { "server \(body)" }"#,
+  ])
+  func `the guard refuses in the package's describer`(source: String) {
+    #expect(!MeconLogGuard.violations(in: source, file: "Diagnostics.swift").isEmpty)
   }
 
   @Test(arguments: [

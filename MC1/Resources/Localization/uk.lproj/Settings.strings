@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Збирати журнали налагодження";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "Локальні журнали налагодження не збираються.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Вимкнути збір";
 

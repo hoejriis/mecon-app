@@ -712,9 +712,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "디버그 로그 수집";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "로컬 디버그 로그가 수집되지 않습니다.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "디버그 로그 수집 끄기";
 

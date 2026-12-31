@@ -16,7 +16,6 @@ struct DiagnosticsSectionCollectionTests {
   private static let exportText = L10n.Settings.Diagnostics.exportLogs
   private static let clearText = L10n.Settings.Diagnostics.clearLogs
   private static let footerOnText = L10n.Settings.Diagnostics.footer
-  private static let footerOffText = L10n.Settings.Diagnostics.Footer.disabled
   private static let disableConfirmText = L10n.Settings.Diagnostics.Alert.Disable.confirm
 
   private enum Timing {
@@ -219,7 +218,6 @@ struct DiagnosticsSectionCollectionTests {
     #expect(self.labelMatches(Self.exportText))
     #expect(self.labelMatches(Self.clearText))
     #expect(self.labelMatches(L10n.Settings.MeconBackend.Logs.kept))
-    #expect(!self.labelMatches(Self.footerOffText))
     #expect(self.collectionSwitch(in: root)?.isOn == false)
   }
 

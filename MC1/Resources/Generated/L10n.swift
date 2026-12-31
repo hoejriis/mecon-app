@@ -5876,10 +5876,6 @@ public enum L10n {
         /// Error when export fails
         public static let exportFailed = L10n.tr("Settings", "diagnostics.error.exportFailed", fallback: "Failed to create export file")
       }
-      public enum Footer {
-        /// Footer shown when debug log collection is off
-        public static let disabled = L10n.tr("Settings", "diagnostics.footer.disabled", fallback: "Local debug logs are not collected.")
-      }
     }
     public enum DirectMessages {
       /// Picker label for number of acknowledgments

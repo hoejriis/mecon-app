@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Recopilar registros de depuración";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "No se recopilan registros de depuración locales.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Desactivar recopilación";
 

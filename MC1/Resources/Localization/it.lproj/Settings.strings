@@ -722,9 +722,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Raccogli log di debug";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "I log di debug locali non vengono raccolti.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Disattiva raccolta";
 

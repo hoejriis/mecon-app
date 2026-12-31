@@ -5,8 +5,11 @@ import Foundation
 
 /// The one filter for a value from outside that is about to be written to a log.
 public enum LogIdentifier {
-  /// Longer values are only kept when they are words or a prefixed UUID.
+  /// From this length on a value is only kept when it is words or a prefixed UUID.
   private static let longest = 40
+  /// From this length on (16 bytes in hex, 24 in base64url) a value is not kept when it looks random. An id with a prefix
+  /// before its lower-case hex, as the Backend makes them, does not.
+  private static let randomLooking = 32
   private static let uuid = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 
   /// Nil when `value` is not shaped like an identifier; "redacted" when it could be a secret
@@ -18,9 +21,10 @@ public enum LogIdentifier {
   }
 
   private static func looksSecret(_ value: String) -> Bool {
-    guard value.count >= longest else { return false }
+    guard value.count >= randomLooking else { return false }
     if value.allSatisfy(\.isHexDigit) { return true }
-    guard value.count > longest else { return false }
+    let mixed = value.contains(where: \.isUppercase) && value.contains(where: \.isLowercase) && value.contains(where: \.isNumber)
+    guard mixed || value.count >= longest else { return false }
     let harmless = ["^([a-z]+[_-])*\(uuid)$", "^[a-z]+([_.-][a-z]+)*$"]
     return !harmless.contains { value.range(of: $0, options: .regularExpression) != nil }
   }

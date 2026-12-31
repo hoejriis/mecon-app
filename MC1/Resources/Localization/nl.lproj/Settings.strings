@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Debuglogboeken verzamelen";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "Lokale debuglogboeken worden niet verzameld.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Verzamelen uitschakelen";
 

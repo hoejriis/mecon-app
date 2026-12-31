@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Collecter les journaux de débogage";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "Les journaux de débogage locaux ne sont pas collectés.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Désactiver la collecte";
 

@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "Debug-Protokolle erfassen";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "Lokale Debug-Protokolle werden nicht erfasst.";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "Erfassung deaktivieren";
 

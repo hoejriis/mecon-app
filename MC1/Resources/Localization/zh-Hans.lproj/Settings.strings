@@ -723,9 +723,6 @@
 /* Toggle to enable collecting local debug logs */
 "diagnostics.collectLogs" = "收集调试日志";
 
-/* Footer shown when debug log collection is off */
-"diagnostics.footer.disabled" = "不收集本地调试日志。";
-
 /* Alert title for disabling collection */
 "diagnostics.alert.disable.title" = "停用收集";
 

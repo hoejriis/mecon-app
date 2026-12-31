@@ -67,6 +67,26 @@ struct DiagnosticsTests {
     #expect(exchange.status == 401)
   }
 
+  @Test(arguments: [
+    // 30 bytes in base64url: exactly 40 characters.
+    "Zm9vYmFy-c2Vzc2lvbl92YWx1ZQ_Q1NSRnRva2Vu", "zm9vymfy-c2vzc2lvbl92ywx1zq_q1nsrnrva2vu",
+    // 24 bytes in base64url and 16 in hex: 32 characters.
+    "Zm9vYmFy-c2Vzc2lvbl92YWx1ZQ_Q1NS", "0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d", "0A1B2C3D0A1B2C3D0A1B2C3D0A1B2C3D",
+  ])
+  func `a random-looking value is redacted from 32 characters, any mixed one from 40`(value: String) {
+    #expect(LogIdentifier.filter(value) == "redacted")
+  }
+
+  @Test(arguments: [
+    // The Backend's ids: 16 bytes in hex after a prefix.
+    "dep_0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d", "att_0f8fad5b-d9cb-469f-a165-70867728950e",
+    "0F8FAD5B-D9CB-469F-A165-70867728950E", "att_0F8FAD5B-D9CB-469F-A165-70867728950E",
+    "device_write_not_available_for_this_identity", "backend-2.region-1.example.invalid", "0a1b2c3d0a1b2c3d",
+  ])
+  func `an id or a code that is no secret is kept`(value: String) {
+    #expect(LogIdentifier.filter(value) == value)
+  }
+
   @Test
   func `only a known path template is kept, and a secret-shaped code is redacted`() throws {
     let base = try #require(URL(string: "https://diagnostics.example.invalid/api/reader/v1"))
