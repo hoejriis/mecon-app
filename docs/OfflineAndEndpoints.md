@@ -111,7 +111,8 @@ The lease is renewed, when it is missing or past half its lifetime, each time a 
   - contract version 1.x;
   - the user matches;
   - the lifetime is at most 7 days;
-  - trusted time is not below the high-water mark, and `issued_at <= now < expires_at`, with no skew allowance.
+  - trusted time is not below the high-water mark, and `issued_at - 60 s <= now < expires_at`. The 60 s (`LeaseVerifier.issuedAtSkew`) allows a device clock a little behind the issuing Backend's; `expires_at` has no allowance.
+  - a newly issued lease is checked at the time it arrived, not when the request went out.
 
   `authorize` then checks identity, operation, device and channel.
 - **Local unlock:** `LAContext` with `.deviceOwnerAuthentication`. Without it the store stays locked.
@@ -128,7 +129,7 @@ Each line is a check that runs in CI today, or one to add. The test files are un
 | --- | --- | --- |
 | Store sealed, key device-only, deleted on each purge trigger | `OfflineCacheTests`, `MeconBackendOfflineCacheTests` | Covered; the Keychain query is checked, not the item on a device |
 | Lease signature, key, lifetime, version, user and time rules | `LeaseVerifierTests`, `LeaseEd25519Tests`, and `LeaseCaseReplayTests`, which replays the contract's lease cases | Covered |
-| A lease issued while the device clock is slightly behind the Backend's is accepted | A test with the server's `issued_at` after the device time read before the request | To add (section 5) |
+| A lease issued while the device clock is slightly behind the Backend's is accepted | `OfflineCacheTests` (a Backend 1 s and 30 s ahead, 61 s ahead refused, a slow request) and `LeaseVerifierTests` (the allowance's bounds) | Covered |
 | Offline send only under a valid lease and matching Companion key, at most once | `OfflineModeTests`, `MeconBackendOfflineModeTests` | Covered |
 | Revocation seen by any path purges | `AccountSyncTests` shows the read model discarded; `OfflineCacheTests` and `MeconBackendOfflineCacheTests` show the store purged | Stream and lease calls covered; session read, send, write and mark-read do not purge yet |
 | Unlock gates offline read and send | `MeconBackendOfflineModeTests`, with a fake unlocker | Covered; the real `LAContext` path has no automated test |
@@ -141,25 +142,23 @@ Each line is a check that runs in CI today, or one to add. The test files are un
 Measured against the vendored contracts at the pin in `MECONReaderAPI/Contract/PIN.md`.
 
 1. **Revocation outside the stream, loads and lease calls.** `ReaderAccount.refreshSession` treats every 401 as an expired session. A `session_revoked` or `credential_revoked` seen there clears the cookie, but it leaves the store, the lease and the remembered account. The same answer to a send, a write or mark-read does not purge either. Until something else purges, cached history can still be read after the unlock, with or without a lease, within the 30-day retention. Offline send and receive end with the lease.
-2. **New lease against an old clock.** `refreshLease` checks a newly issued lease against the time read after `GET /leases/keys` and before `POST /leases`. Since there is no skew allowance, a Backend clock ahead of the device's makes every new lease fail as not yet valid.
-3. **Network changes are not passed to discovery.** The discovery client's `networkChanged()` and `clockJumped()` have no caller in the app.
-4. **Sign-out ends only the current endpoint's session.** The other sessions stay in the discovery store. From the code (not tested), a later endpoint switch can follow one of them and sign back in.
-5. **Reader API traffic is not pinned.** Discovery ranks a trusted Local endpoint first and pins its key, but the app's Reader API client does not take a pin yet. Its traffic, the session cookie included, uses system trust only, and a pinned endpoint whose certificate the system does not trust cannot serve it.
-6. **Sends do not go through the discovery client's send states.** The package's posting, waiting, ambiguous and recheck machine is unused by the app. Failback therefore cannot see an app send in progress, and `429` and `401` on a send are treated as final refusals where the contract says to keep the attempt and post it again to the same instance.
-7. **Backend send attempts are not persisted**, so a restart loses a not-confirmed send and its idempotency key.
-8. **Ordering uses the catalogue's round-trip hint**, not a measured round trip. There is no manual catalogue refresh.
-9. **The identity-proof nonce is predictable** (time and endpoint id). The contract asks for a fresh one.
-10. **The unlock does not relock on backgrounding.**
-11. **The route allowlist is not wired in.** The transports use fixed routes. Only `EndpointDiscoveryClient.checkRequest(path:)` calls `RouteGuard`, and nothing calls that.
-12. **Losing every endpoint does not enter offline mode while a snapshot is shown.** When discovery chooses no endpoint while a snapshot is on screen, the sync status stays `reloading`, so offline mode is not entered.
-13. **Leaving a Deployment can leave sessions unrevoked.** An endpoint that does not answer the sign-out is queued, but the discovery store is then erased, so it is never retried.
+2. **Network changes are not passed to discovery.** The discovery client's `networkChanged()` and `clockJumped()` have no caller in the app.
+3. **Sign-out ends only the current endpoint's session.** The other sessions stay in the discovery store. From the code (not tested), a later endpoint switch can follow one of them and sign back in.
+4. **Reader API traffic is not pinned.** Discovery ranks a trusted Local endpoint first and pins its key, but the app's Reader API client does not take a pin yet. Its traffic, the session cookie included, uses system trust only, and a pinned endpoint whose certificate the system does not trust cannot serve it.
+5. **Sends do not go through the discovery client's send states.** The package's posting, waiting, ambiguous and recheck machine is unused by the app. Failback therefore cannot see an app send in progress, and `429` and `401` on a send are treated as final refusals where the contract says to keep the attempt and post it again to the same instance.
+6. **Backend send attempts are not persisted**, so a restart loses a not-confirmed send and its idempotency key.
+7. **Ordering uses the catalogue's round-trip hint**, not a measured round trip. There is no manual catalogue refresh.
+8. **The identity-proof nonce is predictable** (time and endpoint id). The contract asks for a fresh one.
+9. **The unlock does not relock on backgrounding.**
+10. **The route allowlist is not wired in.** The transports use fixed routes. Only `EndpointDiscoveryClient.checkRequest(path:)` calls `RouteGuard`, and nothing calls that.
+11. **Losing every endpoint does not enter offline mode while a snapshot is shown.** When discovery chooses no endpoint while a snapshot is on screen, the sync status stays `reloading`, so offline mode is not entered.
+12. **Leaving a Deployment can leave sessions unrevoked.** An endpoint that does not answer the sign-out is queued, but the discovery store is then erased, so it is never retried.
 
 ## 6. Open choices
 
 Open; not yet decided. Each changes behaviour users see:
 
-1. **Clock skew:** how much clock skew a lease's `issued_at` may have (for example 60 s), or none.
-2. **Relock:** whether offline reading relocks when the app goes to the background, and after how long.
-3. **Unlock binding:** whether the unlock should be bound to the key (a Keychain access control requiring user presence), at the cost of a prompt on every cold start while online.
-4. **Lease key anchor:** whether lease keys need an anchor beyond the authenticated TLS session, for example signed by the discovery root.
-5. **Pinned Local endpoint:** when Reader API traffic to a pinned Local endpoint is wanted, which decides whether Local stays first in the order before then.
+1. **Relock:** whether offline reading relocks when the app goes to the background, and after how long.
+2. **Unlock binding:** whether the unlock should be bound to the key (a Keychain access control requiring user presence), at the cost of a prompt on every cold start while online.
+3. **Lease key anchor:** whether lease keys need an anchor beyond the authenticated TLS session, for example signed by the discovery root.
+4. **Pinned Local endpoint:** when Reader API traffic to a pinned Local endpoint is wanted, which decides whether Local stays first in the order before then.
