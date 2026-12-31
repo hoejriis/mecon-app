@@ -1,6 +1,6 @@
 # MECONReaderAPI
 
-A Swift package for the MECON Reader API v1, independent of any UI and of the native radio stack. It builds on iOS 18, macOS 15 and Linux, and has no third-party dependency on Apple platforms. On Linux swift-crypto checks the signatures of endpoint discovery, but the parts that need CryptoKit or the Keychain are not there: `OfflineCache.live` and its cipher, the default `LeaseVerifier()`, the sealing of the coverage outbox and pinned endpoints. A Linux caller supplies its own through the same protocols, except for pinned endpoints, which are refused.
+A Swift package for the MECON Reader API v1, independent of any UI and of the native radio stack. It builds on iOS 18, macOS 15 and Linux, and uses the client generated from the contract ([`MECONReaderClient`](../MECONReaderClient/README.md)) with its runtime, swift-openapi-runtime. On Linux swift-crypto checks the signatures of endpoint discovery, but the parts that need CryptoKit or the Keychain are not there: `OfflineCache.live` and its cipher, the default `LeaseVerifier()`, the sealing of the coverage outbox and pinned endpoints. A Linux caller supplies its own through the same protocols, except for pinned endpoints, which are refused.
 
 - [REFERENCE.md](REFERENCE.md): every operation and schema of the pinned contract, generated from it.
 - [Contract/PIN.md](Contract/PIN.md): the one Backend release all three vendored contracts come from, and how to move it.
@@ -28,7 +28,8 @@ Unless it is asked to, no test touches a real Backend or a real account: they us
 - **No Reader API write is retried by itself**, except once after 403 `csrf_failed`, as the contract says. After a 5xx, a timeout or an unreadable answer the outcome is unknown; the only safe follow-up is the same call with the same idempotency key. `isDefiniteSendRefusal` tells the two apart.
 - **The coverage upload does retry.** `CoverageUploader` keeps the batch and sends the same one again, after a backoff, on 429, any 5xx or a lost answer.
 - **An accepted device write is not a done one.** Only `applied` reads as done.
-- **Decoding is strict.** A missing member, a wrong type or a value outside a closed enum fails with `.decoding`; an extra member is ignored. A send or write status and an event kind this package does not know decode as `unknown`, which is never shown as failed.
+- **Decoding is strict.** A missing member, a wrong type or a value outside a closed enum fails with `.decoding`; an extra member is ignored. That holds for a member that may be null too: null is a value, missing is an error. A send or write status and an event kind this package does not know decode as `unknown`, which is never shown as failed.
+- **Reads go through the generated client** (`GeneratedClient.swift`), with `ReaderAPIClient` as its transport. Writes, events and error bodies are still encoded and decoded here.
 - **A coverage credential's value is in one answer only.** Store it before anything else; a lost one can only be rotated.
 
 ## Security options

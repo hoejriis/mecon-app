@@ -201,6 +201,9 @@ import Testing
     try expectNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
     object["not_after"] = "2030-02-01T00:00:00Z"
     try expectNotNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
+    object["not_after"] = "later"
+    try expectThrows(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)))
+    // Without it a retired key would read as one that still signs.
     object.removeValue(forKey: "not_after")
     try expectThrows(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)))
   }
