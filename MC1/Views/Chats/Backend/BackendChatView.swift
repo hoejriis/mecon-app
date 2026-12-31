@@ -59,12 +59,13 @@ struct BackendChatView: View {
     Dictionary(messages.map { ($0.messageID, $0) }, uniquingKeysWith: { _, last in last })
   }
 
-  /// Read again when the Companion, its tables, its conversations or the account change.
+  /// Read again when the Companion, its tables, its conversations, the account or how far its
+  /// contacts are read change.
   private var localKey: String {
     [
       appState.connectedDevice?.publicKey.hexString ?? "", appState.connectedDevice?.radioID.uuidString ?? "",
       String(appState.servicesVersion), String(appState.conversationsVersion), conversationID,
-      String(model.snapshot?.history(of: conversationID).count ?? 0)
+      String(model.snapshot?.history(of: conversationID).count ?? 0), model.snapshot.map { "\($0.contactsState)" } ?? ""
     ].joined(separator: "\u{0}")
   }
 

@@ -2810,6 +2810,12 @@
 /* MECON Backend contacts: shown when the list is empty */
 "mecon_backend.contacts.empty" = "No contacts.";
 
+/* MECON Backend contacts: shown below the contacts read so far while the rest is read */
+"mecon_backend.contacts.loading" = "Loading contacts…";
+
+/* MECON Backend contacts: shown below the contacts read so far when the rest could not be read */
+"mecon_backend.contacts.failed" = "Not all contacts could be loaded.";
+
 /* MECON Backend contacts: label for the start of a contact's public key */
 "mecon_backend.contacts.key_prefix" = "Key starts with";
 

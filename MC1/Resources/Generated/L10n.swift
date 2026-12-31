@@ -6171,10 +6171,14 @@ public enum L10n {
       public enum Contacts {
         /// MECON Backend contacts: shown when the list is empty
         public static let empty = L10n.tr("Settings", "mecon_backend.contacts.empty", fallback: "No contacts.")
+        /// MECON Backend contacts: shown below the contacts read so far when the rest could not be read
+        public static let failed = L10n.tr("Settings", "mecon_backend.contacts.failed", fallback: "Not all contacts could be loaded.")
         /// MECON Backend contacts: marker for a favourite contact
         public static let favourite = L10n.tr("Settings", "mecon_backend.contacts.favourite", fallback: "Favourite")
         /// MECON Backend contacts: label for the start of a contact's public key
         public static let keyPrefix = L10n.tr("Settings", "mecon_backend.contacts.key_prefix", fallback: "Key starts with")
+        /// MECON Backend contacts: shown below the contacts read so far while the rest is read
+        public static let loading = L10n.tr("Settings", "mecon_backend.contacts.loading", fallback: "Loading contacts…")
         public enum Add {
           /// MECON Backend contacts: button that adds a contact by public key and name
           public static let byKey = L10n.tr("Settings", "mecon_backend.contacts.add.by_key", fallback: "Add by Key")
