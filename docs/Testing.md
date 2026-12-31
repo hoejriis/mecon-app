@@ -134,7 +134,7 @@ python3 scripts/sim_slot.py --label "targeted tests" -- make test-app TEST_ARGS=
 
 It exits with the command's status and passes signals on to it. While it waits it prints, once a minute, who holds the slot and since when. `--wait` caps the wait and `--try` does not wait at all; both exit 75 when the slot is not free. The lock ends with the `sim_slot.py` process, however that ends. A command that outlives a killed `sim_slot.py` no longer holds it. A call made inside the slot does not wait for it again.
 
-`scripts/test-app-ci.py` (the whole test run; the time limit starts once it holds the slot) and `scripts/push_flow.sh` take the slot themselves. `make test-app`, `scripts/observe.sh`, a direct `xcodebuild` or `swift`-driven simulator run and the UI runs of the Screenshots and Review Demo workflows do not: wrap them in `sim_slot.py`. Simulator boot and setup steps in the workflows run outside the slot.
+`scripts/test-app-ci.py` (the whole test run; the time limit starts once it holds the slot) and `scripts/push_flow.sh` take the slot themselves. The CI and App Tests workflows boot their simulator inside the slot. The Screenshots workflow runs its simulator setup step and its test step whole inside the slot, in both the capture and the acceptance job. `make test-app`, `scripts/observe.sh`, a direct `xcodebuild` or `swift`-driven simulator run, and the Review Demo workflow's boot and UI run do not take the slot: wrap them in `sim_slot.py`.
 
 The slot covers simulator work only. CPU-bound CI jobs, such as the Reader package tests and journeys, take no slot, and a local build beside them has made their timing-bound tests fail. Run local heavy work at background priority with `scripts/low_priority.sh`:
 
@@ -150,7 +150,7 @@ It uses `nice -n 19`, not macOS's `taskpolicy -b`, because background QoS also t
 | `MC1_SIM_SLOT=off` | Runs without the lock, on a machine that does not need it |
 | `MC1_SIM_SLOT_DIR` | Lock, holder and log folder (default `~/Library/Caches/mc1-sim-slot`). The lock covers callers that run as the same user with the same folder; it does not reach another user's |
 | `MC1_SIM_SLOT_LABEL` | What those waiting see. Defaults: `test-app-ci <first -only-testing, or full>`, `push_flow`, else the command's name |
-| `MC1_SIM_SLOT_WAIT` | The wait in seconds when neither `--wait` nor `--try` is given; unset waits without limit. The app suite jobs set 1800 |
+| `MC1_SIM_SLOT_WAIT` | The wait in seconds when neither `--wait` nor `--try` is given; unset waits without limit. The app suite jobs and both Screenshots jobs set 1800 |
 
 `slot.log` in the same folder gets a line per acquire and release (time, pid, seconds waited, exit status, label), and one when a wait times out. A holder killed with `SIGKILL` leaves no release line.
 

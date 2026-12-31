@@ -33,7 +33,12 @@ jobs:
     name: Demo screenshots (iOS 27 simulator)
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
-    timeout-minutes: 90
+    # 90 minutes of work plus up to 30 for each of the two steps that wait for the simulator slot.
+    timeout-minutes: 150
+    env:
+      # One simulator workload per host (scripts/sim_slot.py).
+      MC1_SIM_SLOT_LABEL: screenshots run ${{ github.run_number }}
+      MC1_SIM_SLOT_WAIT: "1800"
 
     steps:
       - name: Checkout
@@ -52,6 +57,12 @@ jobs:
       - name: Toolchain and simulators
         id: sim
         run: |
+          # The whole step runs in the simulator slot (scripts/sim_slot.py): the step re-runs its own
+          # script inside it, once, so the job waits at most once per step.
+          if [ -z "${MC1_SIM_SLOT_HELD:-}" ]; then
+            [ -f "$0" ] || { echo "::error::step script not found for the simulator slot"; exit 1; }
+            exec python3 scripts/sim_slot.py --label "$MC1_SIM_SLOT_LABEL simulators" -- bash --noprofile --norc -e -o pipefail "$0"
+          fi
           xcodebuild -version
           # Each device on the newest iOS 27.x runtime the runner has; created if the runner has none.
           # Arguments: device name, device type identifier.
@@ -119,6 +130,12 @@ jobs:
 
       - name: Capture the screenshots
         run: |
+          # The whole step runs in the simulator slot (scripts/sim_slot.py): the step re-runs its own
+          # script inside it, once, so the job waits at most once per step.
+          if [ -z "${MC1_SIM_SLOT_HELD:-}" ]; then
+            [ -f "$0" ] || { echo "::error::step script not found for the simulator slot"; exit 1; }
+            exec python3 scripts/sim_slot.py --label "$MC1_SIM_SLOT_LABEL capture" -- bash --noprofile --norc -e -o pipefail "$0"
+          fi
           mkdir -p "$RUNNER_TEMP/shots"
           # A failing device does not stop the next: all three are tried, then the step fails.
           failed=0
@@ -223,7 +240,12 @@ jobs:
   acceptance:
     name: Acceptance steps (iOS 27 simulator)
     runs-on: xcode-27
-    timeout-minutes: 45
+    # 45 minutes of work plus up to 30 for each of the two steps that wait for the simulator slot.
+    timeout-minutes: 105
+    env:
+      # One simulator workload per host (scripts/sim_slot.py).
+      MC1_SIM_SLOT_LABEL: acceptance run ${{ github.run_number }}
+      MC1_SIM_SLOT_WAIT: "1800"
     # Every run uses the one "Acceptance iPhone 17e" simulator: one run at a time, whatever the ref.
     concurrency:
       group: acceptance-simulator
@@ -245,6 +267,12 @@ jobs:
 
       - name: Boot the simulator with accessibility active
         run: |
+          # The whole step runs in the simulator slot (scripts/sim_slot.py): the step re-runs its own
+          # script inside it, once, so the job waits at most once per step.
+          if [ -z "${MC1_SIM_SLOT_HELD:-}" ]; then
+            [ -f "$0" ] || { echo "::error::step script not found for the simulator slot"; exit 1; }
+            exec python3 scripts/sim_slot.py --label "$MC1_SIM_SLOT_LABEL boot" -- bash --noprofile --norc -e -o pipefail "$0"
+          fi
           xcodebuild -version
           # An iPhone 17e of this job's own, on the newest iOS 27.x runtime; created if missing.
           udid=$(xcrun simctl list devices available -j | python3 -c '
@@ -275,6 +303,12 @@ jobs:
       # The build is signed ad hoc ("-"), not left unsigned, because coverage needs the Keychain.
       - name: Run the acceptance tests
         run: |
+          # The whole step runs in the simulator slot (scripts/sim_slot.py): the step re-runs its own
+          # script inside it, once, so the job waits at most once per step.
+          if [ -z "${MC1_SIM_SLOT_HELD:-}" ]; then
+            [ -f "$0" ] || { echo "::error::step script not found for the simulator slot"; exit 1; }
+            exec python3 scripts/sim_slot.py --label "$MC1_SIM_SLOT_LABEL tests" -- bash --noprofile --norc -e -o pipefail "$0"
+          fi
           out="$RUNNER_TEMP/acceptance"
           rm -rf "$out"
           mkdir -p "$out"
