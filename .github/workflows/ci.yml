@@ -464,6 +464,19 @@ jobs:
           d=$(ci/cache-dir.sh reader)
           python3 scripts/retry_failed_tests.py run -- swift test --package-path MECONReaderAPI --scratch-path "$d"
 
+      - name: Changed files (generated Reader client)
+        id: client
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/Contract/reader-api-v1/' '^\.github/workflows/ci\.yml$'
+
+      - name: Test MECONReaderClient
+        # That the committed client is what the contract gives is checked on Linux (reader-client).
+        if: ${{ steps.client.outputs.changed == 'true' }}
+        run: |
+          d=$(ci/cache-dir.sh client)
+          swift test --package-path MECONReaderClient --scratch-path "$d"
+
       - name: Tests that passed only on a second run
         if: ${{ always() }}
         run: |
@@ -740,6 +753,45 @@ jobs:
           fi | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
           rm -f "$list"
 
+  reader-client:
+    # The client generated from the vendored contract: it is what the pin gives, and builds and passes its tests on Linux
+    # (on macOS in spm-tests). Its own job, because it builds the generator. See MECONReaderClient/README.md.
+    needs: changes
+    if: ${{ needs.changes.outputs.tested != 'true' }}
+    runs-on: mecon-public
+    container: swift:6.2-noble
+    timeout-minutes: 30
+    steps:
+      # Plain git, not actions/checkout: the forge's runner does not put Node.js into job
+      # containers, and this image has none. The repository is public, so no credential is used.
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H'
+      - name: Changed files
+        id: changes
+        env:
+          # Only pull requests are filtered: a push to main runs every job, so main's gate never
+          # rests on an earlier, possibly red, commit.
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/Contract/reader-api-v1/' '^\.github/workflows/ci\.yml$'
+
+      - name: The committed client is what the contract gives
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: MECONReaderClient/generate.sh --check
+
+      - name: Test the contract's adaptation
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: swift test --package-path MECONReaderClient/Generator
+
+      - name: Test the client
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: swift test --package-path MECONReaderClient
+
   reader-journey:
     # The adapter against the public Reader API facade on its synthetic world, over HTTP and the
     # event stream. See docs/Testing.md.
@@ -903,6 +955,7 @@ jobs:
       - spm-tests
       - app-tests
       - reader-linux
+      - reader-client
       - reader-journey
       - reader-discovery-journey
       - meshcore-linux-build

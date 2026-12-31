@@ -11,6 +11,9 @@ excluded:
   - MeshCoreBridge/.build
   - mc-ref
   - MC1Services/.build
+  - MECONReaderClient/.build
+  - MECONReaderClient/Generator/.build
+  - MECONReaderClient/Sources/MECONReaderClient/Generated
   - fastlane
   - scripts
 

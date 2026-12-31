@@ -93,7 +93,7 @@ test: test-packages test-app ## Run package suites and app tests (iOS 27)
 # CI_ONLY_JOBS are the other gating jobs (the changed-files decision, Linux container, backend journey or MECONReaderAPI
 # on its own). scripts/tests/test_ci_check_parity.py fails when these lists and ci.yml differ.
 CHECK_JOBS := linting:lint scripts:test-scripts spm-tests:test-packages app-tests:test-app
-CI_ONLY_JOBS := changes reader-linux reader-journey reader-discovery-journey meshcore-linux-build
+CI_ONLY_JOBS := changes reader-linux reader-client reader-journey reader-discovery-journey meshcore-linux-build
 
 check: $(foreach j,$(CHECK_JOBS),$(word 2,$(subst :, ,$j))) ## Run the gating CI checks a Mac host can run, in CI's order
 

@@ -16,8 +16,8 @@ by hand: `MECONReaderAPI/scripts/contracts.py` writes both, and CI compares them
 ## Updating
 
 Run `MECONReaderAPI/scripts/contracts.py sync vX.Y.Z` with a newer release tag. It replaces the three directories and
-rewrites this file. Then run `swift test --package-path MECONReaderAPI`, review the diff and record any new
-compatibility gaps in the README.
+rewrites this file. Then run `MECONReaderClient/generate.sh` for the generated client and
+`swift test --package-path MECONReaderAPI`, review the diff and record any new compatibility gaps in the README.
 
 ## Checksums (sha256)
 

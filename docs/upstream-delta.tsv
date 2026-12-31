@@ -11,6 +11,8 @@ path	status	change
 .github/workflows/test.yml	D	ci-workflows
 .github/workflows/testflight.yml	M	testflight-workflow,build-identity
 .gitignore	M	ci-tooling,package-resolved
+.swiftformat	M	ci-tooling
+.swiftlint.yml	M	ci-tooling
 AppIcon.icon/Assets/app-icon.png	D	brand
 AppIcon.icon/Assets/background.png	D	brand
 AppIcon.icon/icon.json	M	brand
