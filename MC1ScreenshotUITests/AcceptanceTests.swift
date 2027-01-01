@@ -351,6 +351,31 @@ final class AcceptanceTests: AcceptanceTestCase {
     capture(app, "acceptance-6-sent-once")
   }
 
+  /// Issue #188: an offered device is accepted on the MECON Backend page and then listed there.
+  func testIssue188AcceptingAnOfferListsTheDevice() {
+    let app = launchAcceptanceData()
+    openSettingsTab(app)
+    let backend = app.staticTexts["MECON Backend"].firstMatch
+    scrollUp(app, to: backend)
+    backend.tap()
+    let (offer, device) = ("aoff_demo_1", "dev_demo_2")
+    let accept = element(app, .offersAccept, item: offer)
+    scrollUp(app, to: accept)
+    XCTAssertTrue(element(app, .offersDecline, item: offer).exists, "the offer cannot be declined")
+    capture(app, "acceptance-188-offer")
+
+    accept.tap()
+    let status = element(app, .offersStatus, item: offer)
+    XCTAssertTrue(status.waitForExistence(timeout: Self.timeout), "the offer shows no state")
+    let accepted = expectation(for: NSPredicate(format: "label BEGINSWITH 'Accepted'"), evaluatedWith: status)
+    wait(for: [accepted], timeout: Self.timeout)
+    XCTAssertFalse(accept.exists, "an accepted offer can be accepted again")
+    capture(app, "acceptance-188-accepted")
+
+    scrollUp(app, to: element(app, .backendDevice, item: device))
+    capture(app, "acceptance-188-device-listed")
+  }
+
   /// The MECON Backend row of the conversation titled `title` in Chats, scrolled into reach.
   private func backendRow(_ app: XCUIApplication, _ title: String) -> XCUIElement {
     let row = app.descendants(matching: .any)
