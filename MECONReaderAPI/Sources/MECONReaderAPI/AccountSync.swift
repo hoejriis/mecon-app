@@ -380,11 +380,14 @@ public actor AccountSync {
       } catch {
         // Stopped: still owed to the next sync of this account.
         guard !hasEnded, !Task.isCancelled else { return false }
+        if OfflineCache.isConfirmedRevocation(error) {
+          await end(.revoked, discard: true)
+          return false
+        }
+        // The lists were read again meanwhile: what failed was not a read of theirs.
+        guard started == generation else { continue }
         if case ReaderAPIError.unauthenticated = error {
-          if OfflineCache.isConfirmedRevocation(error) {
-            await end(.revoked, discard: true)
-            return false
-          } else if !inBackground {
+          if !inBackground {
             await end(.signedOut, discard: true)
             return false
           }

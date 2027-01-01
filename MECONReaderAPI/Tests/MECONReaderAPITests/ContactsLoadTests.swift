@@ -173,6 +173,31 @@ import Testing
     expectEqual(contacts.asked, ["-", "p1", "-", "p2", "p1", "p2"])
   }
 
+  @Test(arguments: [401, 403, 503]) func `a page that fails after the lists were read again does not fail the new ones`(status: Int) async throws {
+    let contacts = Contacts()
+    contacts.set {
+      $0.holding = true
+      $0.failures = [jsonResponse(status, errorBody("synthetic"))]
+    }
+    let (sync, _) = Sync.make(Sync.Server(), scripts: [], handler: contacts.handler(Sync.Server()))
+    try await Self.running(sync) { updates in
+      await waitUntil { contacts.asked.count == 2 }
+      contacts.set { $0.name = "Second" }
+      let envelope = try JSONDecoder().decode(EventEnvelope.self, from: Data(envelopeJSON("e1", kind: "authorization_changed", resource: nil).utf8))
+      let carriedOn = await sync.apply(envelope)
+      expectTrue(carriedOn)
+      await waitUntil { Sync.snapshots(updates()).count == 2 }
+      contacts.set { $0.holding = false }
+      await waitUntil { [.loaded, .failed].contains(Self.states(updates()).last) }
+      expectEqual(Self.states(updates()), [.loading, .loading, .loaded])
+      let last = Sync.snapshots(updates()).last
+      expectEqual(Self.ids(last), ["contact_1", "contact_2", "contact_3"])
+      expectEqual(last?.contacts.map(\.displayName), ["Second", "Second", "Second"])
+    }
+    // On from the first page of the new lists.
+    expectEqual(contacts.asked, ["-", "p1", "-", "p1", "p2"])
+  }
+
   @Test func `once the contacts are held, a reload replaces them at once`() async throws {
     let contacts = Contacts()
     let (sync, _) = Sync.make(Sync.Server(), scripts: [], handler: contacts.handler(Sync.Server()))
