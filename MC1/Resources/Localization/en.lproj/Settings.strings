@@ -2479,6 +2479,9 @@
 /* Shown when a stored session is no longer valid */
 "mecon_backend.ended.session_expired" = "Your session has ended. Sign in again.";
 
+/* Shown when the Backend revoked the session or the device's credential */
+"mecon_backend.ended.revoked" = "This session was revoked, and what this device kept for offline use was removed. Sign in again.";
+
 /* Shown when the link was opened but this app did not receive the sign-in */
 "mecon_backend.ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
 

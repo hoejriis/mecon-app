@@ -29,7 +29,7 @@ public enum LeaseFailure: Error, Sendable, Equatable {
   case lifetimeTooLong
   /// The device clock is earlier than the latest trusted time already seen.
   case clockRolledBack
-  /// Trusted time is before `issued_at`.
+  /// Trusted time is more than `LeaseVerifier.issuedAtSkew` before `issued_at`.
   case notYetValid
   /// Trusted time is at or after `expires_at`.
   case expired
@@ -152,6 +152,10 @@ public enum LeaseAuthorization: Sendable, Equatable {
 public struct LeaseVerifier: Sendable {
   /// 7 days, the longest lifetime a lease may have.
   public static let maximumLifetime: TimeInterval = 604_800
+  /// How far trusted time may be before `issued_at` and the lease still counts as begun: a
+  /// device clock a little behind the Backend's that issued it. `expires_at` has no allowance,
+  /// so a lease never lasts longer for it, and the high-water mark still never moves back.
+  public static let issuedAtSkew: TimeInterval = 60
   /// The contract's `LeaseToken` `maxLength`.
   public static let maximumTokenLength = 16384
   /// `MECON-LEASE-1` and one 0x00 byte: prefixed to the payload bytes before signing.
@@ -204,7 +208,7 @@ public struct LeaseVerifier: Sendable {
     case let .success(date): now = date
     case let .failure(failure): return .failure(failure)
     }
-    guard now >= issued else { return .failure(.notYetValid) }
+    guard now >= issued.addingTimeInterval(-Self.issuedAtSkew) else { return .failure(.notYetValid) }
     guard now < expires else { return .failure(.expired) }
     return .success(VerifiedLease(payload: payload, token: token, keyID: key.keyID, verifiedAt: now))
   }

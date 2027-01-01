@@ -7,7 +7,7 @@ import unittest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ci", "changed-files.sh")
 IGNORE = ["^docs/", r"\.md$"]
-READER = ["^MECONReaderAPI/", r"^\.github/workflows/ci\.yml$", "^ci/backend-journey/"]
+READER = ["^MECONReaderAPI/", "^MECONReaderClient/", r"^\.github/workflows/ci\.yml$", "^ci/backend-journey/"]
 
 
 class Repo:
@@ -67,7 +67,7 @@ class ChangedFiles(unittest.TestCase):
                 self.assertEqual(r.changed("ignore", IGNORE), "changed=true", files)
 
     def test_only_mode_runs_for_a_matching_file(self):
-        for files in (["MECONReaderAPI/Sources/A.swift"], [".github/workflows/ci.yml"], ["ci/backend-journey/run.sh"],
+        for files in (["MECONReaderAPI/Sources/A.swift"], ["MECONReaderClient/Package.swift"], [".github/workflows/ci.yml"], ["ci/backend-journey/run.sh"],
                       ["README.md", "MECONReaderAPI/README.md"]):
             with Repo(files) as r:
                 self.assertEqual(r.changed("only", READER), "changed=true", files)

@@ -127,7 +127,7 @@ struct CacheWorld {
         "observed_at": LeaseWorld.stamp(m.observedAt), "content": ["kind": "text", "text": m.text],
       ] as [String: Any]))
     }
-    let sessionUser = try decoder.decode(Session.User.self, from: jsonData(["id": user, "display_name": "Synthetic user"]))
+    let sessionUser = Session.User(id: user, displayName: "Synthetic user")
     return ReadSnapshot(
       scope: AccountScope(host: "reader.example.invalid", userID: user), user: sessionUser,
       capabilities: ReaderCapabilities(contractVersion: "1.0", states: [:]), devices: [], identities: [],

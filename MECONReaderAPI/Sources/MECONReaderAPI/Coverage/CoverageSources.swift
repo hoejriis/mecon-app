@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 
 // Models of the Reader API's M10 draft (native coverage credentials): the schemas `CoverageSource`,
 // `CoverageCredential`, `IssuedCoverageCredential`, `CoverageCredentialRef` and `CoverageConsent`.
@@ -45,7 +46,7 @@ enum CoverageSourceIDPattern {
 }
 
 /// One credential of a source, as every answer but the issuing one shows it: never with the value.
-public struct CoverageCredential: Decodable, Sendable, Equatable {
+public struct CoverageCredential: ReaderAPIAnswer, Sendable, Equatable {
   public enum State: String, Decodable, Sendable { case active, revoked, expired }
 
   public var id: String
@@ -57,24 +58,14 @@ public struct CoverageCredential: Decodable, Sendable, Equatable {
   public var state: State
   public var revokedAt: Timestamp?
 
-  enum CodingKeys: String, CodingKey {
-    case id, kind, state
-    case createdAt = "created_at"
-    case expiresAt = "expires_at"
-    case revokedAt = "revoked_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    kind = try c.decode(String.self, forKey: .kind)
-    createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
-    // Both are required members that may be null.
-    expiresAt = try c.decode(Timestamp?.self, forKey: .expiresAt)
-    state = try c.decode(State.self, forKey: .state)
-    revokedAt = try c.decode(Timestamp?.self, forKey: .revokedAt)
-    guard (1...128).contains(id.count) else { throw invalid(decoder, "credential id must be 1 to 128 characters") }
-    guard kind == "native" else { throw invalid(decoder, "credential kind must be native: \(kind)") }
+  public init(_ answer: Components.Schemas.CoverageCredential) throws {
+    id = answer.id
+    kind = answer.kind.rawValue
+    createdAt = answer.createdAt
+    expiresAt = answer.expiresAt.value
+    state = try same(answer.state)
+    revokedAt = answer.revokedAt.value
+    try check((1...128).contains(id.count), "credential id must be 1 to 128 characters")
   }
 }
 
@@ -142,7 +133,7 @@ public struct CoverageCredentialRef: Decodable, Sendable, Equatable {
 }
 
 /// `CoverageConsent`: the coverage ingestion contract's consent record. Times are Unix seconds.
-public struct CoverageConsent: Decodable, Sendable, Equatable {
+public struct CoverageConsent: ReaderAPIAnswer, Sendable, Equatable {
   public var sourceID: String
   public var grantedBy: String
   public var grantedAt: Int
@@ -157,30 +148,18 @@ public struct CoverageConsent: Decodable, Sendable, Equatable {
     withdrawnAt != nil
   }
 
-  enum CodingKeys: String, CodingKey {
-    case scope
-    case sourceID = "source_id"
-    case grantedBy = "granted_by"
-    case grantedAt = "granted_at"
-    case noticeVersion = "notice_version"
-    case withdrawnAt = "withdrawn_at"
-    case withdrawnWithDeletion = "withdrawn_with_deletion"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    sourceID = try c.decode(String.self, forKey: .sourceID)
-    grantedBy = try c.decode(String.self, forKey: .grantedBy)
-    grantedAt = try c.decode(Int.self, forKey: .grantedAt)
-    noticeVersion = try c.decode(String.self, forKey: .noticeVersion)
-    scope = try c.decode(String.self, forKey: .scope)
-    withdrawnAt = try c.decodeIfPresent(Int.self, forKey: .withdrawnAt)
-    withdrawnWithDeletion = try c.decodeIfPresent(Bool.self, forKey: .withdrawnWithDeletion)
-    guard CoverageSourceIDPattern.isValid(sourceID) else { throw invalid(decoder, "source_id must match ^src_[0-9a-f]{16}$") }
-    guard (1...64).contains(grantedBy.count) else { throw invalid(decoder, "granted_by must be 1 to 64 characters") }
-    guard (1...64).contains(noticeVersion.count) else { throw invalid(decoder, "notice_version must be 1 to 64 characters") }
-    guard scope == CoverageConsent.requiredScope else { throw invalid(decoder, "scope must be deployment_storage: \(scope)") }
-    guard grantedAt >= 1_577_836_800, withdrawnAt.map({ $0 >= 1_577_836_800 }) ?? true else { throw invalid(decoder, "time before 2020") }
+  public init(_ answer: Components.Schemas.CoverageConsent) throws {
+    sourceID = answer.sourceId
+    grantedBy = answer.grantedBy
+    grantedAt = answer.grantedAt
+    noticeVersion = answer.noticeVersion
+    scope = answer.scope.rawValue
+    withdrawnAt = answer.withdrawnAt
+    withdrawnWithDeletion = answer.withdrawnWithDeletion
+    try check(CoverageSourceIDPattern.isValid(sourceID), "source_id must match ^src_[0-9a-f]{16}$")
+    try check((1...64).contains(grantedBy.count), "granted_by must be 1 to 64 characters")
+    try check((1...64).contains(noticeVersion.count), "notice_version must be 1 to 64 characters")
+    try check(grantedAt >= 1_577_836_800 && withdrawnAt.map { $0 >= 1_577_836_800 } ?? true, "time before 2020")
   }
 
   /// The only scope a consent covers: storage in this Deployment.
@@ -188,7 +167,7 @@ public struct CoverageConsent: Decodable, Sendable, Equatable {
 }
 
 /// `CoverageSource`: one of the caller's own sources.
-public struct CoverageSource: Decodable, Sendable, Equatable {
+public struct CoverageSource: ReaderAPIAnswer, Sendable, Equatable {
   public enum State: String, Decodable, Sendable { case active, retired }
 
   public var sourceID: String
@@ -207,43 +186,28 @@ public struct CoverageSource: Decodable, Sendable, Equatable {
     credentials.first { $0.state == .active }
   }
 
-  enum CodingKeys: String, CodingKey {
-    case scope, label, state, consent, credentials
-    case sourceID = "source_id"
-    case createdAt = "created_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    sourceID = try c.decode(String.self, forKey: .sourceID)
-    scope = try c.decode(String.self, forKey: .scope)
-    label = try c.decode(String?.self, forKey: .label)
-    createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
-    state = try c.decode(State.self, forKey: .state)
-    consent = try c.decode(CoverageConsent?.self, forKey: .consent)
-    credentials = try c.decode([CoverageCredential].self, forKey: .credentials)
-    guard CoverageSourceIDPattern.isValid(sourceID) else { throw invalid(decoder, "source_id must match ^src_[0-9a-f]{16}$") }
-    guard scope == "user" else { throw invalid(decoder, "scope must be user: \(scope)") }
-    guard (label?.count ?? 0) <= 64 else { throw invalid(decoder, "label longer than 64") }
+  public init(_ answer: Components.Schemas.CoverageSource) throws {
+    sourceID = answer.sourceId
+    scope = answer.scope.rawValue
+    label = answer.label.value
+    createdAt = answer.createdAt
+    state = try same(answer.state)
+    consent = try answer.consent.value.map(CoverageConsent.init)
+    credentials = try answer.credentials.map(CoverageCredential.init)
+    try check(CoverageSourceIDPattern.isValid(sourceID), "source_id must match ^src_[0-9a-f]{16}$")
+    try check((label?.count ?? 0) <= 64, "label longer than 64")
   }
 }
 
 /// `CoverageSourceList`: not paged; newest first.
-public struct CoverageSourceList: Decodable, Sendable, Equatable {
+public struct CoverageSourceList: ReaderAPIAnswer, Sendable, Equatable {
   public var items: [CoverageSource]
   public var nextCursor: String?
   public var asOf: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case items
-    case nextCursor = "next_cursor"
-    case asOf = "as_of"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    items = try c.decode([CoverageSource].self, forKey: .items)
-    nextCursor = try c.decode(String?.self, forKey: .nextCursor)
-    asOf = try c.decode(Timestamp.self, forKey: .asOf)
+  public init(_ answer: Components.Schemas.CoverageSourceList) throws {
+    items = try answer.value2.items.map(CoverageSource.init)
+    nextCursor = answer.value1.nextCursor.value
+    asOf = answer.value1.asOf
   }
 }

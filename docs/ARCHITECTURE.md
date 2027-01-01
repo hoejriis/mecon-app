@@ -67,7 +67,7 @@ One command goes to one endpoint. A switch keeps drafts and every attempt id; a 
 
 **Reports.** A radio sender can be reported from a message or a contact: the sender is blocked on the device and nothing is sent.
 
-**Offline cache and lease.** A signed-in account's conversations, messages, lease, lease keys and clock high-water mark are kept in one encrypted store per user and Deployment or host.
+**Offline cache and lease.** (The threat model, states, conformance checks and known gaps are in [OfflineAndEndpoints.md](OfflineAndEndpoints.md).) A signed-in account's conversations, messages, lease, lease keys and clock high-water mark are kept in one encrypted store per user and Deployment or host.
 
 - It is sealed with AES-256-GCM under a random key of its own. The key is a Keychain item readable only while this device is unlocked (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`), never synchronised. The file is excluded from backups and written with complete file protection.
 - History is kept at most 30 days and within 50 MB, oldest out first; drafts and attempts are bounded apart from it.

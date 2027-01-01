@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif
@@ -10,7 +11,7 @@ import Foundation
 /// the transport. It caches the last `Session` for its CSRF token and
 /// capabilities.
 public actor ReaderAPIClient {
-  private let builder: RequestBuilder
+  let builder: RequestBuilder
   private let transport: any HTTPTransport
   private let eventTransport: any EventStreamTransport
   private let sleeper: any Sleeper
@@ -99,13 +100,13 @@ public actor ReaderAPIClient {
 
   /// `GET /health`. Public; needs no session and no capability.
   public func health() async throws -> Health {
-    try await decode(Health.self, from: exchange(builder.get(["health"])))
+    try await read(Health.init) { try await $0.getHealth().ok.body.json }
   }
 
   /// `GET /session`. Refreshes the cached CSRF token and capabilities.
   @discardableResult
   public func session() async throws -> Session {
-    let session = try await decode(Session.self, from: exchange(builder.get(["session"])))
+    let session = try await read(Session.init) { try await $0.getSession().ok.body.json }
     cachedSession = session
     return session
   }
@@ -142,7 +143,7 @@ public actor ReaderAPIClient {
     guard (16...128).contains(requestID.count) else {
       throw ReaderAPIError.invalidArgument("request_id must be 16...128 characters")
     }
-    return try await get(LoginState.self, ["login", requestID])
+    return try await read(LoginState.init) { try await $0.pollLogin(path: .init(requestId: requestID)).ok.body.json }
   }
 
   /// The characters a confirmation code is made of (no `0 1 I L O`, which are confused).
@@ -218,44 +219,52 @@ public actor ReaderAPIClient {
   // MARK: Reads
 
   public func devices(cursor: String? = nil, limit: Int? = nil) async throws -> Page<Device> {
-    let query = try RequestBuilder.pageQuery(cursor: cursor, limit: limit)
+    try RequestBuilder.checkPage(cursor: cursor, limit: limit)
     try await require(.devices, "listDevices")
-    return try await get(Page<Device>.self, ["devices"], query)
+    return try await read({ try Page<Device>($0.value1, $0.value2.items) }, {
+      try await $0.listDevices(query: .init(cursor: cursor, limit: limit)).ok.body.json
+    })
   }
 
   public func identities() async throws -> Page<Identity> {
     try await require(.messaging, "listIdentities")
-    return try await get(Page<Identity>.self, ["identities"])
+    return try await read({ try Page<Identity>($0.value1, $0.value2.items) }, { try await $0.listIdentities().ok.body.json })
   }
 
   public func conversations(cursor: String? = nil, limit: Int? = nil) async throws -> Page<Conversation> {
-    let query = try RequestBuilder.pageQuery(cursor: cursor, limit: limit)
+    try RequestBuilder.checkPage(cursor: cursor, limit: limit)
     try await require(.messaging, "listConversations")
-    return try await get(Page<Conversation>.self, ["conversations"], query)
+    return try await read({ try Page<Conversation>($0.value1, $0.value2.items) }, {
+      try await $0.listConversations(query: .init(cursor: cursor, limit: limit)).ok.body.json
+    })
   }
 
   public func conversation(id: String) async throws -> Conversation {
     try await require(.messaging, "getConversation")
-    return try await get(Conversation.self, ["conversations", id])
+    return try await read(Conversation.init) { try await $0.getConversation(path: .init(conversationId: id)).ok.body.json }
   }
 
   public func messages(conversationID: String, cursor: String? = nil, limit: Int? = nil) async throws -> Page<Message> {
-    let query = try RequestBuilder.pageQuery(cursor: cursor, limit: limit)
+    try RequestBuilder.checkPage(cursor: cursor, limit: limit)
     try await require(.messaging, "listMessages")
-    return try await get(Page<Message>.self, ["conversations", conversationID, "messages"], query)
+    return try await read({ try Page<Message>($0.value1, $0.value2.items) }, {
+      try await $0.listMessages(path: .init(conversationId: conversationID), query: .init(cursor: cursor, limit: limit)).ok.body.json
+    })
   }
 
   /// `GET /contacts` (M2 draft).
   public func contacts(cursor: String? = nil, limit: Int? = nil) async throws -> Page<Contact> {
-    let query = try RequestBuilder.pageQuery(cursor: cursor, limit: limit)
+    try RequestBuilder.checkPage(cursor: cursor, limit: limit)
     try await require(.messaging, "listContacts")
-    return try await get(Page<Contact>.self, ["contacts"], query)
+    return try await read({ try Page<Contact>($0.value1, $0.value2.items) }, {
+      try await $0.listContacts(query: .init(cursor: cursor, limit: limit)).ok.body.json
+    })
   }
 
   /// `GET /channels` (M2 draft). Not paged: the whole list comes in one answer.
   public func channels() async throws -> Page<Channel> {
     try await require(.messaging, "listChannels")
-    return try await get(Page<Channel>.self, ["channels"])
+    return try await read({ try Page<Channel>($0.value1, $0.value2.items) }, { try await $0.listChannels().ok.body.json })
   }
 
   // MARK: Writes
@@ -277,9 +286,10 @@ public actor ReaderAPIClient {
     try Self.checkOpaqueID(target.id, "target_id")
     if let scopeID { try Self.checkOpaqueID(scopeID, "scope_id") }
     try await require(.sendExtensions, "getSendOptions")
-    var query = [("identity_id", identityID), ("target_kind", target.kind.rawValue), ("target_id", target.id)]
-    if let scopeID { query.append(("scope_id", scopeID)) }
-    return try await get(SendOptions.self, ["send-options"], query)
+    let query = Operations.GetSendOptions.Input.Query(
+      identityId: identityID, targetKind: target.kind == .contact ? .contact : .channel, targetId: target.id, scopeId: scopeID
+    )
+    return try await read(SendOptions.init) { try await $0.getSendOptions(query: query).ok.body.json }
   }
 
   /// `POST /send-attempts`: one Backend-path send. `Idempotency-Key` is the request's
@@ -311,7 +321,7 @@ public actor ReaderAPIClient {
   public func sendAttempt(id: String) async throws -> SendAttempt {
     try Self.checkOpaqueID(id, "attempt_id")
     try await require(.messaging, "getSendAttempt")
-    return try await get(SendAttempt.self, ["send-attempts", id])
+    return try await read(SendAttempt.init) { try await $0.getSendAttempt(path: .init(attemptId: id)).ok.body.json }
   }
 
   /// `POST /local-send-reports` (chat send extensions): records a send the Reader's own
@@ -388,10 +398,6 @@ public actor ReaderAPIClient {
     }
   }
 
-  func get<T: Decodable>(_ type: T.Type, _ segments: [String], _ query: [(String, String)] = []) async throws -> T {
-    try await decode(type, from: exchange(builder.get(segments, query: query)))
-  }
-
   /// A state-changing POST. The one retry is on 403 `csrf_failed`, which the Backend
   /// answers before it records anything, so it is safe for a send too.
   @discardableResult
@@ -460,7 +466,7 @@ public actor ReaderAPIClient {
   }
 
   /// `perform`, reported to the exchange observer with its status and duration.
-  private func exchange(_ request: HTTPRequest) async throws -> HTTPResponse {
+  func exchange(_ request: HTTPRequest) async throws -> HTTPResponse {
     let requestID = RequestID.make()
     var built = request
     built.headers[RequestID.header] = requestID

@@ -1,37 +1,11 @@
 import Foundation
+import MECONReaderClient
 
-// Models mirror the schemas of the pinned openapi.yaml. Keys are mapped with
-// explicit CodingKeys. Unknown JSON members are ignored; a missing required
-// member, a wrong type, or a value outside a closed enum or a stated pattern
-// or bound fails decoding.
+// The app's models of the pinned openapi.yaml. What the generated client answers becomes one of them in its `init(_ answer:)`,
+// which checks what the generated types do not: patterns, bounds and conditions between members.
 
 /// RFC 3339 / ISO-8601 UTC timestamp (with or without fractional seconds).
-public struct Timestamp: Codable, Sendable, Hashable {
-  public var date: Date
-  public init(_ date: Date) {
-    self.date = date
-  }
-
-  public init(from decoder: Decoder) throws {
-    let text = try decoder.singleValueContainer().decode(String.self)
-    guard let date = Timestamp.parse(text) else {
-      throw DecodingError.dataCorrupted(.init(
-        codingPath: decoder.codingPath, debugDescription: "not an ISO-8601 timestamp: \(text)"
-      ))
-    }
-    self.date = date
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.singleValueContainer()
-    try container.encode(date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
-  }
-
-  static func parse(_ text: String) -> Date? {
-    if let date = try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) { return date }
-    return try? Date(text, strategy: Date.ISO8601FormatStyle())
-  }
-}
+public typealias Timestamp = ReaderTimestamp
 
 private func invalid(_ decoder: Decoder, _ message: String) -> DecodingError {
   .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: message))
@@ -39,22 +13,18 @@ private func invalid(_ decoder: Decoder, _ message: String) -> DecodingError {
 
 // MARK: Health
 
-public struct Health: Codable, Sendable, Equatable {
+public struct Health: ReaderAPIAnswer, Sendable, Equatable {
   public enum Status: String, Codable, Sendable { case ok, degraded }
   public var status: Status
   /// Deployed commit, or nil for a local build. The key itself is required.
   public var commit: String?
 
-  enum CodingKeys: String, CodingKey { case status, commit }
-
   public init(status: Status, commit: String?) {
     self.status = status; self.commit = commit
   }
 
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    status = try c.decode(Status.self, forKey: .status)
-    commit = try c.decode(String?.self, forKey: .commit)
+  public init(_ answer: Components.Schemas.Health) throws {
+    try self.init(status: same(answer.status), commit: answer.commit.value)
   }
 }
 
@@ -66,7 +36,7 @@ public enum CapabilityState: String, Codable, Sendable, Equatable {
 
 /// Capability members by their wire name. The five M1/M2 members are required;
 /// any further member (the contract allows them) is kept in `states`.
-public struct SessionCapabilities: Codable, Sendable, Equatable {
+public struct SessionCapabilities: Sendable, Equatable {
   public static let required = ["devices", "messaging", "send", "events", "observations"]
   public var states: [String: CapabilityState]
 
@@ -74,46 +44,16 @@ public struct SessionCapabilities: Codable, Sendable, Equatable {
     self.states = states
   }
 
-  public init(from decoder: Decoder) throws {
-    let states = try decoder.singleValueContainer().decode([String: CapabilityState].self)
-    for key in Self.required where states[key] == nil {
-      throw DecodingError.keyNotFound(
-        DynamicKey(key), .init(codingPath: decoder.codingPath, debugDescription: "missing capability \(key)")
-      )
-    }
-    self.states = states
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.singleValueContainer()
-    try container.encode(states)
-  }
-
-  struct DynamicKey: CodingKey {
-    var stringValue: String
-    var intValue: Int? {
-      nil
-    }
-
-    init(_ value: String) {
-      stringValue = value
-    }
-
-    init?(stringValue: String) {
-      self.stringValue = stringValue
-    }
-
-    init?(intValue: Int) {
-      nil
-    }
+  init(_ answer: Components.Schemas.Session.CapabilitiesPayload) throws {
+    // By wire name, the members this contract does not have yet included: the payload's own encoding is that dictionary.
+    states = try JSONDecoder().decode([String: CapabilityState].self, from: JSONEncoder().encode(answer))
   }
 }
 
-public struct Session: Codable, Sendable, Equatable {
-  public struct User: Codable, Sendable, Equatable {
+public struct Session: ReaderAPIAnswer, Sendable, Equatable {
+  public struct User: Sendable, Equatable {
     public var id: String
     public var displayName: String
-    enum CodingKeys: String, CodingKey { case id; case displayName = "display_name" }
   }
 
   public var user: User
@@ -126,33 +66,22 @@ public struct Session: Codable, Sendable, Equatable {
   public var credential: String?
   public var expiresAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case user, capabilities, credential
-    case contractVersion = "contract_version"
-    case csrfToken = "csrf_token"
-    case expiresAt = "expires_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    user = try c.decode(User.self, forKey: .user)
-    capabilities = try c.decode(SessionCapabilities.self, forKey: .capabilities)
-    contractVersion = try c.decode(String.self, forKey: .contractVersion)
-    csrfToken = try c.decodeIfPresent(String.self, forKey: .csrfToken)
-    credential = try c.decodeIfPresent(String.self, forKey: .credential)
-    expiresAt = try c.decode(Timestamp.self, forKey: .expiresAt)
+  public init(_ answer: Components.Schemas.Session) throws {
+    user = User(id: answer.user.id, displayName: answer.user.displayName)
+    capabilities = try SessionCapabilities(answer.capabilities)
+    contractVersion = answer.contractVersion
+    csrfToken = answer.csrfToken
+    credential = answer.credential?.rawValue
+    expiresAt = answer.expiresAt
     // pattern ^1\.[0-9]+$
     let parts = contractVersion.split(separator: ".", omittingEmptySubsequences: false)
-    guard parts.count == 2, parts[0] == "1", !parts[1].isEmpty, parts[1].allSatisfy({ $0.isASCII && $0.isNumber }) else {
-      throw invalid(decoder, "contract_version must match ^1\\.[0-9]+$: \(contractVersion)")
-    }
+    try check(parts.count == 2 && parts[0] == "1" && !parts[1].isEmpty && parts[1].allSatisfy { $0.isASCII && $0.isNumber },
+              "contract_version must match ^1\\.[0-9]+$: \(contractVersion)")
     // The cookie session has a CSRF token and no credential; an agent token session the reverse (draft 20).
-    if let credential {
-      guard credential == "agent_token" else { throw invalid(decoder, "unknown credential: \(credential)") }
-      guard csrfToken == nil else { throw invalid(decoder, "an agent token session has no csrf_token") }
+    if credential == nil {
+      try check((csrfToken?.count ?? 0) >= 16, "a cookie session needs a csrf_token of at least 16 characters")
     } else {
-      guard let csrfToken else { throw DecodingError.keyNotFound(CodingKeys.csrfToken, .init(codingPath: decoder.codingPath, debugDescription: "csrf_token is required for a cookie session")) }
-      guard csrfToken.count >= 16 else { throw invalid(decoder, "csrf_token shorter than 16") }
+      try check(csrfToken == nil, "an agent token session has no csrf_token")
     }
   }
 }
@@ -160,28 +89,23 @@ public struct Session: Codable, Sendable, Equatable {
 // MARK: Lists
 
 /// Paged list envelope (`ListMeta` plus `items`).
-public struct Page<Item: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+public struct Page<Item: Sendable & Equatable>: Sendable, Equatable {
   public var items: [Item]
   public var nextCursor: String?
   public var asOf: Timestamp
-
-  enum CodingKeys: String, CodingKey { case items; case nextCursor = "next_cursor"; case asOf = "as_of" }
 
   public init(items: [Item], nextCursor: String?, asOf: Timestamp) {
     self.items = items; self.nextCursor = nextCursor; self.asOf = asOf
   }
 
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    items = try c.decode([Item].self, forKey: .items)
-    nextCursor = try c.decode(String?.self, forKey: .nextCursor)
-    asOf = try c.decode(Timestamp.self, forKey: .asOf)
+  init(_ meta: Components.Schemas.ListMeta, _ items: [Item.Answer]) throws where Item: ReaderAPIAnswer {
+    try self.init(items: items.map(Item.init), nextCursor: meta.nextCursor.value, asOf: meta.asOf)
   }
 }
 
 // MARK: Devices
 
-public struct Device: Codable, Sendable, Equatable {
+public struct Device: ReaderAPIAnswer, Sendable, Equatable {
   public enum Role: String, Codable, Sendable { case companion, repeater, roomServer = "room_server", unknown }
   public enum Reachability: String, Codable, Sendable { case online, stale, offline, unknown }
 
@@ -193,37 +117,29 @@ public struct Device: Codable, Sendable, Equatable {
   public var reachability: Reachability
   public var observedAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case id, role, label, reachability
-    case capabilityEvidence = "capability_evidence"
-    case batteryPercent = "battery_pct"
-    case observedAt = "observed_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    role = try c.decode(Role.self, forKey: .role)
-    label = try c.decode(String.self, forKey: .label)
-    capabilityEvidence = try c.decode([String: Bool].self, forKey: .capabilityEvidence)
-    batteryPercent = try c.decodeIfPresent(Int.self, forKey: .batteryPercent)
-    reachability = try c.decode(Reachability.self, forKey: .reachability)
-    observedAt = try c.decode(Timestamp.self, forKey: .observedAt)
-    if let b = batteryPercent, !(0...100).contains(b) { throw invalid(decoder, "battery_pct out of range") }
-    if id.isEmpty || id.count > 128 { throw invalid(decoder, "id length") }
+  public init(_ answer: Components.Schemas.Device) throws {
+    id = answer.id
+    role = try same(answer.role)
+    label = answer.label
+    capabilityEvidence = answer.capabilityEvidence.additionalProperties
+    batteryPercent = answer.batteryPct
+    reachability = try same(answer.reachability)
+    observedAt = answer.observedAt
+    try check((1...128).contains(id.count), "id length")
+    try check(batteryPercent.map((0...100).contains) ?? true, "battery_pct out of range")
   }
 }
 
 // MARK: Identities
 
-public struct Identity: Codable, Sendable, Equatable {
+public struct Identity: ReaderAPIAnswer, Sendable, Equatable {
   public enum SendAuthorization: String, Codable, Sendable {
     case authorized
     case receiveOnly = "receive_only"
     case deviceAbsent = "device_absent"
   }
 
-  public struct Paths: Codable, Sendable, Equatable {
+  public struct Paths: Sendable, Equatable {
     public enum Backend: String, Codable, Sendable { case available, unavailable }
     public enum Direct: String, Codable, Sendable { case permitted, notPermitted = "not_permitted" }
     public var backend: Backend
@@ -239,36 +155,22 @@ public struct Identity: Codable, Sendable, Equatable {
   public var sendAuthorization: SendAuthorization?
   public var paths: Paths?
 
-  enum CodingKeys: String, CodingKey {
-    case id, primary, paths
-    case displayName = "display_name"
-    case publicKeyPrefix = "public_key_prefix"
-    case deviceID = "device_id"
-    case canSend = "can_send"
-    case sendAuthorization = "send_authorization"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    displayName = try c.decode(String.self, forKey: .displayName)
-    publicKeyPrefix = try c.decode(String.self, forKey: .publicKeyPrefix)
-    deviceID = try c.decode(String?.self, forKey: .deviceID)
-    canSend = try c.decode(Bool.self, forKey: .canSend)
-    primary = try c.decodeIfPresent(Bool.self, forKey: .primary)
-    sendAuthorization = try c.decodeIfPresent(SendAuthorization.self, forKey: .sendAuthorization)
-    paths = try c.decodeIfPresent(Paths.self, forKey: .paths)
-    // pattern ^[0-9a-f]{2,16}$
-    let hex = Set("0123456789abcdef")
-    guard (2...16).contains(publicKeyPrefix.count), publicKeyPrefix.allSatisfy({ hex.contains($0) }) else {
-      throw invalid(decoder, "public_key_prefix must match ^[0-9a-f]{2,16}$")
-    }
+  public init(_ answer: Components.Schemas.Identity) throws {
+    id = answer.id
+    displayName = answer.displayName
+    publicKeyPrefix = answer.publicKeyPrefix
+    deviceID = answer.deviceId.value
+    canSend = answer.canSend
+    primary = answer.primary
+    sendAuthorization = try answer.sendAuthorization.map(same)
+    paths = try answer.paths.map { try Paths(backend: same($0.backend), direct: same($0.direct)) }
+    try check((2...16).contains(publicKeyPrefix.count) && isLowerHex(publicKeyPrefix), "public_key_prefix must match ^[0-9a-f]{2,16}$")
   }
 }
 
 // MARK: Conversations and messages
 
-public struct Target: Codable, Sendable, Equatable {
+public struct Target: ReaderAPIAnswer, Encodable, Sendable, Equatable {
   public enum Kind: String, Codable, Sendable { case contact, channel }
   public var kind: Kind
   public var id: String
@@ -277,9 +179,13 @@ public struct Target: Codable, Sendable, Equatable {
     self.kind = kind
     self.id = id
   }
+
+  public init(_ answer: Components.Schemas.Target) throws {
+    try self.init(kind: same(answer.kind), id: answer.id)
+  }
 }
 
-public struct Conversation: Codable, Sendable, Equatable {
+public struct Conversation: ReaderAPIAnswer, Sendable, Equatable {
   public var id: String
   public var identityID: String
   public var target: Target
@@ -290,51 +196,40 @@ public struct Conversation: Codable, Sendable, Equatable {
   public var unreadCountCapped: Bool
   public var lastActivityAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case id, target, title
-    case identityID = "identity_id"
-    case unreadCount = "unread_count"
-    case unreadCountCapped = "unread_count_capped"
-    case lastActivityAt = "last_activity_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    identityID = try c.decode(String.self, forKey: .identityID)
-    target = try c.decode(Target.self, forKey: .target)
-    title = try c.decode(String.self, forKey: .title)
-    unreadCount = try c.decode(Int.self, forKey: .unreadCount)
-    unreadCountCapped = try c.decodeIfPresent(Bool.self, forKey: .unreadCountCapped) ?? false
-    lastActivityAt = try c.decode(Timestamp.self, forKey: .lastActivityAt)
-    if unreadCount < 0 { throw invalid(decoder, "unread_count below 0") }
+  public init(_ answer: Components.Schemas.Conversation) throws {
+    id = answer.id
+    identityID = answer.identityId
+    target = try Target(answer.target)
+    title = answer.title
+    unreadCount = answer.unreadCount
+    unreadCountCapped = answer.unreadCountCapped ?? false
+    lastActivityAt = answer.lastActivityAt
+    try check(unreadCount >= 0, "unread_count below 0")
   }
 }
 
-public struct RelayOrigin: Codable, Sendable, Equatable {
+public struct RelayOrigin: ReaderAPIAnswer, Sendable, Equatable {
   public var id: String
   public var label: String
+
+  public init(_ answer: Components.Schemas.RelayOrigin) {
+    id = answer.id
+    label = answer.label
+  }
 }
 
-public struct Message: Codable, Sendable, Equatable {
+public struct Message: ReaderAPIAnswer, Sendable, Equatable {
   public enum Direction: String, Codable, Sendable { case inbound, outbound }
   public enum SourcePath: String, Codable, Sendable { case backend, ble, unknown }
-  public struct Content: Codable, Sendable, Equatable {
+  public struct Content: Sendable, Equatable {
     public enum Kind: String, Codable, Sendable { case text }
     public var kind: Kind
     public var text: String
   }
 
-  public struct Heard: Codable, Sendable, Equatable {
+  public struct Heard: Sendable, Equatable {
     public var count: Int
     public var firstHeardAt: Timestamp?
-    enum CodingKeys: String, CodingKey { case count; case firstHeardAt = "first_heard_at" }
-    public init(from decoder: Decoder) throws {
-      let c = try decoder.container(keyedBy: CodingKeys.self)
-      count = try c.decode(Int.self, forKey: .count)
-      firstHeardAt = try c.decode(Timestamp?.self, forKey: .firstHeardAt)
-      if count < 0 { throw invalid(decoder, "heard.count below 0") }
-    }
   }
 
   public var messageID: String
@@ -351,47 +246,29 @@ public struct Message: Codable, Sendable, Equatable {
   public var heard: Heard?
   public var relayOrigin: RelayOrigin?
 
-  enum CodingKeys: String, CodingKey {
-    case direction, content, heard
-    case messageID = "message_id"
-    case conversationID = "conversation_id"
-    case identityID = "identity_id"
-    case senderLabel = "sender_label"
-    case sourcePath = "source_path"
-    case observedAt = "observed_at"
-    case attemptID = "attempt_id"
-    case packetHash = "packet_hash"
-    case relayOrigin = "relay_origin"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    messageID = try c.decode(String.self, forKey: .messageID)
-    conversationID = try c.decode(String.self, forKey: .conversationID)
-    identityID = try c.decode(String?.self, forKey: .identityID)
-    direction = try c.decode(Direction.self, forKey: .direction)
-    senderLabel = try c.decodeIfPresent(String.self, forKey: .senderLabel)
-    sourcePath = try c.decode(SourcePath.self, forKey: .sourcePath)
-    observedAt = try c.decode(Timestamp.self, forKey: .observedAt)
-    content = try c.decode(Content.self, forKey: .content)
-    attemptID = try c.decodeIfPresent(String.self, forKey: .attemptID)
-    packetHash = try c.decodeIfPresent(String.self, forKey: .packetHash)
-    heard = try c.decodeIfPresent(Heard.self, forKey: .heard)
-    relayOrigin = try c.decodeIfPresent(RelayOrigin.self, forKey: .relayOrigin)
-    // pattern ^[0-9A-F]{16}$
-    if let hash = packetHash {
-      let hex = Set("0123456789ABCDEF")
-      guard hash.count == 16, hash.allSatisfy({ hex.contains($0) }) else {
-        throw invalid(decoder, "packet_hash must match ^[0-9A-F]{16}$")
-      }
-    }
+  public init(_ answer: Components.Schemas.Message) throws {
+    messageID = answer.messageId
+    conversationID = answer.conversationId
+    identityID = answer.identityId.value
+    direction = try same(answer.direction)
+    senderLabel = answer.senderLabel
+    sourcePath = try same(answer.sourcePath)
+    observedAt = answer.observedAt
+    content = try Content(kind: same(answer.content.kind), text: answer.content.text)
+    attemptID = answer.attemptId
+    packetHash = answer.packetHash
+    heard = answer.heard.map { Heard(count: $0.count, firstHeardAt: $0.firstHeardAt.value) }
+    relayOrigin = answer.relayOrigin.map(RelayOrigin.init)
+    let hex = Set("0123456789ABCDEF")
+    try check(packetHash.map { $0.count == 16 && $0.allSatisfy(hex.contains) } ?? true, "packet_hash must match ^[0-9A-F]{16}$")
+    try check((heard?.count ?? 0) >= 0, "heard.count below 0")
   }
 }
 
 // MARK: Contacts and channels
 
 /// `Contact` (M2 draft). The label, favourite and revision are the caller's own.
-public struct Contact: Codable, Sendable, Equatable {
+public struct Contact: ReaderAPIAnswer, Sendable, Equatable {
   public enum Kind: String, Codable, Sendable { case companion, repeater, roomServer = "room_server", unknown }
   public var id: String
   public var displayName: String
@@ -402,34 +279,23 @@ public struct Contact: Codable, Sendable, Equatable {
   public var revision: Int?
   public var lastHeardAt: Timestamp?
 
-  enum CodingKeys: String, CodingKey {
-    case id, kind, favourite, label, revision
-    case displayName = "display_name"
-    case publicKeyPrefix = "public_key_prefix"
-    case lastHeardAt = "last_heard_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    displayName = try c.decode(String.self, forKey: .displayName)
-    publicKeyPrefix = try c.decode(String.self, forKey: .publicKeyPrefix)
+  public init(_ answer: Components.Schemas.Contact) throws {
+    id = answer.id
+    displayName = answer.displayName
+    publicKeyPrefix = answer.publicKeyPrefix
     // An unknown kind reads as `unknown`, so a newer Backend does not fail the list.
-    if let raw = try c.decodeIfPresent(String.self, forKey: .kind) { kind = Kind(rawValue: raw) ?? .unknown } else { kind = nil }
-    favourite = try c.decodeIfPresent(Bool.self, forKey: .favourite)
-    label = try c.decodeIfPresent(String.self, forKey: .label)
-    revision = try c.decodeIfPresent(Int.self, forKey: .revision)
-    lastHeardAt = try c.decode(Timestamp?.self, forKey: .lastHeardAt)
-    let hex = Set("0123456789abcdef")
-    guard (2...16).contains(publicKeyPrefix.count), publicKeyPrefix.allSatisfy({ hex.contains($0) }) else {
-      throw invalid(decoder, "public_key_prefix must match ^[0-9a-f]{2,16}$")
-    }
-    if let r = revision, r < 0 { throw invalid(decoder, "revision below 0") }
+    kind = answer.kind.map { Kind(rawValue: $0) ?? .unknown }
+    favourite = answer.favourite
+    label = answer.label
+    revision = answer.revision
+    lastHeardAt = answer.lastHeardAt.value
+    try check((2...16).contains(publicKeyPrefix.count) && isLowerHex(publicKeyPrefix), "public_key_prefix must match ^[0-9a-f]{2,16}$")
+    try check((revision ?? 0) >= 0, "revision below 0")
   }
 }
 
 /// `Channel` (M2 draft). The key is never part of any answer; `hash` is its first byte's hex.
-public struct Channel: Codable, Sendable, Equatable {
+public struct Channel: ReaderAPIAnswer, Sendable, Equatable {
   public enum Visibility: String, Codable, Sendable { case `public`, `private` }
   public var id: String
   public var name: String
@@ -438,23 +304,14 @@ public struct Channel: Codable, Sendable, Equatable {
   public var hash: String?
   public var canShare: Bool?
 
-  enum CodingKeys: String, CodingKey {
-    case id, name, visibility, favourite, hash
-    case canShare = "can_share"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    id = try c.decode(String.self, forKey: .id)
-    name = try c.decode(String.self, forKey: .name)
-    visibility = try c.decode(Visibility.self, forKey: .visibility)
-    favourite = try c.decodeIfPresent(Bool.self, forKey: .favourite)
-    hash = try c.decodeIfPresent(String.self, forKey: .hash)
-    canShare = try c.decodeIfPresent(Bool.self, forKey: .canShare)
-    if let h = hash {
-      let hex = Set("0123456789abcdef")
-      guard h.count == 2, h.allSatisfy({ hex.contains($0) }) else { throw invalid(decoder, "hash must match ^[0-9a-f]{2}$") }
-    }
+  public init(_ answer: Components.Schemas.Channel) throws {
+    id = answer.id
+    name = answer.name
+    visibility = try same(answer.visibility)
+    favourite = answer.favourite
+    hash = answer.hash
+    canShare = answer.canShare
+    try check(hash.map { $0.count == 2 && isLowerHex($0) } ?? true, "hash must match ^[0-9a-f]{2}$")
   }
 }
 
@@ -560,7 +417,7 @@ public struct LoginStarted: Codable, Sendable, Equatable {
 }
 
 /// `LoginState`: one poll of `GET /login/{request_id}`.
-public struct LoginState: Codable, Sendable, Equatable {
+public struct LoginState: ReaderAPIAnswer, Sendable, Equatable {
   public enum State: String, Codable, Sendable {
     /// Not yet approved; poll again after `pollAfterMs`.
     case pending
@@ -577,14 +434,13 @@ public struct LoginState: Codable, Sendable, Equatable {
   public var state: State
   public var pollAfterMs: Int?
 
-  enum CodingKeys: String, CodingKey {
-    case state
-    case pollAfterMs = "poll_after_ms"
-  }
-
   public init(state: State, pollAfterMs: Int? = nil) {
     self.state = state
     self.pollAfterMs = pollAfterMs
+  }
+
+  public init(_ answer: Components.Schemas.LoginState) throws {
+    try self.init(state: same(answer.state), pollAfterMs: answer.pollAfterMs)
   }
 }
 

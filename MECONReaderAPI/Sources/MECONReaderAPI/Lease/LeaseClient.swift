@@ -39,7 +39,7 @@ public extension ReaderAPIClient {
   /// verifying.
   func leaseKeys() async throws -> LeaseKeysOutcome {
     do {
-      return try await .keys(get(LeaseKeyList.self, ["leases", "keys"]))
+      return try await .keys(read(LeaseKeyList.init) { try await $0.listLeaseKeys().ok.body.json })
     } catch let ReaderAPIError.notFound(body) {
       return .notOffered(body)
     }

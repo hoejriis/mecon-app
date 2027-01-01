@@ -57,14 +57,14 @@ public extension ReaderAPIClient {
   /// `GET /coverage-sources`: the caller's own sources, newest first, with credentials and consent. No answer carries a value.
   func coverageSources() async throws -> CoverageSourceList {
     try await require(.coverageSources, "coverageSources")
-    return try await get(CoverageSourceList.self, ["coverage-sources"])
+    return try await read(CoverageSourceList.init) { try await $0.listCoverageSources().ok.body.json }
   }
 
   /// `GET /coverage-sources/{source_id}`: another account's source and an unknown one are both `.notFound`.
   func coverageSource(id: String) async throws -> CoverageSource {
     try Self.checkOpaqueID(id, "source_id")
     try await require(.coverageSources, "coverageSource")
-    let source = try await get(CoverageSource.self, ["coverage-sources", id])
+    let source = try await read(CoverageSource.init) { try await $0.getCoverageSource(path: .init(sourceId: id)).ok.body.json }
     guard source.sourceID == id else { throw ReaderAPIError.decoding("answer is another source") }
     return source
   }

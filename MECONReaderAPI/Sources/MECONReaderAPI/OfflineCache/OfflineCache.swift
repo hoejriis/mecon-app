@@ -51,7 +51,7 @@ public enum LeaseRefreshOutcome: Sendable, Equatable {
 public actor OfflineCache {
   /// After the Backend refuses to issue (404 or 503 `lease_signing_unavailable`), no new
   /// `POST /leases` for this long. There is no retry loop: renewal runs only when the app calls
-  /// `refreshLease` (sign-in, return to the foreground).
+  /// `refreshLease` (at sign-in, when a session starts, and on the account page's refresh).
   public static let renewalBackoff: TimeInterval = 6 * 3600
   /// 401 error codes that confirm a revocation (a plain `unauthenticated` does not).
   public static let revocationCodes: Set<String> = ["session_revoked", "credential_revoked"]
@@ -263,13 +263,21 @@ public actor OfflineCache {
       let issued = try await client.createLease()
       // The scope may have been purged while the request was out: never recreate it then.
       let at = now()
+      // The lease was issued after the clock above was read: check it at the time it arrived,
+      // against the mark stored now (another call may have moved it while the request was out).
+      // Nothing is awaited between this reading and the write below.
+      let stored = try load(scope)?.highWaterMark
+      let mark = max(stored ?? clock.nextHighWaterMark, clock.nextHighWaterMark)
+      let arrived = LeaseClock(deviceNow: at, highWaterMark: mark)
       switch issued {
       case let .issued(lease):
-        switch verifier.verify(lease.lease, keys: served, userID: scope.userID, clock: clock) {
+        switch verifier.verify(lease.lease, keys: served, userID: scope.userID, clock: arrived) {
         case let .success(verified):
           try mutate(scope, create: false) {
             $0.lease = StoredLease(verified)
             $0.leaseRenewal = .current(at: at)
+            // Never back: the stored mark is at most `mark`, and this is at least that.
+            $0.highWaterMark = max($0.highWaterMark ?? arrived.nextHighWaterMark, arrived.nextHighWaterMark)
           }
           return .renewed(expiresAt: verified.payload.expiresAt.date)
         case let .failure(failure):

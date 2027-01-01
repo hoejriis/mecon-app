@@ -388,6 +388,7 @@ struct MeconBackendView: View {
   private static func message(for reason: ReaderAccount.EndReason) -> String {
     switch reason {
     case .sessionExpired: L10n.Settings.MeconBackend.Ended.sessionExpired
+    case .revoked: L10n.Settings.MeconBackend.Ended.revoked
     case .approvalLost: L10n.Settings.MeconBackend.Ended.approvalLost
     case .linkExpired: L10n.Settings.MeconBackend.Ended.linkExpired
     case .accessDenied: L10n.Settings.MeconBackend.Ended.accessDenied
