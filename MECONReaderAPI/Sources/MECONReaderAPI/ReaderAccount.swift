@@ -74,6 +74,10 @@ public actor ReaderAccount {
   /// a 5xx or an unreadable answer). A 401 or 403 is an answer, so it clears this. One of the
   /// signals offline mode is entered on (`OfflineDetector`).
   public private(set) var sessionUnreachable = false
+  /// A session read was answered revoked and no one has acted on it yet (`takeRevocation`).
+  /// Apart from `state`, which a second read replaces once the cookie is gone.
+  private var revocationSeen = false
+  private var recordRevocation: (@Sendable (_ baseURL: URL) async -> Void)?
 
   private let endpointStore: any ReaderEndpointStore
   private let cookieStoreFor: CookieStoreFactory
@@ -114,6 +118,19 @@ public actor ReaderAccount {
     try? current?.cookies.load()
   }
 
+  /// Sets what records a revocation where it survives the app ending. It runs before the revoked
+  /// session's cookie is forgotten: after that no read would be answered revoked again.
+  public func onRevocation(_ record: @escaping @Sendable (_ baseURL: URL) async -> Void) {
+    recordRevocation = record
+  }
+
+  /// Whether a session at the current endpoint was answered revoked since this was last called,
+  /// whatever the state has become since.
+  public func takeRevocation() -> Bool {
+    defer { revocationSeen = false }
+    return revocationSeen
+  }
+
   /// Loads the stored endpoint and checks any stored session against the Backend.
   public func restore() async {
     guard let stored = try? endpointStore.load(),
@@ -145,6 +162,7 @@ public actor ReaderAccount {
     pendingRequestID = nil
     current = nil
     baseURL = nil
+    revocationSeen = false
     sessionUnreachable = false
     state = .noEndpoint
   }
@@ -233,19 +251,22 @@ public actor ReaderAccount {
       state = .noEndpoint
       return
     }
-    let hadCookie = (try? cookies.load()) != nil
+    let held = try? cookies.load()
     do {
       state = try await .signedIn(client.session())
       sessionUnreachable = false
     } catch let error as ReaderAPIError where OfflineCache.isConfirmedRevocation(error) {
       // A revocation, not an expiry: the caller purges the account's offline store.
       sessionUnreachable = false
-      try? cookies.clear()
+      revocationSeen = true
       state = .ended(.revoked)
+      if let recordRevocation, let baseURL { await recordRevocation(baseURL) }
+      // Not a session signed in meanwhile.
+      if (try? cookies.load())?.value == held?.value { try? cookies.clear() }
     } catch ReaderAPIError.unauthenticated {
       sessionUnreachable = false
       try? cookies.clear()
-      state = hadCookie ? .ended(.sessionExpired) : .signedOut
+      state = held != nil ? .ended(.sessionExpired) : .signedOut
     } catch let ReaderAPIError.forbidden(body) {
       sessionUnreachable = false
       state = .ended(.accessDenied(body?.code))
@@ -259,6 +280,8 @@ public actor ReaderAccount {
 
   private func activate(_ url: URL) {
     let host = url.host?.lowercased() ?? ""
+    // A revocation at another host is not this one's.
+    if host != baseURL?.host?.lowercased() { revocationSeen = false }
     let cookies = cookieStoreFor(host)
     current = (makeClient(url, cookies), cookies)
     baseURL = url

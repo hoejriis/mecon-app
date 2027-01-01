@@ -370,6 +370,69 @@ struct MeconBackendOfflineModeTests {
     #expect(integrations.integratedAt(Self.alice) == nil)
   }
 
+  /// A model over `account`, as a second run on the device.
+  private func revokedAccount(_ backend: OfflineSwitchBackend) throws -> ReaderAccount {
+    let url = try #require(URL(string: "https://\(Self.host)/api/reader/v1"))
+    let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "synthetic"))
+    return ReaderAccount(
+      endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in cookies },
+      makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: backend, eventTransport: backend) }
+    )
+  }
+
+  @Test
+  func `a revocation followed by a second session read before the model syncs still purges`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    backend.inner.endSession(code: "session_revoked")
+    let account = try revokedAccount(backend)
+    await account.restore()
+    #expect(await account.state == .ended(.revoked))
+
+    // The model's own read comes second: with the cookie gone it is a plain 401.
+    backend.inner.endSession(code: "unauthenticated")
+    let model = MeconBackendModel(account: account, offlineCache: device.cache())
+    await model.loadIfNeeded()
+    #expect(model.state == .signedOut)
+    await model.settleOfflineCache()
+    #expect(try device.files.names().isEmpty)
+    #expect(try device.keys.names().isEmpty)
+  }
+
+  @Test
+  func `a revocation whose purge was lost with the app runs at the next launch`() async throws {
+    let device = Device()
+    let defaults = try #require(UserDefaults(suiteName: "mecon-lost-purge-\(UUID().uuidString)"))
+    let integrations = BackendIntegrationStore(defaults: defaults)
+    let backend = try await firstRunOnline(device)
+    integrations.recordIfFirst(Self.alice, now: .now)
+    // Marked as the account's read marks it, and nothing after that.
+    try await device.cache().markRevoked(namespace: Self.alice.namespace)
+    backend.inner.endSession(code: "unauthenticated")
+
+    let model = try makeModel(backend, cache: device.cache(), integrations: integrations)
+    await model.loadIfNeeded()
+    await model.settleOfflineCache()
+    #expect(try device.files.names().isEmpty)
+    #expect(try device.keys.names().isEmpty)
+    #expect(integrations.integratedAt(Self.alice) == nil)
+  }
+
+  @Test
+  func `the model marks a revocation before the account forgets its cookie`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    backend.inner.endSession(code: "session_revoked")
+    let account = try revokedAccount(backend)
+    let model = MeconBackendModel(account: account, offlineCache: device.cache())
+    await model.loadIfNeeded()
+    await model.settleOfflineCache()
+    #expect(try device.keys.names().isEmpty)
+    // A read the model does not follow: only the mark tells the next launch.
+    await account.refreshSession()
+    #expect(try await device.cache().isPurgePending(namespace: Self.alice.namespace))
+  }
+
   @Test
   func `a revoked answer to the offline reconnect try ends offline use`() async throws {
     let device = Device()
