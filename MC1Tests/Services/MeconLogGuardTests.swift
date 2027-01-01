@@ -37,8 +37,9 @@ private enum MeconLogGuard {
     // `name` is a `StaticString`; the others are Bools.
     "MeconBackendModel.swift": ["name", "inForeground", "isOffline", "within", "attempt",
                                 "BackendErrorSummary(end: end).kind"],
-    // `path` is one of `ReaderAPIExchangeLog`'s templates.
-    "MeconLog.swift": ["path", #"exchange.status.map(String.init) ?? "none""#],
+    // `path` is one of `ReaderAPIExchangeLog`'s templates; a refusal's reason is a closed enum and its path is filtered
+    // segment by segment when it is made.
+    "MeconLog.swift": ["path", #"exchange.status.map(String.init) ?? "none""#, "refusal.reason.rawValue", "refusal.path"],
     "LoggingCoverageTransport.swift": ["batch", "request.body.count", "response.status", "accepted", "duplicate",
                                        "rejected", "remaining", "size", #"status.map(String.init) ?? "none""#],
     "PushAppDelegate.swift": ["NativePush.hex(deviceToken).prefix(8)"],

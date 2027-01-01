@@ -341,6 +341,81 @@ final class StubEndpointProtocol: URLProtocol, @unchecked Sendable {
     expectTrue(StubEndpointProtocol.seen.with { $0 }.isEmpty)
   }
 
+  /// Every request of the transport goes through `fetch`; its own routes are fixed, so a path outside the list is given to it here.
+  private func refusals(
+    _ targets: [String], at endpoint: EndpointRef
+  ) async -> [ReaderAPIRouteRefusal] {
+    let t = transport()
+    let refused = Lock<[ReaderAPIRouteRefusal]>([])
+    ReaderAPIRouteRefusalLog.observer = { one in refused.with { $0.append(one) } }
+    defer { ReaderAPIRouteRefusalLog.observer = nil }
+    for target in targets {
+      let r = await t.fetch(endpoint, "POST", target, cookie: "sid-a", body: .object([:]), invite: Self.token, csrf: "tok-a", origin: endpoint.origin)
+      expectEqual(r.failure, .refused, target)
+    }
+    expectTrue(StubEndpointProtocol.seen.with { $0 }.isEmpty, "nothing is sent")
+    expectNil(t.storedCookie(origin: endpoint.origin), "a refused request leaves no cookie behind")
+    return refused.with { $0 }
+  }
+
+  @Test func `a path outside the routes is refused before anything is sent, and reported without its query`() async {
+    let outside = await refusals([
+      "/internal/health?token=secret-query", "/api/reader-core/v1/x#secret-fragment", "/api/reader/v1/../../internal/x?nonce=n1",
+      "/api/reader/v1/%2e%2e/x", "//c.example.test/api/reader/v1/session", "?token=secret-query",
+    ], at: a)
+    expectEqual(outside, [
+      ReaderAPIRouteRefusal(reason: .routeNotAllowed, target: "/internal/health"),
+      ReaderAPIRouteRefusal(reason: .routeNotAllowed, target: "/api/reader-core/v1/x"),
+      ReaderAPIRouteRefusal(reason: .pathNotNormal, target: "/api/reader/v1/../../internal/x"),
+      ReaderAPIRouteRefusal(reason: .pathNotNormal, target: "/api/reader/v1/%2e%2e/x"),
+      ReaderAPIRouteRefusal(reason: .pathNotNormal, target: "//c.example.test/api/reader/v1/session"),
+      ReaderAPIRouteRefusal(reason: .pathNotNormal, target: "")
+    ])
+    expectEqual(outside.map(\.path), [
+      "/internal/health", "/api/reader-core/v1/x", "/api/reader/v1/../../internal/x", "/api/reader/v1/unreadable/x",
+      "//c.example.test/api/reader/v1/session", ""
+    ])
+  }
+
+  @Test func `a target that would change the host is refused`() async {
+    let r = await refusals(["@c.example.test/api/reader/v1/session", ".c.example.test/api/reader/v1/session"], at: a)
+    expectEqual(r.map(\.reason), [.pathNotNormal, .pathNotNormal])
+  }
+
+  @Test func `an origin that brings a path of its own is refused on an allowed route`() async {
+    for origin in ["https://a.example.test/internal", "https://a.example.test/internal?x=", "https://a.example.test/internal#"] {
+      let r = await refusals(["/api/reader/v1/session"], at: EndpointRef(id: "ep-a", origin: origin))
+      expectEqual(r.map(\.reason), [.routeNotAllowed], origin)
+    }
+  }
+
+  @Test func `a refused path that could hold a secret is not reported as it is`() {
+    let secret = String(repeating: "0a1b2c3d", count: 8)
+    let r = ReaderAPIRouteRefusal(reason: .routeNotAllowed, target: "/capability/\(secret)/a message/x?\(secret)")
+    expectEqual(r.path, "/capability/redacted/unreadable/x")
+  }
+
+  @Test func `no request of the transport's own is refused`() async throws {
+    let t = transport()
+    let refused = Lock<[ReaderAPIRouteRefusal]>([])
+    ReaderAPIRouteRefusalLog.observer = { one in refused.with { $0.append(one) } }
+    defer { ReaderAPIRouteRefusalLog.observer = nil }
+    let g = try grant()
+    serveSession { url in url.path.hasSuffix("/logout") ? .init(status: 204) : .init(body: json(g.json)) }
+    _ = await t.catalogue(from: b, entitlement: .none)
+    _ = await t.identity(from: b, nonce: "a/../b?c#d")
+    _ = await t.checkSession(at: b, sessionId: "sid-b")
+    _ = await t.requestGrant(at: b, sessionId: "sid-b", audienceInstance: "L1")
+    _ = await t.exchange(at: b, grant: g)
+    _ = await t.signOut(at: b, sessionId: "sid-b")
+    _ = await t.connectionRefused(at: b)
+    expectEqual(StubEndpointProtocol.seen.with { $0 }.map(\.url.path), [
+      "/.well-known/mecon/endpoints/v1/catalogue", "/.well-known/mecon/endpoints/v1/identity", "/api/reader/v1/session",
+      "/api/endpoints/v1/grants", "/api/endpoints/v1/exchange", "/api/reader/v1/logout", "/.well-known/mecon/endpoints/v1/identity"
+    ])
+    expectEqual(refused.with { $0 }, [])
+  }
+
   #if !(canImport(CryptoKit) && canImport(Security))
     @Test func `a pinned endpoint is refused where there is no pinning`() async {
       let t = transport(pins: { _ in ["any"] })

@@ -85,6 +85,7 @@ final class EndpointSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecke
 ///   redirect is never followed.
 /// - A `pinned_spki` endpoint is accepted only when the SHA-256 of its leaf SubjectPublicKeyInfo is one of the pins `pinsFor` returns
 ///   for its origin, without the system store. That needs Apple's Security framework; elsewhere a pinned endpoint is refused.
+/// - A path outside `RouteGuard`'s routes is refused before anything is sent, and reported to `ReaderAPIRouteRefusalLog`.
 /// - Not wired yet: the event stream and the send (they belong with the app's own Reader API client); they report no usable answer.
 public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Sendable {
   static let maxBody = 512 * 1024
@@ -261,11 +262,16 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     cookies[origin] = value
   }
 
-  private func fetch(
+  /// Every request of this transport goes through here. One outside `RouteGuard`'s routes is reported and never sent.
+  func fetch(
     _ endpoint: EndpointRef, _ method: String, _ path: String, cookie: String?, body: JSONValue?, invite: String? = nil,
     csrf: String? = nil, origin: String? = nil
   ) async -> Fetched {
     guard endpoint.origin.hasPrefix("https://"), let url = URL(string: endpoint.origin + path) else { return .failure(.refused) }
+    if let reason = RouteGuard.refusal(forTarget: path, at: url) {
+      ReaderAPIRouteRefusalLog.observer?(ReaderAPIRouteRefusal(reason: reason, target: path))
+      return .failure(.refused)
+    }
     #if !(canImport(CryptoKit) && canImport(Security))
       if !pinsFor(endpoint.origin).isEmpty { return .failure(.refused) }
     #endif
