@@ -18,8 +18,8 @@
   ///
   /// The acceptance UI tests of the demo data also pass `-screenshotAcceptanceData`. Then the
   /// Backend's identity is the simulated radio's, and it serves a "Public" channel, the
-  /// channel and contact lists, contact and channel writes (offered, not carried out), one
-  /// offer to assign a device (listed with the devices once it is accepted), a
+  /// channel and contact lists, contact and channel writes (offered, not carried out), two
+  /// offers to assign a device (listed with the devices once accepted), a
   /// conversation the radio holds too, and Backend sends. Without the argument nothing of
   /// this is served, so the screenshots are unchanged.
   ///
@@ -186,24 +186,34 @@
     }
   }
 
-  /// The state of the one device offer the acceptance data's Backend makes.
-  private final class ScreenshotOffer: @unchecked Sendable {
-    static let shared = ScreenshotOffer()
-    static let id = "aoff_demo_1"
-
-    private let lock = NSLock()
-    private var held = "pending"
-
-    var state: String {
-      lock.withLock { held }
+  /// The device offers the acceptance data's Backend makes, and how each was answered.
+  private final class ScreenshotOffers: @unchecked Sendable {
+    struct Offer {
+      let id: String
+      let deviceID: String
+      let role: String
+      let label: String
+      var state = "pending"
     }
 
-    /// False when it was answered before.
-    func answer(_ state: String) -> Bool {
+    static let shared = ScreenshotOffers()
+
+    private let lock = NSLock()
+    private var offers = [
+      Offer(id: "aoff_demo_1", deviceID: "dev_demo_2", role: "repeater", label: "Ridge Repeater"),
+      Offer(id: "aoff_demo_2", deviceID: "dev_demo_3", role: "room_server", label: "Valley Room")
+    ]
+
+    func all(_ state: String) -> [Offer] {
+      lock.withLock { offers.filter { $0.state == state } }
+    }
+
+    /// The offer after the answer; nil when it was answered before or does not exist.
+    func answer(_ id: String, _ state: String) -> Offer? {
       lock.withLock {
-        guard held == "pending" else { return false }
-        held = state
-        return true
+        guard let index = offers.firstIndex(where: { $0.id == id && $0.state == "pending" }) else { return nil }
+        offers[index].state = state
+        return offers[index]
       }
     }
   }
@@ -321,7 +331,7 @@
       case ["channel-catalogue"]:
         Self.json(Self.page([], now))
       case ["assignment-offers"]:
-        Self.json(Self.page(ScreenshotOffer.shared.state == "pending" ? [Self.offer(now)] : [], now))
+        Self.json(Self.page(ScreenshotOffers.shared.all("pending").map { Self.offer($0, now) }, now))
       case let path where path.count == 2 && path[0] == "conversations":
         Self.conversations(now, acceptance: true).first { $0["id"] as? String == path[1] }.map { Self.json($0) }
       default:
@@ -330,18 +340,18 @@
     }
 
     private static func answerOffer(_ id: String, _ answer: String, _ now: Date) -> HTTPResponse {
-      guard id == ScreenshotOffer.id, ["accept", "decline"].contains(answer) else { return refusal("not_found", status: 404) }
-      guard ScreenshotOffer.shared.answer(answer == "accept" ? "accepted" : "declined") else {
+      guard ["accept", "decline"].contains(answer) else { return refusal("not_found", status: 404) }
+      guard let answered = ScreenshotOffers.shared.answer(id, answer == "accept" ? "accepted" : "declined") else {
         return refusal("offer_answered", status: 409)
       }
-      return json(offer(now))
+      return json(offer(answered, now))
     }
 
-    private static func offer(_ now: Date) -> [String: Any] {
+    private static func offer(_ offer: ScreenshotOffers.Offer, _ now: Date) -> [String: Any] {
       [
-        "id": ScreenshotOffer.id, "device": ["id": "dev_demo_2", "role": "repeater", "label": "Ridge Repeater"],
+        "id": offer.id, "device": ["id": offer.deviceID, "role": offer.role, "label": offer.label],
         "offered_by": ["display_name": "Trail Club"], "created_at": stamp(now.addingTimeInterval(-3600)),
-        "expires_at": stamp(now.addingTimeInterval(6 * 86400)), "state": ScreenshotOffer.shared.state
+        "expires_at": stamp(now.addingTimeInterval(6 * 86400)), "state": offer.state
       ]
     }
 
@@ -480,9 +490,9 @@
         "capability_evidence": ["ble": true, "wifi": false], "battery_pct": 82,
         "reachability": "online", "observed_at": stamp(now.addingTimeInterval(-120))
       ]]
-      if acceptance, ScreenshotOffer.shared.state == "accepted" {
+      for offer in acceptance ? ScreenshotOffers.shared.all("accepted") : [] {
         devices.append([
-          "id": "dev_demo_2", "role": "repeater", "label": "Ridge Repeater",
+          "id": offer.deviceID, "role": offer.role, "label": offer.label,
           "capability_evidence": ["ble": true, "wifi": false], "battery_pct": 67,
           "reachability": "online", "observed_at": stamp(now.addingTimeInterval(-300))
         ])

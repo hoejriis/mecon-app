@@ -353,11 +353,7 @@ final class AcceptanceTests: AcceptanceTestCase {
 
   /// Issue #188: an offered device is accepted on the MECON Backend page and then listed there.
   func testIssue188AcceptingAnOfferListsTheDevice() {
-    let app = launchAcceptanceData()
-    openSettingsTab(app)
-    let backend = app.staticTexts["MECON Backend"].firstMatch
-    scrollUp(app, to: backend)
-    backend.tap()
+    let app = launchOnBackendPage()
     let (offer, device) = ("aoff_demo_1", "dev_demo_2")
     let accept = element(app, .offersAccept, item: offer)
     scrollUp(app, to: accept)
@@ -374,6 +370,42 @@ final class AcceptanceTests: AcceptanceTestCase {
 
     scrollUp(app, to: element(app, .backendDevice, item: device))
     capture(app, "acceptance-188-device-listed")
+  }
+
+  /// Issue #188: with two offers, Decline asks about the one it belongs to and declines only it.
+  func testIssue188DecliningOneOfTwoOffersAsksFirst() {
+    let app = launchOnBackendPage()
+    let (kept, declined) = ("aoff_demo_1", "aoff_demo_2")
+    let decline = element(app, .offersDecline, item: declined)
+    scrollUp(app, to: decline)
+    decline.tap()
+    XCTAssertTrue(
+      app.staticTexts["Decline Valley Room?"].waitForExistence(timeout: Self.timeout), "Decline did not ask about its own offer"
+    )
+    XCTAssertFalse(app.staticTexts["Decline Ridge Repeater?"].exists, "the other offer's question is shown")
+    let status = element(app, .offersStatus, item: declined)
+    XCTAssertFalse(status.exists, "the offer was answered before the question was")
+    capture(app, "acceptance-188-decline-question")
+
+    // The question's own button: a row's Decline carries the offer's id.
+    app.buttons.matching(NSPredicate(format: "label == 'Decline' AND NOT identifier BEGINSWITH %@", MeconIdentifiers.offersDecline.id(item: "")))
+      .firstMatch.tap()
+    XCTAssertTrue(status.waitForExistence(timeout: Self.timeout), "the offer shows no state")
+    let answered = expectation(for: NSPredicate(format: "label BEGINSWITH 'Declined'"), evaluatedWith: status)
+    wait(for: [answered], timeout: Self.timeout)
+    XCTAssertFalse(decline.exists, "a declined offer can be declined again")
+    XCTAssertTrue(element(app, .offersAccept, item: kept).exists, "the other offer can no longer be accepted")
+    XCTAssertFalse(element(app, .offersStatus, item: kept).exists, "the other offer was answered too")
+    capture(app, "acceptance-188-declined")
+  }
+
+  private func launchOnBackendPage() -> XCUIApplication {
+    let app = launchAcceptanceData()
+    openSettingsTab(app)
+    let backend = app.staticTexts["MECON Backend"].firstMatch
+    scrollUp(app, to: backend)
+    backend.tap()
+    return app
   }
 
   /// The MECON Backend row of the conversation titled `title` in Chats, scrolled into reach.

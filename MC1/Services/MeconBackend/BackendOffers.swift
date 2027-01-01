@@ -79,6 +79,15 @@ enum BackendOfferRefusal: Equatable {
     }
   }
 
+  /// Whether the offer's own state says what became of it. Any other refusal of a repeated
+  /// answer (signed out, rate limited) says nothing of the first one, which may have been taken.
+  var settlesRepeat: Bool {
+    switch self {
+    case .offer, .notFound, .other(.keyReused): true
+    case .notOffered, .other: false
+    }
+  }
+
   /// The offer takes no further answer.
   var endsOffer: Bool {
     switch self {

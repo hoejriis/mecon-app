@@ -212,6 +212,21 @@ struct MeconBackendOffersTests {
     await model.signOut()
   }
 
+  @Test(arguments: [(429, "rate_limited"), (401, "unauthenticated"), (403, "forbidden")])
+  func `a refusal of a repeated answer that says nothing of the first keeps it and its key`(status: Int, code: String) async throws {
+    let backend = OfferBackend(answers: [.lose, .refuse(status, code)])
+    let model = try await model(backend)
+    model.answerOffer("aoff_1", .accept)
+    try await waitUntil("not confirmed") { model.offers.first?.canTryAgain == true }
+    model.repeatOfferAnswer("aoff_1")
+    try await waitUntil("repeated") { backend.posts.count == 2 && model.offers.first?.answer?.phase != .submitting }
+    #expect(model.offers.first?.canTryAgain == true)
+    model.repeatOfferAnswer("aoff_1")
+    try await waitUntil("accepted") { model.offers.first?.answer?.phase == .done }
+    #expect(Set(backend.posts.map { $0.headers["Idempotency-Key"] }).count == 1)
+    await model.signOut()
+  }
+
   @Test
   func `after the offerer lost the authority only a decline is left, with a new key`() async throws {
     let backend = OfferBackend(answers: [.refuse(409, "offer_authority_lost")])

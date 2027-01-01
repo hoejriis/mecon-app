@@ -1217,17 +1217,17 @@ final class MeconBackendModel {
           var answer = offers[index].answer
     else { return }
     answer.phase = .submitting
-    postAnswer(answer, at: index)
+    postAnswer(answer, at: index, repeated: true)
   }
 
-  private func postAnswer(_ answer: BackendOffer.Answer, at index: Int) {
+  private func postAnswer(_ answer: BackendOffer.Answer, at index: Int, repeated: Bool = false) {
     let id = offers[index].id
     offers[index].answer = answer
     MeconLog.backend.info("offer answer requested choice=\(answer.choice.rawValue) offer=\(MeconLog.id(id))")
     let account = account
     offerTasks[id] = Task { [weak self] in
       guard let client = await account.client else {
-        self?.settleAnswer(answer, to: id, .refused(.other(.signedOut)))
+        self?.settleAnswer(answer, to: id, repeated ? .notConfirmed : .refused(.other(.signedOut)))
         return
       }
       guard !Task.isCancelled else { return }
@@ -1241,7 +1241,8 @@ final class MeconBackendModel {
       } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
         MeconLog.backend.warning("offer answer refused offer=\(MeconLog.id(id)) \(error.logDescription)")
         let refusal = BackendOfferRefusal(error)
-        guard self?.settleAnswer(answer, to: id, .refused(refusal)) == true else { return }
+        let phase: BackendOffer.Phase = repeated && !refusal.settlesRepeat ? .notConfirmed : .refused(refusal)
+        guard self?.settleAnswer(answer, to: id, phase) == true else { return }
         // It may have been accepted elsewhere, or by an earlier answer that was lost.
         if refusal == .offer(.answered) { await self?.reloadForAcceptedOffer() }
       } catch {
