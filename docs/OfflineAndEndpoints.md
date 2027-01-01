@@ -72,7 +72,7 @@ A first start goes `connecting → loading → connecting → live`; with a snap
 
 ### Offline mode (`OfflineCache/OfflineMode.swift`, `MC1/Services/MeconBackend/MeconBackendModel.swift`)
 
-- **Enters** when the stream has failed to reconnect twice, or it ended `failed` on a transport, timeout or 5xx error. With no sync status at all, it also enters when the session read got no usable answer, or a joined Deployment's discovery chose no endpoint. A snapshot kept across an endpoint switch counts as `reloading`, so discovery choosing no endpoint then does not enter offline mode (section 5).
+- **Enters** when the stream has failed to reconnect twice, or it ended `failed` on a transport, timeout or 5xx error. With no sync status at all, it also enters when the session read got no usable answer. It enters whenever a joined Deployment's discovery chooses no endpoint: the sync is then paused, and its `reloading` (kept for a snapshot on screen) does not count as a Backend that answers.
 - **Leaves** when the event stream reconnects by itself (`live`), when discovery picks an endpoint that answers, or when a session read is answered. The app tries a session read on return to the foreground, when the network path returns to satisfied, and on the user's Try again.
 
 Inside offline mode the store goes through `locked → unlocking → unlocked`, or `refused` when the owner check fails. It locks again when the app is online or the account closes.
@@ -152,7 +152,6 @@ Measured against the vendored contracts at the pin in `MECONReaderAPI/Contract/P
 8. **The identity-proof nonce is predictable** (time and endpoint id). The contract asks for a fresh one.
 9. **The unlock does not relock on backgrounding.**
 10. **The route allowlist is not wired in.** The transports use fixed routes. Only `EndpointDiscoveryClient.checkRequest(path:)` calls `RouteGuard`, and nothing calls that.
-11. **Losing every endpoint does not enter offline mode while a snapshot is shown.** When discovery chooses no endpoint while a snapshot is on screen, the sync status stays `reloading`, so offline mode is not entered.
 
 ## 6. Open choices
 
