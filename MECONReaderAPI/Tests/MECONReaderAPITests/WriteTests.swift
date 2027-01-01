@@ -625,7 +625,7 @@ import Testing
   }
 
   @Test func `a write missing a required member or with an unknown kind fails to decode`() throws {
-    for key in ["id", "kind", "identity_id", "target", "status", "detail", "slot", "created_at", "updated_at"] {
+    for key in ["id", "kind", "identity_id", "target", "status", "created_at", "updated_at"] {
       var object = try Contract.fixtureObject("device-write-failed")
       object.removeValue(forKey: key)
       try expectThrows(JSONDecoder().decode(DeviceWrite.self, from: jsonData(object)), key)

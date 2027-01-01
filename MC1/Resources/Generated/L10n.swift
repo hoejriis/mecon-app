@@ -6255,6 +6255,8 @@ public enum L10n {
         public static let codeAttemptsExhausted = L10n.tr("Settings", "mecon_backend.ended.code_attempts_exhausted", fallback: "Too many wrong codes. Send a new link.")
         /// Shown when the sign-in link expired
         public static let linkExpired = L10n.tr("Settings", "mecon_backend.ended.link_expired", fallback: "The link expired before it was opened. Send a new link.")
+        /// Shown when the Backend revoked the session or the device's credential
+        public static let revoked = L10n.tr("Settings", "mecon_backend.ended.revoked", fallback: "This session was revoked, and what this device kept for offline use was removed. Sign in again.")
         /// Shown when a stored session is no longer valid
         public static let sessionExpired = L10n.tr("Settings", "mecon_backend.ended.session_expired", fallback: "Your session has ended. Sign in again.")
       }

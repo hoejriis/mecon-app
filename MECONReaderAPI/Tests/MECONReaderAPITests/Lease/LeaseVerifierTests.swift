@@ -87,9 +87,14 @@ import Testing
 
   // MARK: Trusted time
 
-  @Test func `valid from issued_at inclusive to expires_at exclusive`() {
+  @Test func `valid from the skew allowance before issued_at to expires_at exclusive`() {
     let token = W.token(W.payload())
-    expectEqual(W.failure(token, clock: W.clock(W.issued.addingTimeInterval(-1))), .notYetValid)
+    let allowance = LeaseVerifier.issuedAtSkew
+    expectEqual(allowance, 60)
+    expectEqual(W.failure(token, clock: W.clock(W.issued.addingTimeInterval(-allowance - 1))), .notYetValid)
+    // A device clock up to the allowance behind the issuing Backend's.
+    expectNil(W.failure(token, clock: W.clock(W.issued.addingTimeInterval(-allowance))))
+    expectNil(W.failure(token, clock: W.clock(W.issued.addingTimeInterval(-1))))
     expectNil(W.failure(token, clock: W.clock(W.issued)))
     expectNil(W.failure(token, clock: W.clock(W.expires.addingTimeInterval(-1))))
     expectEqual(W.failure(token, clock: W.clock(W.expires)), .expired)
@@ -201,6 +206,9 @@ import Testing
     try expectNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
     object["not_after"] = "2030-02-01T00:00:00Z"
     try expectNotNil(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)).notAfter)
+    object["not_after"] = "later"
+    try expectThrows(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)))
+    // Without it a retired key would read as one that still signs.
     object.removeValue(forKey: "not_after")
     try expectThrows(JSONDecoder().decode(LeaseKey.self, from: jsonData(object)))
   }

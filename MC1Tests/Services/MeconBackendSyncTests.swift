@@ -10,6 +10,8 @@ import Testing
 final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendable {
   private let lock = NSLock()
   private var sessionValid = true
+  /// The `code` of the 401 a request gets once the session is no longer valid.
+  private var refusalCode = "unauthenticated"
   private var requests: [HTTPRequest] = []
   let streamFrames: [String]
   /// After the stream has sent its frames, the session is no longer valid.
@@ -89,6 +91,15 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     self.polledStatus = polledStatus
     self.extensions = extensions
     self.reportAnswers = reportAnswers
+  }
+
+  /// Ends the session at the Backend: every later request gets a 401 with this code, and the
+  /// open event stream is left as it is.
+  func endSession(code: String) {
+    lock.withLock {
+      sessionValid = false
+      refusalCode = code
+    }
   }
 
   /// Revokes the identity and tells the reader through the event stream.
@@ -187,7 +198,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     }
     if path.hasSuffix("/read"), valid { return HTTPResponse(status: 204) }
     guard valid else {
-      return HTTPResponse(status: 401, body: Data(#"{"code":"unauthenticated","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
+      let code = lock.withLock { refusalCode }
+      return HTTPResponse(status: 401, body: Data(#"{"code":"\#(code)","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
     }
     if path.hasSuffix("/local-send-reports"), request.method == .post {
       let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }

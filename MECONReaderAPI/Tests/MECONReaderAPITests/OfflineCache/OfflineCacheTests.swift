@@ -495,6 +495,74 @@ struct OfflineCachePlatformProtectionTests {
     expectEqual(posts(noLease), 1)
   }
 
+  @Test(arguments: [1.0, 30.0])
+  func `a lease issued by a Backend whose clock is ahead of the device's is stored`(ahead: TimeInterval) async throws {
+    let world = C(now: W.midway)
+    let issuedAt = W.midway.addingTimeInterval(ahead)
+    let transport = leaseBackend(lease: { _ in issuedResponse(W.token(W.payload(issuedAt: issuedAt))) },
+                                 keys: { _ in keysResponse([W.key()]) })
+    let outcome = await world.cache.refreshLease(for: C.alice, client: makeClient(transport))
+    expectEqual(outcome, .renewed(expiresAt: W.expires))
+    let awaited = try await world.cache.load(C.alice)
+    expectEqual(awaited?.lease?.issuedAt, issuedAt)
+  }
+
+  @Test func `a lease issued beyond the skew allowance ahead of the device is refused`() async throws {
+    let world = C(now: W.midway)
+    let issuedAt = W.midway.addingTimeInterval(LeaseVerifier.issuedAtSkew + 1)
+    let transport = leaseBackend(lease: { _ in issuedResponse(W.token(W.payload(issuedAt: issuedAt))) },
+                                 keys: { _ in keysResponse([W.key()]) })
+    let outcome = await world.cache.refreshLease(for: C.alice, client: makeClient(transport))
+    expectEqual(outcome, .rejected(.notYetValid))
+    let awaited = try await world.cache.load(C.alice)
+    expectNil(awaited?.lease)
+  }
+
+  @Test func `a lease is checked at the time it arrived, not when the request went out`() async throws {
+    // A slow request: the key set is read at the midway time, the lease is issued 80 s later
+    // (beyond the allowance from the first reading) and arrives at 90 s.
+    let world = C(now: W.midway)
+    let clock = world.clock
+    let issuedAt = W.midway.addingTimeInterval(80)
+    let transport = leaseBackend(lease: { _ in
+      clock.now = W.midway.addingTimeInterval(90)
+      return issuedResponse(W.token(W.payload(issuedAt: issuedAt)))
+    }, keys: { _ in keysResponse([W.key()]) })
+    let outcome = await world.cache.refreshLease(for: C.alice, client: makeClient(transport))
+    expectEqual(outcome, .renewed(expiresAt: W.expires))
+    let awaited = try await world.cache.load(C.alice)
+    let contents = try unwrap(awaited)
+    expectEqual(contents.lease?.issuedAt, issuedAt)
+    // The mark moved to the arrival time.
+    expectEqual(contents.highWaterMark, W.midway.addingTimeInterval(90))
+  }
+
+  @Test func `a mark moved while the lease request was out is kept, and a clock set back below it is refused`() async throws {
+    let world = C(now: W.midway)
+    let clock = world.clock
+    let cache = world.cache
+    let ahead = W.midway.addingTimeInterval(300)
+    let transport = MockTransport { request in
+      let path = request.url.path
+      if path.hasSuffix("/session") { return jsonResponse(sessionData()) }
+      if path.hasSuffix("/leases/keys") { return keysResponse([W.key()]) }
+      if path.hasSuffix("/leases") {
+        // Another call reads the clock set forward, then the clock goes back before the lease arrives.
+        clock.now = ahead
+        _ = try await cache.trustedClock(for: C.alice)
+        clock.now = W.midway.addingTimeInterval(90)
+        return issuedResponse(W.token(W.payload(issuedAt: W.midway.addingTimeInterval(80))))
+      }
+      return HTTPResponse(status: 500)
+    }
+    let outcome = await cache.refreshLease(for: C.alice, client: makeClient(transport))
+    expectEqual(outcome, .rejected(.clockRolledBack))
+    let awaited = try await cache.load(C.alice)
+    let contents = try unwrap(awaited)
+    expectNil(contents.lease)
+    expectEqual(contents.highWaterMark, ahead)
+  }
+
   @Test func `an issued lease that does not verify is not stored`() async throws {
     let world = C()
     let transport = leaseBackend(lease: { _ in issuedResponse(W.token(W.payload(user: "usr_synthetic_bob"))) },

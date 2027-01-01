@@ -81,6 +81,9 @@ struct BackendChatView: View {
       mapping = nil
       return
     }
+    #if DEBUG && targetEnvironment(simulator)
+      await ScreenshotBackend.seedCompanion(into: store)
+    #endif
     let mapped = await BackendLocalSend.mapping(conversation.target, snapshot: snapshot, store: store, radioID: device.radioID)
     var messages: [MessageDTO] = []
     if let destination = mapped?.destination {

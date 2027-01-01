@@ -1,4 +1,5 @@
 import Foundation
+import MECONReaderClient
 
 // Models for the Backend-path send and the local-send report (contract `messaging`:
 // `GET /send-options`, `POST /send-attempts`, `GET /send-attempts/{id}`,
@@ -17,9 +18,12 @@ public enum SendStatus: String, Sendable, Equatable, Codable {
   case timedOut = "timed_out"
   case failed, unknown
 
+  init(wire: String) {
+    self = SendStatus(rawValue: wire) ?? .unknown
+  }
+
   public init(from decoder: Decoder) throws {
-    let raw = try decoder.singleValueContainer().decode(String.self)
-    self = SendStatus(rawValue: raw) ?? .unknown
+    try self.init(wire: decoder.singleValueContainer().decode(String.self))
   }
 
   /// The status to show for a send to `targetKind`. A channel send has no
@@ -60,8 +64,8 @@ public struct SendRequest: Sendable, Equatable {
 }
 
 /// One Backend-path send and what the Backend has seen of it.
-public struct SendAttempt: Codable, Sendable, Equatable {
-  public struct Evidence: Codable, Sendable, Equatable {
+public struct SendAttempt: ReaderAPIAnswer, Sendable, Equatable {
+  public struct Evidence: ReaderAPIAnswer, Sendable, Equatable {
     public enum Source: String, Codable, Sendable { case device, unsupported }
     public var acceptedAt: Timestamp
     public var firstTransmittedAt: Timestamp?
@@ -79,13 +83,14 @@ public struct SendAttempt: Codable, Sendable, Equatable {
       return code.isEmpty || code.contains(" ") ? nil : String(code)
     }
 
-    enum CodingKeys: String, CodingKey {
-      case acceptedAt = "accepted_at"
-      case firstTransmittedAt = "first_transmitted_at"
-      case transmissions
-      case ackedAt = "acked_at"
-      case relayOrigin = "relay_origin"
-      case detail, source
+    public init(_ answer: Components.Schemas.SendAttempt.StatusEvidencePayload) throws {
+      acceptedAt = answer.acceptedAt
+      firstTransmittedAt = answer.firstTransmittedAt
+      transmissions = answer.transmissions
+      ackedAt = answer.ackedAt
+      relayOrigin = answer.relayOrigin.map(RelayOrigin.init)
+      detail = answer.detail
+      source = try same(answer.source)
     }
   }
 
@@ -100,54 +105,22 @@ public struct SendAttempt: Codable, Sendable, Equatable {
   public var createdAt: Timestamp
   public var updatedAt: Timestamp
 
-  enum CodingKeys: String, CodingKey {
-    case id
-    case clientAttemptID = "client_attempt_id"
-    case path
-    case identityID = "identity_id"
-    case status
-    case statusEvidence = "status_evidence"
-    case expiresAt = "expires_at"
-    case scopeID = "scope_id"
-    case createdAt = "created_at"
-    case updatedAt = "updated_at"
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    // The contract fixes `path` to `backend`; anything else is not a Backend-path attempt.
-    let path = try c.decode(String.self, forKey: .path)
-    guard path == "backend" else {
-      throw DecodingError.dataCorruptedError(forKey: .path, in: c, debugDescription: "path must be backend")
-    }
-    id = try c.decode(String.self, forKey: .id)
-    clientAttemptID = try c.decode(String.self, forKey: .clientAttemptID)
-    identityID = try c.decode(String.self, forKey: .identityID)
-    status = try c.decode(SendStatus.self, forKey: .status)
-    statusEvidence = try c.decode(Evidence.self, forKey: .statusEvidence)
-    expiresAt = try c.decodeIfPresent(Timestamp.self, forKey: .expiresAt)
-    scopeID = try c.decodeIfPresent(String.self, forKey: .scopeID)
-    createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
-    updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode(id, forKey: .id)
-    try c.encode(clientAttemptID, forKey: .clientAttemptID)
-    try c.encode("backend", forKey: .path)
-    try c.encode(identityID, forKey: .identityID)
-    try c.encode(status, forKey: .status)
-    try c.encode(statusEvidence, forKey: .statusEvidence)
-    try c.encodeIfPresent(expiresAt, forKey: .expiresAt)
-    try c.encodeIfPresent(scopeID, forKey: .scopeID)
-    try c.encode(createdAt, forKey: .createdAt)
-    try c.encode(updatedAt, forKey: .updatedAt)
+  /// The contract fixes `path` to `backend`; the generated type refuses anything else.
+  public init(_ answer: Components.Schemas.SendAttempt) throws {
+    id = answer.id
+    clientAttemptID = answer.clientAttemptId
+    identityID = answer.identityId
+    status = SendStatus(wire: answer.status)
+    statusEvidence = try Evidence(answer.statusEvidence)
+    expiresAt = answer.expiresAt
+    scopeID = answer.scopeId
+    createdAt = answer.createdAt
+    updatedAt = answer.updatedAt
   }
 }
 
 /// A region scope a send may use, narrowest `breadth` first.
-public struct RegionScope: Codable, Sendable, Equatable {
+public struct RegionScope: ReaderAPIAnswer, Sendable, Equatable {
   public var id: String
   public var label: String
   public var breadth: Int
@@ -155,25 +128,21 @@ public struct RegionScope: Codable, Sendable, Equatable {
   /// Broader than the default: ask the user before sending in it.
   public var widerThanDefault: Bool
 
-  enum CodingKeys: String, CodingKey {
-    case id, label, breadth
-    case isDefault = "default"
-    case widerThanDefault = "wider_than_default"
+  public init(_ answer: Components.Schemas.RegionScope) {
+    id = answer.id
+    label = answer.label
+    breadth = answer.breadth
+    isDefault = answer._default
+    widerThanDefault = answer.widerThanDefault
   }
 }
 
 /// How many UTF-8 bytes of text one send may carry. Count bytes, never characters.
-public struct SendBudget: Codable, Sendable, Equatable {
-  public struct Overhead: Codable, Sendable, Equatable {
+public struct SendBudget: ReaderAPIAnswer, Sendable, Equatable {
+  public struct Overhead: Sendable, Equatable {
     public var senderLabelBytes: Int
     public var scopeBytes: Int
     public var framingBytes: Int
-
-    enum CodingKeys: String, CodingKey {
-      case senderLabelBytes = "sender_label_bytes"
-      case scopeBytes = "scope_bytes"
-      case framingBytes = "framing_bytes"
-    }
   }
 
   public var maxBytes: Int
@@ -190,47 +159,25 @@ public struct SendBudget: Codable, Sendable, Equatable {
     !text.isEmpty && remaining(for: text) >= 0
   }
 
-  enum CodingKeys: String, CodingKey {
-    case unit, encoding
-    case maxBytes = "max_bytes"
-    case nativePayloadBytes = "native_payload_bytes"
-    case overhead
-  }
-
-  public init(from decoder: Decoder) throws {
-    let c = try decoder.container(keyedBy: CodingKeys.self)
-    guard try c.decode(String.self, forKey: .unit) == "bytes",
-          try c.decode(String.self, forKey: .encoding) == "utf-8"
-    else {
-      throw DecodingError.dataCorruptedError(forKey: .unit, in: c, debugDescription: "budget must count UTF-8 bytes")
-    }
-    maxBytes = try c.decode(Int.self, forKey: .maxBytes)
-    nativePayloadBytes = try c.decode(Int.self, forKey: .nativePayloadBytes)
-    overhead = try c.decode(Overhead.self, forKey: .overhead)
-    guard maxBytes >= 1 else {
-      throw DecodingError.dataCorruptedError(forKey: .maxBytes, in: c, debugDescription: "max_bytes must be at least 1")
-    }
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encode("bytes", forKey: .unit)
-    try c.encode("utf-8", forKey: .encoding)
-    try c.encode(maxBytes, forKey: .maxBytes)
-    try c.encode(nativePayloadBytes, forKey: .nativePayloadBytes)
-    try c.encode(overhead, forKey: .overhead)
+  /// `unit` and `encoding` are fixed to UTF-8 bytes; the generated type refuses anything else.
+  public init(_ answer: Components.Schemas.SendBudget) throws {
+    maxBytes = answer.maxBytes
+    nativePayloadBytes = answer.nativePayloadBytes
+    overhead = Overhead(senderLabelBytes: answer.overhead.senderLabelBytes, scopeBytes: answer.overhead.scopeBytes,
+                        framingBytes: answer.overhead.framingBytes)
+    try check(maxBytes >= 1, "max_bytes must be at least 1")
   }
 }
 
 /// `GET /send-options`: what a send as one identity to one target can carry.
-public struct SendOptions: Codable, Sendable, Equatable {
+public struct SendOptions: ReaderAPIAnswer, Sendable, Equatable {
   public enum Authorization: String, Codable, Sendable {
     case authorized
     case receiveOnly = "receive_only"
     case deviceAbsent = "device_absent"
   }
 
-  public struct PathState: Codable, Sendable, Equatable {
+  public struct PathState: Sendable, Equatable {
     public var state: String
     public var reason: String?
     public var isAvailable: Bool {
@@ -238,22 +185,16 @@ public struct SendOptions: Codable, Sendable, Equatable {
     }
   }
 
-  public struct DirectPath: Codable, Sendable, Equatable {
+  public struct DirectPath: Sendable, Equatable {
     public var state: String
     public var deviceID: String?
     public var reason: String?
     public var isPermitted: Bool {
       state == "permitted"
     }
-
-    enum CodingKeys: String, CodingKey {
-      case state
-      case deviceID = "device_id"
-      case reason
-    }
   }
 
-  public struct Paths: Codable, Sendable, Equatable {
+  public struct Paths: Sendable, Equatable {
     public var backend: PathState
     /// Absent on a Backend without the relay path: read as unavailable.
     public var relay: PathState?
@@ -275,13 +216,19 @@ public struct SendOptions: Codable, Sendable, Equatable {
     scopes.first(where: \.isDefault)
   }
 
-  enum CodingKeys: String, CodingKey {
-    case identityID = "identity_id"
-    case target
-    case sendAuthorization = "send_authorization"
-    case scopeID = "scope_id"
-    case scopes, budget, paths
-    case asOf = "as_of"
+  public init(_ answer: Components.Schemas.SendOptions) throws {
+    identityID = answer.identityId
+    target = try Target(answer.target)
+    sendAuthorization = try same(answer.sendAuthorization)
+    scopeID = answer.scopeId.value
+    scopes = answer.scopes.map(RegionScope.init)
+    budget = try answer.budget.value.map(SendBudget.init)
+    paths = Paths(
+      backend: PathState(state: answer.paths.backend.state, reason: answer.paths.backend.reason.value),
+      relay: answer.paths.relay.map { PathState(state: $0.state, reason: $0.reason.value) },
+      direct: DirectPath(state: answer.paths.direct.state, deviceID: answer.paths.direct.deviceId.value, reason: answer.paths.direct.reason.value)
+    )
+    asOf = answer.asOf
   }
 }
 
@@ -382,7 +329,7 @@ public struct LocalSendRecord: Codable, Sendable, Equatable {
 }
 
 /// The optional members of a refused send's error body (`SendRefusal`).
-public struct SendRefusalDetail: Codable, Sendable, Equatable {
+public struct SendRefusalDetail: Decodable, Sendable, Equatable {
   public var budget: SendBudget?
   public var usedBytes: Int?
 

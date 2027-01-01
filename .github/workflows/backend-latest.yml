@@ -1,0 +1,77 @@
+name: Backend latest
+
+# Advisory: runs the backend journey (ci/backend-journey/run.sh, the same as ci.yml's
+# reader-journey job) against mecon-backend's newest release tag, and beside it against the
+# commit ci.yml pins (MECON_BACKEND_REF). A failure on the newest release with the pin green is
+# the early warning that the pin needs a move, or that the backend changed something the app
+# relies on. Nothing waits for this workflow: no pull request, merge or tag gates on it. Each
+# job names the tag or commit it tested in a notice and in the run summary.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-latest
+  cancel-in-progress: false
+
+jobs:
+  journey:
+    name: Journey on ${{ matrix.target }}
+    runs-on: mecon-public
+    container: swift:6.2-noble
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [newest-release, pinned]
+    steps:
+      # Plain git, not actions/checkout: the forge's runner does not put Node.js into job
+      # containers, and this image has none. Both repositories are public, so no credential is used.
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H'
+
+      # The Swift image has neither; the Python runs the Backend's facade and picks the tag.
+      - name: Python 3.12 and curl
+        run: apt-get update -qq && apt-get install -qq -y --no-install-recommends python3 python3-venv curl
+
+      - name: Backend ref
+        id: ref
+        env:
+          TARGET: ${{ matrix.target }}
+          SOURCE_REPO: ${{ github.server_url }}/hoejriis/mecon-backend.git
+        run: python3 ci/backend_latest.py "$TARGET" "$SOURCE_REPO" .github/workflows/ci.yml >> "$GITHUB_OUTPUT"
+
+      - name: Backend checkout
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+          LABEL: ${{ steps.ref.outputs.label }}
+        run: |
+          echo "${{ matrix.target }}: fetching mecon-backend $LABEL ($REF)"
+          git init -q .journey/mecon-backend
+          git -C .journey/mecon-backend fetch -q --depth 1 "$GITHUB_SERVER_URL/hoejriis/mecon-backend.git" "$REF"
+          git -C .journey/mecon-backend checkout -q FETCH_HEAD
+          commit=$(git -C .journey/mecon-backend rev-parse HEAD)
+          echo "::notice title=backend journey::${{ matrix.target }}: mecon-backend $LABEL ($commit)"
+          echo "Journey on ${{ matrix.target }}: mecon-backend $LABEL ($commit)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Facade dependencies (hash-pinned)
+        run: |
+          python3 -m venv .journey/venv
+          .journey/venv/bin/pip install --require-hashes --no-deps -r .journey/mecon-backend/reader-backend/requirements.lock
+
+      - name: Journey
+        env:
+          # This container's own CA bundle, thrown away with it: Linux Foundation takes trust from nothing else.
+          JOURNEY_TRUST_STORE: /etc/ssl/certs/ca-certificates.crt
+        run: ci/backend-journey/run.sh .journey/mecon-backend .journey/venv/bin/python

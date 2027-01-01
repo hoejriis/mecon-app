@@ -1220,6 +1220,10 @@ final class MeconBackendModel {
     endpoint = await account.baseURL
     sessionUnreachable = await account.sessionUnreachable
     defer { updateOfflineMode() }
+    // A session read answered revoked (launch, foreground, reconnect try): offline use ends too,
+    // and the account is torn down below even within a switch.
+    let revoked = state == .ended(.revoked)
+    if revoked { purgeRevokedOffline() }
     if case let .signedIn(session) = state, let client = await account.client {
       let scope = AccountScope(host: client.host, userID: session.user.id)
       await coverageCredentials?.accountSignedIn(
@@ -1249,7 +1253,7 @@ final class MeconBackendModel {
       if resumeCursors[scope] != nil, let cached = await cache.snapshot(for: scope) { snapshot = cached }
       startSync(client: client, scope: scope)
       resumeFollowing()
-    } else if switching {
+    } else if switching, !revoked {
       // No session at the new endpoint yet: nothing is sent, and nothing is dropped.
       await pauseSync()
     } else {
@@ -1460,6 +1464,34 @@ final class MeconBackendModel {
     if unsavedDraftScope == scope { dropUnsavedDrafts() }
     if offlineAccount == scope { closeOfflineAccount() }
     enqueueOffline { cache in try? await cache.purge(scope) }
+  }
+
+  /// A session read answered revoked: the store, the lease and the key of the account go, as on
+  /// the stream's revocation, and so do the account remembered for offline entry and its link
+  /// time. The session's user is not known here, so the signed-in, unlocked or remembered account
+  /// of the endpoint or Deployment in use is the one; a namespace remembers one account, the last
+  /// signed in. A scope left from another endpoint or Deployment is never touched.
+  private func purgeRevokedOffline() {
+    let namespace: String? = if let discovery {
+      OfflineCacheScope.deploymentNamespace(discovery.deploymentID)
+    } else {
+      endpoint?.host.map(OfflineCacheScope.hostNamespace)
+    }
+    guard let namespace else { return }
+    MeconLog.backend.info("session revoked; purging the offline store")
+    for scope in [integrationScope, offlineScope, offlineAccount].compactMap(\.self) where scope.namespace == namespace {
+      integrations.forget(scope)
+      purgeOffline(scope)
+    }
+    enqueueOffline { [weak self] cache in
+      guard let remembered = try? await cache.rememberedAccount(namespace: namespace) else { return }
+      try? await cache.purge(remembered)
+      await self?.forgetIntegration(remembered)
+    }
+  }
+
+  private func forgetIntegration(_ scope: OfflineCacheScope) {
+    integrations.forget(scope)
   }
 
   /// Sign-out, endpoint removed or Deployment left: every store of the namespace goes.

@@ -225,6 +225,158 @@ final class AcceptanceTests: AcceptanceTestCase {
     capture(app, "acceptance-2-invitation-link")
   }
 
+  // MARK: - Issues #68, #47, #23 and #6
+
+  /// The extra demo data of `ScreenshotBackend`, which the README screenshots do not use.
+  private func launchAcceptanceData() -> XCUIApplication {
+    launchDemo(["-screenshotAcceptanceData"])
+  }
+
+  /// Issue #68: the radio's "Public" and the Backend's are told apart, in the list and in
+  /// each conversation's title.
+  func testIssue68BackendPublicIsToldApartFromTheRadios() {
+    let app = launchAcceptanceData()
+    let radio = app.buttons
+      .matching(NSPredicate(format: "label CONTAINS 'Public' AND NOT label CONTAINS '(Backend)'")).firstMatch
+    XCTAssertTrue(radio.waitForExistence(timeout: Self.timeout), "no radio Public row")
+    let backend = backendRow(app, "Public")
+    capture(app, "acceptance-68-two-public-rows")
+
+    backend.tap()
+    XCTAssertTrue(
+      app.navigationBars["Public (Backend)"].waitForExistence(timeout: Self.timeout),
+      "the Backend conversation's title does not name its source"
+    )
+    capture(app, "acceptance-68-backend-title")
+    app.navigationBars.buttons.firstMatch.tap()
+
+    var swipes = 0
+    while !(radio.exists && radio.isHittable), swipes < 6 {
+      app.swipeDown()
+      swipes += 1
+    }
+    radio.tap()
+    let titles = app.navigationBars.descendants(matching: .any)
+    XCTAssertTrue(
+      titles.matching(NSPredicate(format: "label CONTAINS 'Public'")).firstMatch
+        .waitForExistence(timeout: Self.timeout),
+      "the radio conversation has no Public title"
+    )
+    XCTAssertFalse(
+      titles.matching(NSPredicate(format: "label CONTAINS '(Backend)'")).firstMatch.exists,
+      "the radio conversation is titled as the Backend's"
+    )
+    capture(app, "acceptance-68-radio-title")
+  }
+
+  /// Issue #47: a private channel's row shows Leave, which asks first; public and hashtag
+  /// rows show none.
+  func testIssue47OnlyAPrivateChannelOffersLeaveAndAsksFirst() {
+    let app = launchAcceptanceData()
+    openSettingsTab(app)
+    let backend = app.staticTexts["MECON Backend"].firstMatch
+    scrollUp(app, to: backend)
+    backend.tap()
+    let channels = element(app, .backendChannels)
+    scrollUp(app, to: channels)
+    channels.tap()
+
+    let privateID = "chan_demo_private"
+    let leave = element(app, .channelsLeave, item: privateID)
+    XCTAssertTrue(leave.waitForExistence(timeout: Self.timeout), "no Leave on the private channel")
+    for id in ["target_conv_demo_5", "chan_demo_hashtag"] {
+      XCTAssertTrue(element(app, .channelsName, item: id).exists, "channel \(id) is not listed")
+      XCTAssertFalse(element(app, .channelsLeave, item: id).exists, "a public channel offers Leave")
+    }
+    capture(app, "acceptance-47-leave-on-private-only")
+
+    leave.tap()
+    XCTAssertTrue(
+      app.staticTexts["Leave Ridge Rescue"].waitForExistence(timeout: Self.timeout), "Leave did not ask first"
+    )
+    capture(app, "acceptance-47-leave-confirmation")
+  }
+
+  /// Issue #23: a message the radio and the Backend both heard is one row in the Backend
+  /// conversation, marked with both paths.
+  func testIssue23MessageHeardOnBothPathsIsOneRowWithBothIcons() {
+    let app = launchAcceptanceData()
+    backendRow(app, "Hannah Lee").tap()
+
+    let both = element(app, .chatMessage, item: "msg_conv_demo_4_0")
+    XCTAssertTrue(both.waitForExistence(timeout: Self.timeout), "the message is not in the conversation")
+    let joined = expectation(
+      for: NSPredicate(format: "label CONTAINS 'Seen by the Backend' AND label CONTAINS 'Received by your Companion'"),
+      evaluatedWith: both
+    )
+    wait(for: [joined], timeout: Self.timeout)
+    XCTAssertEqual(
+      messageRows(app, containing: "Gate at the north trail is open.").count, 1, "the two copies are not joined"
+    )
+    capture(app, "acceptance-23-both-paths")
+  }
+
+  /// Issue #6: one timeline holds the Backend's and the radio's messages, and a message
+  /// sent from it is shown once, before and after the history lists it.
+  func testIssue6BothSourcesAndASentMessageShownOnce() {
+    let app = launchAcceptanceData()
+    backendRow(app, "Hannah Lee").tap()
+
+    let backendOnly = element(app, .chatMessage, item: "msg_conv_demo_4_1")
+    XCTAssertTrue(backendOnly.waitForExistence(timeout: Self.timeout), "the Backend's message is missing")
+    XCTAssertFalse(backendOnly.label.contains("Received by your Companion"), "a Backend-only message is marked joined")
+    XCTAssertTrue(
+      messageRows(app, containing: "This is Hannah from the trail club").firstMatch
+        .waitForExistence(timeout: Self.timeout),
+      "the radio's own message is missing"
+    )
+    capture(app, "acceptance-6-both-sources")
+
+    let text = "See you at the gate"
+    let field = element(app, .composerText)
+    XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "no composer")
+    field.tap()
+    field.typeText(text)
+    element(app, .composerSend).tap()
+
+    // The history lists the send once the Backend announces it.
+    let listed = element(app, .chatMessage, item: "msg_sent_1")
+    XCTAssertTrue(listed.waitForExistence(timeout: Self.timeout), "the history never listed the send")
+    let pending = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier BEGINSWITH %@", MeconIdentifiers.chatPending.rawValue)).firstMatch
+    XCTAssertTrue(pending.waitForNonExistence(timeout: Self.timeout), "the send is still listed as pending")
+    XCTAssertEqual(
+      app.staticTexts.matching(NSPredicate(format: "label == %@", text)).count, 1, "the sent message is not shown once"
+    )
+    capture(app, "acceptance-6-sent-once")
+  }
+
+  /// The MECON Backend row of the conversation titled `title` in Chats, scrolled into reach.
+  private func backendRow(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+    let row = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS %@", "\(title) (Backend)")).firstMatch
+    scrollUp(app, to: row)
+    return row
+  }
+
+  private func scrollUp(_ app: XCUIApplication, to element: XCUIElement) {
+    _ = element.waitForExistence(timeout: 3)
+    var swipes = 0
+    while !(element.exists && element.isHittable), swipes < 12 {
+      app.swipeUp()
+      swipes += 1
+    }
+    XCTAssertTrue(element.waitForExistence(timeout: Self.timeout), "\(element) never appeared")
+  }
+
+  /// The conversation's message rows, from either source, that read `text`.
+  private func messageRows(_ app: XCUIApplication, containing text: String) -> XCUIElementQuery {
+    app.descendants(matching: .any).matching(NSPredicate(
+      format: "(identifier BEGINSWITH %@ OR identifier == %@) AND label CONTAINS %@",
+      MeconIdentifiers.chatMessage.rawValue + ".", MeconIdentifiers.chatLocalMessage.rawValue, text
+    ))
+  }
+
   // MARK: - Issues #14 and #49
 
   private static let draftText = "Unsent draft"

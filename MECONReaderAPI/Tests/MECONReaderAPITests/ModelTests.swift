@@ -1,5 +1,6 @@
 import Foundation
 @testable import MECONReaderAPI
+import MECONReaderClient
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct ModelTests {
@@ -182,11 +183,95 @@ import Testing
     var caps = try unwrap(session["capabilities"] as? [String: Any]); caps["events"] = nil
     session["capabilities"] = caps
     assertRejected(Session.self, session, "required capability member events")
+  }
 
-    var messages = try Contract.fixtureObject("messages-channel-null-identity")
-    var items = try unwrap(messages["items"] as? [[String: Any]]); items[0]["identity_id"] = nil
-    messages["items"] = items
-    assertRejected(Page<Message>.self, messages, "message.identity_id is required even though it may be null")
+  /// The members that must be there and may be null, by the schema they are in. Read as null, an absent one would be a silent wrong answer:
+  /// a last page, a lease key without an end.
+  @Test func `an absent member that may be null is refused, and a null is not`() throws {
+    func reads(_ type: (some Decodable).Type, _ object: [String: Any], _ path: String...) throws {
+      try expectNoThrow(decode(type, set(object, path[...], NSNull())), "\(type) \(path) null")
+      try assertRejected(type, set(object, path[...], nil), "\(type) \(path) absent")
+    }
+    func set(_ value: Any, _ path: ArraySlice<String>, _ new: Any?) throws -> [String: Any] {
+      var object = try unwrap(value as? [String: Any]); let key = try unwrap(path.first)
+      object[key] = path.count == 1 ? new : try set(unwrap(object[key]), path.dropFirst(), new)
+      return object
+    }
+    func first(_ fixture: String) throws -> [String: Any] {
+      try unwrap((Contract.fixtureObject(fixture)["items"] as? [[String: Any]])?.first)
+    }
+    let time = "2030-01-01T00:00:00Z"
+    try reads(Health.self, Contract.fixtureObject("health"), "commit")
+    try reads(Page<Device>.self, Contract.fixtureObject("devices-one"), "next_cursor")
+    try reads(CoverageSourceList.self, Contract.fixtureObject("coverage-sources"), "next_cursor")
+    try reads(Identity.self, ["id": "i", "display_name": "n", "public_key_prefix": "0a1b2c3d4e5f", "device_id": "d", "can_send": true], "device_id")
+    var message = try first("messages-channel-null-identity"); message["heard"] = ["count": 1, "first_heard_at": time]
+    try reads(Message.self, message, "identity_id")
+    try reads(Message.self, message, "heard", "first_heard_at")
+    let write = try Contract.fixtureObject("contact-write-queued")
+    try reads(DeviceWrite.self, unwrap(write["device_write"] as? [String: Any]), "detail")
+    try reads(DeviceWrite.self, unwrap(write["device_write"] as? [String: Any]), "slot")
+    try reads(ContactWrite.self, write, "contact")
+    try reads(Contact.self, unwrap(write["contact"] as? [String: Any]), "last_heard_at")
+    let source = try first("coverage-sources")
+    try reads(CoverageSource.self, source, "label")
+    try reads(CoverageSource.self, source, "consent")
+    let credential = try unwrap((source["credentials"] as? [[String: Any]])?.first)
+    try reads(CoverageCredential.self, credential, "expires_at")
+    try reads(CoverageCredential.self, credential, "revoked_at")
+    let options = try Contract.fixtureObject("send-options-relay")
+    try reads(SendOptions.self, options, "scope_id")
+    try reads(SendOptions.self, options, "budget")
+    for path in ["backend", "relay", "direct"] {
+      try reads(SendOptions.self, options, "paths", path, "reason")
+    }
+    try reads(SendOptions.self, options, "paths", "direct", "device_id")
+    try reads(LeaseKey.self, unwrap((Contract.fixtureObject("lease-keys")["keys"] as? [[String: Any]])?.first), "not_after")
+  }
+
+  @Test func `a member or a capability of a newer contract does not fail an answer`() throws {
+    var conversation = try Contract.fixtureObject("conversation-one"); conversation["colour"] = "green"
+    try expectNoThrow(decode(Conversation.self, conversation))
+    // A closed object of the contract (`additionalProperties: false`).
+    var options = try Contract.fixtureObject("send-options"); options["colour"] = "green"
+    try expectNoThrow(decode(SendOptions.self, options))
+    var session = try Contract.fixtureObject("session-device-user")
+    var capabilities = try unwrap(session["capabilities"] as? [String: Any]); capabilities["telepathy"] = "forbidden"
+    session["capabilities"] = capabilities
+    try expectEqual(decode(Session.self, session).capabilities.states["telepathy"], .forbidden)
+    // Named members keep their wire name.
+    capabilities["send_extensions"] = "available"; session["capabilities"] = capabilities
+    try expectEqual(decode(Session.self, session).capabilities.states["send_extensions"], .available)
+  }
+
+  /// `same` finds the app's value by its name on the wire, at run time: a value the contract gains must be added here too.
+  @Test func `the closed enums have the contract's values`() {
+    func names<E: CaseIterable & RawRepresentable<String>>(_: E.Type) -> [String] {
+      E.allCases.map(\.rawValue)
+    }
+    func knows<E: RawRepresentable<String>>(_: E.Type, _ values: [String]) {
+      expectEqual(values.filter { E(rawValue: $0) == nil }, [], "\(E.self)")
+    }
+    typealias Schemas = Components.Schemas
+    knows(Health.Status.self, names(Schemas.Health.StatusPayload.self))
+    knows(CapabilityState.self, names(Schemas.CapabilityState.self))
+    knows(LoginState.State.self, names(Schemas.LoginState.StatePayload.self))
+    knows(Device.Role.self, names(Schemas.Device.RolePayload.self))
+    knows(Device.Reachability.self, names(Schemas.Device.ReachabilityPayload.self))
+    knows(Identity.SendAuthorization.self, names(Schemas.Identity.SendAuthorizationPayload.self))
+    knows(Identity.Paths.Backend.self, names(Schemas.Identity.PathsPayload.BackendPayload.self))
+    knows(Identity.Paths.Direct.self, names(Schemas.Identity.PathsPayload.DirectPayload.self))
+    knows(Target.Kind.self, names(Schemas.Target.KindPayload.self))
+    knows(Message.Direction.self, names(Schemas.Message.DirectionPayload.self))
+    knows(Message.SourcePath.self, names(Schemas.Message.SourcePathPayload.self))
+    knows(Message.Content.Kind.self, names(Schemas.Message.ContentPayload.KindPayload.self))
+    knows(Channel.Visibility.self, names(Schemas.Channel.VisibilityPayload.self))
+    knows(Channel.Visibility.self, names(Schemas.ChannelCatalogueEntry.VisibilityPayload.self))
+    knows(SendOptions.Authorization.self, names(Schemas.SendOptions.SendAuthorizationPayload.self))
+    knows(SendAttempt.Evidence.Source.self, names(Schemas.SendAttempt.StatusEvidencePayload.SourcePayload.self))
+    knows(DeviceWriteKind.self, names(Schemas.DeviceWriteKind.self))
+    knows(CoverageCredential.State.self, names(Schemas.CoverageCredential.StatePayload.self))
+    knows(CoverageSource.State.self, names(Schemas.CoverageSource.StatePayload.self))
   }
 
   @Test func `wrong types and out of schema values fail`() throws {
@@ -234,8 +319,31 @@ import Testing
 
     var bad = base; bad["public_key_prefix"] = "AB12"; assertRejected(Identity.self, bad, "uppercase prefix")
     bad["public_key_prefix"] = "a"; assertRejected(Identity.self, bad, "prefix too short")
-    bad = base; bad["device_id"] = nil; assertRejected(Identity.self, bad, "device_id required")
     bad = base; bad["send_authorization"] = "sometimes"; assertRejected(Identity.self, bad, "enum")
+  }
+
+  @Test func `a length or number outside its bounds fails`() throws {
+    func item(_ fixture: String) throws -> [String: Any] {
+      try unwrap((Contract.fixtureObject(fixture)["items"] as? [[String: Any]])?.first)
+    }
+    // Each case breaks one member of an object that decodes without the change.
+    func refuses(_ type: (some Decodable).Type, _ object: [String: Any], _ cases: [(String, Any)]) throws {
+      try expectNoThrow(decode(type, object))
+      for (key, value) in cases {
+        assertRejected(type, object.merging([key: value]) { $1 }, "\(type).\(key) = \(value)")
+      }
+    }
+    let long = String(repeating: "x", count: 129)
+    try refuses(Device.self, item("devices-one"), [("id", ""), ("id", long)])
+    let contact = try unwrap(Contract.fixtureObject("contact-write-queued")["contact"] as? [String: Any])
+    try refuses(Contact.self, contact, [("revision", -1)])
+    try refuses(DeviceWrite.self, Contract.fixtureObject("device-write-failed"), [("id", ""), ("id", long), ("identity_id", ""), ("identity_id", long)])
+    let source = try item("coverage-sources")
+    try refuses(CoverageSource.self, source, [("source_id", "src_1"), ("label", String(repeating: "x", count: 65))])
+    let credential = try unwrap((source["credentials"] as? [[String: Any]])?.first)
+    try refuses(CoverageCredential.self, credential, [("id", ""), ("id", long)])
+    let consent = try Contract.fixtureObject("coverage-consent")
+    try refuses(CoverageConsent.self, consent, [("source_id", "src_1"), ("granted_by", ""), ("granted_by", String(repeating: "x", count: 65))])
   }
 
   @Test func `an inbound message carries a packet hash`() throws {
@@ -263,7 +371,7 @@ import Testing
     expectEqual(decoded.relayOrigin?.label, "Synthetic repeater")
     message["packet_hash"] = "0123456789abcdef"
     assertRejected(Message.self, message, "lowercase hash")
-    message["packet_hash"] = "0123456789ABCDEF"; message["heard"] = ["count": 2]
-    assertRejected(Message.self, message, "heard.first_heard_at required")
+    message["packet_hash"] = "0123456789ABCDEF"; message["heard"] = ["count": -1, "first_heard_at": NSNull()]
+    assertRejected(Message.self, message, "heard.count below 0")
   }
 }
