@@ -55,7 +55,7 @@ public actor LeftRevocationQueue {
   /// - Parameters:
   ///   - secrets: an item of its own, not the discovery store's (which a leave erases).
   ///   - makeTransport: makes the transport, given the pins to hold an origin to (empty: the system trust store decides).
-  public init(secrets: any DiscoverySecretItem, makeTransport: (_ pinsFor: @escaping @Sendable (String) -> [String]) -> any EndpointTransport) {
+  public init(secrets: any DiscoverySecretItem, makeTransport: @Sendable (_ pinsFor: @escaping @Sendable (String) -> [String]) -> any EndpointTransport) {
     self.secrets = secrets
     let pins = pins
     transport = makeTransport { pins.list($0) }

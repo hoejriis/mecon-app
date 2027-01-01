@@ -101,6 +101,16 @@ private final class SignOutTransport: EndpointTransport, @unchecked Sendable {
     try expectNil(kept.read())
   }
 
+  /// The app makes its queue, and the transport of it, on the main actor.
+  @MainActor @Test func `a queue made on the main actor with a transport from there sends`() async {
+    let transport = SignOutTransport()
+    let queue = LeftRevocationQueue(secrets: InMemoryDiscoverySecretItem()) { _ in transport }
+    await queue.add([cloud])
+    transport.replies.with { $0[cloud.origin] = EndpointReply(status: 204) }
+    await queue.retry()
+    #expect(await queue.waiting.isEmpty)
+  }
+
   @Test func `a leave keeps the pins of a pinned endpoint`() async throws {
     let world = try FakeDiscoveryWorld(spec: DiscoveryFixtures.world(), defaultCatalogue: "cat-v2")
     let client = EndpointDiscoveryClient(kind: .native, user: "u1", transport: world, verifier: FakeCrypto(), now: 0)
