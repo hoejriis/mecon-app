@@ -22,8 +22,15 @@ import Yams
 /// 8. **A `const` without a `type`** gets the type of its value. Without one the generator takes any value at all.
 /// 9. **Members beside an `allOf` of references** become one more branch of it. An object has the members of every branch either way, and the
 ///    generator reads only the branches.
-public func adapt(_ contract: String, openEnums: [String] = openEnums) throws -> String {
+/// 10. **A schema in `onlyRequired`** keeps just those members as required. The app acts on one member of an answer even when the rest is missing.
+public func adapt(_ contract: String, openEnums: [String] = openEnums, onlyRequired: [String: [String]] = [:]) throws -> String {
   guard var document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
+  for (name, members) in onlyRequired {
+    guard let required = document["components"]?["schemas"]?[name]?["required"]?.sequence?.compactMap(\.string),
+          members.allSatisfy(required.contains)
+    else { throw AdaptationError.notRequired(schema: name) }
+    document["components"]?["schemas"]?[name]?["required"] = Node(members.map { Node($0) })
+  }
   for path in openEnums {
     let steps = path.split(separator: "/").map(String.init)
     guard try openEnum(&document, steps[...]) else { throw AdaptationError.noEnum(path: path) }
@@ -68,6 +75,10 @@ public let coverageOpenEnums = [
   "components/schemas/ItemResult/properties/reason"
 ]
 
+/// The schemas of rule 10 in the coverage ingestion contract. The code of a refusal says that a credential is revoked or consent is withdrawn, which
+/// the app must not miss because the body lacks something else.
+public let coverageOnlyRequired = ["Error": ["code"]]
+
 /// The enums of rule 5 in the Reader API contract, by their place in it.
 public let openEnums = [
   "components/schemas/SendStatus",
@@ -103,6 +114,8 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   case membersBesideComposition(path: String, keyword: String)
   /// The contract has no enum at this path of `openEnums`.
   case noEnum(path: String)
+  /// The contract has no such schema, or it does not require the members that rule 10 keeps.
+  case notRequired(schema: String)
   /// Rule 7 has no type for this required member that may be null.
   case nullable(member: String)
 
@@ -110,6 +123,7 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
     switch self {
     case .empty: "the contract is empty"
     case let .nullable(member): "\(member): required, may be null, and neither a reference nor a plain string, integer, number or boolean"
+    case let .notRequired(schema): "components/schemas/\(schema): not there, or a member to keep is not required; correct coverageOnlyRequired in Adaptation.swift"
     case let .noEnum(path): "\(path): no enum here to open; correct openEnums in Adaptation.swift"
     case let .membersBesideComposition(path, keyword):
       "\(path): `\(keyword)` beside `properties` says more than conditions on those members; the generator would drop the members without a warning"

@@ -2,6 +2,19 @@ import Foundation
 @testable import MECONReaderAPI
 import Testing
 
+/// One credential for every endpoint, and the record of those the uploader says are revoked.
+private final class ForgettingCredentials: CoverageCredentialProvider {
+  let revoked = Lock([String]())
+
+  func credential(for _: URL) async -> String? {
+    "tok"
+  }
+
+  func credentialWasRevoked(_ credential: String) async {
+    revoked.with { $0.append(credential) }
+  }
+}
+
 /// The upload through the generated client: what goes out is what the app's own types say, and every answer is read as before.
 @Suite(.timeLimit(.minutes(1))) struct CoverageUploadClientTests {
   /// One observation of every kind, with every member of the contract somewhere.
@@ -76,6 +89,32 @@ import Testing
     #expect(answered.result?.results == [
       CoverageItemResult(index: 0, status: .rejected, observationID: nil, reason: "a_newer_reason", retryable: false)
     ])
+  }
+
+  /// Main's behaviour: the code alone decides, whatever else the body lacks.
+  @Test func `a refusal with nothing but its code still revokes the credential and stops on consent`() async throws {
+    let body = { (code: String) in Data(#"{"code":"\#(code)"}"#.utf8) }
+    let credentials = ForgettingCredentials()
+    let (uploader, transport) = try await uploader(credentials, CoverageHTTPResponse(status: 401, body: body("credential_revoked")))
+    #expect(try await uploader.flush() == .blocked(.credentialRefused(code: "credential_revoked")))
+    #expect(credentials.revoked.with { $0 } == ["tok"])
+    #expect(try await uploader.flush() == .blocked(.credentialRefused(code: "credential_revoked")))
+    #expect(transport.all.count == 1)
+
+    for code in ["consent_required", "consent_withdrawn"] {
+      let (uploader, _) = try await self.uploader(ForgettingCredentials(), CoverageHTTPResponse(status: 403, body: body(code)))
+      #expect(try await uploader.flush() == .blocked(.consentRefusedByBackend(code: code)))
+    }
+  }
+
+  private func uploader(_ credentials: ForgettingCredentials, _ answer: CoverageHTTPResponse) async throws -> (CoverageUploader, ScriptedTransport) {
+    let transport = ScriptedTransport(script: [answer])
+    let uploader = try await CoverageUploader(
+      outbox: CoverageOutbox(storage: MemoryStorage(), sealer: TestSealer()), transport: transport, credentials: credentials,
+      consent: FakeConsent(), clock: FakeClock(), random: FakeRandom(), configuration: CoverageUploaderConfiguration(endpoints: [endpointA])
+    )
+    #expect(try await uploader.record(rx(1)) == .queued)
+    return (uploader, transport)
   }
 
   @Test(arguments: [

@@ -205,7 +205,7 @@ struct MeconBackendLogTests {
                                       body: Data(#"{"observations":[]}"#.utf8))
     let lines = try await record {
       let refusing = LoggingCoverageTransport(inner: AnsweringCoverage(
-        status: 403, body: #"{"code":"consent_required","message":"private words","request_id":"req_cov","retryable":false}"#
+        status: 403, body: #"{"code":"consent_required","message":"private words","request_id":"req_cov"}"#
       ))
       _ = try await refusing.send(request)
     }

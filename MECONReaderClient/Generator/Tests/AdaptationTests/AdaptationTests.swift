@@ -63,6 +63,17 @@ struct AdaptationTests {
     try expect("{description: D., allOf: [{$ref: '#/A'}], unevaluatedProperties: false}", becomes: "{description: D., $ref: '#/A'}")
   }
 
+  @Test func `a schema keeps only the members it must have as required`() throws {
+    let contract = "{components: {schemas: {E: {required: [a, b], properties: {a: {type: string}, b: {type: string}}}, F: {required: [a, b]}}}}"
+    #expect(try Yams.compose(yaml: adapt(contract, openEnums: [], onlyRequired: ["E": ["a"]])) == Yams.compose(yaml:
+      "{components: {schemas: {E: {required: [a], properties: {a: {type: string}, b: {type: string}}}, F: {required: [a, b]}}}}"))
+    for (name, member) in [("G", "a"), ("E", "c")] {
+      #expect(throws: AdaptationError.notRequired(schema: name)) {
+        try adapt(contract, openEnums: [], onlyRequired: [name: [member]])
+      }
+    }
+  }
+
   @Test func `a constant without a type gets the type of its value`() throws {
     try expect("{a: {const: true}, b: {const: word}, c: {type: string, const: 'true'}, d: {const: 1}}",
                becomes: "{a: {const: true, type: boolean}, b: {const: word, type: string}, c: {type: string, const: 'true'}, d: {const: 1}}")

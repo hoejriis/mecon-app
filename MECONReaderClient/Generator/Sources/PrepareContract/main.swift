@@ -10,7 +10,9 @@ guard arguments.count == 4 || (arguments.count == 5 && arguments[4] == "coverage
 }
 
 do {
-  let adapted = try adapt(String(contentsOfFile: arguments[1], encoding: .utf8), openEnums: arguments.count == 5 ? coverageOpenEnums : openEnums)
+  let contract = try String(contentsOfFile: arguments[1], encoding: .utf8)
+  let adapted = try arguments.count == 5
+    ? adapt(contract, openEnums: coverageOpenEnums, onlyRequired: coverageOnlyRequired) : adapt(contract)
   let config = try configuration(String(contentsOfFile: arguments[2], encoding: .utf8), for: adapted)
   try adapted.write(toFile: arguments[3] + "/openapi.yaml", atomically: true, encoding: .utf8)
   try config.write(toFile: arguments[3] + "/config.yaml", atomically: true, encoding: .utf8)

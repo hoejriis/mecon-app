@@ -15,11 +15,11 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/Error/code`.
             public var code: Swift.String
             /// - Remark: Generated from `#/components/schemas/Error/message`.
-            public var message: Swift.String
+            public var message: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Error/request_id`.
-            public var requestId: Swift.String
+            public var requestId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Error/retryable`.
-            public var retryable: Swift.Bool
+            public var retryable: Swift.Bool?
             /// Creates a new `_Error`.
             ///
             /// - Parameters:
@@ -29,9 +29,9 @@ extension Components {
             ///   - retryable:
             public init(
                 code: Swift.String,
-                message: Swift.String,
-                requestId: Swift.String,
-                retryable: Swift.Bool
+                message: Swift.String? = nil,
+                requestId: Swift.String? = nil,
+                retryable: Swift.Bool? = nil
             ) {
                 self.code = code
                 self.message = message
