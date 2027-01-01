@@ -83,6 +83,7 @@ public final class EndpointDiscoveryRunner: Sendable {
     case step(Int, CheckedContinuation<DiscoveredEndpoint?, Never>)
     case recordSession(endpoint: String, sid: String, expires: Int, CheckedContinuation<DiscoveredEndpoint?, Never>)
     case signOut(CheckedContinuation<SignOutResult, Never>)
+    case leave(LeftRevocationQueue, CheckedContinuation<SignOutResult, Never>)
     case networkChanged
     case clockJumped(Int)
     case snapshot(CheckedContinuation<DiscoverySnapshot, Never>)
@@ -131,6 +132,12 @@ public final class EndpointDiscoveryRunner: Sendable {
           let r = await client.signOut()
           save()
           done.resume(returning: r)
+        case let .leave(queue, done):
+          let r = await client.signOut()
+          // Kept before the store that holds them is erased.
+          await queue.add(client.revocationsToKeep())
+          try? archive?.erase()
+          done.resume(returning: r)
         case .networkChanged:
           client.networkChanged()
         case let .clockJumped(now):
@@ -172,6 +179,13 @@ public final class EndpointDiscoveryRunner: Sendable {
 
   public func signOut() async -> SignOutResult {
     await withCheckedContinuation { inputs.yield(.signOut($0)) }
+  }
+
+  /// Leaves the Deployment: signs out of every endpoint that answers, hands the revocations of the others to `queue` and erases the
+  /// archive. The runner is of no use after it.
+  @discardableResult
+  public func leave(keepingRevocationsIn queue: LeftRevocationQueue) async -> SignOutResult {
+    await withCheckedContinuation { inputs.yield(.leave(queue, $0)) }
   }
 
   public func networkChanged() {

@@ -11,7 +11,7 @@ protocol DeploymentDiscoveryDriving: AnyObject, Sendable {
   func recordSession(endpoint: String, sid: String, expires: Int) async -> DiscoveredEndpoint?
   /// The Deployment a previous run enrolled in, if any.
   func enrolledDeployment() async -> String?
-  /// Signs out of every endpoint it can reach and forgets the enrolment.
+  /// Signs out of every endpoint it can reach, keeps the revocations of the others and forgets the enrolment.
   func leave() async
 }
 
@@ -31,15 +31,23 @@ final class DiscoveryPinTable: @unchecked Sendable {
   }
 }
 
+extension LeftRevocationQueue {
+  /// The app's own: the revocations still to send for Deployments that were left, in a Keychain item beside the discovery store's.
+  static let app = LeftRevocationQueue(secrets: KeychainDiscoverySecretItem(service: "io.github.hoejriis.mecon.left-revocations")) {
+    URLSessionEndpointTransport(pinsFor: $0)
+  }
+}
+
 /// The app's runner: the discovery store saved to Application Support and the Keychain after every input, and the HTTPS
 /// transport pinning each `pinned_spki` endpoint to the keys its catalogue lists.
 final class AppDiscoveryDriver: DeploymentDiscoveryDriving {
   private let runner: EndpointDiscoveryRunner
-  private let archive: DiscoveryStoreArchive
   private let pins: DiscoveryPinTable
+  private let leftRevocations: LeftRevocationQueue
 
-  init(now: Int) throws {
-    archive = try DiscoveryStoreArchive(
+  init(now: Int, leftRevocations: LeftRevocationQueue = .app) throws {
+    self.leftRevocations = leftRevocations
+    let archive = try DiscoveryStoreArchive(
       file: FileDiscoveryBlobStorage(url: FileDiscoveryBlobStorage.defaultURL()),
       secrets: KeychainDiscoverySecretItem(service: "io.github.hoejriis.mecon.endpoint-discovery")
     )
@@ -77,8 +85,8 @@ final class AppDiscoveryDriver: DeploymentDiscoveryDriving {
   }
 
   func leave() async {
-    _ = await runner.signOut()
-    try? archive.erase()
+    let result = await runner.leave(keepingRevocationsIn: leftRevocations)
+    if !result.pending.isEmpty { MeconLog.backend.warning("join left with \(result.pending.count) sign-outs still to send") }
   }
 
   private func refreshPins() async {
@@ -99,7 +107,7 @@ final class AppDiscoveryDriver: DeploymentDiscoveryDriving {
 @MainActor
 final class DeploymentJoin {
   static let shared: DeploymentJoin = {
-    let join = DeploymentJoin(model: .shared)
+    let join = DeploymentJoin(model: .shared, leftRevocations: .app)
     #if DEBUG && targetEnvironment(simulator)
       // The screenshot Backend is in-process. A Deployment this simulator joined before would
       // start real endpoint discovery over HTTPS, so screenshot mode never resumes one.
@@ -128,18 +136,25 @@ final class DeploymentJoin {
   private var driver: (any DeploymentDiscoveryDriving)?
   private var loop: Task<Void, Never>?
   private var resumed = false
-  /// Whether `resumeIfEnrolled` follows a Deployment joined in an earlier run. Off only for the
-  /// screenshot Backend, which must not reach the network.
+  /// The revocations of Deployments left earlier; nil where nothing is to be sent (a join over a test's model).
+  private let leftRevocations: LeftRevocationQueue?
+  /// Whether `resumeIfEnrolled` follows a Deployment joined in an earlier run, and the revocations of one left earlier are sent.
+  /// Off only for the screenshot Backend, which must not reach the network.
   var resumesEnrolment = true
   /// How often the runner is stepped.
   var stepInterval: Duration = .seconds(1)
   /// The runner's clock: whole seconds.
   var now: @MainActor () -> Int = { Int(Date().timeIntervalSince1970) }
 
-  init(model: MeconBackendModel, makeDriver: (@MainActor () throws -> any DeploymentDiscoveryDriving)? = nil) {
+  init(model: MeconBackendModel, leftRevocations: LeftRevocationQueue? = nil,
+       makeDriver: (@MainActor () throws -> any DeploymentDiscoveryDriving)? = nil) {
     self.model = model
+    self.leftRevocations = leftRevocations
     let clock: @MainActor () -> Int = { Int(Date().timeIntervalSince1970) }
     self.makeDriver = makeDriver ?? { try AppDiscoveryDriver(now: clock()) }
+    if leftRevocations != nil {
+      model.networkReturned = { [weak self] in await self?.retryLeftRevocations() }
+    }
   }
 
   /// Whether a URL is an invitation on the app's universal-link domain (`https://mecon.cloud/join#…`).
@@ -202,12 +217,21 @@ final class DeploymentJoin {
   func resumeIfEnrolled() async {
     guard resumesEnrolment, !resumed, phase == .idle else { return }
     resumed = true
+    Task { await retryLeftRevocations() }
     guard let driver = try? driver ?? makeDriver(), let deployment = await driver.enrolledDeployment() else { return }
     self.driver = driver
     MeconLog.backend.info("join resumed deployment=\(MeconLog.id(deployment))")
     phase = .joined(deploymentID: deployment)
     await model.followDiscovery(deploymentID: deployment, endpoint: nil)
     startLoop(driver)
+  }
+
+  /// Sends what is left of the sign-outs of Deployments left earlier. Called at triggers the app has anyway: the launch, the network
+  /// returning and the return to the foreground.
+  func retryLeftRevocations() async {
+    guard resumesEnrolment, let leftRevocations else { return }
+    let delivered = await leftRevocations.retry()
+    if delivered > 0 { MeconLog.backend.info("sign-outs of a Deployment left earlier delivered=\(delivered)") }
   }
 
   /// Leaves the Deployment: signs out of its endpoints, forgets the enrolment and returns to the single-endpoint account.
