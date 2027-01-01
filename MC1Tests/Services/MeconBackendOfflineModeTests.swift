@@ -454,6 +454,79 @@ struct MeconBackendOfflineModeTests {
     #expect(try device.keys.names().isEmpty)
   }
 
+  // MARK: A joined Deployment whose discovery chooses no endpoint
+
+  private static let deployment = "dep_00112233445566778899aabbccddeeff"
+  private static let onReader = DiscoveredEndpoint(
+    deploymentId: deployment, endpointId: "ep-reader", instanceId: "i-reader", origin: "https://\(host)",
+    kind: .cloud, idScope: "deployment", sessionId: "synthetic", sessionExpires: 2_000_000_000
+  )
+
+  /// A model in discovery mode, signed in through the endpoint `onReader` and live there.
+  private func liveOnDiscovery(_ backend: OfflineSwitchBackend, device: Device) async throws -> MeconBackendModel {
+    let manual = ReaderAccount(endpointStore: InMemoryEndpointStore(), cookieStores: { _ in InMemorySessionCookieStore() })
+    let model = MeconBackendModel(account: manual, discoveredAccount: { endpoint, url in
+      let cookies = InMemorySessionCookieStore(initial: endpoint.sessionId.map { SessionCookie(value: $0) })
+      return ReaderAccount(
+        endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in cookies },
+        makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: backend, eventTransport: backend) }
+      )
+    }, offlineCache: device.cache())
+    model.draftSaveDelay = .zero
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: Self.onReader)
+    try await waitUntil("snapshot") { model.snapshot?.isHistoryLoaded("conv_1") == true }
+    try await waitUntil("live") { if case .live = model.syncStatus { true } else { false } }
+    await model.settleOfflineCache()
+    #expect(model.isOffline == false)
+    return model
+  }
+
+  @Test
+  func `no endpoint left while a snapshot is shown is offline, and offers the unlock`() async throws {
+    let device = Device()
+    let model = try await liveOnDiscovery(OfflineSwitchBackend(), device: device)
+    let scope = try #require(model.offlineScope)
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: nil)
+    #expect(model.snapshot != nil, "the snapshot stays on screen")
+    #expect(model.isOffline)
+    #expect(model.offlineAccount == scope)
+    #expect(model.showsOfflineShell)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.offlineRead.isUnlocked)
+    #expect(model.chats.map(\.title) == ["Synthetic chat"])
+  }
+
+  @Test
+  func `offline after failed reconnects stays offline when no endpoint is left`() async throws {
+    let device = Device()
+    let backend = OfflineSwitchBackend()
+    let model = try await liveOnDiscovery(backend, device: device)
+    backend.setOffline(true)
+    backend.inner.dropStream()
+    try await waitUntil("offline after reconnects") { model.isOffline }
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: nil)
+    #expect(model.isOffline, "a paused sync does not end offline mode")
+    #expect(model.showsOfflineShell)
+  }
+
+  @Test
+  func `an endpoint chosen again leaves offline mode`() async throws {
+    let device = Device()
+    let model = try await liveOnDiscovery(OfflineSwitchBackend(), device: device)
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: nil)
+    #expect(model.isOffline)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.offlineRead.isUnlocked)
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: Self.onReader)
+    try await waitUntil("live again") { if case .live = model.syncStatus { true } else { false } }
+    #expect(model.isOffline == false)
+    #expect(model.showsOfflineShell == false)
+    #expect(model.offlineRead == .locked)
+  }
+
   @Test
   func `standalone use is never offline`() async {
     let device = Device()

@@ -1597,11 +1597,15 @@ final class MeconBackendModel {
   /// Enters or leaves offline mode when the signals say so. Called wherever a signal changes;
   /// it never polls.
   private func updateOfflineMode() {
+    let withoutEndpoint = discovery != nil && discovery?.endpoint == nil
+    // With no endpoint chosen the sync is paused: its `.reloading` (kept for the snapshot on
+    // screen) is no Backend that answers. A sync that did start again still counts as it is.
+    let paused = if withoutEndpoint, case .reloading? = syncStatus { true } else { false }
     let reachability = BackendReachability(
       hasBackend: endpoint != nil || discovery != nil,
       sessionUnreachable: sessionUnreachable,
-      sync: syncStatus,
-      discoveryWithoutEndpoint: discovery != nil && discovery?.endpoint == nil
+      sync: paused ? nil : syncStatus,
+      discoveryWithoutEndpoint: withoutEndpoint
     )
     let offline = offlineCache != nil && OfflineDetector.isOffline(reachability)
     guard offline != isOffline else { return }
