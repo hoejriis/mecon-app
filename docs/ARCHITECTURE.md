@@ -61,7 +61,7 @@ One command goes to one endpoint. A switch keeps drafts and every attempt id; a 
 
 **Share menu.** The composer of a Backend conversation can insert the phone's location into the message. In the radio's chats it also uses the radio's position when the phone has none, and offers a drawing, a contact, the user's own details and quick messages.
 
-**Contacts and channels.** The MECON Backend page lists each identity's contacts and channels, apart from the radio's own, and changes them on the identity's Companion through the Backend when it offers `contact_channel_writes`; otherwise they are read-only. A write keeps its idempotency key and shows its state. Only an applied write reads as done, and nothing is sent again unless the user asks.
+**Contacts and channels.** The MECON Backend page lists each identity's contacts and channels, apart from the radio's own, and changes them on the identity's Companion through the Backend when it offers `contact_channel_writes`; otherwise they are read-only. On a first load the page and the event stream wait for the first page of contacts only; the rest is read in the background, one page after another. Until it is complete the contacts page says so, a send through the Companion to a contact not read yet waits, and the offline cache keeps the contacts it had. A write keeps its idempotency key and shows its state. Only an applied write reads as done, and nothing is sent again unless the user asks.
 
 **Push.** When the session offers `push_native`, the app registers its APNs token with the Backend and removes it at sign-out, when the Backend is removed and before switching to another address. A push carries only a conversation reference; the app then reads from the Backend.
 
