@@ -4,8 +4,8 @@ The three contracts vendored in this directory come from one mecon-backend relea
 by hand: `MECONReaderAPI/scripts/contracts.py` writes both, and CI compares them with the release.
 
 - Source repository: https://github.com/hoejriis/mecon-backend
-- Release tag: `v0.9.64`
-- Commit: `3de2653202fb79cb53826a5f13eba4b1ff96ce28`
+- Release tag: `v0.9.71`
+- Commit: `27aa2a5da0cd9b0739d635c482aecac5704910be`
 
 | Contract | Source | Version |
 | --- | --- | --- |
@@ -16,8 +16,9 @@ by hand: `MECONReaderAPI/scripts/contracts.py` writes both, and CI compares them
 ## Updating
 
 Run `MECONReaderAPI/scripts/contracts.py sync vX.Y.Z` with a newer release tag. It replaces the three directories and
-rewrites this file. Then run `MECONReaderClient/generate.sh` for the generated client and
-`swift test --package-path MECONReaderAPI`, review the diff and record any new compatibility gaps in the README.
+rewrites this file. Then set `ReaderContract.version` to the new `info.version`, run `MECONReaderClient/generate.sh` for the
+generated client and reference and `swift test --package-path MECONReaderAPI`, review the diff and record any new
+compatibility gaps in `MECONReaderAPI/COMPATIBILITY.md`.
 
 ## Checksums (sha256)
 
@@ -58,7 +59,7 @@ bfe92a43b50ea75447e3cc8c8dcbe37f9e7f55027e8677fd2c59fb6a168ba9bc  endpoint-disco
 7384dc1f63fe5ecf9665d802fadeb8ca01b7059acf1f2d3311e3c2f545be0d04  endpoint-discovery-v1/fixtures/examples.json
 4dce4d8211dca449fcbababf47457fef31a500522dfe471082ab2d1e93ddd6c1  endpoint-discovery-v1/fixtures/wire.json
 e5c916f14a77a4ac02da0b6f2f564ed904fac48b8ba26ebe1d29fecd86847506  endpoint-discovery-v1/fixtures/world.json
-846dbb8e041490b12dfa6f112c941469cb1e1b89115f4be1d2b4e3c455d884fa  endpoint-discovery-v1/profile.json
+fa2380bcd54539f0f368d08726c8b898be3f57f42206e39bb42eeb806e2fc132  endpoint-discovery-v1/profile.json
 2095359dc807d5ecf50d8626a7b887c59d17f028a967b7c053dfe4f2604253d7  endpoint-discovery-v1/profile.schema.json
 f1d387ddb061c5a8c98e8ffd97660eaeff5f53af19b72f26f78242fc733f92d2  endpoint-discovery-v1/schemas/catalogue.schema.json
 b901dff7f5d67ec81bef94998a450096816b0f10cc95f4ec901e5c5dde831da6  endpoint-discovery-v1/schemas/grant.schema.json
@@ -110,6 +111,6 @@ cfd9ad89ce70014c8d37b9243ff88e33b8bc53d3617feb8503ff82c7bd8055d6  reader-api-v1/
 0243833a843feb2eac92cebcc3c80fa444f42bb6c6e3f58f63ce2804441431b6  reader-api-v1/fixtures/session-agent-token.json
 35f42d46e1b4798793fad1f67bc067194ae271f46b2d81d28224eaee7d28e073  reader-api-v1/fixtures/session-device-user.json
 0efe7ab0a0fbf2d6b0181a3415691873f7d6816692d2dc6cb76227c02ffa76f2  reader-api-v1/fixtures/session-no-devices.json
-837f15714a816450a79c2a548109782e38559477089722d219a64cd1a637ea19  reader-api-v1/openapi.yaml
+9f3a60b85491c0cf23c09db77f560579a6588ab013db417187d4970f1370ee02  reader-api-v1/openapi.yaml
 a0583b1b94eb2285fc43b2c15f02502ca35029a67f592c0486f6465200542100  reader-api-v1/packet-hash-vectors.json
 ```

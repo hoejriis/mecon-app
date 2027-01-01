@@ -86,7 +86,7 @@ The application is licensed under the GNU General Public License v3 (`LICENSE`).
 | MeshCore One application | repository root | GPL-3.0 |
 | MeshCore Swift library | `MeshCore/` | MIT (`MeshCore/LICENSE`) |
 | swift-crypto | MeshCore and (Linux only) MECONReaderAPI dependency | Apache-2.0 |
-| swift-openapi-runtime, swift-http-types | MECONReaderClient dependency (not in the app yet) | Apache-2.0 |
+| swift-openapi-runtime, swift-http-types | MECONReaderClient and MECONReaderAPI dependency | Apache-2.0 |
 | swift-openapi-generator and its dependencies (Yams and OpenAPIKit are MIT, the others Apache-2.0) | build tool for MECONReaderClient, not shipped | Apache-2.0 |
 | swift-docc-plugin, SymbolKit | MeshCore build-time dependency | Apache-2.0 |
 | Emojibase bindings | app dependency | Apache-2.0 |

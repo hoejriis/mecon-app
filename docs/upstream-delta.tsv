@@ -290,6 +290,7 @@ MC1Services/Tests/MC1ServicesTests/Transport/BLEStateMachineTests.swift	M	test-d
 MC1Tests/AppState/AppStateEnvironmentDefaultTests.swift	M	iap-removal
 MC1Tests/AppState/NavigationCoordinatorTests.swift	M	iap-removal
 MC1Tests/AppState/OnboardingStateTests.swift	M	first-launch
+MC1Tests/AppState/RetirementContractCallerTests.swift	M	test-timing
 MC1Tests/AppStateThemeWiringTests.swift	M	theme-removal,iap-removal
 MC1Tests/AppThemeEnvironmentTests.swift	M	theme-removal
 MC1Tests/AppearanceSelectionTests.swift	D	iap-removal

@@ -20,6 +20,7 @@ struct MeconIdentifiersTests {
     "Settings/InvitationScannerView.swift": [.scanner],
     "Settings/MeconBackendChannelsView.swift": [.channels],
     "Settings/MeconBackendContactsView.swift": [.contacts, .contact],
+    "Settings/MeconBackendOffersSection.swift": [.offers],
     "Settings/MeconBackendView.swift": [.backend],
     "Settings/MeconBackendWriteRow.swift": [.writes],
     "Settings/MeconBuildIdentityLine.swift": [.settings],

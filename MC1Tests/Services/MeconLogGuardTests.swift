@@ -15,7 +15,7 @@ private enum MeconLogGuard {
 
   /// Closed enums' raw values.
   static let rawValues: Set<String> = [
-    "attempt.request.environment.rawValue", "attempt.status.rawValue", "exchange.method.rawValue", "fault.rawValue",
+    "answer.choice.rawValue", "attempt.request.environment.rawValue", "attempt.status.rawValue", "exchange.method.rawValue", "fault.rawValue",
     "kind.rawValue", "state.rawValue", "why.rawValue", "write.kind.rawValue", "write.status.rawValue",
   ]
 

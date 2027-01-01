@@ -18,6 +18,7 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 - Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
 - Run `swiftlint lint` and fix warnings and errors. CI also checks formatting and generated code.
 - State how you tested it and on which simulator or device. CI runs lint and the package tests on every pull request, and the full app suite on an approved head (below; see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
+- Docs change in the pull request that ships the behaviour, and nowhere else. `docs/ARCHITECTURE.md` describes what is shipped; planned work is an Issue, not a sentence in `docs/`.
 - Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.
 - Do not edit the vendored contract files under `MECONReaderAPI/Contract/`; they are pinned and checksummed (see `MECONReaderAPI/Contract/PIN.md`).
 - Merging upstream releases follows [docs/UPSTREAM.md](docs/UPSTREAM.md) and uses a merge commit, never a squash or rebase.
@@ -37,7 +38,7 @@ CI runs on a self-hosted runner. Workflows for a pull request from a fork, opene
 - Upstream merges keep a merge commit (see [docs/UPSTREAM.md](docs/UPSTREAM.md)).
 - A red `main` is fixed within the hour, or the change that broke it is reverted.
 - A test that fails twice with no cause in the code moves to the advisory set, with an issue filed the same day. CI retries a failing test once; a run is not requeued again and again.
-- Releases are tagged from a green `main`; the version change rides in the pull request that should ship. After `ci / gate` passes on `main`, the `release-candidate` job tags `v<version>` on that commit when the tag does not exist yet and the commit is still the newest on `main`, at most once every two hours; the tag, pushed with the repository's release deploy key, starts the TestFlight upload. A version change that lands inside the two-hour window is tagged by the next green push to `main` after it, on that newer commit; there is no timer. Nobody tags by hand.
+- Releases are tagged from a green `main`; the version change rides in the pull request that should ship. After `ci / gate` passes on `main`, the `release-candidate` job tags `v<version>` on that commit when the tag does not exist yet and the commit is still the newest on `main`, at most once every two hours; the tag, pushed with the repository's release deploy key, starts the TestFlight upload. A version change that lands inside the two-hour window is tagged by the next green push to `main` after it, on that newer commit; there is no timer. To tag it without waiting for a push, run the `release-candidate` workflow by hand on `main` once the window has passed and main's CI is green: the same checks apply, and the run fails with its reason when it tags nothing. Nobody creates a tag by hand.
 
 Contributions are licensed under the repository's license (GPL-3.0; the MeshCore library is MIT).
 

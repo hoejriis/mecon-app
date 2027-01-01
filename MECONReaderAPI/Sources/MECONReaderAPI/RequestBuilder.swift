@@ -37,11 +37,6 @@ struct RequestBuilder: Sendable {
     return url
   }
 
-  func get(_ segments: [String], query: [(String, String)] = []) throws -> HTTPRequest {
-    try HTTPRequest(method: .get, url: url(segments: segments, query: query),
-                    headers: Self.jsonHeaders, timeout: timeout)
-  }
-
   /// A pre-session request (`POST /login`): no session exists yet, so it carries no
   /// CSRF token; the Backend checks `Origin` against its allowlist instead.
   func postPreSession(_ segments: [String], body: Data) throws -> HTTPRequest {
@@ -78,17 +73,9 @@ struct RequestBuilder: Sendable {
                            timeout: connectTimeout)
   }
 
-  static func pageQuery(cursor: String?, limit: Int?) throws -> [(String, String)] {
-    var query = [(String, String)]()
-    if let cursor {
-      guard cursor.count <= 512 else { throw ReaderAPIError.invalidArgument("cursor longer than 512") }
-      query.append(("cursor", cursor))
-    }
-    if let limit {
-      guard (1...200).contains(limit) else { throw ReaderAPIError.invalidArgument("limit must be 1...200") }
-      query.append(("limit", String(limit)))
-    }
-    return query
+  static func checkPage(cursor: String?, limit: Int?) throws {
+    guard (cursor?.count ?? 0) <= 512 else { throw ReaderAPIError.invalidArgument("cursor longer than 512") }
+    guard limit.map((1...200).contains) ?? true else { throw ReaderAPIError.invalidArgument("limit must be 1...200") }
   }
 }
 
