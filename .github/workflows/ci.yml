@@ -76,7 +76,7 @@ jobs:
         run: ci/changed-files.sh ignore '^docs/' '\.md$'
       - name: Reader package (the reader journeys)
         id: reader
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
       - name: App suite due (approved head or `full-ci` label)
         id: app_tests
         if: ${{ github.event_name == 'pull_request' }}
@@ -196,6 +196,10 @@ jobs:
       - name: Release candidate
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_release_candidate.py -v
+
+      - name: Backend latest refs
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_backend_latest.py -v
 
       - name: Tested-tree decision
         if: ${{ steps.changes.outputs.changed == 'true' }}
@@ -457,8 +461,9 @@ jobs:
           --skip-build --filter FakeCompanionEndToEndTests
 
       - name: Test MECONReaderAPI
-        # On macOS for what only Apple platforms have: the Keychain and the pin of a TLS handshake. The same tests run on Linux
-        # in reader-linux. The journeys skip themselves here (no URL is set), so no live event stream is read on macOS (#212).
+        # On macOS for what only Apple platforms have: the Keychain, the pin of a TLS handshake and the event stream through
+        # URLSession.bytes (DarwinEventStreamTests). The same tests run on Linux in reader-linux. The journeys skip themselves here
+        # (no URL is set).
         if: ${{ steps.changes.outputs.changed == 'true' && needs.changes.outputs.reader != 'false' }}
         run: |
           d=$(ci/cache-dir.sh reader)
@@ -468,7 +473,7 @@ jobs:
         id: client
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/Contract/reader-api-v1/' '^\.github/workflows/ci\.yml$'
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/reader-api-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
 
       - name: Test MECONReaderClient
         # That the committed client is what the contract gives is checked on Linux (reader-client).
@@ -731,7 +736,7 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
       # The second run of failed tests is a Python script, which the Swift image may not have.
       - name: Python 3
@@ -778,13 +783,13 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/Contract/reader-api-v1/' '^\.github/workflows/ci\.yml$'
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/reader-api-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
 
-      - name: The committed client is what the contract gives
+      - name: The committed client and reference are what the contract gives
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: MECONReaderClient/generate.sh --check
 
-      - name: Test the contract's adaptation
+      - name: Test the generator's own parts
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: swift test --package-path MECONReaderClient/Generator
 
@@ -821,7 +826,7 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
       # The Swift image has neither; the Python runs the Backend's facade.
       - name: Python 3.12 and curl
@@ -878,7 +883,7 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderAPI/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
+        run: ci/changed-files.sh only '^MECONReaderAPI/' '^MECONReaderClient/' '^\.github/workflows/ci\.yml$' '^ci/backend-journey/'
 
       # The Swift image has neither; the Python runs the Backend's facade.
       - name: Python 3.12 and curl

@@ -111,6 +111,42 @@ struct MeconBackendOfflineCacheTests {
     #expect(try world.holds(Self.alice) == false)
   }
 
+  @Test(arguments: ["session_revoked", "credential_revoked"])
+  func `a session read that answers revoked purges the store, its key and the remembered account`(code: String) async throws {
+    let world = OfflineCacheTestWorld()
+    let backend = FakeBackend()
+    let model = try makeModel(backend, cache: world)
+    await model.loadIfNeeded()
+    try await world.waitUntilHeld(Self.alice, model: model)
+    #expect(try await world.cache.rememberedAccount(namespace: Self.alice.namespace) == Self.alice)
+
+    // Seen at launch, on return to the foreground or on a reconnect try: a session read, not the stream.
+    backend.endSession(code: code)
+    await model.refresh()
+    #expect(model.state == .ended(.revoked))
+    await model.settleOfflineCache()
+    #expect(try world.holds(Self.alice) == false)
+    #expect(model.offlineScope == nil)
+    // Offline entry reads the remembered account: there is none left to unlock.
+    #expect(try await world.cache.rememberedAccount(namespace: Self.alice.namespace) == nil)
+  }
+
+  @Test
+  func `a plain 401 on a session read keeps the store for the next sign-in`() async throws {
+    let world = OfflineCacheTestWorld()
+    let backend = FakeBackend()
+    let model = try makeModel(backend, cache: world)
+    await model.loadIfNeeded()
+    try await world.waitUntilHeld(Self.alice, model: model)
+
+    backend.endSession(code: "unauthenticated")
+    await model.refresh()
+    #expect(model.state == .ended(.sessionExpired))
+    await model.settleOfflineCache()
+    #expect(try world.holds(Self.alice))
+    #expect(try await world.cache.rememberedAccount(namespace: Self.alice.namespace) == Self.alice)
+  }
+
   @Test
   func `removing the endpoint purges its store`() async throws {
     let world = OfflineCacheTestWorld()

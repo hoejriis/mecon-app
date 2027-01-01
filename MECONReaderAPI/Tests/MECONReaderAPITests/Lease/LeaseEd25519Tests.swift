@@ -43,7 +43,7 @@
       let (token, keys) = try fixture()
       expectEqual(failure(token, keys: keys, user: "usr_synthetic_bob"), .wrongUser)
       expectEqual(failure(token, keys: keys, clock: W.clock(W.expires)), .expired)
-      expectEqual(failure(token, keys: keys, clock: W.clock(W.issued.addingTimeInterval(-1))), .notYetValid)
+      expectEqual(failure(token, keys: keys, clock: W.clock(W.issued.addingTimeInterval(-LeaseVerifier.issuedAtSkew - 1))), .notYetValid)
       expectEqual(failure(token, keys: keys, clock: W.clock(W.midway, mark: W.expires)), .clockRolledBack)
       expectEqual(failure(token, keys: []), .noVerifyingKey)
       // The same key id with another public key.

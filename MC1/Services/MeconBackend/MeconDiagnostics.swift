@@ -134,6 +134,7 @@ enum MeconDiagnostics {
     case let .ended(reason):
       switch reason {
       case .sessionExpired: "ended: session expired"
+      case .revoked: "ended: revoked"
       case .approvalLost: "ended: approval lost"
       case .linkExpired: "ended: link expired"
       case .codeAttemptsExhausted: "ended: code attempts exhausted"

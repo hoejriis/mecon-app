@@ -1,3 +1,7 @@
 generate: [types, client]
 accessModifier: public
 namingStrategy: idiomatic
+# A type of our own, so that a time decodes with any decoder, with or without fractional seconds.
+typeOverrides:
+  schemas:
+    Timestamp: ReaderTimestamp
