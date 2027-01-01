@@ -8,7 +8,8 @@ import Testing
   private func backend(_ answer: @escaping @Sendable (HTTPRequest) async throws -> HTTPResponse) -> MockTransport {
     MockTransport { request in
       guard request.url.path.hasSuffix("/session") else { return try await answer(request) }
-      return jsonResponse(sessionData(extra: ["send_extensions": "available", "contact_channel_writes": "available", "coverage_sources": "available"]))
+      return jsonResponse(sessionData(extra: ["send_extensions": "available", "contact_channel_writes": "available", "coverage_sources": "available",
+                                              "assignment_offers": "available"]))
     }
   }
 
@@ -33,6 +34,7 @@ import Testing
     ("send-attempts/\(encoded)", { _ = try await $0.sendAttempt(id: id) }),
     ("channel-catalogue", { _ = try await $0.listChannelCatalogue() }),
     ("device-writes/\(encoded)", { _ = try await $0.getDeviceWrite(id: id) }),
+    ("assignment-offers", { _ = try await $0.assignmentOffers() }),
     ("leases/keys", { _ = try await $0.leaseKeys() }),
     ("coverage-sources", { _ = try await $0.coverageSources() }),
     ("coverage-sources/\(encoded)", { _ = try await $0.coverageSource(id: id) })

@@ -19,6 +19,7 @@ Unless it is asked to, no test touches a real Backend or a real account: they us
 | Sending, and mapping a conversation to the connected device | `createSendAttempt`, `reportLocalSend`, `LocalMapping` |
 | One timeline from the Backend's and the Companion's copies | `ConversationReconciler` |
 | Joining a Deployment, endpoint choice and failover | `EndpointDiscoveryRunner`, `InvitationParser` |
+| Device assignment offers | `AssignmentOffers.swift` |
 | Offline leases, the encrypted store, offline sends | `LeaseVerifier`, `OfflineCache`, `OfflineGate` |
 | Coverage: sources and credentials, the outbox and upload | `CoverageSourcesClient.swift`, `CoverageUploadController` |
 
@@ -66,4 +67,4 @@ The journeys against mecon-backend's app test endpoint are described in [Testing
 
 ## Not implemented
 
-Web Push, device assignment offers and Backend reports; the event stream and sends in endpoint discovery's own transport; Reader API traffic to a pinned endpoint; TLS pinning and background tasks for the coverage upload; the coverage contract's compatibility and federation routes.
+Web Push and Backend reports; the event stream and sends in endpoint discovery's own transport; Reader API traffic to a pinned endpoint; TLS pinning and background tasks for the coverage upload; the coverage contract's compatibility and federation routes.
