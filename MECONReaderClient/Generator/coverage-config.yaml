@@ -1,0 +1,6 @@
+generate: [types, client]
+accessModifier: public
+namingStrategy: idiomatic
+# The one route the app calls. The others are a third-party app's forwarding and the read between Backends.
+filter:
+  operations: [uploadObservations]

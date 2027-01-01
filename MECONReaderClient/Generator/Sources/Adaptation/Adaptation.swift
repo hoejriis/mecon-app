@@ -5,13 +5,13 @@ import Yams
 ///
 /// 1. **Nullable by `oneOf`** (`oneOf: [X, {type: 'null'}]`). The generator drops the null, so a null would not decode. An inline X becomes
 ///    `type: [x, 'null']`. A referenced X becomes the plain reference, for a member that may also be absent.
-/// 2. **Conditions on an object** (`oneOf` or `anyOf` whose branches only name members, such as "one of these is required"). They constrain values
-///    and describe no type; the generator would drop the whole object or add empty types. They go, and the caller has to keep them. A branch that
+/// 2. **Conditions on an object** (`oneOf` or `anyOf` whose branches only name members, such as "one of these is required", or an `allOf` of
+///    `if` and `then` that do only that). They constrain values and describe no type; the generator would drop the whole object or add empty types. They go, and the caller has to keep them. A branch that
 ///    says more, such as a member the object does not have, is an error: beside `oneOf`, `anyOf` or `allOf` the generator drops the object's own
 ///    `properties`, and it does so without a warning.
 /// 3. **`allOf` around one reference**, used for a description beside it. It becomes the reference with that description, so the member has the
 ///    type itself and not a wrapper around it.
-/// 4. **`additionalProperties: false`** goes. The generated decoder refuses a member it does not know, and a newer Backend may add one.
+/// 4. **`additionalProperties: false`** and **`unevaluatedProperties: false`** go. The generated decoder refuses a member it does not know, and a newer Backend may add one.
 /// 5. **An enum in `openEnums`** becomes a plain string: a newer Backend may answer a value this contract does not have, and the app reads it as
 ///    unknown. As an enum it would fail the whole answer.
 /// 6. **An inline date-time** becomes the reference to `Timestamp`, by rule 1 when it takes a null, so every time has the one type that
@@ -19,6 +19,9 @@ import Yams
 /// 7. **A required member that may be null** becomes the reference to `NullableX`, a schema this rule adds, and `nullableTypes` gives it the type
 ///    `ReaderNullable<X>`. The generator writes an optional for a null and for an absent member alike, so an answer without the member would
 ///    read as null. The reference stays required, so the decoder refuses that answer.
+/// 8. **A `const` without a `type`** gets the type of its value. Without one the generator takes any value at all.
+/// 9. **Members beside an `allOf` of references** become one more branch of it. An object has the members of every branch either way, and the
+///    generator reads only the branches.
 public func adapt(_ contract: String, openEnums: [String] = openEnums) throws -> String {
   guard var document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
   for path in openEnums {
@@ -58,7 +61,14 @@ public func configuration(_ config: String, for adapted: String) throws -> Strin
 
 private let nullablePrefix = "Nullable"
 
-/// The enums of rule 5, by their place in the contract.
+/// The enums of rule 5 in the coverage ingestion contract. An item's `status` stays closed: what the app does with its record depends on it, so an
+/// answer with another one is no acknowledgement and the batch stays queued.
+public let coverageOpenEnums = [
+  "components/schemas/Error/properties/code",
+  "components/schemas/ItemResult/properties/reason"
+]
+
+/// The enums of rule 5 in the Reader API contract, by their place in it.
 public let openEnums = [
   "components/schemas/SendStatus",
   "components/schemas/DeviceWrite/properties/status",
@@ -113,8 +123,12 @@ private func schema(_ node: Node, at path: [String], _ nullable: inout [String: 
     return try Node(items.enumerated().map { try schema($0.element, at: path + [String($0.offset)], &nullable) }, items.tag, items.style)
   case let .mapping(members):
     var object = try Node.Mapping(members.map { try ($0.key, schema($0.value, at: path + [$0.key.string ?? "?"], &nullable)) }, members.tag, members.style)
+    joinBranches(&object)
     try dropConditions(&object, at: path)
-    if object["additionalProperties"]?.bool == false { object.remove("additionalProperties") }
+    for key in ["additionalProperties", "unevaluatedProperties"] where object[key]?.bool == false {
+      object.remove(key)
+    }
+    typeConstant(&object)
     unwrapReference(&object)
     if path != ["components", "schemas", "Timestamp"] { referenceTime(&object) }
     inlineNull(&object)
@@ -131,21 +145,57 @@ private func dropConditions(_ object: inout Node.Mapping, at path: [String]) thr
   let members = Set(properties.keys.compactMap(\.string))
   for key in ["oneOf", "anyOf", "allOf"] {
     guard let branches = object[key]?.sequence else { continue }
-    guard key != "allOf", branches.allSatisfy({ isCondition($0, on: members) }) else {
+    guard branches.allSatisfy({ key == "allOf" ? isImplication($0, on: members) : isCondition($0, on: members) }) else {
       throw AdaptationError.membersBesideComposition(path: path.joined(separator: "/"), keyword: key)
     }
     object.remove(key)
   }
 }
 
+/// Whether an `allOf` branch is an `if` and a `then` that only limit the values of `members`.
+private func isImplication(_ branch: Node, on members: Set<String>) -> Bool {
+  guard let branch = branch.mapping, Set(branch.keys.compactMap(\.string)) == ["if", "then"] else { return false }
+  return branch.values.allSatisfy { isCondition($0, on: members) }
+}
+
 /// Whether a branch only limits the values of `members`, so that a type loses nothing without it.
 private func isCondition(_ branch: Node, on members: Set<String>) -> Bool {
-  guard let branch = branch.mapping, branch.keys.allSatisfy({ ["required", "not", "properties"].contains($0.string) }) else { return false }
+  guard let branch = branch.mapping, branch.keys.allSatisfy({ ["required", "not", "properties", "oneOf"].contains($0.string) }) else { return false }
+  guard branch["oneOf"]?.sequence?.allSatisfy({ isCondition($0, on: members) }) ?? true else { return false }
   let required = branch["required"]?.sequence.map { $0.map { $0.string ?? "" } } ?? []
   let limits = branch["properties"]?.mapping.map(Array.init) ?? []
   return required.allSatisfy(members.contains) && limits.allSatisfy { name, limit in
-    members.contains(name.string ?? "") && (limit.mapping?.keys.allSatisfy { ["const", "enum"].contains($0.string) } ?? false)
+    members.contains(name.string ?? "") && isLimit(limit)
   }
+}
+
+/// Whether a member's schema in a condition only limits its value. Beside a `const`, a `type` is the one of rule 8.
+private func isLimit(_ member: Node) -> Bool {
+  guard let keys = member.mapping?.keys.compactMap(\.string) else { return false }
+  return keys.allSatisfy { ["const", "enum", "minItems", "maxItems"].contains($0) || ($0 == "type" && keys.contains("const")) }
+}
+
+/// Rule 8.
+private func typeConstant(_ object: inout Node.Mapping) {
+  guard let value = object["const"], object["type"] == nil else { return }
+  if value.bool != nil {
+    object["type"] = Node("boolean")
+  } else if value.scalar != nil, value.int == nil, value.float == nil {
+    object["type"] = Node("string")
+  }
+}
+
+/// Rule 9.
+private func joinBranches(_ object: inout Node.Mapping) {
+  guard let branches = object["allOf"]?.sequence, object["properties"] != nil,
+        branches.allSatisfy({ $0.mapping?["$ref"] != nil })
+  else { return }
+  var own: Node.Mapping = [Node("type"): Node("object")]
+  for key in ["type", "required", "properties"] {
+    if let value = object[key] { own[key] = value }
+    object.remove(key)
+  }
+  object["allOf"] = Node(Array(branches) + [.mapping(own)])
 }
 
 /// Rule 3.
