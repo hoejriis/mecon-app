@@ -79,22 +79,47 @@ extension MeconBackendModel {
   }
 }
 
+/// The radio beside the Backend as the header shows it. The properties read the app's own Backend;
+/// the methods take its state.
 extension AppState {
   /// The radio is being looked for while the Backend is connected (`BackendHeaderState.hidesRadioSearch`).
   var headerHidesRadioSearch: Bool {
-    BackendHeaderState.hidesRadioSearch(
-      phase: connectionManager.connectionActivity?.phase, backend: MeconBackendModel.shared.headerState
-    )
+    headerHidesRadioSearch(beside: MeconBackendModel.shared.headerState)
   }
 
-  /// The radio's pill as the header shows it.
+  /// The radio's pill.
   var headerPillState: StatusPillState {
-    let pill = statusPillState
-    return headerHidesRadioSearch && (pill == .reconnecting || pill == .waitingToReconnect) ? .disconnected : pill
+    headerPillState(beside: MeconBackendModel.shared.headerState)
   }
 
-  /// The radio's connection as the header's indicator shows it.
+  /// The radio's connection, for the indicator.
   var headerConnectionState: DeviceConnectionState {
-    headerHidesRadioSearch ? .disconnected : connectionState
+    headerConnectionState(beside: MeconBackendModel.shared.headerState)
+  }
+
+  /// The radio's name and state, for VoiceOver and the menu's title; nil when no connection is wanted.
+  var headerRadioTitle: String? {
+    headerRadioTitle(beside: MeconBackendModel.shared.headerState)
+  }
+
+  func headerHidesRadioSearch(beside backend: BackendHeaderState?) -> Bool {
+    BackendHeaderState.hidesRadioSearch(phase: connectionManager.connectionActivity?.phase, backend: backend)
+  }
+
+  func headerPillState(beside backend: BackendHeaderState?) -> StatusPillState {
+    let pill = statusPillState
+    guard headerHidesRadioSearch(beside: backend) else { return pill }
+    return pill == .reconnecting || pill == .waitingToReconnect ? .disconnected : pill
+  }
+
+  func headerConnectionState(beside backend: BackendHeaderState?) -> DeviceConnectionState {
+    headerHidesRadioSearch(beside: backend) ? .disconnected : connectionState
+  }
+
+  func headerRadioTitle(beside backend: BackendHeaderState?) -> String? {
+    guard let activity = connectionManager.connectionActivity else { return nil }
+    guard headerHidesRadioSearch(beside: backend) else { return activity.accessibilityValue }
+    let status = L10n.Settings.BleStatus.Status.disconnected
+    return activity.targetName.map { L10n.Settings.BleStatus.accessibilityValue($0, status) } ?? status
   }
 }

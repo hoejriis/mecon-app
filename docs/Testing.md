@@ -177,7 +177,7 @@ The `=== Backend ===` section ends with the last 500 Reader API requests and syn
 | 50 | Active coverage asks for consent and location, then the test can be run | Running the test against real repeaters |
 | 2 | An invitation link opens Settings > MECON Backend and starts a join | iOS handing a tapped `mecon.cloud/join` link to the app |
 | 14 | Offline banner, unlock, a typed draft kept with its reason and no Send button, and offline mode starting while the app stays open | A real loss of network |
-| 145 | The header with the Backend connected and no radio, both connected, and neither: the Backend button's state, the pill's text, the button on every tab and where it leads | A radio lost while the Backend stays connected (unit tests cover the rule) |
+| 145 | The header with the Backend connected and no radio, both connected, and neither: the Backend button's state, the pill's text, the button on every tab and where it leads | A radio lost while the Backend stays connected: the simulator never searches for one (`BackendHeaderRadioSearchTests` covers it) |
 | 49 | The banner clears, Send returns and the draft is still there, after returning to the app | Noticing a returned network path |
 | 68 | The radio's "Public" and "Public (Backend)" are listed and titled apart | The radio of a device and the Backend of a real account |
 | 47 | Leave shows on the private channel's row only, and asks first | Leaving: the demo Backend does not carry the change out |

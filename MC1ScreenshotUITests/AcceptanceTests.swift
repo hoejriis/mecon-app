@@ -160,7 +160,8 @@ final class AcceptanceTests: AcceptanceTestCase {
 
   // MARK: - Issue #145
 
-  /// Backend connected, no radio: the header says both, and no text says the radio reconnects.
+  /// Backend connected, no radio: the header says both. The simulator never searches for a radio,
+  /// so what the header shows during a search is tested in `BackendHeaderRadioSearchTests`.
   /// Every tab has the Backend's button, and it opens Settings > MECON Backend.
   func testIssue145BackendConnectedWithNoRadio() {
     let app = launchDemo(["-screenshotNoRadio"])
@@ -168,8 +169,6 @@ final class AcceptanceTests: AcceptanceTestCase {
     let pill = headerElement(app, "Radio: Disconnected")
     XCTAssertTrue(pill.waitForExistence(timeout: Self.timeout), "no pill says the radio is not connected")
     XCTAssertTrue(radioButton(app, "Disconnected").exists, "the radio button does not read as disconnected")
-    let reconnecting = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'reconnecting'"))
-    XCTAssertEqual(reconnecting.count, 0, "the header still says reconnecting")
     capture(app, "acceptance-145-backend-only")
 
     for name in ["Nodes", "Map", "Tools", "Settings"] {

@@ -57,7 +57,11 @@ struct BLEStatusIndicatorView: View {
   private var menuContent: some View {
     if let activity = appState.connectionManager.connectionActivity {
       let isConnected = appState.connectionState.isConnected
-      Section(activity.accessibilityValue) {
+      Section(appState.headerRadioTitle ?? activity.accessibilityValue) {
+        // The title then says not connected; the search is what Stop Reconnecting ends.
+        if appState.headerHidesRadioSearch {
+          Text(activity.statusTitle)
+        }
         if let device = appState.connectedDevice {
           if device.clientRepeat {
             Label(L10n.Settings.BleStatus.repeatModeActive, systemImage: "repeat")
@@ -139,9 +143,7 @@ struct BLEStatusIndicatorView: View {
   }
 
   private var accessibilityLabel: String {
-    let value = appState.headerHidesRadioSearch
-      ? L10n.Settings.BleStatus.Status.disconnected
-      : appState.connectionManager.connectionActivity?.accessibilityValue ?? statusTitle
+    let value = appState.headerRadioTitle ?? statusTitle
     return L10n.Settings.BleStatus.accessibilityValue(L10n.Settings.BleStatus.accessibilityLabel, value)
   }
 
