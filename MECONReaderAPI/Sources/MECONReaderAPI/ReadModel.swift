@@ -189,8 +189,10 @@ public struct ReadModelLoader: Sendable {
   /// The session must still be the same user after the reads: a sign-in as someone
   /// else in between would otherwise file their data under this scope.
   func confirm(userID: String, as step: ReaderAPIPhase.Name) async throws {
-    let after = try await ReaderAPIPhaseLog.measure(step) { try await client.session() }
-    guard after.user.id == userID else { throw ReadModelError.accountChanged }
+    try await ReaderAPIPhaseLog.measure(step) {
+      let after = try await client.session()
+      guard after.user.id == userID else { throw ReadModelError.accountChanged }
+    }
   }
 
   /// Follows `next_cursor` until it ends (or `maximumPages`), dropping repeated ids.

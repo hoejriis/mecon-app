@@ -346,4 +346,30 @@ struct DiagnosticsTests {
     }
     #expect(reports.steps.filter { $0.hasPrefix("contacts") } == ["contacts ok 1", "contacts ok 2", "contacts_confirm ok -"])
   }
+
+  /// The session becomes another user's after this many reads: two belong to the load, and the third is the
+  /// check after a history read.
+  @Test(arguments: [(1, "confirm"), (2, "history_confirm")])
+  func `a check that finds another account is reported as failed`(sessionReads: Int, step: String) async {
+    let server = AccountSyncTests.Server()
+    server.set { $0.bobAfterSessionReads = sessionReads }
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    await Observed.$here.withValue(true) { _ = await AccountSyncTests.held(server) }
+    #expect(reports.steps.filter { $0.contains("confirm") }.last == "\(step) error -")
+  }
+
+  @Test
+  func `a check after the rest of the contacts that finds another account is reported as failed`() async {
+    let contacts = ContactsLoadTests.Contacts()
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let server = AccountSyncTests.Server()
+    server.set { $0.bobAfterSessionReads = 2 }
+    let (sync, _) = AccountSyncTests.make(server, scripts: [.frames([], ends: false)], handler: contacts.handler(server))
+    await Observed.$here.withValue(true) { _ = await AccountSyncTests.run(sync) { _ in false } }
+    #expect(reports.steps.filter { $0.contains("confirm") } == ["confirm ok -", "contacts_confirm error -"])
+  }
 }
