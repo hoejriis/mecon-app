@@ -17,7 +17,7 @@ extension Components {
         /// UTC, ISO-8601, with `Z`.
         ///
         /// - Remark: Generated from `#/components/schemas/Timestamp`.
-        public typealias Timestamp = Foundation.Date
+        public typealias Timestamp = ReaderTimestamp
         /// - Remark: Generated from `#/components/schemas/Error`.
         public struct _Error: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Error/code`.
@@ -60,36 +60,6 @@ extension Components {
                 case retryable
                 case attemptsLeft = "attempts_left"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Swift.String.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                self.requestId = try container.decode(
-                    Swift.String.self,
-                    forKey: .requestId
-                )
-                self.retryable = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .retryable
-                )
-                self.attemptsLeft = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .attemptsLeft
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message",
-                    "request_id",
-                    "retryable",
-                    "attempts_left"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/Health`.
         public struct Health: Codable, Hashable, Sendable {
@@ -103,7 +73,7 @@ extension Components {
             /// Deployed commit, or null for a local build.
             ///
             /// - Remark: Generated from `#/components/schemas/Health/commit`.
-            public var commit: Swift.String?
+            public var commit: Components.Schemas.NullableString
             /// Creates a new `Health`.
             ///
             /// - Parameters:
@@ -111,7 +81,7 @@ extension Components {
             ///   - commit: Deployed commit, or null for a local build.
             public init(
                 status: Components.Schemas.Health.StatusPayload,
-                commit: Swift.String? = nil
+                commit: Components.Schemas.NullableString
             ) {
                 self.status = status
                 self.commit = commit
@@ -135,16 +105,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case email
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.email = try container.decode(
-                    Swift.String.self,
-                    forKey: .email
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "email"
-                ])
-            }
         }
         /// (M9 draft, draft 19) The confirmation code the link's page showed, as the user typed it.
         ///
@@ -161,16 +121,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case code
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Swift.String.self,
-                    forKey: .code
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code"
-                ])
             }
         }
         /// (M9 draft, draft 19) The link page's script. Its text is not part of the contract.
@@ -192,16 +142,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case token
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.token = try container.decode(
-                    Swift.String.self,
-                    forKey: .token
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "token"
-                ])
             }
         }
         /// (M9 draft) A page for a person, in plain HTML with no script and no inline style. Its words are not part of the contract.
@@ -687,7 +627,7 @@ extension Components {
         /// - Remark: Generated from `#/components/schemas/ListMeta`.
         public struct ListMeta: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ListMeta/next_cursor`.
-            public var nextCursor: Swift.String?
+            public var nextCursor: Components.Schemas.NullableString
             /// - Remark: Generated from `#/components/schemas/ListMeta/as_of`.
             public var asOf: Components.Schemas.Timestamp
             /// Creates a new `ListMeta`.
@@ -696,7 +636,7 @@ extension Components {
             ///   - nextCursor:
             ///   - asOf:
             public init(
-                nextCursor: Swift.String? = nil,
+                nextCursor: Components.Schemas.NullableString,
                 asOf: Components.Schemas.Timestamp
             ) {
                 self.nextCursor = nextCursor
@@ -847,7 +787,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/Identity/public_key_prefix`.
             public var publicKeyPrefix: Swift.String
             /// - Remark: Generated from `#/components/schemas/Identity/device_id`.
-            public var deviceId: Swift.String?
+            public var deviceId: Components.Schemas.NullableString
             /// Whether a Backend-path send as this identity is offered now: `true`
             /// exactly when `send_authorization` is `authorized` and the send switch
             /// is on (`capabilities.send` of `GET /session` is `available`). While
@@ -960,21 +900,6 @@ extension Components {
                     case backend
                     case direct
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.backend = try container.decode(
-                        Components.Schemas.Identity.PathsPayload.BackendPayload.self,
-                        forKey: .backend
-                    )
-                    self.direct = try container.decode(
-                        Components.Schemas.Identity.PathsPayload.DirectPayload.self,
-                        forKey: .direct
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "backend",
-                        "direct"
-                    ])
-                }
             }
             /// Chat extensions. What the Backend permits for this identity, whatever
             /// the target. `backend`: whether a Backend-path send as this identity
@@ -1007,7 +932,7 @@ extension Components {
                 id: Components.Schemas.OpaqueId,
                 displayName: Swift.String,
                 publicKeyPrefix: Swift.String,
-                deviceId: Swift.String? = nil,
+                deviceId: Components.Schemas.NullableString,
                 canSend: Swift.Bool,
                 primary: Swift.Bool? = nil,
                 sendAuthorization: Components.Schemas.Identity.SendAuthorizationPayload? = nil,
@@ -1275,7 +1200,7 @@ extension Components {
             ///
             ///
             /// - Remark: Generated from `#/components/schemas/Message/identity_id`.
-            public var identityId: Components.Schemas.OpaqueId?
+            public var identityId: Components.Schemas.NullableOpaqueId
             /// From the caller's perspective, including on the other party's copy in a merged pair.
             ///
             /// - Remark: Generated from `#/components/schemas/Message/direction`.
@@ -1376,7 +1301,7 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/Message/heard/count`.
                 public var count: Swift.Int
                 /// - Remark: Generated from `#/components/schemas/Message/heard/first_heard_at`.
-                public var firstHeardAt: Components.Schemas.Timestamp?
+                public var firstHeardAt: Components.Schemas.NullableTimestamp
                 /// Creates a new `HeardPayload`.
                 ///
                 /// - Parameters:
@@ -1384,7 +1309,7 @@ extension Components {
                 ///   - firstHeardAt:
                 public init(
                     count: Swift.Int,
-                    firstHeardAt: Components.Schemas.Timestamp? = nil
+                    firstHeardAt: Components.Schemas.NullableTimestamp
                 ) {
                     self.count = count
                     self.firstHeardAt = firstHeardAt
@@ -1392,21 +1317,6 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case count
                     case firstHeardAt = "first_heard_at"
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.count = try container.decode(
-                        Swift.Int.self,
-                        forKey: .count
-                    )
-                    self.firstHeardAt = try container.decodeIfPresent(
-                        Components.Schemas.Timestamp.self,
-                        forKey: .firstHeardAt
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "count",
-                        "first_heard_at"
-                    ])
                 }
             }
             /// Chat extensions. Delivery evidence of a transmitted channel or
@@ -1449,7 +1359,7 @@ extension Components {
             public init(
                 messageId: Components.Schemas.OpaqueId,
                 conversationId: Components.Schemas.OpaqueId,
-                identityId: Components.Schemas.OpaqueId? = nil,
+                identityId: Components.Schemas.NullableOpaqueId,
                 direction: Components.Schemas.Message.DirectionPayload,
                 senderLabel: Swift.String? = nil,
                 sourcePath: Components.Schemas.Message.SourcePathPayload,
@@ -1539,14 +1449,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/Contact/public_key_prefix`.
             public var publicKeyPrefix: Swift.String
             /// - Remark: Generated from `#/components/schemas/Contact/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case companion = "companion"
-                case repeater = "repeater"
-                case roomServer = "room_server"
-                case unknown = "unknown"
-            }
-            /// - Remark: Generated from `#/components/schemas/Contact/kind`.
-            public var kind: Components.Schemas.Contact.KindPayload?
+            public var kind: Swift.String?
             /// The caller's own favourite. Per user, so another user of the same fleet has their own.
             ///
             /// - Remark: Generated from `#/components/schemas/Contact/favourite`.
@@ -1570,7 +1473,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/Contact/revision`.
             public var revision: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/Contact/last_heard_at`.
-            public var lastHeardAt: Foundation.Date?
+            public var lastHeardAt: Components.Schemas.NullableTimestamp
             /// Creates a new `Contact`.
             ///
             /// - Parameters:
@@ -1586,11 +1489,11 @@ extension Components {
                 id: Components.Schemas.OpaqueId,
                 displayName: Swift.String,
                 publicKeyPrefix: Swift.String,
-                kind: Components.Schemas.Contact.KindPayload? = nil,
+                kind: Swift.String? = nil,
                 favourite: Swift.Bool? = nil,
                 label: Swift.String? = nil,
                 revision: Swift.Int? = nil,
-                lastHeardAt: Foundation.Date? = nil
+                lastHeardAt: Components.Schemas.NullableTimestamp
             ) {
                 self.id = id
                 self.displayName = displayName
@@ -1800,21 +1703,6 @@ extension Components {
                     case kind
                     case contactId = "contact_id"
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.ContactSource.Case1Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.contactId = try container.decode(
-                        Components.Schemas.OpaqueId.self,
-                        forKey: .contactId
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "contact_id"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/ContactSource/case1`.
             case case1(Components.Schemas.ContactSource.Case1Payload)
@@ -1850,26 +1738,6 @@ extension Components {
                     case publicKey = "public_key"
                     case name
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.ContactSource.Case2Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.publicKey = try container.decode(
-                        Swift.String.self,
-                        forKey: .publicKey
-                    )
-                    self.name = try container.decode(
-                        Swift.String.self,
-                        forKey: .name
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "public_key",
-                        "name"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/ContactSource/case2`.
             case case2(Components.Schemas.ContactSource.Case2Payload)
@@ -1898,21 +1766,6 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case kind
                     case link
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.ContactSource.Case3Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.link = try container.decode(
-                        Swift.String.self,
-                        forKey: .link
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "link"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/ContactSource/case3`.
@@ -1978,21 +1831,6 @@ extension Components {
                 case identityId = "identity_id"
                 case source
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.source = try container.decode(
-                    Components.Schemas.ContactSource.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "identity_id",
-                    "source"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ContactUpdate`.
         public struct ContactUpdate: Codable, Hashable, Sendable {
@@ -2026,26 +1864,6 @@ extension Components {
                 case favourite
                 case expectedRevision = "expected_revision"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.label = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                self.favourite = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .favourite
-                )
-                self.expectedRevision = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .expectedRevision
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "label",
-                    "favourite",
-                    "expected_revision"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DeviceWriteKind`.
         @frozen public enum DeviceWriteKind: String, Codable, Hashable, Sendable, CaseIterable {
@@ -2077,17 +1895,11 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/target`.
             public var target: Components.Schemas.Target
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/status`.
-            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case queued = "queued"
-                case applied = "applied"
-                case failed = "failed"
-            }
-            /// - Remark: Generated from `#/components/schemas/DeviceWrite/status`.
-            public var status: Components.Schemas.DeviceWrite.StatusPayload
+            public var status: Swift.String
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/detail`.
-            public var detail: Swift.String?
+            public var detail: Components.Schemas.NullableString
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/slot`.
-            public var slot: Swift.Int?
+            public var slot: Components.Schemas.NullableInt
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/created_at`.
             public var createdAt: Components.Schemas.Timestamp
             /// - Remark: Generated from `#/components/schemas/DeviceWrite/updated_at`.
@@ -2109,9 +1921,9 @@ extension Components {
                 kind: Components.Schemas.DeviceWriteKind,
                 identityId: Components.Schemas.OpaqueId,
                 target: Components.Schemas.Target,
-                status: Components.Schemas.DeviceWrite.StatusPayload,
-                detail: Swift.String? = nil,
-                slot: Swift.Int? = nil,
+                status: Swift.String,
+                detail: Components.Schemas.NullableString,
+                slot: Components.Schemas.NullableInt,
                 createdAt: Components.Schemas.Timestamp,
                 updatedAt: Components.Schemas.Timestamp
             ) {
@@ -2136,63 +1948,13 @@ extension Components {
                 case createdAt = "created_at"
                 case updatedAt = "updated_at"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.DeviceWriteKind.self,
-                    forKey: .kind
-                )
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.target = try container.decode(
-                    Components.Schemas.Target.self,
-                    forKey: .target
-                )
-                self.status = try container.decode(
-                    Components.Schemas.DeviceWrite.StatusPayload.self,
-                    forKey: .status
-                )
-                self.detail = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .detail
-                )
-                self.slot = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .slot
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                self.updatedAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .updatedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "kind",
-                    "identity_id",
-                    "target",
-                    "status",
-                    "detail",
-                    "slot",
-                    "created_at",
-                    "updated_at"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ContactWrite`.
         public struct ContactWrite: Codable, Hashable, Sendable {
             /// The contact as the caller now sees it, or `null` when a removal left it unlisted.
             ///
             /// - Remark: Generated from `#/components/schemas/ContactWrite/contact`.
-            public var contact: Components.Schemas.Contact?
+            public var contact: Components.Schemas.NullableContact
             /// - Remark: Generated from `#/components/schemas/ContactWrite/device_write`.
             public var deviceWrite: Components.Schemas.DeviceWrite
             /// Creates a new `ContactWrite`.
@@ -2201,7 +1963,7 @@ extension Components {
             ///   - contact: The contact as the caller now sees it, or `null` when a removal left it unlisted.
             ///   - deviceWrite:
             public init(
-                contact: Components.Schemas.Contact? = nil,
+                contact: Components.Schemas.NullableContact,
                 deviceWrite: Components.Schemas.DeviceWrite
             ) {
                 self.contact = contact
@@ -2210,21 +1972,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case contact
                 case deviceWrite = "device_write"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contact = try container.decodeIfPresent(
-                    Components.Schemas.Contact.self,
-                    forKey: .contact
-                )
-                self.deviceWrite = try container.decode(
-                    Components.Schemas.DeviceWrite.self,
-                    forKey: .deviceWrite
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contact",
-                    "device_write"
-                ])
             }
         }
         /// Where an added channel comes from. `catalogue`: a channel of the
@@ -2260,21 +2007,6 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case kind
                     case channelId = "channel_id"
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.ChannelSource.Case1Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.channelId = try container.decode(
-                        Components.Schemas.OpaqueId.self,
-                        forKey: .channelId
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "channel_id"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/ChannelSource/case1`.
@@ -2313,26 +2045,6 @@ extension Components {
                     case name
                     case key
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.ChannelSource.Case2Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.name = try container.decode(
-                        Swift.String.self,
-                        forKey: .name
-                    )
-                    self.key = try container.decode(
-                        Swift.String.self,
-                        forKey: .key
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "name",
-                        "key"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/ChannelSource/case2`.
             case case2(Components.Schemas.ChannelSource.Case2Payload)
@@ -2361,21 +2073,6 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case kind
                     case invite
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.ChannelSource.Case3Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.invite = try container.decode(
-                        Swift.String.self,
-                        forKey: .invite
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "invite"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/ChannelSource/case3`.
@@ -2441,28 +2138,13 @@ extension Components {
                 case identityId = "identity_id"
                 case source
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.source = try container.decode(
-                    Components.Schemas.ChannelSource.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "identity_id",
-                    "source"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ChannelWrite`.
         public struct ChannelWrite: Codable, Hashable, Sendable {
             /// The channel as the caller now sees it, or `null` when leaving left it unlisted.
             ///
             /// - Remark: Generated from `#/components/schemas/ChannelWrite/channel`.
-            public var channel: Components.Schemas.Channel?
+            public var channel: Components.Schemas.NullableChannel
             /// - Remark: Generated from `#/components/schemas/ChannelWrite/device_write`.
             public var deviceWrite: Components.Schemas.DeviceWrite
             /// Creates a new `ChannelWrite`.
@@ -2471,7 +2153,7 @@ extension Components {
             ///   - channel: The channel as the caller now sees it, or `null` when leaving left it unlisted.
             ///   - deviceWrite:
             public init(
-                channel: Components.Schemas.Channel? = nil,
+                channel: Components.Schemas.NullableChannel,
                 deviceWrite: Components.Schemas.DeviceWrite
             ) {
                 self.channel = channel
@@ -2480,21 +2162,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case channel
                 case deviceWrite = "device_write"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.channel = try container.decodeIfPresent(
-                    Components.Schemas.Channel.self,
-                    forKey: .channel
-                )
-                self.deviceWrite = try container.decode(
-                    Components.Schemas.DeviceWrite.self,
-                    forKey: .deviceWrite
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "channel",
-                    "device_write"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ChannelCatalogueEntry`.
@@ -2543,36 +2210,6 @@ extension Components {
                 case visibility
                 case joined
                 case hash
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.visibility = try container.decode(
-                    Components.Schemas.ChannelCatalogueEntry.VisibilityPayload.self,
-                    forKey: .visibility
-                )
-                self.joined = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .joined
-                )
-                self.hash = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .hash
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "name",
-                    "visibility",
-                    "joined",
-                    "hash"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ChannelCatalogue`.
@@ -2659,31 +2296,6 @@ extension Components {
                 case expiresAt = "expires_at"
                 case maxUses = "max_uses"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.channelId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .channelId
-                )
-                self.invite = try container.decode(
-                    Swift.String.self,
-                    forKey: .invite
-                )
-                self.expiresAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .expiresAt
-                )
-                self.maxUses = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxUses
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "channel_id",
-                    "invite",
-                    "expires_at",
-                    "max_uses"
-                ])
-            }
         }
         /// What a request may ask of an invite: a shorter life (at most 7 days) or
         /// fewer uses than the Backend would give. Both are optional, and the
@@ -2712,21 +2324,6 @@ extension Components {
                 case expiresInS = "expires_in_s"
                 case maxUses = "max_uses"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.expiresInS = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .expiresInS
-                )
-                self.maxUses = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .maxUses
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "expires_in_s",
-                    "max_uses"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PushKey`.
         public struct PushKey: Codable, Hashable, Sendable {
@@ -2753,21 +2350,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case publicKey = "public_key"
                 case keyId = "key_id"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.publicKey = try container.decode(
-                    Swift.String.self,
-                    forKey: .publicKey
-                )
-                self.keyId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .keyId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "public_key",
-                    "key_id"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PushSubscriptionCreate`.
@@ -2801,21 +2383,6 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case p256dh
                     case auth
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.p256dh = try container.decode(
-                        Swift.String.self,
-                        forKey: .p256dh
-                    )
-                    self.auth = try container.decode(
-                        Swift.String.self,
-                        forKey: .auth
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "p256dh",
-                        "auth"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/PushSubscriptionCreate/keys`.
@@ -2851,31 +2418,6 @@ extension Components {
                 case keys
                 case expirationTime = "expiration_time"
                 case keyId = "key_id"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.endpoint = try container.decode(
-                    Swift.String.self,
-                    forKey: .endpoint
-                )
-                self.keys = try container.decode(
-                    Components.Schemas.PushSubscriptionCreate.KeysPayload.self,
-                    forKey: .keys
-                )
-                self.expirationTime = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .expirationTime
-                )
-                self.keyId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .keyId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "endpoint",
-                    "keys",
-                    "expiration_time",
-                    "key_id"
-                ])
             }
         }
         /// A native app install's push token (draft 28), for `PUT` and `DELETE
@@ -2934,31 +2476,6 @@ extension Components {
                 case appId = "app_id"
                 case environment
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.platform = try container.decode(
-                    Swift.String.self,
-                    forKey: .platform
-                )
-                self.token = try container.decode(
-                    Swift.String.self,
-                    forKey: .token
-                )
-                self.appId = try container.decode(
-                    Swift.String.self,
-                    forKey: .appId
-                )
-                self.environment = try container.decode(
-                    Components.Schemas.NativePushRequest.EnvironmentPayload.self,
-                    forKey: .environment
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "platform",
-                    "token",
-                    "app_id",
-                    "environment"
-                ])
-            }
         }
         /// A registered native push token as its owner sees it: never the token.
         ///
@@ -3006,31 +2523,6 @@ extension Components {
                 case environment
                 case registeredAt = "registered_at"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.platform = try container.decode(
-                    Components.Schemas.NativePushRegistration.PlatformPayload.self,
-                    forKey: .platform
-                )
-                self.appId = try container.decode(
-                    Swift.String.self,
-                    forKey: .appId
-                )
-                self.environment = try container.decode(
-                    Components.Schemas.NativePushRegistration.EnvironmentPayload.self,
-                    forKey: .environment
-                )
-                self.registeredAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .registeredAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "platform",
-                    "app_id",
-                    "environment",
-                    "registered_at"
-                ])
-            }
         }
         /// A registered subscription as its owner sees it. Never carries the
         /// `keys` or the full endpoint.
@@ -3053,7 +2545,7 @@ extension Components {
             /// When a push was last accepted by the push service for it, or null.
             ///
             /// - Remark: Generated from `#/components/schemas/PushSubscription/last_delivered_at`.
-            public var lastDeliveredAt: Foundation.Date?
+            public var lastDeliveredAt: Components.Schemas.NullableTimestamp
             /// Creates a new `PushSubscription`.
             ///
             /// - Parameters:
@@ -3067,7 +2559,7 @@ extension Components {
                 endpointOrigin: Swift.String,
                 current: Swift.Bool,
                 createdAt: Components.Schemas.Timestamp,
-                lastDeliveredAt: Foundation.Date? = nil
+                lastDeliveredAt: Components.Schemas.NullableTimestamp
             ) {
                 self.id = id
                 self.endpointOrigin = endpointOrigin
@@ -3081,36 +2573,6 @@ extension Components {
                 case current
                 case createdAt = "created_at"
                 case lastDeliveredAt = "last_delivered_at"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.endpointOrigin = try container.decode(
-                    Swift.String.self,
-                    forKey: .endpointOrigin
-                )
-                self.current = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .current
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                self.lastDeliveredAt = try container.decodeIfPresent(
-                    Foundation.Date.self,
-                    forKey: .lastDeliveredAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "endpoint_origin",
-                    "current",
-                    "created_at",
-                    "last_delivered_at"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PushSubscriptionList`.
@@ -3223,26 +2685,6 @@ extension Components {
                     case role
                     case label
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.id = try container.decode(
-                        Components.Schemas.OpaqueId.self,
-                        forKey: .id
-                    )
-                    self.role = try container.decode(
-                        Components.Schemas.AssignmentOffer.DevicePayload.RolePayload.self,
-                        forKey: .role
-                    )
-                    self.label = try container.decode(
-                        Swift.String.self,
-                        forKey: .label
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "id",
-                        "role",
-                        "label"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/AssignmentOffer/device`.
             public var device: Components.Schemas.AssignmentOffer.DevicePayload
@@ -3259,16 +2701,6 @@ extension Components {
                 }
                 public enum CodingKeys: String, CodingKey {
                     case displayName = "display_name"
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.displayName = try container.decode(
-                        Swift.String.self,
-                        forKey: .displayName
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "display_name"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/AssignmentOffer/offered_by`.
@@ -3310,41 +2742,6 @@ extension Components {
                 case createdAt = "created_at"
                 case expiresAt = "expires_at"
                 case state
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.device = try container.decode(
-                    Components.Schemas.AssignmentOffer.DevicePayload.self,
-                    forKey: .device
-                )
-                self.offeredBy = try container.decode(
-                    Components.Schemas.AssignmentOffer.OfferedByPayload.self,
-                    forKey: .offeredBy
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                self.expiresAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .expiresAt
-                )
-                self.state = try container.decode(
-                    Components.Schemas.AssignmentOfferState.self,
-                    forKey: .state
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "device",
-                    "offered_by",
-                    "created_at",
-                    "expires_at",
-                    "state"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AssignmentOfferList`.
@@ -3411,16 +2808,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case label
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.label = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "label"
-                ])
-            }
         }
         /// A credential as its owner sees it: never its value.
         ///
@@ -3440,7 +2827,7 @@ extension Components {
             /// When the credential stops working, or null when it has no expiry. A credential at or past it is `expired` and is refused as an unknown credential (401 `unauthenticated`).
             ///
             /// - Remark: Generated from `#/components/schemas/CoverageCredential/expires_at`.
-            public var expiresAt: Foundation.Date?
+            public var expiresAt: Components.Schemas.NullableTimestamp
             /// - Remark: Generated from `#/components/schemas/CoverageCredential/state`.
             @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case active = "active"
@@ -3452,7 +2839,7 @@ extension Components {
             /// When it was revoked, or null.
             ///
             /// - Remark: Generated from `#/components/schemas/CoverageCredential/revoked_at`.
-            public var revokedAt: Foundation.Date?
+            public var revokedAt: Components.Schemas.NullableTimestamp
             /// Creates a new `CoverageCredential`.
             ///
             /// - Parameters:
@@ -3466,9 +2853,9 @@ extension Components {
                 id: Components.Schemas.OpaqueId,
                 kind: Components.Schemas.CoverageCredential.KindPayload,
                 createdAt: Components.Schemas.Timestamp,
-                expiresAt: Foundation.Date? = nil,
+                expiresAt: Components.Schemas.NullableTimestamp,
                 state: Components.Schemas.CoverageCredential.StatePayload,
-                revokedAt: Foundation.Date? = nil
+                revokedAt: Components.Schemas.NullableTimestamp
             ) {
                 self.id = id
                 self.kind = kind
@@ -3484,41 +2871,6 @@ extension Components {
                 case expiresAt = "expires_at"
                 case state
                 case revokedAt = "revoked_at"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.CoverageCredential.KindPayload.self,
-                    forKey: .kind
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                self.expiresAt = try container.decodeIfPresent(
-                    Foundation.Date.self,
-                    forKey: .expiresAt
-                )
-                self.state = try container.decode(
-                    Components.Schemas.CoverageCredential.StatePayload.self,
-                    forKey: .state
-                )
-                self.revokedAt = try container.decodeIfPresent(
-                    Foundation.Date.self,
-                    forKey: .revokedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "kind",
-                    "created_at",
-                    "expires_at",
-                    "state",
-                    "revoked_at"
-                ])
             }
         }
         /// The answer that issues a credential: the only place its value appears (`native-once`).
@@ -3541,7 +2893,7 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential/created_at`.
                 public var createdAt: Components.Schemas.Timestamp
                 /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential/expires_at`.
-                public var expiresAt: Foundation.Date?
+                public var expiresAt: Components.Schemas.NullableTimestamp
                 /// The bearer secret for `POST /api/coverage/v1/observations`. Shown once; never logged by the Backend, never in any later answer, and worth nothing elsewhere. The format is the Backend's.
                 ///
                 /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential/value`.
@@ -3558,7 +2910,7 @@ extension Components {
                     id: Components.Schemas.OpaqueId,
                     kind: Components.Schemas.IssuedCoverageCredential.CredentialPayload.KindPayload,
                     createdAt: Components.Schemas.Timestamp,
-                    expiresAt: Foundation.Date? = nil,
+                    expiresAt: Components.Schemas.NullableTimestamp,
                     value: Swift.String
                 ) {
                     self.id = id
@@ -3573,36 +2925,6 @@ extension Components {
                     case createdAt = "created_at"
                     case expiresAt = "expires_at"
                     case value
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.id = try container.decode(
-                        Components.Schemas.OpaqueId.self,
-                        forKey: .id
-                    )
-                    self.kind = try container.decode(
-                        Components.Schemas.IssuedCoverageCredential.CredentialPayload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.createdAt = try container.decode(
-                        Components.Schemas.Timestamp.self,
-                        forKey: .createdAt
-                    )
-                    self.expiresAt = try container.decodeIfPresent(
-                        Foundation.Date.self,
-                        forKey: .expiresAt
-                    )
-                    self.value = try container.decode(
-                        Swift.String.self,
-                        forKey: .value
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "id",
-                        "kind",
-                        "created_at",
-                        "expires_at",
-                        "value"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/IssuedCoverageCredential/credential`.
@@ -3622,21 +2944,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case sourceId = "source_id"
                 case credential
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sourceId = try container.decode(
-                    Components.Schemas.CoverageSourceId.self,
-                    forKey: .sourceId
-                )
-                self.credential = try container.decode(
-                    Components.Schemas.IssuedCoverageCredential.CredentialPayload.self,
-                    forKey: .credential
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "source_id",
-                    "credential"
-                ])
             }
         }
         /// The replay of an issuing request: the source and the credential as it stands now, with no value.
@@ -3662,21 +2969,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case sourceId = "source_id"
                 case credential
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sourceId = try container.decode(
-                    Components.Schemas.CoverageSourceId.self,
-                    forKey: .sourceId
-                )
-                self.credential = try container.decode(
-                    Components.Schemas.CoverageCredential.self,
-                    forKey: .credential
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "source_id",
-                    "credential"
-                ])
             }
         }
         /// A source's id, as coverage ingestion names it. Set by the Backend and stable across rotation.
@@ -3715,21 +3007,6 @@ extension Components {
                 case noticeVersion = "notice_version"
                 case scope
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.noticeVersion = try container.decode(
-                    Swift.String.self,
-                    forKey: .noticeVersion
-                )
-                self.scope = try container.decode(
-                    Components.Schemas.CoverageConsentRequest.ScopePayload.self,
-                    forKey: .scope
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "notice_version",
-                    "scope"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/CoverageWithdrawRequest`.
         public struct CoverageWithdrawRequest: Codable, Hashable, Sendable {
@@ -3746,16 +3023,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case withDeletion = "with_deletion"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.withDeletion = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .withDeletion
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "with_deletion"
-                ])
             }
         }
         /// The `ConsentRecord` of the coverage ingestion contract, verbatim: the
@@ -3819,46 +3086,6 @@ extension Components {
                 case withdrawnAt = "withdrawn_at"
                 case withdrawnWithDeletion = "withdrawn_with_deletion"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sourceId = try container.decode(
-                    Components.Schemas.CoverageSourceId.self,
-                    forKey: .sourceId
-                )
-                self.grantedBy = try container.decode(
-                    Swift.String.self,
-                    forKey: .grantedBy
-                )
-                self.grantedAt = try container.decode(
-                    Swift.Int.self,
-                    forKey: .grantedAt
-                )
-                self.noticeVersion = try container.decode(
-                    Swift.String.self,
-                    forKey: .noticeVersion
-                )
-                self.scope = try container.decode(
-                    Components.Schemas.CoverageConsent.ScopePayload.self,
-                    forKey: .scope
-                )
-                self.withdrawnAt = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .withdrawnAt
-                )
-                self.withdrawnWithDeletion = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .withdrawnWithDeletion
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "source_id",
-                    "granted_by",
-                    "granted_at",
-                    "notice_version",
-                    "scope",
-                    "withdrawn_at",
-                    "withdrawn_with_deletion"
-                ])
-            }
         }
         /// One of the caller's sources. `scope` is always `user` here. `state`
         /// is `retired` once consent was withdrawn with deletion: every credential
@@ -3877,7 +3104,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/CoverageSource/scope`.
             public var scope: Components.Schemas.CoverageSource.ScopePayload
             /// - Remark: Generated from `#/components/schemas/CoverageSource/label`.
-            public var label: Swift.String?
+            public var label: Components.Schemas.NullableString
             /// - Remark: Generated from `#/components/schemas/CoverageSource/created_at`.
             public var createdAt: Components.Schemas.Timestamp
             /// - Remark: Generated from `#/components/schemas/CoverageSource/state`.
@@ -3888,7 +3115,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/CoverageSource/state`.
             public var state: Components.Schemas.CoverageSource.StatePayload
             /// - Remark: Generated from `#/components/schemas/CoverageSource/consent`.
-            public var consent: Components.Schemas.CoverageConsent?
+            public var consent: Components.Schemas.NullableCoverageConsent
             /// Every credential of the source, newest first, the revoked ones included. At most one is `active`.
             ///
             /// - Remark: Generated from `#/components/schemas/CoverageSource/credentials`.
@@ -3906,10 +3133,10 @@ extension Components {
             public init(
                 sourceId: Components.Schemas.CoverageSourceId,
                 scope: Components.Schemas.CoverageSource.ScopePayload,
-                label: Swift.String? = nil,
+                label: Components.Schemas.NullableString,
                 createdAt: Components.Schemas.Timestamp,
                 state: Components.Schemas.CoverageSource.StatePayload,
-                consent: Components.Schemas.CoverageConsent? = nil,
+                consent: Components.Schemas.NullableCoverageConsent,
                 credentials: [Components.Schemas.CoverageCredential]
             ) {
                 self.sourceId = sourceId
@@ -3928,46 +3155,6 @@ extension Components {
                 case state
                 case consent
                 case credentials
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sourceId = try container.decode(
-                    Components.Schemas.CoverageSourceId.self,
-                    forKey: .sourceId
-                )
-                self.scope = try container.decode(
-                    Components.Schemas.CoverageSource.ScopePayload.self,
-                    forKey: .scope
-                )
-                self.label = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                self.state = try container.decode(
-                    Components.Schemas.CoverageSource.StatePayload.self,
-                    forKey: .state
-                )
-                self.consent = try container.decodeIfPresent(
-                    Components.Schemas.CoverageConsent.self,
-                    forKey: .consent
-                )
-                self.credentials = try container.decode(
-                    [Components.Schemas.CoverageCredential].self,
-                    forKey: .credentials
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "source_id",
-                    "scope",
-                    "label",
-                    "created_at",
-                    "state",
-                    "consent",
-                    "credentials"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/CoverageSourceList`.
@@ -4034,21 +3221,6 @@ extension Components {
                 case subscriptionId = "subscription_id"
                 case acceptedAt = "accepted_at"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.subscriptionId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .subscriptionId
-                )
-                self.acceptedAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .acceptedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "subscription_id",
-                    "accepted_at"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PushPreferences`.
         public struct PushPreferences: Codable, Hashable, Sendable {
@@ -4092,31 +3264,6 @@ extension Components {
                 case mutedConversationIds = "muted_conversation_ids"
                 case revision
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.direct = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .direct
-                )
-                self.channels = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .channels
-                )
-                self.mutedConversationIds = try container.decode(
-                    [Components.Schemas.OpaqueId].self,
-                    forKey: .mutedConversationIds
-                )
-                self.revision = try container.decode(
-                    Swift.Int.self,
-                    forKey: .revision
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "direct",
-                    "channels",
-                    "muted_conversation_ids",
-                    "revision"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PushPreferencesUpdate`.
         public struct PushPreferencesUpdate: Codable, Hashable, Sendable {
@@ -4151,31 +3298,6 @@ extension Components {
                 case channels
                 case mutedConversationIds = "muted_conversation_ids"
                 case expectedRevision = "expected_revision"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.direct = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .direct
-                )
-                self.channels = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .channels
-                )
-                self.mutedConversationIds = try container.decodeIfPresent(
-                    [Components.Schemas.OpaqueId].self,
-                    forKey: .mutedConversationIds
-                )
-                self.expectedRevision = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .expectedRevision
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "direct",
-                    "channels",
-                    "muted_conversation_ids",
-                    "expected_revision"
-                ])
             }
         }
         /// What one push carries: the plaintext the Backend encrypts for one
@@ -4292,51 +3414,6 @@ extension Components {
                     case truncated
                     case sentAt = "sent_at"
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.v = try container.decode(
-                        Components.Schemas.PushPayload.Case1Payload.VPayload.self,
-                        forKey: .v
-                    )
-                    self.kind = try container.decode(
-                        Components.Schemas.PushPayload.Case1Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.conversationId = try container.decode(
-                        Components.Schemas.OpaqueId.self,
-                        forKey: .conversationId
-                    )
-                    self.conversationKind = try container.decode(
-                        Components.Schemas.PushPayload.Case1Payload.ConversationKindPayload.self,
-                        forKey: .conversationKind
-                    )
-                    self.senderLabel = try container.decode(
-                        Swift.String.self,
-                        forKey: .senderLabel
-                    )
-                    self.text = try container.decode(
-                        Swift.String.self,
-                        forKey: .text
-                    )
-                    self.truncated = try container.decode(
-                        Swift.Bool.self,
-                        forKey: .truncated
-                    )
-                    self.sentAt = try container.decode(
-                        Components.Schemas.Timestamp.self,
-                        forKey: .sentAt
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "v",
-                        "kind",
-                        "conversation_id",
-                        "conversation_kind",
-                        "sender_label",
-                        "text",
-                        "truncated",
-                        "sent_at"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/PushPayload/case1`.
             case case1(Components.Schemas.PushPayload.Case1Payload)
@@ -4375,26 +3452,6 @@ extension Components {
                     case v
                     case kind
                     case sentAt = "sent_at"
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.v = try container.decode(
-                        Components.Schemas.PushPayload.Case2Payload.VPayload.self,
-                        forKey: .v
-                    )
-                    self.kind = try container.decode(
-                        Components.Schemas.PushPayload.Case2Payload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.sentAt = try container.decode(
-                        Components.Schemas.Timestamp.self,
-                        forKey: .sentAt
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "v",
-                        "kind",
-                        "sent_at"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/PushPayload/case2`.
@@ -4464,21 +3521,6 @@ extension Components {
                     case kind
                     case text
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.SendRequest.ContentPayload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.text = try container.decode(
-                        Swift.String.self,
-                        forKey: .text
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "text"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/SendRequest/content`.
             public var content: Components.Schemas.SendRequest.ContentPayload
@@ -4526,41 +3568,6 @@ extension Components {
                 case content
                 case scopeId = "scope_id"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.clientDraftId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .clientDraftId
-                )
-                self.clientAttemptId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .clientAttemptId
-                )
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.target = try container.decode(
-                    Components.Schemas.Target.self,
-                    forKey: .target
-                )
-                self.content = try container.decode(
-                    Components.Schemas.SendRequest.ContentPayload.self,
-                    forKey: .content
-                )
-                self.scopeId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .scopeId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "client_draft_id",
-                    "client_attempt_id",
-                    "identity_id",
-                    "target",
-                    "content",
-                    "scope_id"
-                ])
-            }
         }
         /// `acked` exists only for direct messages (native ACK; not a read
         /// receipt). It never appears for a channel target: channel sends have no
@@ -4581,15 +3588,7 @@ extension Components {
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/SendStatus`.
-        @frozen public enum SendStatus: String, Codable, Hashable, Sendable, CaseIterable {
-            case queued = "queued"
-            case dutyHeld = "duty_held"
-            case transmitted = "transmitted"
-            case acked = "acked"
-            case timedOut = "timed_out"
-            case failed = "failed"
-            case unknown = "unknown"
-        }
+        public typealias SendStatus = Swift.String
         /// Chat extensions. The repeater that transmitted a relayed send: when
         /// the sending identity's own Companion could not, the Backend built the
         /// packet with that identity's key and transmitted it through a repeater
@@ -4622,21 +3621,6 @@ extension Components {
                 case id
                 case label
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.label = try container.decode(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "label"
-                ])
-            }
         }
         /// For a channel target `status` is never `acked` (see `SendStatus`); a
         /// client that receives it anyway shows the attempt as transmitted.
@@ -4665,11 +3649,11 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/accepted_at`.
                 public var acceptedAt: Components.Schemas.Timestamp
                 /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/first_transmitted_at`.
-                public var firstTransmittedAt: Foundation.Date?
+                public var firstTransmittedAt: Components.Schemas.Timestamp?
                 /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/transmissions`.
                 public var transmissions: Swift.Int?
                 /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/acked_at`.
-                public var ackedAt: Foundation.Date?
+                public var ackedAt: Components.Schemas.Timestamp?
                 /// Chat extensions. Present on a Backend that serves the relay path.
                 /// The repeater that transmitted the attempt, or holds it for
                 /// transmission, when the sending identity's own Companion could not (offline or unreachable):
@@ -4721,7 +3705,7 @@ extension Components {
                     /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/PerOriginPayload/status`.
                     public var status: Components.Schemas.SendStatus
                     /// - Remark: Generated from `#/components/schemas/SendAttempt/status_evidence/PerOriginPayload/transmitted_at`.
-                    public var transmittedAt: Foundation.Date?
+                    public var transmittedAt: Components.Schemas.NullableTimestamp
                     /// Creates a new `PerOriginPayloadPayload`.
                     ///
                     /// - Parameters:
@@ -4731,7 +3715,7 @@ extension Components {
                     public init(
                         originOrdinal: Swift.Int,
                         status: Components.Schemas.SendStatus,
-                        transmittedAt: Foundation.Date? = nil
+                        transmittedAt: Components.Schemas.NullableTimestamp
                     ) {
                         self.originOrdinal = originOrdinal
                         self.status = status
@@ -4741,26 +3725,6 @@ extension Components {
                         case originOrdinal = "origin_ordinal"
                         case status
                         case transmittedAt = "transmitted_at"
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.originOrdinal = try container.decode(
-                            Swift.Int.self,
-                            forKey: .originOrdinal
-                        )
-                        self.status = try container.decode(
-                            Components.Schemas.SendStatus.self,
-                            forKey: .status
-                        )
-                        self.transmittedAt = try container.decodeIfPresent(
-                            Foundation.Date.self,
-                            forKey: .transmittedAt
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "origin_ordinal",
-                            "status",
-                            "transmitted_at"
-                        ])
                     }
                 }
                 /// Optional, absent until the Backend's multi-origin coordination
@@ -4796,9 +3760,9 @@ extension Components {
                 ///   - perOrigin: Optional, absent until the Backend's multi-origin coordination
                 public init(
                     acceptedAt: Components.Schemas.Timestamp,
-                    firstTransmittedAt: Foundation.Date? = nil,
+                    firstTransmittedAt: Components.Schemas.Timestamp? = nil,
                     transmissions: Swift.Int? = nil,
-                    ackedAt: Foundation.Date? = nil,
+                    ackedAt: Components.Schemas.Timestamp? = nil,
                     relayOrigin: Components.Schemas.RelayOrigin? = nil,
                     detail: Swift.String? = nil,
                     source: Components.Schemas.SendAttempt.StatusEvidencePayload.SourcePayload,
@@ -4950,36 +3914,6 @@ extension Components {
                 case _default = "default"
                 case widerThanDefault = "wider_than_default"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.label = try container.decode(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                self.breadth = try container.decode(
-                    Swift.Int.self,
-                    forKey: .breadth
-                )
-                self._default = try container.decode(
-                    Swift.Bool.self,
-                    forKey: ._default
-                )
-                self.widerThanDefault = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .widerThanDefault
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "label",
-                    "breadth",
-                    "default",
-                    "wider_than_default"
-                ])
-            }
         }
         /// What one text may be, counted by the Backend as the native packet
         /// counts it. `max_bytes` is the most UTF-8 bytes of `content.text` the
@@ -5047,26 +3981,6 @@ extension Components {
                     case scopeBytes = "scope_bytes"
                     case framingBytes = "framing_bytes"
                 }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.senderLabelBytes = try container.decode(
-                        Swift.Int.self,
-                        forKey: .senderLabelBytes
-                    )
-                    self.scopeBytes = try container.decode(
-                        Swift.Int.self,
-                        forKey: .scopeBytes
-                    )
-                    self.framingBytes = try container.decode(
-                        Swift.Int.self,
-                        forKey: .framingBytes
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "sender_label_bytes",
-                        "scope_bytes",
-                        "framing_bytes"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/SendBudget/overhead`.
             public var overhead: Components.Schemas.SendBudget.OverheadPayload
@@ -5098,36 +4012,6 @@ extension Components {
                 case nativePayloadBytes = "native_payload_bytes"
                 case overhead
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.unit = try container.decode(
-                    Components.Schemas.SendBudget.UnitPayload.self,
-                    forKey: .unit
-                )
-                self.encoding = try container.decode(
-                    Components.Schemas.SendBudget.EncodingPayload.self,
-                    forKey: .encoding
-                )
-                self.maxBytes = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxBytes
-                )
-                self.nativePayloadBytes = try container.decode(
-                    Swift.Int.self,
-                    forKey: .nativePayloadBytes
-                )
-                self.overhead = try container.decode(
-                    Components.Schemas.SendBudget.OverheadPayload.self,
-                    forKey: .overhead
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "unit",
-                    "encoding",
-                    "max_bytes",
-                    "native_payload_bytes",
-                    "overhead"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SendOptions`.
         public struct SendOptions: Codable, Hashable, Sendable {
@@ -5150,7 +4034,7 @@ extension Components {
             /// The scope `budget` is for: the one asked for, else the default. `null` when there is no scope to name.
             ///
             /// - Remark: Generated from `#/components/schemas/SendOptions/scope_id`.
-            public var scopeId: Components.Schemas.OpaqueId?
+            public var scopeId: Components.Schemas.NullableOpaqueId
             /// The scopes this identity may use for this target. Empty when the identity is not `authorized` or the target takes no scope.
             ///
             /// - Remark: Generated from `#/components/schemas/SendOptions/scopes`.
@@ -5158,7 +4042,7 @@ extension Components {
             /// The budget in `scope_id`; `null` when the identity is not `authorized`.
             ///
             /// - Remark: Generated from `#/components/schemas/SendOptions/budget`.
-            public var budget: Components.Schemas.SendBudget?
+            public var budget: Components.Schemas.NullableSendBudget
             /// `backend`: whether `POST /send-attempts` as this identity is offered
             /// now, and if not why. `direct`: whether the Backend authorizes a
             /// Bluetooth or USB send through `device_id`, and if not why. Neither
@@ -5178,31 +4062,17 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend`.
                 public struct BackendPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend/state`.
-                    @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case available = "available"
-                        case unavailable = "unavailable"
-                    }
-                    /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend/state`.
-                    public var state: Components.Schemas.SendOptions.PathsPayload.BackendPayload.StatePayload
+                    public var state: Swift.String
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend/reason`.
-                    @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case sendingDisabled = "sending_disabled"
-                        case identityReceiveOnly = "identity_receive_only"
-                        case identityDeviceAbsent = "identity_device_absent"
-                        case contactNotHeld = "contact_not_held"
-                        case noEligibleRelay = "no_eligible_relay"
-                        case _empty_ = ""
-                    }
-                    /// - Remark: Generated from `#/components/schemas/SendOptions/paths/backend/reason`.
-                    public var reason: Components.Schemas.SendOptions.PathsPayload.BackendPayload.ReasonPayload?
+                    public var reason: Components.Schemas.NullableString
                     /// Creates a new `BackendPayload`.
                     ///
                     /// - Parameters:
                     ///   - state:
                     ///   - reason:
                     public init(
-                        state: Components.Schemas.SendOptions.PathsPayload.BackendPayload.StatePayload,
-                        reason: Components.Schemas.SendOptions.PathsPayload.BackendPayload.ReasonPayload? = nil
+                        state: Swift.String,
+                        reason: Components.Schemas.NullableString
                     ) {
                         self.state = state
                         self.reason = reason
@@ -5210,21 +4080,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case state
                         case reason
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.state = try container.decode(
-                            Components.Schemas.SendOptions.PathsPayload.BackendPayload.StatePayload.self,
-                            forKey: .state
-                        )
-                        self.reason = try container.decodeIfPresent(
-                            Components.Schemas.SendOptions.PathsPayload.BackendPayload.ReasonPayload.self,
-                            forKey: .reason
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "state",
-                            "reason"
-                        ])
                     }
                 }
                 /// `unavailable` with `no_eligible_relay` when the identity's own
@@ -5261,33 +4116,17 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay`.
                 public struct RelayPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay/state`.
-                    @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case available = "available"
-                        case unavailable = "unavailable"
-                    }
-                    /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay/state`.
-                    public var state: Components.Schemas.SendOptions.PathsPayload.RelayPayload.StatePayload
+                    public var state: Swift.String
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay/reason`.
-                    @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case sendingDisabled = "sending_disabled"
-                        case identityReceiveOnly = "identity_receive_only"
-                        case identityDeviceAbsent = "identity_device_absent"
-                        case contactNotHeld = "contact_not_held"
-                        case ownCompanionAvailable = "own_companion_available"
-                        case noEligibleRelay = "no_eligible_relay"
-                        case dutyCycleHold = "duty_cycle_hold"
-                        case _empty_ = ""
-                    }
-                    /// - Remark: Generated from `#/components/schemas/SendOptions/paths/relay/reason`.
-                    public var reason: Components.Schemas.SendOptions.PathsPayload.RelayPayload.ReasonPayload?
+                    public var reason: Components.Schemas.NullableString
                     /// Creates a new `RelayPayload`.
                     ///
                     /// - Parameters:
                     ///   - state:
                     ///   - reason:
                     public init(
-                        state: Components.Schemas.SendOptions.PathsPayload.RelayPayload.StatePayload,
-                        reason: Components.Schemas.SendOptions.PathsPayload.RelayPayload.ReasonPayload? = nil
+                        state: Swift.String,
+                        reason: Components.Schemas.NullableString
                     ) {
                         self.state = state
                         self.reason = reason
@@ -5295,21 +4134,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case state
                         case reason
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.state = try container.decode(
-                            Components.Schemas.SendOptions.PathsPayload.RelayPayload.StatePayload.self,
-                            forKey: .state
-                        )
-                        self.reason = try container.decodeIfPresent(
-                            Components.Schemas.SendOptions.PathsPayload.RelayPayload.ReasonPayload.self,
-                            forKey: .reason
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "state",
-                            "reason"
-                        ])
                     }
                 }
                 /// Chat extensions, on a Backend that serves the relay path (absent
@@ -5338,23 +4162,11 @@ extension Components {
                 /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct`.
                 public struct DirectPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/state`.
-                    @frozen public enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case permitted = "permitted"
-                        case notPermitted = "not_permitted"
-                    }
-                    /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/state`.
-                    public var state: Components.Schemas.SendOptions.PathsPayload.DirectPayload.StatePayload
+                    public var state: Swift.String
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/device_id`.
-                    public var deviceId: Swift.String?
+                    public var deviceId: Components.Schemas.NullableString
                     /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/reason`.
-                    @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case identityReceiveOnly = "identity_receive_only"
-                        case identityDeviceAbsent = "identity_device_absent"
-                        case contactNotHeld = "contact_not_held"
-                        case _empty_ = ""
-                    }
-                    /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct/reason`.
-                    public var reason: Components.Schemas.SendOptions.PathsPayload.DirectPayload.ReasonPayload?
+                    public var reason: Components.Schemas.NullableString
                     /// Creates a new `DirectPayload`.
                     ///
                     /// - Parameters:
@@ -5362,9 +4174,9 @@ extension Components {
                     ///   - deviceId:
                     ///   - reason:
                     public init(
-                        state: Components.Schemas.SendOptions.PathsPayload.DirectPayload.StatePayload,
-                        deviceId: Swift.String? = nil,
-                        reason: Components.Schemas.SendOptions.PathsPayload.DirectPayload.ReasonPayload? = nil
+                        state: Swift.String,
+                        deviceId: Components.Schemas.NullableString,
+                        reason: Components.Schemas.NullableString
                     ) {
                         self.state = state
                         self.deviceId = deviceId
@@ -5374,26 +4186,6 @@ extension Components {
                         case state
                         case deviceId = "device_id"
                         case reason
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.state = try container.decode(
-                            Components.Schemas.SendOptions.PathsPayload.DirectPayload.StatePayload.self,
-                            forKey: .state
-                        )
-                        self.deviceId = try container.decodeIfPresent(
-                            Swift.String.self,
-                            forKey: .deviceId
-                        )
-                        self.reason = try container.decodeIfPresent(
-                            Components.Schemas.SendOptions.PathsPayload.DirectPayload.ReasonPayload.self,
-                            forKey: .reason
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "state",
-                            "device_id",
-                            "reason"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/schemas/SendOptions/paths/direct`.
@@ -5417,26 +4209,6 @@ extension Components {
                     case backend
                     case relay
                     case direct
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.backend = try container.decode(
-                        Components.Schemas.SendOptions.PathsPayload.BackendPayload.self,
-                        forKey: .backend
-                    )
-                    self.relay = try container.decodeIfPresent(
-                        Components.Schemas.SendOptions.PathsPayload.RelayPayload.self,
-                        forKey: .relay
-                    )
-                    self.direct = try container.decode(
-                        Components.Schemas.SendOptions.PathsPayload.DirectPayload.self,
-                        forKey: .direct
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "backend",
-                        "relay",
-                        "direct"
-                    ])
                 }
             }
             /// `backend`: whether `POST /send-attempts` as this identity is offered
@@ -5464,9 +4236,9 @@ extension Components {
                 identityId: Components.Schemas.OpaqueId,
                 target: Components.Schemas.Target,
                 sendAuthorization: Components.Schemas.SendOptions.SendAuthorizationPayload,
-                scopeId: Components.Schemas.OpaqueId? = nil,
+                scopeId: Components.Schemas.NullableOpaqueId,
                 scopes: [Components.Schemas.RegionScope],
-                budget: Components.Schemas.SendBudget? = nil,
+                budget: Components.Schemas.NullableSendBudget,
                 paths: Components.Schemas.SendOptions.PathsPayload,
                 asOf: Components.Schemas.Timestamp
             ) {
@@ -5488,51 +4260,6 @@ extension Components {
                 case budget
                 case paths
                 case asOf = "as_of"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.target = try container.decode(
-                    Components.Schemas.Target.self,
-                    forKey: .target
-                )
-                self.sendAuthorization = try container.decode(
-                    Components.Schemas.SendOptions.SendAuthorizationPayload.self,
-                    forKey: .sendAuthorization
-                )
-                self.scopeId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .scopeId
-                )
-                self.scopes = try container.decode(
-                    [Components.Schemas.RegionScope].self,
-                    forKey: .scopes
-                )
-                self.budget = try container.decodeIfPresent(
-                    Components.Schemas.SendBudget.self,
-                    forKey: .budget
-                )
-                self.paths = try container.decode(
-                    Components.Schemas.SendOptions.PathsPayload.self,
-                    forKey: .paths
-                )
-                self.asOf = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .asOf
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "identity_id",
-                    "target",
-                    "send_authorization",
-                    "scope_id",
-                    "scopes",
-                    "budget",
-                    "paths",
-                    "as_of"
-                ])
             }
         }
         /// An `Error` for a refused send, with two optional members. For
@@ -5587,41 +4314,6 @@ extension Components {
                 case budget
                 case usedBytes = "used_bytes"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Swift.String.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                self.requestId = try container.decode(
-                    Swift.String.self,
-                    forKey: .requestId
-                )
-                self.retryable = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .retryable
-                )
-                self.budget = try container.decodeIfPresent(
-                    Components.Schemas.SendBudget.self,
-                    forKey: .budget
-                )
-                self.usedBytes = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .usedBytes
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message",
-                    "request_id",
-                    "retryable",
-                    "budget",
-                    "used_bytes"
-                ])
-            }
         }
         /// A send the Reader's own connected device made, as the device itself
         /// reported it. The identity is the one the device sent as.
@@ -5662,21 +4354,6 @@ extension Components {
                 public enum CodingKeys: String, CodingKey {
                     case kind
                     case text
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.kind = try container.decode(
-                        Components.Schemas.LocalSendReport.ContentPayload.KindPayload.self,
-                        forKey: .kind
-                    )
-                    self.text = try container.decode(
-                        Swift.String.self,
-                        forKey: .text
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "kind",
-                        "text"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/LocalSendReport/content`.
@@ -5761,61 +4438,6 @@ extension Components {
                 case status
                 case sentAt = "sent_at"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.clientDraftId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .clientDraftId
-                )
-                self.clientAttemptId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .clientAttemptId
-                )
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.target = try container.decode(
-                    Components.Schemas.Target.self,
-                    forKey: .target
-                )
-                self.content = try container.decode(
-                    Components.Schemas.LocalSendReport.ContentPayload.self,
-                    forKey: .content
-                )
-                self.scopeId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .scopeId
-                )
-                self.packetHash = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .packetHash
-                )
-                self.localPath = try container.decode(
-                    Components.Schemas.LocalSendReport.LocalPathPayload.self,
-                    forKey: .localPath
-                )
-                self.status = try container.decode(
-                    Components.Schemas.LocalSendReport.StatusPayload.self,
-                    forKey: .status
-                )
-                self.sentAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .sentAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "client_draft_id",
-                    "client_attempt_id",
-                    "identity_id",
-                    "target",
-                    "content",
-                    "scope_id",
-                    "packet_hash",
-                    "local_path",
-                    "status",
-                    "sent_at"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/LocalSendRecord`.
         public struct LocalSendRecord: Codable, Hashable, Sendable {
@@ -5841,7 +4463,7 @@ extension Components {
             /// The one history message this record is, or `null` while it is not yet in history.
             ///
             /// - Remark: Generated from `#/components/schemas/LocalSendRecord/message_id`.
-            public var messageId: Components.Schemas.OpaqueId?
+            public var messageId: Components.Schemas.NullableOpaqueId
             /// Always 0. A report is a record; the Backend transmits nothing because of it.
             ///
             /// - Remark: Generated from `#/components/schemas/LocalSendRecord/backend_transmissions`.
@@ -5876,7 +4498,7 @@ extension Components {
                 identityId: Components.Schemas.OpaqueId,
                 status: Components.Schemas.SendStatus,
                 matched: Swift.Bool,
-                messageId: Components.Schemas.OpaqueId? = nil,
+                messageId: Components.Schemas.NullableOpaqueId,
                 backendTransmissions: Components.Schemas.LocalSendRecord.BackendTransmissionsPayload,
                 createdAt: Components.Schemas.Timestamp,
                 updatedAt: Components.Schemas.Timestamp
@@ -5903,61 +4525,6 @@ extension Components {
                 case backendTransmissions = "backend_transmissions"
                 case createdAt = "created_at"
                 case updatedAt = "updated_at"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .id
-                )
-                self.clientAttemptId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .clientAttemptId
-                )
-                self.path = try container.decode(
-                    Components.Schemas.LocalSendRecord.PathPayload.self,
-                    forKey: .path
-                )
-                self.identityId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .identityId
-                )
-                self.status = try container.decode(
-                    Components.Schemas.SendStatus.self,
-                    forKey: .status
-                )
-                self.matched = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .matched
-                )
-                self.messageId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .messageId
-                )
-                self.backendTransmissions = try container.decode(
-                    Components.Schemas.LocalSendRecord.BackendTransmissionsPayload.self,
-                    forKey: .backendTransmissions
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                self.updatedAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .updatedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "client_attempt_id",
-                    "path",
-                    "identity_id",
-                    "status",
-                    "matched",
-                    "message_id",
-                    "backend_transmissions",
-                    "created_at",
-                    "updated_at"
-                ])
             }
         }
         /// The closed list of reasons (draft 27). A value outside it is 422 `invalid`.
@@ -6031,41 +4598,6 @@ extension Components {
                 case reason
                 case note
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.target = try container.decode(
-                    Components.Schemas.ReportRequest.TargetPayload.self,
-                    forKey: .target
-                )
-                self.conversationId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .conversationId
-                )
-                self.messageId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .messageId
-                )
-                self.contactId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .contactId
-                )
-                self.reason = try container.decode(
-                    Components.Schemas.ReportReason.self,
-                    forKey: .reason
-                )
-                self.note = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .note
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "target",
-                    "conversation_id",
-                    "message_id",
-                    "contact_id",
-                    "reason",
-                    "note"
-                ])
-            }
         }
         /// Draft 27. A recorded report. It carries the request's target and
         /// `reason` as first made, and never the `note`.
@@ -6128,46 +4660,6 @@ extension Components {
                 case reason
                 case createdAt = "created_at"
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.reportId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .reportId
-                )
-                self.target = try container.decode(
-                    Components.Schemas.Report.TargetPayload.self,
-                    forKey: .target
-                )
-                self.conversationId = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .conversationId
-                )
-                self.messageId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .messageId
-                )
-                self.contactId = try container.decodeIfPresent(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .contactId
-                )
-                self.reason = try container.decode(
-                    Components.Schemas.ReportReason.self,
-                    forKey: .reason
-                )
-                self.createdAt = try container.decode(
-                    Components.Schemas.Timestamp.self,
-                    forKey: .createdAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "report_id",
-                    "target",
-                    "conversation_id",
-                    "message_id",
-                    "contact_id",
-                    "reason",
-                    "created_at"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ReadRequest`.
         public struct ReadRequest: Codable, Hashable, Sendable {
@@ -6184,16 +4676,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case upTo = "up_to"
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.upTo = try container.decode(
-                    Components.Schemas.OpaqueId.self,
-                    forKey: .upTo
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "up_to"
-                ])
             }
         }
         /// `resource_id` by `kind`: the conversation id for `message` and
@@ -6422,28 +4904,19 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/LeaseKey/key_id`.
             public var keyId: Components.Schemas.OpaqueId
             /// - Remark: Generated from `#/components/schemas/LeaseKey/algorithm`.
-            @frozen public enum AlgorithmPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case ed25519 = "Ed25519"
-            }
-            /// - Remark: Generated from `#/components/schemas/LeaseKey/algorithm`.
-            public var algorithm: Components.Schemas.LeaseKey.AlgorithmPayload
+            public var algorithm: Swift.String
             /// The raw 32-byte Ed25519 public key, base64url without padding.
             ///
             /// - Remark: Generated from `#/components/schemas/LeaseKey/public_key`.
             public var publicKey: Swift.String
             /// - Remark: Generated from `#/components/schemas/LeaseKey/status`.
-            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case active = "active"
-                case retired = "retired"
-            }
-            /// - Remark: Generated from `#/components/schemas/LeaseKey/status`.
-            public var status: Components.Schemas.LeaseKey.StatusPayload
+            public var status: Swift.String
             /// - Remark: Generated from `#/components/schemas/LeaseKey/not_before`.
             public var notBefore: Components.Schemas.Timestamp
             /// Null while the key still signs leases.
             ///
             /// - Remark: Generated from `#/components/schemas/LeaseKey/not_after`.
-            public var notAfter: Components.Schemas.Timestamp?
+            public var notAfter: Components.Schemas.NullableTimestamp
             /// Creates a new `LeaseKey`.
             ///
             /// - Parameters:
@@ -6455,11 +4928,11 @@ extension Components {
             ///   - notAfter: Null while the key still signs leases.
             public init(
                 keyId: Components.Schemas.OpaqueId,
-                algorithm: Components.Schemas.LeaseKey.AlgorithmPayload,
+                algorithm: Swift.String,
                 publicKey: Swift.String,
-                status: Components.Schemas.LeaseKey.StatusPayload,
+                status: Swift.String,
                 notBefore: Components.Schemas.Timestamp,
-                notAfter: Components.Schemas.Timestamp? = nil
+                notAfter: Components.Schemas.NullableTimestamp
             ) {
                 self.keyId = keyId
                 self.algorithm = algorithm
@@ -6500,5 +4973,21 @@ extension Components {
                 case asOf = "as_of"
             }
         }
+        /// - Remark: Generated from `#/components/schemas/NullableChannel`.
+        public typealias NullableChannel = ReaderNullable<Components.Schemas.Channel>
+        /// - Remark: Generated from `#/components/schemas/NullableContact`.
+        public typealias NullableContact = ReaderNullable<Components.Schemas.Contact>
+        /// - Remark: Generated from `#/components/schemas/NullableCoverageConsent`.
+        public typealias NullableCoverageConsent = ReaderNullable<Components.Schemas.CoverageConsent>
+        /// - Remark: Generated from `#/components/schemas/NullableInt`.
+        public typealias NullableInt = ReaderNullable<Int>
+        /// - Remark: Generated from `#/components/schemas/NullableOpaqueId`.
+        public typealias NullableOpaqueId = ReaderNullable<Components.Schemas.OpaqueId>
+        /// - Remark: Generated from `#/components/schemas/NullableSendBudget`.
+        public typealias NullableSendBudget = ReaderNullable<Components.Schemas.SendBudget>
+        /// - Remark: Generated from `#/components/schemas/NullableString`.
+        public typealias NullableString = ReaderNullable<String>
+        /// - Remark: Generated from `#/components/schemas/NullableTimestamp`.
+        public typealias NullableTimestamp = ReaderNullable<Components.Schemas.Timestamp>
     }
 }

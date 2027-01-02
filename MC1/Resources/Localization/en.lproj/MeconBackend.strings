@@ -45,6 +45,9 @@
 /* Shown when a stored session is no longer valid */
 "ended.session_expired" = "Your session has ended. Sign in again.";
 
+/* Shown when the Backend revoked the session or the device's credential */
+"ended.revoked" = "This session was revoked, and what this device kept for offline use was removed. Sign in again.";
+
 /* Shown when the link was opened but this app did not receive the sign-in */
 "ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
 
@@ -258,6 +261,69 @@
 /* MECON Backend: Shown when an invitation arrives while a Deployment is already joined */
 "join.already_joined" = "This app has already joined a Deployment. Leave it before joining from another invitation.";
 
+/* MECON Backend: section header for the devices assigned to the account */
+"devices.header" = "Devices";
+
+/* MECON Backend: a device's type, a Companion radio */
+"devices.role.companion" = "Companion";
+
+/* MECON Backend: a device's type, a repeater */
+"devices.role.repeater" = "Repeater";
+
+/* MECON Backend: a device's type, a room server */
+"devices.role.room_server" = "Room server";
+
+/* MECON Backend: a device's type when the Backend does not know it */
+"devices.role.unknown" = "Unknown type";
+
+/* MECON Backend: section header for the offers to assign a device to the account */
+"offers.header" = "Device Offers";
+
+/* MECON Backend: footer explaining what accepting a device offer does */
+"offers.footer" = "Accepting assigns the device to your account at once. Declining ends the offer.";
+
+/* MECON Backend: who offers the device (first argument) and when the offer expires (second) */
+"offers.detail" = "Offered by %@. Expires %@.";
+
+/* MECON Backend: button that accepts a device offer */
+"offers.accept" = "Accept";
+
+/* MECON Backend: button that declines a device offer */
+"offers.decline" = "Decline";
+
+/* MECON Backend: title of the question before a device offer is declined; the argument is the device's name */
+"offers.confirm_decline" = "Decline %@?";
+
+/* MECON Backend: a device offer the user accepted */
+"offers.accepted" = "Accepted. The device is assigned to you.";
+
+/* MECON Backend: a device offer the user declined */
+"offers.declined" = "Declined.";
+
+/* MECON Backend: shown when the device offers could not be read */
+"offers.failed" = "The device offers could not be read.";
+
+/* MECON Backend: an answer refused because the offer expired */
+"offers.refused.expired" = "The offer has expired. Nothing was changed.";
+
+/* MECON Backend: an answer refused because the offer was answered before */
+"offers.refused.answered" = "The offer was already answered.";
+
+/* MECON Backend: an answer refused because the offer was withdrawn or replaced */
+"offers.refused.withdrawn" = "The offer was withdrawn. Nothing was changed.";
+
+/* MECON Backend: an accept refused because the offerer may no longer assign the device */
+"offers.refused.authority_lost" = "Whoever made this offer may no longer assign the device. You can only decline it.";
+
+/* MECON Backend: an accept refused because another account has the device */
+"offers.refused.device_assigned" = "The device is assigned to another account. Nothing was changed.";
+
+/* MECON Backend: an answer refused because the Backend does not know the offer */
+"offers.refused.not_found" = "The Backend no longer has this offer.";
+
+/* MECON Backend: an answer not sent because the Backend does not serve device offers */
+"offers.refused.not_offered" = "This Backend does not offer device assignment.";
+
 /* MECON Backend: section header for the links to an identity's Backend contacts and channels */
 "writes.header" = "Contacts and Channels";
 
@@ -392,6 +458,12 @@
 
 /* MECON Backend contacts: shown when the list is empty */
 "contacts.empty" = "No contacts.";
+
+/* MECON Backend contacts: shown below the contacts read so far while the rest is read */
+"contacts.loading" = "Loading contacts…";
+
+/* MECON Backend contacts: shown below the contacts read so far when the rest could not be read */
+"contacts.failed" = "Not all contacts could be loaded.";
 
 /* MECON Backend contacts: label for the start of a contact's public key */
 "contacts.key_prefix" = "Key starts with";

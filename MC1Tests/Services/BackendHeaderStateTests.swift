@@ -8,7 +8,8 @@ import Testing
 struct BackendHeaderStateTests {
   private static func signedIn() throws -> ReaderAccount.State {
     let json = #"""
-    {"user": {"id": "usr_1", "display_name": "Synthetic"}, "capabilities": {}, "contract_version": "1.0",
+    {"user": {"id": "usr_1", "display_name": "Synthetic"}, "contract_version": "1.0",
+     "capabilities": {"devices": "available", "messaging": "available", "send": "available", "events": "available", "observations": "unavailable"},
      "csrf_token": "synthetic-csrf-token", "expires_at": "2030-01-01T00:00:00Z"}
     """#
     return try .signedIn(JSONDecoder().decode(Session.self, from: Data(json.utf8)))

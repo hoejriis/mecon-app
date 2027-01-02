@@ -111,6 +111,20 @@ import Testing
     try expectNil(harness.cookies["reader-a.example.invalid"]?.load())
   }
 
+  @Test(arguments: ["session_revoked", "credential_revoked"])
+  func `a stored session the Backend answers revoked ends as revoked and is forgotten`(code: String) async throws {
+    let harness = Harness(endpoint: Self.hostA, cookieA: SessionCookie(value: "synthetic")) { _ in
+      jsonResponse(401, errorBody(code))
+    }
+    let account = harness.account()
+    await account.restore()
+    let state = await account.state
+    expectEqual(state, .ended(.revoked))
+    let unreachable = await account.sessionUnreachable
+    expectEqual(unreachable, false)
+    try expectNil(harness.cookies["reader-a.example.invalid"]?.load())
+  }
+
   @Test func `no stored session reads as signed out, not expired`() async {
     let harness = Harness(endpoint: Self.hostA) { _ in jsonResponse(401, errorBody("unauthenticated")) }
     let account = harness.account()

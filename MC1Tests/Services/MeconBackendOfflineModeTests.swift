@@ -154,7 +154,8 @@ struct MeconBackendOfflineModeTests {
     }
   }
 
-  private func makeModel(_ backend: OfflineSwitchBackend, cache: OfflineCache) throws -> MeconBackendModel {
+  private func makeModel(_ backend: OfflineSwitchBackend, cache: OfflineCache,
+                         integrations: BackendIntegrationStore = BackendIntegrationStore()) throws -> MeconBackendModel {
     let url = try #require(URL(string: "https://\(Self.host)/api/reader/v1"))
     let cookies = InMemorySessionCookieStore(initial: SessionCookie(value: "synthetic"))
     let account = ReaderAccount(
@@ -162,7 +163,7 @@ struct MeconBackendOfflineModeTests {
       cookieStores: { _ in cookies },
       makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: backend, eventTransport: backend) }
     )
-    let model = MeconBackendModel(account: account, offlineCache: cache)
+    let model = MeconBackendModel(account: account, offlineCache: cache, integrations: integrations)
     model.draftSaveDelay = .zero
     return model
   }
@@ -341,6 +342,126 @@ struct MeconBackendOfflineModeTests {
     #expect(model.chats.isEmpty)
     #expect(try device.files.names().isEmpty)
     #expect(try device.keys.names().isEmpty)
+  }
+
+  @Test(arguments: ["session_revoked", "credential_revoked"])
+  func `a session found revoked at launch purges the remembered account and its link time`(code: String) async throws {
+    let device = Device()
+    let defaults = try #require(UserDefaults(suiteName: "mecon-revoked-launch-\(UUID().uuidString)"))
+    let integrations = BackendIntegrationStore(defaults: defaults)
+    let backend = OfflineSwitchBackend()
+    let first = try makeModel(backend, cache: device.cache(), integrations: integrations)
+    await first.loadIfNeeded()
+    try await waitUntil("history read") { first.snapshot?.isHistoryLoaded("conv_1") == true }
+    await first.settleOfflineCache()
+    #expect(integrations.integratedAt(Self.alice) != nil)
+    #expect(try await device.cache().rememberedAccount(namespace: Self.alice.namespace) == Self.alice)
+
+    // The next launch: the Backend answers, and the stored session was revoked meanwhile. Nothing
+    // is signed in or unlocked, so only the remembered account names what to purge.
+    backend.inner.endSession(code: code)
+    let model = try makeModel(backend, cache: device.cache(), integrations: integrations)
+    await model.loadIfNeeded()
+    #expect(model.state == .ended(.revoked))
+    await model.settleOfflineCache()
+    #expect(try await device.cache().rememberedAccount(namespace: Self.alice.namespace) == nil)
+    #expect(try device.files.names().isEmpty)
+    #expect(try device.keys.names().isEmpty)
+    #expect(integrations.integratedAt(Self.alice) == nil)
+  }
+
+  @Test
+  func `a revoked answer to the offline reconnect try ends offline use`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    let model = try await offlineRun(device, backend: backend)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.chats.map(\.title) == ["Synthetic chat"])
+
+    backend.inner.endSession(code: "session_revoked")
+    backend.setOffline(false)
+    await model.reconnectIfOffline()
+    #expect(model.state == .ended(.revoked))
+    await model.settleOfflineCache()
+    #expect(model.isOffline == false)
+    #expect(model.offlineAccount == nil)
+    #expect(model.chats.isEmpty)
+    #expect(model.snapshot == nil)
+    #expect(try device.files.names().isEmpty)
+    #expect(try device.keys.names().isEmpty)
+  }
+
+  // MARK: A joined Deployment whose discovery chooses no endpoint
+
+  private static let deployment = "dep_00112233445566778899aabbccddeeff"
+  private static let onReader = DiscoveredEndpoint(
+    deploymentId: deployment, endpointId: "ep-reader", instanceId: "i-reader", origin: "https://\(host)",
+    kind: .cloud, idScope: "deployment", sessionId: "synthetic", sessionExpires: 2_000_000_000
+  )
+
+  /// A model in discovery mode, signed in through the endpoint `onReader` and live there.
+  private func liveOnDiscovery(_ backend: OfflineSwitchBackend, device: Device) async throws -> MeconBackendModel {
+    let manual = ReaderAccount(endpointStore: InMemoryEndpointStore(), cookieStores: { _ in InMemorySessionCookieStore() })
+    let model = MeconBackendModel(account: manual, discoveredAccount: { endpoint, url in
+      let cookies = InMemorySessionCookieStore(initial: endpoint.sessionId.map { SessionCookie(value: $0) })
+      return ReaderAccount(
+        endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in cookies },
+        makeClient: { url, _ in ReaderAPIClient(baseURL: url, transport: backend, eventTransport: backend) }
+      )
+    }, offlineCache: device.cache())
+    model.draftSaveDelay = .zero
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: Self.onReader)
+    try await waitUntil("snapshot") { model.snapshot?.isHistoryLoaded("conv_1") == true }
+    try await waitUntil("live") { if case .live = model.syncStatus { true } else { false } }
+    await model.settleOfflineCache()
+    #expect(model.isOffline == false)
+    return model
+  }
+
+  @Test
+  func `no endpoint left while a snapshot is shown is offline, and offers the unlock`() async throws {
+    let device = Device()
+    let model = try await liveOnDiscovery(OfflineSwitchBackend(), device: device)
+    let scope = try #require(model.offlineScope)
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: nil)
+    #expect(model.snapshot != nil, "the snapshot stays on screen")
+    #expect(model.isOffline)
+    #expect(model.offlineAccount == scope)
+    #expect(model.showsOfflineShell)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.offlineRead.isUnlocked)
+    #expect(model.chats.map(\.title) == ["Synthetic chat"])
+  }
+
+  @Test
+  func `offline after failed reconnects stays offline when no endpoint is left`() async throws {
+    let device = Device()
+    let backend = OfflineSwitchBackend()
+    let model = try await liveOnDiscovery(backend, device: device)
+    backend.setOffline(true)
+    backend.inner.dropStream()
+    try await waitUntil("offline after reconnects") { model.isOffline }
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: nil)
+    #expect(model.isOffline, "a paused sync does not end offline mode")
+    #expect(model.showsOfflineShell)
+  }
+
+  @Test
+  func `an endpoint chosen again leaves offline mode`() async throws {
+    let device = Device()
+    let model = try await liveOnDiscovery(OfflineSwitchBackend(), device: device)
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: nil)
+    #expect(model.isOffline)
+    await model.unlockOffline(reason: "Synthetic reason")
+    #expect(model.offlineRead.isUnlocked)
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: Self.onReader)
+    try await waitUntil("live again") { if case .live = model.syncStatus { true } else { false } }
+    #expect(model.isOffline == false)
+    #expect(model.showsOfflineShell == false)
+    #expect(model.offlineRead == .locked)
   }
 
   @Test

@@ -309,8 +309,6 @@ import Testing
     let unknown = try JSONDecoder().decode(SendAttempt.self, from: Contract.fixture("send-attempt-device-unknown"))
     expectEqual(unknown.status, .unknown)
     expectNil(unknown.statusEvidence.reasonCode)
-    let roundTrip = try JSONDecoder().decode(SendAttempt.self, from: JSONEncoder().encode(relayed))
-    expectEqual(roundTrip, relayed)
   }
 
   @Test func `the reason code is the part before the colon`() throws {

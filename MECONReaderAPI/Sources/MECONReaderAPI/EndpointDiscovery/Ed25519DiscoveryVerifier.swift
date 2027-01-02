@@ -7,7 +7,7 @@ import Foundation
 
 /// The production `DiscoveryVerifier`: SHA-256 and Ed25519 from CryptoKit, and on Linux from swift-crypto, which has the same types.
 ///
-/// Encodings (the contract fixes the key and the signed bytes; the signature text is this package's choice, see the README):
+/// Encodings (the contract fixes the key and the signed bytes; the signature text is this package's choice):
 /// a public key is 32 raw bytes as base64url without padding (exactly 43 characters); a signature is 64 raw bytes as base64url without
 /// padding (exactly 86 characters); the signed bytes are the RFC 8785 form of the document without its signature, as the caller supplies them.
 /// Anything malformed is simply not valid: `verify` never throws and never accepts on a parse failure.

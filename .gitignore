@@ -67,6 +67,7 @@ scripts/
 !/scripts/tests/test_fake_companion.py
 !/scripts/tests/test_sim_slot.py
 !/scripts/tests/test_retry_failed_tests.py
+!/scripts/tests/test_backend_latest.py
 
 ## User settings
 xcuserdata/

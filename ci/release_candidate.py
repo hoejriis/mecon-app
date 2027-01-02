@@ -28,7 +28,15 @@ so a wrong date cannot hold the window shut.
 The tag then starts testflight.yml, whose own gate (ci/testflight_gate.py) checks again that
 the commit is on `main`, has a successful `ci / gate` status and carries the tag's version.
 
-Usage: release_candidate.py <commit> [--project project.yml] [--dry-run]
+A run that the two-hour window skipped can be cut later without a new push: the
+release-candidate.yml workflow, dispatched on `main`, runs this with `--dispatched` on main's
+tip. The same checks apply, with three differences, so a dispatched run that tagged nothing
+ends red with its reason: a skip is an error; the gate is read once, not waited for (the
+dispatched run holds the one-job short lane that main's own gate needs, so main must already
+be green); and a tag that another run created meanwhile counts as done only when it is on
+this commit.
+
+Usage: release_candidate.py <commit> [--project project.yml] [--dry-run] [--dispatched]
 Tag times come from `git for-each-ref` (the job fetches tags first). Creating the tag needs
 GITHUB_SERVER_URL and GITHUB_REPOSITORY (the gate check), and RELEASE_TAG_SSH_URL (ssh://),
 RELEASE_TAG_KEY_FILE (the deploy key's private key) and RELEASE_TAG_KNOWN_HOSTS_FILE (the
@@ -108,11 +116,20 @@ def remote_has_tag(tag: str) -> bool:
     return bool(out.strip())
 
 
+def remote_tag_commit(tag: str) -> str:
+    """The commit the remote tag `tag` points at (peeled for an annotated tag), or ""."""
+    out = subprocess.run(["git", "ls-remote", "--tags", f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}.git",
+                          f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"], check=True, capture_output=True, text=True).stdout
+    refs = dict(reversed(line.split("\t", 1)) for line in out.splitlines() if "\t" in line)
+    return refs.get(f"refs/tags/{tag}^{{}}") or refs.get(f"refs/tags/{tag}", "")
+
+
 def wait_for_gate(server: str, repo: str, commit: str, wait: int = GATE_WAIT_SECONDS,
                   poll: int = GATE_POLL_SECONDS, fetch=fetch_statuses, sleep=time.sleep) -> str | None:
     """None once the commit's `ci / gate` status reads success, else the last reason."""
     reason = "not read"
-    for attempt in range(max(1, wait // poll) + 1):
+    attempts = 1 if wait <= 0 else max(1, wait // poll) + 1  # wait 0: one read, no sleep
+    for attempt in range(attempts):
         if attempt:
             sleep(poll)
         try:
@@ -159,6 +176,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("commit")
     parser.add_argument("--project", default="project.yml")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--dispatched", action="store_true",
+                        help="run by hand (release-candidate.yml): a skip is an error")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         print(f"::error title=release candidate::not a full commit id: {args.commit}")
@@ -177,6 +196,10 @@ def main(argv: list[str]) -> int:
         print(f"::error title=release candidate::{detail}")
         return 1
     if action == "skip":
+        if args.dispatched:
+            hint = "; dispatch it again once the window has passed" if "two hours" in detail else ""
+            print(f"::error title=release candidate::not tagged: {detail}{hint}")
+            return 1
         print(f"::notice title=release candidate::{detail}")
         return 0
     if args.dry_run:
@@ -197,20 +220,35 @@ def main(argv: list[str]) -> int:
     if missing:
         print("::error title=release candidate::not tagging: missing " + ", ".join(missing))
         return 1
-    reason = wait_for_gate(server, repo, args.commit)
+    reason = wait_for_gate(server, repo, args.commit, wait=0 if args.dispatched else GATE_WAIT_SECONDS)
     if reason is not None:
         print(f"::error title=release candidate::not tagging {detail}: {reason}")
         return 1
+    try:
+        still_tip = main_tip() == args.commit
+    except (OSError, subprocess.CalledProcessError, KeyError) as error:
+        print(f"::error title=release candidate::could not read the tip of main: {error}")
+        return 1
+    if not still_tip:
+        if args.dispatched:
+            print(f"::error title=release candidate::not tagged: a newer commit reached main during the gate check")
+            return 1
+        print("::notice title=release candidate::a newer commit reached main during the gate wait; its run decides the candidate")
+        return 0
     try:
         push_tag(ssh_url, key_file, known_hosts, detail, args.commit)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         try:
             exists = remote_has_tag(detail)
+            on = remote_tag_commit(detail) if exists else ""
         except (OSError, subprocess.CalledProcessError):
-            exists = False
-        if exists:
+            exists, on = False, ""
+        if exists and (on == args.commit or not args.dispatched):
             print(f"::notice title=release candidate::{detail} was created meanwhile by another run")
             return 0
+        if exists:
+            print(f"::error title=release candidate::{detail} was created meanwhile on {on or 'an unreadable commit'}, not on {args.commit}")
+            return 1
         print(f"::error title=release candidate::could not create {detail}: {error}")
         return 1
     print(f"::notice title=release candidate::tagged {detail} on {args.commit}")

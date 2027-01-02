@@ -70,12 +70,40 @@ struct FixtureTests {
     #expect(try Self.again(type, data) == Self.plain(data))
   }
 
+  /// A null that is not written again was read as an absent member, so an answer without it would pass too.
+  @Test func `only a member that may be absent loses its null`() throws {
+    var lost: Set<String> = []
+    for (name, type) in Self.types {
+      let data = try Data(contentsOf: Self.directory.appending(path: name + ".json"))
+      let again = try JSONEncoder().encode(Self.decoded(type, data))
+      try lost.formUnion(Self.nulls(data).subtracting(Self.nulls(again)))
+    }
+    #expect(lost.sorted() == [
+      "/contact/label", "/items/attempt_id", "/items/hash", "/items/sender_label", "/resource_id",
+      "/status_evidence/acked_at", "/status_evidence/detail", "/status_evidence/first_transmitted_at"
+    ])
+  }
+
+  private static func decoded(_ type: any (Codable & SendableMetatype).Type, _ data: Data) throws -> any Codable {
+    try JSONDecoder().decode(type, from: data)
+  }
+
+  /// The null members, each by its path without the array indices.
+  private static func nulls(_ data: Data) throws -> Set<String> {
+    func walk(_ value: Any, _ path: String) -> [String] {
+      switch value {
+      case let object as [String: Any]: object.flatMap { walk($0.value, path + "/" + $0.key) }
+      case let array as [Any]: array.flatMap { walk($0, path) }
+      default: value is NSNull ? [path] : []
+      }
+    }
+    return try Set(walk(JSONSerialization.jsonObject(with: data), ""))
+  }
+
   private static func again(_ type: (some Codable).Type, _ data: Data) throws -> NSObject {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    return try plain(encoder.encode(decoder.decode(type, from: data)))
+    let encoded = try JSONEncoder().encode(JSONDecoder().decode(type, from: data))
+    // A time is written with fractional seconds; the examples have whole ones, without.
+    return try plain(Data(String(decoding: encoded, as: UTF8.self).replacing(".000Z\"", with: "Z\"").utf8))
   }
 
   /// The JSON as Foundation objects, without its null members: a generated optional leaves a null out.

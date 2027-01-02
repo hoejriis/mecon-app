@@ -65,6 +65,15 @@ echo 'native test success'
         self.assertEqual(command[0], str(runner.ROOT / "scripts" / "low_priority.sh"))
         self.assertEqual(command[1:3], ["make", "test-app"])
 
+    def test_build_is_capped_at_four_jobs(self):
+        status, artifacts = self.run_case("""
+printf '%s\\n' "$@" > "$(dirname "$MC1_CI_RAW_LOG")/arguments.txt"
+""")
+        self.assertEqual(status, 0)
+        arguments = (artifacts / "arguments.txt").read_text().splitlines()
+        self.assertIn("-jobs", arguments)
+        self.assertEqual(arguments[arguments.index("-jobs") + 1], "4")
+
     def test_native_failure_survives_zero_status_formatter(self):
         status, artifacts = self.run_case("echo 'native assertion failed'\nexit 65")
         self.assertNotEqual(status, 0)
