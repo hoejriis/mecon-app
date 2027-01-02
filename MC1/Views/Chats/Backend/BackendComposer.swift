@@ -57,6 +57,12 @@ struct BackendComposer: View {
     return BackendSendRoute.holds(key, identity)
   }
 
+  /// Whether the Companion would send, but the conversation's contact is missing because it could not be read.
+  private var contactNotRead: Bool {
+    companionHoldsIdentity && identity?.paths?.direct != .notPermitted && localMapping == nil
+      && model.snapshot?.couldNotRead(conversation.target) == true
+  }
+
   /// Map again when the Companion, its tables, the target or the Backend's lists change.
   private var localKey: String {
     [
@@ -84,6 +90,8 @@ struct BackendComposer: View {
         }
       case let .direct(destination):
         localComposer(destination)
+      case .pending where contactNotRead:
+        contactsFailedNote
       case .pending:
         note(optionsFailed ? Strings.optionsError : Strings.Route.pending, systemImage: "hourglass")
           .meconIdentifier(.composerPending)
@@ -153,6 +161,17 @@ struct BackendComposer: View {
     } else {
       Text(Strings.bytesUsed(text.utf8.count))
         .foregroundStyle(.secondary)
+    }
+  }
+
+  /// The contact is missing because the contacts could not all be read: the user can have them read again.
+  private var contactsFailedNote: some View {
+    VStack(spacing: 6) {
+      note(L10n.Settings.MeconBackend.Contacts.failed, systemImage: "exclamationmark.triangle")
+        .meconIdentifier(.composerContactsFailed)
+      Button(L10n.Settings.MeconBackend.Sync.retry) { Task { await model.loadContacts() } }
+        .font(.footnote)
+        .meconIdentifier(.composerContactsRetry)
     }
   }
 

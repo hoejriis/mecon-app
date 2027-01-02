@@ -137,6 +137,8 @@ enum MeconIdentifiers: String, CaseIterable {
   case composerLocalSend = "mecon.composer.localSend"
   case composerLocalBytes = "mecon.composer.localBytes"
   case composerPending = "mecon.composer.pending"
+  case composerContactsFailed = "mecon.composer.contactsFailed"
+  case composerContactsRetry = "mecon.composer.contactsRetry"
   case composerUnavailable = "mecon.composer.unavailable"
   case composerScopeRefused = "mecon.composer.scopeRefused"
   case composerScopeDefault = "mecon.composer.scopeDefault"

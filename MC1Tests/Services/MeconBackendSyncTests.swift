@@ -58,6 +58,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var contactPrefix: String?
     /// While set, the first `GET /session` waits before it answers; later ones answer at once.
     var holdingFirstSession = false
+    /// The contact `conv_1` is with.
+    var conversationContact = "contact_1"
     /// `GET /contacts` has a second page, with one contact more.
     var secondContactsPage = false
     /// While set, that page waits before it answers.
@@ -291,7 +293,7 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
         ]
       }
       return Self.list([[
-        "id": "conv_1", "identity_id": "ident_1", "target": ["kind": "contact", "id": "contact_1"], "title": "Synthetic chat",
+        "id": "conv_1", "identity_id": "ident_1", "target": ["kind": "contact", "id": staged.conversationContact], "title": "Synthetic chat",
         "unread_count": 1, "last_activity_at": "2030-01-15T09:00:00Z",
       ]] + extras)
     }

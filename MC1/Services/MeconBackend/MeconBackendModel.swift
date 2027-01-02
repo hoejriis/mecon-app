@@ -514,9 +514,14 @@ final class MeconBackendModel {
     return loaded
   }
 
-  /// Reads the contacts again after they could not all be read.
+  /// Reads the contacts again after they could not all be read. A sync that stopped on an error
+  /// reads nothing more, so it is started again, keeping drafts and sends.
   func loadContacts() async {
-    await currentSync?.loadContacts()
+    if case .ended(.failed) = syncStatus {
+      await restartSync()
+    } else {
+      await currentSync?.loadContacts()
+    }
   }
 
   /// Marks a conversation read up to its newest loaded message, when it has unread
@@ -1039,6 +1044,8 @@ final class MeconBackendModel {
     for _ in 0..<writePollLimit {
       guard syncScope == scope, let item = writes.first(where: { $0.id == id }), let write = item.deviceWrite else { return }
       if write.status == .applied {
+        // Contacts being read now may be from before the write.
+        if item.kind == .contactAdd || item.kind == .contactRemove { await cache.contactsChanged(for: scope) }
         await reloadLists(scope: scope)
         return
       }
@@ -1068,16 +1075,23 @@ final class MeconBackendModel {
 
   private func reloadLists(scope: AccountScope) async {
     guard let client = await account.client else { return }
-    let contacts = try? await Self.allContacts(client)
-    let channels = try? await client.channels().items
-    guard syncScope == scope, contacts != nil || channels != nil else { return }
-    await publishLists(scope: scope) {
-      if let contacts {
-        $0.contacts = contacts
-        $0.contactsState = .loaded
+    while true {
+      let start = await cache.revision
+      let contacts = try? await Self.allContacts(client)
+      let channels = try? await client.channels().items
+      guard syncScope == scope, contacts != nil || channels != nil else { return }
+      let stored = await cache.update(for: scope, contactsReadSince: contacts == nil ? .max : start) {
+        if let contacts {
+          $0.contacts = contacts
+          $0.contactsState = .loaded
+        }
+        if let channels { $0.channels = channels }
       }
-      if let channels { $0.channels = channels }
+      if stored != nil { break }
+      // A contact was changed here meanwhile: these may have been read before that, so read again.
+      guard syncScope == scope, await cache.snapshot(for: scope) != nil else { return }
     }
+    await showHeld(scope)
     if catalogue != nil { await loadCatalogue() }
   }
 
@@ -1095,15 +1109,18 @@ final class MeconBackendModel {
     return items.filter { ids.insert($0.id).inserted }
   }
 
-  /// Shows the snapshot with `change` and makes the same change to the account's cached one,
-  /// so the event stream applies its next change on top of it. Only the change: a history or
-  /// the rest of the contacts, read meanwhile, stay.
-  private func publishLists(scope: AccountScope, _ change: @escaping @Sendable (inout ReadSnapshot) -> Void) async {
-    guard var changed = snapshot else { return }
-    change(&changed)
-    snapshot = changed
-    recordOffline(changed)
-    await cache.update(for: scope, change)
+  /// Shows the account's cached snapshot, after a change made to it here. The event stream applies
+  /// its next change on top of it. One that the stream showed while this was read may be newer, so
+  /// then it is read again.
+  private func showHeld(_ scope: AccountScope) async {
+    while true {
+      let shown = snapshot
+      guard let held = await cache.snapshot(for: scope), syncScope == scope else { return }
+      guard snapshot == shown else { continue }
+      snapshot = held
+      recordOffline(held)
+      return
+    }
   }
 
   /// Reads the channels the account may join.
@@ -1149,10 +1166,11 @@ final class MeconBackendModel {
     guard syncScope == scope else { return }
     contactEdits[contactID] = result
     if let saved {
-      await publishLists(scope: scope) {
+      await cache.contactsChanged(for: scope) {
         guard let index = $0.contacts.firstIndex(where: { $0.id == contactID }) else { return }
         $0.contacts[index] = saved
       }
+      await showHeld(scope)
     }
   }
 

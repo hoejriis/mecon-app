@@ -209,6 +209,67 @@ struct MeconBackendStagedLoadTests {
   }
 
   @Test
+  func `a composer whose contact could not be read offers Retry, and sends once it is read`() async throws {
+    let backend = FakeBackend()
+    backend.stage {
+      $0.conversationContact = "contact_2"
+      $0.identityPrefix = "ab12cd"
+      $0.contactPrefix = "9f9f9f"
+      $0.secondContactsPage = true
+      $0.refusingContacts = true
+    }
+    let model = try makeModel(backend)
+    await model.loadIfNeeded()
+    // Read again at the connect, so only then is the failure the last word.
+    try await waitUntil("stream live") { if case .live = model.syncStatus { true } else { false } }
+    try await waitUntil("contacts failed") { model.snapshot?.contactsState == .failed }
+
+    let radioID = UUID()
+    let services = try await ServiceContainer.forTesting(session: MeshCoreSession(transport: MockTransport()), radioID: radioID)
+    let device = DeviceDTO(from: Device(
+      id: radioID, radioID: radioID,
+      publicKey: Data([0xAB, 0x12, 0xCD]) + Data(repeating: 0x22, count: 29), nodeName: "Radio"
+    ))
+    try await services.dataStore.saveDevice(device)
+    try await services.dataStore.saveContact(ContactDTO(from: Contact(
+      radioID: radioID, publicKey: Data(repeating: 0x9F, count: 32), name: "Later",
+      typeRawValue: ContactType.chat.rawValue, lastHeardTimestamp: 40
+    )))
+    let host = try SettingsTabHarness.make(connected: false)
+    defer { host.tearDown() }
+    host.appState.connectionManager.setTestState(connectionState: .ready, services: services, connectedDevice: device)
+    let conversation = try #require(model.snapshot?.conversations.first { $0.id == "conv_1" })
+    let view = BackendComposer(model: model, conversation: conversation).environment(\.appState, host.appState)
+    let failed = L10n.Settings.MeconBackend.Contacts.failed
+    let retry = L10n.Settings.MeconBackend.Sync.retry
+    let first = try await rendered(view, in: host) { Self.shows($0, failed) }
+    #expect(Self.shows(first, failed), "drawn: \(first)")
+    #expect(Self.shows(first, retry), "drawn: \(first)")
+
+    backend.stage { $0.refusingContacts = false }
+    await model.loadContacts()
+    let local = L10n.Chats.Chats.Backend.Send.Route.local
+    try await waitUntil("the composer sends over the radio") { Self.shows(Self.drawnText(in: host.window), local) }
+    #expect(!Self.shows(Self.drawnText(in: host.window), failed))
+    await model.signOut()
+  }
+
+  @Test
+  func `reading the contacts again after the sync stopped starts it again`() async throws {
+    let backend = FakeBackend()
+    backend.stage { $0.failingLists = true }
+    let model = try makeModel(backend)
+    await model.loadIfNeeded()
+    try await waitUntil("failed") { if case .ended(.failed) = model.syncStatus { true } else { false } }
+
+    backend.stage { $0.failingLists = false }
+    await model.loadContacts()
+    try await waitUntil("live") { if case .live = model.syncStatus { true } else { false } }
+    #expect(model.snapshot?.contactsState == .loaded)
+    await model.signOut()
+  }
+
+  @Test
   func `the Companion's copies show while the Backend history is not read`() async throws {
     let backend = FakeBackend()
     backend.stage {
