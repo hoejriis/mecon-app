@@ -23,14 +23,22 @@ struct BackendOffer: Identifiable, Equatable {
   struct Answer: Equatable {
     let choice: Choice
     let key: String
+    /// In discovery mode, the instance the answer was first posted to; it is never posted to
+    /// another, which cannot deduplicate it. Nil in manual mode.
+    let instance: String?
     var phase: Phase
   }
 
+  /// The offer's own id, which the Backend is asked with.
   let offer: AssignmentOffer
+  /// The id it is listed under: with the instance too when the offer's id is its instance's
+  /// own, so an answer kept for one instance is never taken for another's offer.
+  let id: String
   var answer: Answer?
 
-  var id: String {
-    offer.id
+  init(offer: AssignmentOffer, idInstance: String? = nil) {
+    self.offer = offer
+    id = idInstance.map { "\($0)/\(offer.id)" } ?? offer.id
   }
 
   /// Under way or not confirmed: nothing else may be asked about the offer meanwhile.
@@ -57,6 +65,11 @@ struct BackendOffer: Identifiable, Equatable {
   /// Whether "Try Again" may be offered: the same answer with the same key.
   var canTryAgain: Bool {
     answer?.phase == .notConfirmed
+  }
+
+  /// Marks an answer still under way as not confirmed (at an endpoint switch).
+  mutating func interrupt() {
+    if answer?.phase == .submitting { answer?.phase = .notConfirmed }
   }
 }
 

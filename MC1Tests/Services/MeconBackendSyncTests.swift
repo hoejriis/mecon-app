@@ -66,6 +66,12 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var refusingContacts = false
     /// While set, the session reports `send` as unavailable: sending was switched off.
     var sendingOff = false
+    /// The session offers `assignment_offers`, and one offer is open until it is answered.
+    var offeringDevice = false
+    /// The posts of an answer to the offer, counted from 1, that wait before they are answered.
+    var heldOfferPosts: Set<Int> = []
+    /// While set, an answer to the offer is taken and answered with a 503.
+    var losingOfferAnswers = false
   }
 
   func stage(_ change: (inout Staging) -> Void) {
@@ -132,6 +138,29 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
   /// The `POST /send-attempts` requests, in order.
   var sendRequests: [HTTPRequest] {
     lock.withLock { requests.filter { $0.method == .post && $0.url.path.hasSuffix("/send-attempts") } }
+  }
+
+  /// The answers to the device offer, in order.
+  var offerPosts: [HTTPRequest] {
+    lock.withLock { requests.filter { $0.method == .post && $0.url.path.contains("/assignment-offers/") } }
+  }
+
+  private static func offer(_ state: String) -> [String: Any] {
+    [
+      "id": "aoff_1", "device": ["id": "dev_offered", "role": "companion", "label": "North (synthetic)"],
+      "offered_by": ["display_name": "Olga (synthetic)"], "created_at": "2030-01-15T10:00:00Z",
+      "expires_at": "2030-01-22T10:00:00Z", "state": state,
+    ]
+  }
+
+  private func answerOffer(_ request: HTTPRequest) async -> HTTPResponse {
+    let post = offerPosts.count
+    // Answers late even to a caller that gave up, as a real Backend may.
+    while staged.heldOfferPosts.contains(post) {
+      await Task.detached { try? await Task.sleep(for: .milliseconds(5)) }.value
+    }
+    if staged.losingOfferAnswers { return HTTPResponse(status: 503) }
+    return Self.json(Self.offer(request.url.lastPathComponent == "accept" ? "accepted" : "declined"))
   }
 
   /// The `GET /conversations` requests: one per read of the lists.
@@ -209,6 +238,10 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       let code = lock.withLock { refusalCode }
       return HTTPResponse(status: 401, body: Data(#"{"code":"\#(code)","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
     }
+    if path.contains("/assignment-offers/") { return await answerOffer(request) }
+    if path.hasSuffix("/assignment-offers") {
+      return Self.list(staged.offeringDevice && offerPosts.isEmpty ? [Self.offer("pending")] : [])
+    }
     if path.hasSuffix("/local-send-reports"), request.method == .post {
       let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
       let answer: SendAnswer = lock.withLock { reportAnswers.isEmpty ? .accept("transmitted") : reportAnswers.removeFirst() }
@@ -257,6 +290,7 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
           "devices": "available", "messaging": "available", "send": staged.sendingOff ? "unavailable" : sendCapability, "events": "available", "observations": "unavailable",
           "send_extensions": extensions ? "available" : "unavailable",
           "push_native": pushNative ? "available" : "unavailable",
+          "assignment_offers": staged.offeringDevice ? "available" : "unavailable",
         ],
         "contract_version": "1.0", "csrf_token": "synthetic-csrf-not-a-secret", "expires_at": "2030-01-31T00:00:00Z",
       ])

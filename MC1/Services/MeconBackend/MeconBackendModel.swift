@@ -1216,9 +1216,14 @@ final class MeconBackendModel {
       let listed = try await client.assignmentOffers().items
       guard offersScope == scope else { return }
       let answers = Dictionary(offers.map { ($0.id, $0.answer) }, uniquingKeysWith: { first, _ in first })
-      let ids = Set(listed.map(\.id))
+      let idInstance = discovery?.endpoint.flatMap { $0.idScope == "deployment" ? nil : $0.instanceId }
+      var read = listed.map { BackendOffer(offer: $0, idInstance: idInstance) }
+      for index in read.indices {
+        read[index].answer = answers[read[index].id] ?? nil
+      }
+      let ids = Set(read.map(\.id))
       let kept = offers.filter { !ids.contains($0.id) && ($0.isOpen || ($0.answer?.phase == .done && !settled.contains($0.id))) }
-      offers = kept + listed.map { BackendOffer(offer: $0, answer: answers[$0.id] ?? nil) }
+      offers = kept + read
       offersFailed = false
     } catch {
       // The page was left.
@@ -1234,21 +1239,31 @@ final class MeconBackendModel {
     guard offersScope != nil, let index = offers.firstIndex(where: { $0.id == id }),
           choice == .accept ? offers[index].canAccept : offers[index].canDecline
     else { return }
-    postAnswer(BackendOffer.Answer(choice: choice, key: BackendWrite.newKey(), phase: .submitting), at: index)
+    postAnswer(BackendOffer.Answer(choice: choice, key: BackendWrite.newKey(), instance: discovery?.endpoint?.instanceId,
+                                   phase: .submitting), at: index)
   }
 
   /// The user's follow-up on an answer that was not confirmed: the same request with the same
   /// key, which the Backend answers as the first time. Nothing calls this by itself.
+  ///
+  /// In discovery mode an answer is repeated only on its own instance, never on another.
   func repeatOfferAnswer(_ id: String) {
-    guard offersScope != nil, let index = offers.firstIndex(where: { $0.id == id }), offers[index].canTryAgain,
+    guard let index = offers.firstIndex(where: { $0.id == id }), canRepeatAnswer(to: offers[index]),
           var answer = offers[index].answer
     else { return }
     answer.phase = .submitting
     postAnswer(answer, at: index, repeated: true)
   }
 
+  /// Whether the answer can be repeated now: it is not confirmed, and the account is on the
+  /// instance it was first posted to (always, in manual mode).
+  func canRepeatAnswer(to item: BackendOffer) -> Bool {
+    offersScope != nil && item.canTryAgain && item.answer?.instance == discovery?.endpoint?.instanceId
+  }
+
   private func postAnswer(_ answer: BackendOffer.Answer, at index: Int, repeated: Bool = false) {
     let id = offers[index].id
+    let offerID = offers[index].offer.id
     offers[index].answer = answer
     MeconLog.backend.info("offer answer requested choice=\(answer.choice.rawValue) offer=\(MeconLog.id(id))")
     let account = account
@@ -1260,8 +1275,8 @@ final class MeconBackendModel {
       guard !Task.isCancelled else { return }
       do {
         switch answer.choice {
-        case .accept: _ = try await client.acceptAssignmentOffer(id: id, idempotencyKey: answer.key)
-        case .decline: _ = try await client.declineAssignmentOffer(id: id, idempotencyKey: answer.key)
+        case .accept: _ = try await client.acceptAssignmentOffer(id: offerID, idempotencyKey: answer.key)
+        case .decline: _ = try await client.declineAssignmentOffer(id: offerID, idempotencyKey: answer.key)
         }
         guard self?.settleAnswer(answer, to: id, .done) == true else { return }
         if answer.choice == .accept { await self?.reloadForAcceptedOffer() }
@@ -1279,10 +1294,13 @@ final class MeconBackendModel {
     }
   }
 
-  /// False when the answer is no longer held: the account or its endpoint was left.
+  /// False when the account or its endpoint was left: the answer is no longer held, or is
+  /// kept as not confirmed and perhaps repeated since, so a late end of the first post says
+  /// nothing of it.
   @discardableResult
   private func settleAnswer(_ answer: BackendOffer.Answer, to id: String, _ phase: BackendOffer.Phase) -> Bool {
-    guard let index = offers.firstIndex(where: { $0.id == id }), offers[index].answer?.key == answer.key else { return false }
+    guard !Task.isCancelled, let index = offers.firstIndex(where: { $0.id == id }), offers[index].answer?.key == answer.key
+    else { return false }
     offers[index].answer?.phase = phase
     return true
   }
@@ -1294,14 +1312,21 @@ final class MeconBackendModel {
     await currentSync?.reloadAfterChange()
   }
 
-  /// Another account's or endpoint's offers are never shown. An answer under way may have
-  /// reached the Backend: the next read of the offers tells.
+  /// Another account's offers are never shown. An answer under way may have reached the
+  /// Backend: the next read of the offers tells.
   private func dropOffers() {
     for task in offerTasks.values {
       task.cancel()
     }
     offerTasks = [:]
     offers = []
+    offersFailed = false
+  }
+
+  /// At an endpoint switch: another endpoint's offers are not shown, except the ones with an
+  /// answer that is not confirmed. That answer keeps its key, for a repeat on its own instance.
+  private func keepUnconfirmedOffers() {
+    offers.removeAll { $0.answer?.phase != .notConfirmed }
     offersFailed = false
   }
 
@@ -1412,7 +1437,8 @@ final class MeconBackendModel {
   /// - turns every send still waiting for its answer into "not confirmed": it may have
   ///   reached the endpoint left. It is never posted again by itself, and "check again"
   ///   posts it only to an endpoint of the instance it was sent to;
-  /// - keeps drafts and every send's attempt identity;
+  /// - keeps drafts, every send's attempt identity, and an answer to a device offer that is
+  ///   not confirmed, with its key, which is likewise repeated only on its own instance;
   /// - keeps the snapshot on screen while the new endpoint's is read, unless the two
   ///   instances' ids cannot be matched (then it is dropped at once);
   /// - resumes the new endpoint's event stream from its own cursor, never another's.
@@ -1470,7 +1496,7 @@ final class MeconBackendModel {
       resumeCursors = [:]
     } else {
       interruptSends()
-      dropOffers()
+      keepUnconfirmedOffers()
     }
     discovery = (deploymentID, next)
     MeconLog.backend.info("discovery switch deployment=\(MeconLog.id(deploymentID)) "
@@ -1560,6 +1586,13 @@ final class MeconBackendModel {
     writeTasks = [:]
     for index in writes.indices {
       writes[index].interrupt()
+    }
+    for task in offerTasks.values {
+      task.cancel()
+    }
+    offerTasks = [:]
+    for index in offers.indices {
+      offers[index].interrupt()
     }
   }
 

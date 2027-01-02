@@ -401,6 +401,143 @@ struct MeconBackendDiscoveryTests {
     await model.signOut()
   }
 
+  // MARK: Device offers
+
+  /// A model on `i-local` with the device offer listed there.
+  private func offered(local: FakeBackend, cloud: FakeBackend, idScope: String = "deployment") async throws
+    -> (model: MeconBackendModel, onLocal: DiscoveredEndpoint, onCloud: DiscoveredEndpoint) {
+    local.stage { $0.offeringDevice = true }
+    cloud.stage { $0.offeringDevice = true }
+    let model = try makeModel(endpoints: ["local.example.invalid": local, "cloud.example.invalid": cloud])
+    let onLocal = endpoint("ep-local", instance: "i-local", host: "local.example.invalid", idScope: idScope)
+    let onCloud = endpoint("ep-cloud", instance: "i-cloud", host: "cloud.example.invalid", idScope: idScope)
+    await model.followDiscovery(deploymentID: deployment, endpoint: onLocal)
+    try await loaded(model, host: "local.example.invalid")
+    await model.loadOffers()
+    return (model, onLocal, onCloud)
+  }
+
+  @Test
+  func `an unconfirmed answer to an offer is kept across a switch and repeated only on its own instance`() async throws {
+    let local = FakeBackend()
+    let cloud = FakeBackend()
+    let (model, onLocal, onCloud) = try await offered(local: local, cloud: cloud)
+    local.stage { $0.losingOfferAnswers = true }
+    model.answerOffer("aoff_1", .accept)
+    try await waitUntil("not confirmed") { model.offers.first?.canTryAgain == true }
+    let answer = try #require(model.offers.first?.answer)
+    #expect(answer.instance == "i-local")
+
+    await model.followDiscovery(deploymentID: deployment, endpoint: onCloud)
+    #expect(model.offers.map(\.answer) == [answer])
+    try await loaded(model, host: "cloud.example.invalid")
+    await model.loadOffers()
+    #expect(model.offers.map(\.answer) == [answer], "the offer listed here is the same one: still not confirmed")
+    #expect(try !model.canRepeatAnswer(to: #require(model.offers.first)))
+    model.repeatOfferAnswer("aoff_1")
+    model.answerOffer("aoff_1", .decline)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(cloud.offerPosts.isEmpty, "never posted to the other instance")
+    #expect(local.offerPosts.count == 1)
+    #expect(model.offers.map(\.answer) == [answer])
+
+    local.stage { $0.losingOfferAnswers = false }
+    await model.followDiscovery(deploymentID: deployment, endpoint: onLocal)
+    try await loaded(model, host: "local.example.invalid")
+    await model.loadOffers()
+    #expect(model.offers.map(\.answer) == [answer], "kept although it is no longer listed")
+    #expect(local.offerPosts.count == 1, "never repeated by itself")
+    #expect(try model.canRepeatAnswer(to: #require(model.offers.first)))
+    model.repeatOfferAnswer("aoff_1")
+    try await waitUntil("accepted") { model.offers.first?.answer?.phase == .done }
+    #expect(local.offerPosts.map(\.url.lastPathComponent) == ["accept", "accept"])
+    #expect(local.offerPosts.map { $0.headers["Idempotency-Key"] } == [answer.key, answer.key])
+    #expect(cloud.offerPosts.isEmpty)
+    await model.signOut()
+  }
+
+  @Test
+  func `a switch leaves an answer under way not confirmed, and its late end does not end the repeat`() async throws {
+    let local = FakeBackend()
+    let cloud = FakeBackend()
+    let (model, onLocal, onCloud) = try await offered(local: local, cloud: cloud)
+    local.stage { $0.heldOfferPosts = [1, 2] }
+    model.answerOffer("aoff_1", .decline)
+    try await waitUntil("posted and held") { local.offerPosts.count == 1 }
+
+    await model.followDiscovery(deploymentID: deployment, endpoint: onCloud)
+    #expect(model.offers.first?.answer?.phase == .notConfirmed)
+    try await loaded(model, host: "cloud.example.invalid")
+
+    await model.followDiscovery(deploymentID: deployment, endpoint: onLocal)
+    try await loaded(model, host: "local.example.invalid")
+    model.repeatOfferAnswer("aoff_1")
+    try await waitUntil("repeated and held") { local.offerPosts.count == 2 }
+
+    // The first post's answer arrives now.
+    local.stage { $0.heldOfferPosts = [2] }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(model.offers.first?.answer?.phase == .submitting)
+    local.stage { $0.heldOfferPosts = [] }
+    try await waitUntil("declined") { model.offers.first?.answer?.phase == .done }
+    #expect(local.offerPosts.count == 2)
+    #expect(Set(local.offerPosts.map { $0.headers["Idempotency-Key"] }).count == 1)
+    await model.signOut()
+  }
+
+  @Test
+  func `an offer without an unconfirmed answer does not outlive its endpoint`() async throws {
+    let local = FakeBackend()
+    let cloud = FakeBackend()
+    let (model, onLocal, onCloud) = try await offered(local: local, cloud: cloud)
+    #expect(model.offers.count == 1)
+    await model.followDiscovery(deploymentID: deployment, endpoint: onCloud)
+    #expect(model.offers.isEmpty, "not answered")
+
+    await model.followDiscovery(deploymentID: deployment, endpoint: onLocal)
+    try await loaded(model, host: "local.example.invalid")
+    await model.loadOffers()
+    model.answerOffer("aoff_1", .accept)
+    try await waitUntil("accepted") { model.offers.first?.answer?.phase == .done }
+    await model.followDiscovery(deploymentID: deployment, endpoint: onCloud)
+    #expect(model.offers.isEmpty, "answered")
+    await model.signOut()
+  }
+
+  @Test
+  func `an unconfirmed answer is not taken for the offer of an instance with ids of its own`() async throws {
+    let local = FakeBackend()
+    let cloud = FakeBackend()
+    let (model, _, onCloud) = try await offered(local: local, cloud: cloud, idScope: "instance")
+    local.stage { $0.losingOfferAnswers = true }
+    try model.answerOffer(#require(model.offers.first?.id), .accept)
+    try await waitUntil("not confirmed") { model.offers.first?.canTryAgain == true }
+
+    await model.followDiscovery(deploymentID: deployment, endpoint: onCloud)
+    try await loaded(model, host: "cloud.example.invalid")
+    await model.loadOffers()
+    #expect(model.offers.map(\.id) == ["i-local/aoff_1", "i-cloud/aoff_1"])
+    #expect(model.offers.map { $0.answer?.phase } == [.notConfirmed, nil])
+    model.answerOffer("i-cloud/aoff_1", .accept)
+    try await waitUntil("accepted here") { model.offers.last?.answer?.phase == .done }
+    #expect(cloud.offerPosts.map { Array($0.url.pathComponents.suffix(2)) } == [["aoff_1", "accept"]])
+    #expect(model.offers.first?.answer?.phase == .notConfirmed)
+    await model.signOut()
+  }
+
+  @Test
+  func `another user's session on the new endpoint keeps no answer to an offer`() async throws {
+    let local = FakeBackend()
+    let cloud = FakeBackend(userID: "usr_synthetic_bob")
+    let (model, _, onCloud) = try await offered(local: local, cloud: cloud)
+    local.stage { $0.losingOfferAnswers = true }
+    model.answerOffer("aoff_1", .accept)
+    try await waitUntil("not confirmed") { model.offers.first?.canTryAgain == true }
+    await model.followDiscovery(deploymentID: deployment, endpoint: onCloud)
+    #expect(model.offers.isEmpty)
+    await model.signOut()
+  }
+
   @Test
   func `an endpoint of another Deployment, or with no https origin, is not followed`() async throws {
     let model = try makeModel(endpoints: ["cloud.example.invalid": FakeBackend()])

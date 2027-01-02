@@ -58,6 +58,8 @@ struct MeconBackendOffersSection: View {
         if item.canTryAgain {
           Button(L10n.Settings.MeconBackend.Writes.tryAgain) { model.repeatOfferAnswer(item.id) }
             .meconIdentifier(.offersTryAgain, item: item.id)
+            // Not on another instance than the one it was posted to.
+            .disabled(!model.canRepeatAnswer(to: item))
         }
       }
       .buttonStyle(.borderless)
