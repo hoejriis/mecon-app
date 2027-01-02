@@ -5,7 +5,7 @@ import Yams
 /// Each rule of `adapt` on the smallest contract that needs it, and what it must leave alone.
 struct AdaptationTests {
   private func expect(_ contract: String, becomes adapted: String, _ location: SourceLocation = #_sourceLocation) throws {
-    let result = try #require(try Yams.compose(yaml: adapt(contract, openEnums: [])), sourceLocation: location)
+    let result = try #require(try Yams.compose(yaml: adapt(contract, openEnums: [], handChecked: [])), sourceLocation: location)
     let wanted = try #require(try Yams.compose(yaml: adapted), sourceLocation: location)
     #expect(result == wanted, sourceLocation: location)
   }
@@ -44,7 +44,7 @@ struct AdaptationTests {
           properties:
             first: {description: Or null., oneOf: [{type: 'null'}, {$ref: '#/components/schemas/A'}]}
             last: {oneOf: [{$ref: '#/components/schemas/A'}, {type: 'null'}]}
-            text: {type: [string, 'null'], maxLength: 5}
+            text: {type: [string, 'null'], description: Or null.}
             count: {oneOf: [{type: integer}, {type: 'null'}]}
             at: {type: [string, 'null'], format: date-time}
             free: {type: [string, 'null']}
@@ -59,7 +59,7 @@ struct AdaptationTests {
           properties:
             first: {description: Or null., $ref: '#/components/schemas/NullableA'}
             last: {$ref: '#/components/schemas/NullableA'}
-            text: {$ref: '#/components/schemas/NullableString'}
+            text: {description: Or null., $ref: '#/components/schemas/NullableString'}
             count: {$ref: '#/components/schemas/NullableInt'}
             at: {$ref: '#/components/schemas/NullableTimestamp'}
             free: {type: [string, 'null']}
@@ -68,7 +68,7 @@ struct AdaptationTests {
         NullableString: {type: string}
         NullableTimestamp: {$ref: '#/components/schemas/Timestamp'}
     """)
-    let config = try configuration("{generate: [types], typeOverrides: {schemas: {Timestamp: Own}}}", for: adapt(contract, openEnums: []))
+    let config = try configuration("{generate: [types], typeOverrides: {schemas: {Timestamp: Own}}}", for: adapt(contract, openEnums: [], handChecked: []))
     #expect(try Yams.compose(yaml: config) == Yams.compose(yaml: """
     generate: [types]
     typeOverrides:
@@ -85,13 +85,36 @@ struct AdaptationTests {
   @Test(arguments: ["{type: [string, 'null'], enum: [x, null]}", "{type: [object, 'null']}", "{type: [string, integer, 'null']}"])
   func `a required member that may be null and has no such type is an error`(member: String) {
     #expect(throws: AdaptationError.nullable(member: "T/m")) {
-      try adapt("{components: {schemas: {}}, T: {required: [m], properties: {m: \(member)}}}", openEnums: [])
+      try adapt("{components: {schemas: {}}, T: {required: [m], properties: {m: \(member)}}}", openEnums: [], handChecked: [])
+    }
+  }
+
+  /// Nothing else tells that the caller has to check the value: neither the added type nor the generator says so.
+  @Test(arguments: [
+    ("{type: [string, 'null'], pattern: '^a$', maxLength: 5}", ["maxLength", "pattern"]),
+    ("{oneOf: [{type: integer, minimum: 1}, {type: 'null'}], description: Or null.}", ["minimum"]),
+    ("{oneOf: [{$ref: '#/A'}, {type: 'null'}], minLength: 1}", ["minLength"])
+  ]) func `a constraint of a required member that may be null is an error until the caller checks it`(member: String, keywords: [String]) throws {
+    let contract = "{components: {schemas: {}}, T: {required: [m], properties: {m: \(member)}}}"
+    #expect(throws: AdaptationError.constrained(path: "T/properties/m", keywords: keywords)) {
+      try adapt(contract, openEnums: [], handChecked: [])
+    }
+    let adapted = try adapt(contract, openEnums: [], handChecked: ["T/properties/m"])
+    #expect(try nullableTypes(adapted).count == 1)
+  }
+
+  @Test(arguments: [
+    "{required: [m], properties: {m: {type: [string, 'null']}}}", "{properties: {m: {type: [string, 'null'], maxLength: 5}}}",
+    "{required: [m], properties: {m: {type: string, maxLength: 5}}}", "{}"
+  ]) func `a member named as checked by hand that loses nothing is an error`(schema: String) {
+    #expect(throws: AdaptationError.notConstrained(path: "T/properties/m")) {
+      try adapt("{components: {schemas: {}}, T: \(schema)}", openEnums: [], handChecked: ["T/properties/m"])
     }
   }
 
   @Test func `a schema of the contract with the name of an added one is an error`() {
     #expect(throws: AdaptationError.nullable(member: "components/schemas/NullableInt")) {
-      try adapt("{components: {schemas: {NullableInt: {}, T: {required: [m], properties: {m: {type: [integer, 'null']}}}}}}", openEnums: [])
+      try adapt("{components: {schemas: {NullableInt: {}, T: {required: [m], properties: {m: {type: [integer, 'null']}}}}}}", openEnums: [], handChecked: [])
     }
   }
 
@@ -117,7 +140,7 @@ struct AdaptationTests {
     ("allOf", "[{type: object, properties: {text: {type: string}}}]")
   ]) func `a composition that says more than conditions on the members is an error`(keyword: String, branches: String) {
     #expect(throws: AdaptationError.membersBesideComposition(path: "schemas/T", keyword: keyword)) {
-      try adapt("{schemas: {T: {properties: {kind: {type: string}}, \(keyword): \(branches)}}}", openEnums: [])
+      try adapt("{schemas: {T: {properties: {kind: {type: string}}, \(keyword): \(branches)}}}", openEnums: [], handChecked: [])
     }
   }
 
@@ -137,7 +160,7 @@ struct AdaptationTests {
   }
 
   @Test func `the null stays a word, not YAML's null`() throws {
-    let result = try adapt("{oneOf: [{type: string}, {type: 'null'}]}", openEnums: [])
+    let result = try adapt("{oneOf: [{type: string}, {type: 'null'}]}", openEnums: [], handChecked: [])
     #expect(result.contains("'null'"), "\(result)")
   }
 
@@ -148,13 +171,13 @@ struct AdaptationTests {
   }
 
   @Test func `only a listed enum becomes a plain string`() throws {
-    let result = try adapt("{a: {type: string, enum: [x]}, b: {type: string, enum: [y]}}", openEnums: ["a"])
+    let result = try adapt("{a: {type: string, enum: [x]}, b: {type: string, enum: [y]}}", openEnums: ["a"], handChecked: [])
     #expect(try Yams.compose(yaml: result) == Yams.compose(yaml: "{a: {type: string}, b: {type: string, enum: [y]}}"))
   }
 
   @Test(arguments: ["gone", "a/deeper", "b"]) func `a listed enum that is not there is an error`(path: String) {
     #expect(throws: AdaptationError.noEnum(path: path)) {
-      try adapt("{a: {type: string, enum: [x]}, b: {type: string}}", openEnums: [path])
+      try adapt("{a: {type: string, enum: [x]}, b: {type: string}}", openEnums: [path], handChecked: [])
     }
   }
 
