@@ -85,6 +85,12 @@ public struct ReadSnapshot: Sendable, Equatable {
     identities.filter { $0.deviceID == deviceID }
   }
 
+  /// Whether `target` is a contact missing here after a read of the contacts that failed: the
+  /// Backend may list it, and reading them again may bring it.
+  public func couldNotRead(_ target: Target) -> Bool {
+    target.kind == .contact && contactsState == .failed && !contacts.contains { $0.id == target.id }
+  }
+
   /// Conversations of one identity, most recent activity first.
   public func conversations(of identityID: String) -> [Conversation] {
     conversations.filter { $0.identityID == identityID }
@@ -247,7 +253,11 @@ public enum ReadModelError: Error, Sendable, Equatable {
 /// Signing out or a session ending discards that account's snapshot.
 public actor ReadModelCache {
   private var snapshots: [AccountScope: ReadSnapshot] = [:]
-  private var revision = 0
+  /// Grows with every change. Taken before the contacts are asked for, it tells whether the
+  /// caller changed them since.
+  public private(set) var revision = 0
+  /// The revision of the last change the caller made to an account's contacts.
+  private var contactsChanged: [AccountScope: Int] = [:]
 
   public init() {}
 
@@ -273,6 +283,42 @@ public actor ReadModelCache {
     snapshots[scope] = snapshot
     revision += 1
     return (snapshot, revision)
+  }
+
+  /// The same for a change the caller made to the contacts at the Backend: an edit, or an applied
+  /// write. A page read before it still holds what was there before, so contacts whose read began
+  /// earlier are not stored any more.
+  @discardableResult
+  public func contactsChanged(
+    for scope: AccountScope, _ change: @Sendable (inout ReadSnapshot) -> Void = { _ in }
+  ) -> (snapshot: ReadSnapshot, revision: Int)? {
+    revision += 1
+    contactsChanged[scope] = revision
+    return update(for: scope, change)
+  }
+
+  /// The same for contacts whose read began at revision `start`. Nil, with nothing stored, also
+  /// when the caller changed the contacts since.
+  @discardableResult
+  public func update(
+    for scope: AccountScope, contactsReadSince start: Int, _ change: @Sendable (inout ReadSnapshot) -> Void
+  ) -> (snapshot: ReadSnapshot, revision: Int)? {
+    isCurrent(start, scope) ? update(for: scope, change) : nil
+  }
+
+  /// Puts `snapshot` in place of the one held. Nil, with nothing stored, when the caller changed
+  /// the contacts since their read began at `start`, or when `snapshot` has only a part of them and
+  /// the one held has them all.
+  func replace(with snapshot: ReadSnapshot, contactsReadSince start: Int) -> (snapshot: ReadSnapshot, revision: Int)? {
+    let shrinks = snapshot.contactsState != .loaded && snapshots[snapshot.scope]?.contactsState == .loaded
+    guard !shrinks, isCurrent(start, snapshot.scope) else { return nil }
+    snapshots[snapshot.scope] = snapshot
+    revision += 1
+    return (snapshot, revision)
+  }
+
+  private func isCurrent(_ start: Int, _ scope: AccountScope) -> Bool {
+    (contactsChanged[scope] ?? 0) <= start
   }
 
   public func discard(_ scope: AccountScope) {

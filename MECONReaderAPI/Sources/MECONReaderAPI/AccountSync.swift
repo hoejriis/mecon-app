@@ -394,7 +394,8 @@ public actor AccountSync {
 
   private func readContacts(inBackground: Bool) async -> Bool {
     while !finished, !hasEnded, !Task.isCancelled {
-      guard let held = await cache.snapshot(for: scope) else { return false }
+      let start = await cache.revision
+      guard let held = await cache.snapshot(for: scope), !Task.isCancelled else { return false }
       switch held.contactsState {
       case .loaded: return true
       case .failed: await setContactsState(.loading)
@@ -410,12 +411,14 @@ public actor AccountSync {
         guard !hasEnded, !Task.isCancelled else { return false }
         // The lists were read again meanwhile, perhaps because access changed.
         guard started == generation else { continue }
-        await commit { snapshot in
+        let stored = await commit(contactsReadSince: start) { snapshot in
           // Read again after a write meanwhile: that read is the newer one.
           guard snapshot.contactsState != .loaded else { return }
           snapshot.contacts = rest == nil ? contacts : dedupe(snapshot.contacts + contacts, by: \.id)
           snapshot.contactsState = .loaded
         }
+        // The caller changed a contact meanwhile: a page may have been read before that.
+        guard stored else { continue }
         return true
       } catch ReadModelError.accountChanged {
         await end(.accountChanged, discard: true)
@@ -646,8 +649,19 @@ public actor AccountSync {
   /// Applies a change to the held snapshot and publishes the result, unless a later one
   /// was published already.
   private func commit(_ change: @Sendable (inout ReadSnapshot) -> Void) async {
-    guard !hasEnded, let result = await cache.update(for: scope, change), result.revision > publishedRevision
-    else { return }
+    guard !hasEnded, let result = await cache.update(for: scope, change) else { return }
+    publish(result)
+  }
+
+  /// The same for contacts whose read began at `start`; false when they were not stored.
+  private func commit(contactsReadSince start: Int, _ change: @Sendable (inout ReadSnapshot) -> Void) async -> Bool {
+    guard !hasEnded, let result = await cache.update(for: scope, contactsReadSince: start, change) else { return false }
+    publish(result)
+    return true
+  }
+
+  private func publish(_ result: (snapshot: ReadSnapshot, revision: Int)) {
+    guard result.revision > publishedRevision else { return }
     publishedRevision = result.revision
     continuation.yield(.snapshot(result.snapshot))
   }
@@ -678,17 +692,30 @@ public actor AccountSync {
     do {
       // Until the contacts were read once, nothing waits for more than their first page. After
       // that a full read replaces everything at once, so no contact disappears meanwhile.
+      var start = await cache.revision
       let held = await cache.snapshot(for: scope)
-      let (snapshot, more) = try await loader.loadLists(allContacts: held?.contactsState == .loaded)
+      var (snapshot, more) = try await loader.loadLists(allContacts: held?.contactsState == .loaded)
       guard !hasEnded, !Task.isCancelled else { return false }
       guard snapshot.scope == scope else {
         await end(.accountChanged, discard: true)
         return false
       }
-      generation += 1
-      moreContacts = more.map { ($0, generation) }
-      try await cache.store(snapshot, for: scope)
-      continuation.yield(.snapshot(snapshot))
+      while true {
+        generation += 1
+        moreContacts = more.map { ($0, generation) }
+        if let stored = await cache.replace(with: snapshot, contactsReadSince: start) {
+          publish(stored)
+          break
+        }
+        // All contacts came to be held, or the caller changed one, while these were read: read them
+        // all again before anything is replaced.
+        start = await cache.revision
+        snapshot.contacts = try await loader.contacts().read
+        snapshot.contactsState = .loaded
+        more = nil
+        try await loader.confirm(userID: scope.userID, as: .contactsConfirm)
+        guard !hasEnded, !Task.isCancelled else { return false }
+      }
       await startContacts()
       reloadPending = false
       pendingReloadIsRequested = false
@@ -715,6 +742,11 @@ public actor AccountSync {
     if discard {
       await cache.discard(scope)
       cursor = nil
+    } else if !Task.isCancelled, await cache.snapshot(for: scope)?.contactsState == .loading {
+      // Nothing reads the rest of the contacts any more, so the kept list must not say that it is
+      // loading. Stopped by the app is not failed: the next sync reads them.
+      contactsLoad?.cancel()
+      await setContactsState(.failed)
     }
     set(.ended(reason))
     following?.cancel()
