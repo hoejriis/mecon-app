@@ -4,15 +4,18 @@ name: TestFlight
 # named testers' devices. Runs only when a release tag vX.Y.Z is pushed; there is no hand-run
 # or pull-request path that signs anything.
 #
-# Before any secret is read, ci/testflight_gate.py refuses unless the tag's commit is on main
-# and every MARKETING_VERSION in project.yml equals X.Y.Z. The gate runs from the tagged commit's
-# own copy, so it guards against mistakes, not against someone who can push tags: the real
-# boundary is the environment's v* tag rule and write access to this repository.
+# Before any secret is read, ci/testflight_gate.py refuses unless the tag's commit is on main,
+# every MARKETING_VERSION in project.yml equals X.Y.Z, and the commit has a successful ci / gate. The gate runs from the tagged commit's
+# own copy, so it guards against mistakes, not against someone who can push tags. The forge has
+# no deployment environments, so no environment scopes the secrets: anyone who can push to this
+# repository can read them through a workflow of their own. The boundary is that only a small
+# set of accounts has write access. A protected-tag rule, under which only they and the release
+# automation may push a v* tag, limits who can start a release.
 #
 # Signing uses Xcode's cloud-managed signing with an App Store Connect API key (Admin access),
-# so there is no certificate repository. The key lives in the GitHub environment "testflight",
-# whose deployment rule admits only v* tags: the secrets APP_STORE_CONNECT_KEY_ID,
-# APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_PRIVATE_KEY, and the variable APPLE_TEAM_ID.
+# so there is no certificate repository. The key is held as repository secrets
+# (APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_PRIVATE_KEY) with
+# the repository variable APPLE_TEAM_ID.
 # The key file lives in the runner's temp directory and is deleted at the end.
 
 on:
@@ -32,7 +35,6 @@ jobs:
     name: Archive and upload
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: xcode-27
-    environment: testflight
     # 60 minutes for the archive and upload, plus up to 25 waiting for App Store Connect to process it.
     timeout-minutes: 85
     outputs:
@@ -201,7 +203,7 @@ jobs:
 
   sitting-sheet:
     # After the upload: the owner's sitting sheet names this build (scripts/sitting_sheet.py). No
-    # secret and no environment; a failure here does not undo the upload.
+    # secret; a failure here does not undo the upload.
     name: Sitting sheet for this build
     needs: upload
     runs-on: short
