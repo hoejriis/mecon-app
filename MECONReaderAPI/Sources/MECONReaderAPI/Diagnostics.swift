@@ -165,7 +165,13 @@ public struct ReaderAPIPhase: Sendable {
     case session, devices, identities, conversations, contacts, channels, confirm
     /// The latest page of one conversation's messages.
     case history
-    /// The event stream: ends when it connects, and again when a connected stream is lost.
+    /// The session read that checks the account after a history read, or after the rest of the contacts.
+    case historyConfirm = "history_confirm"
+    case contactsConfirm = "contacts_confirm"
+    /// What an event announced, read again: one conversation with its new messages, or the devices.
+    case conversationRefresh = "conversation_refresh"
+    case devicesRefresh = "devices_refresh"
+    /// The event stream: ends when it connects, and again when a connected stream is lost or closed.
     case stream
   }
 
@@ -209,6 +215,55 @@ public enum ReaderAPIPhaseLog {
     outcome: ReaderAPIPhase.Outcome = .succeeded
   ) {
     observer?(ReaderAPIPhase(name: name, duration: ContinuousClock.now - start, count: count, outcome: outcome))
+  }
+
+  /// Runs one step and reports how long it took and how it ended.
+  static func measure<T>(
+    _ name: ReaderAPIPhase.Name, isolation: isolated (any Actor)? = #isolation,
+    count: (T) -> Int? = { _ in nil }, _ body: () async throws -> T
+  ) async throws -> T {
+    let start = ContinuousClock.now
+    do {
+      let value = try await body()
+      report(name, since: start, count: count(value))
+      return value
+    } catch is CancellationError {
+      report(name, since: start, outcome: .cancelled)
+      throw CancellationError()
+    } catch {
+      report(name, since: start, outcome: .failed(error as? ReaderAPIError))
+      throw error
+    }
+  }
+}
+
+/// A request the discovery transport refused to send because its path is not one of `RouteGuard`'s, reduced to what may be logged.
+public struct ReaderAPIRouteRefusal: Sendable, Equatable {
+  public let reason: RouteRefusal
+  /// The path without its query. The path is not one the client knows, so a segment may be anything, a token included: one that is
+  /// not shaped like an identifier is `unreadable`, one that could be a secret is `redacted` (`LogIdentifier.filter`).
+  public let path: String
+
+  /// - Parameter target: the path as it was to be requested, with its query if it has one.
+  public init(reason: RouteRefusal, target: String) {
+    self.reason = reason
+    path = RouteGuard.path(ofTarget: target).split(separator: "/", omittingEmptySubsequences: false)
+      .map { $0.isEmpty ? "" : LogIdentifier.filter(String($0)) ?? "unreadable" }.joined(separator: "/")
+  }
+}
+
+/// The process-wide observer of the requests the discovery transport refused to send.
+public enum ReaderAPIRouteRefusalLog {
+  private final class Box: @unchecked Sendable {
+    let lock = NSLock()
+    var observer: (@Sendable (ReaderAPIRouteRefusal) -> Void)?
+  }
+
+  private static let box = Box()
+
+  public static var observer: (@Sendable (ReaderAPIRouteRefusal) -> Void)? {
+    get { box.lock.lock(); defer { box.lock.unlock() }; return box.observer }
+    set { box.lock.lock(); defer { box.lock.unlock() }; box.observer = newValue }
   }
 }
 
