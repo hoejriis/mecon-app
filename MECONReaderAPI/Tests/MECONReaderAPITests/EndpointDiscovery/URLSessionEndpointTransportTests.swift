@@ -284,7 +284,8 @@ final class StubEndpointProtocol: URLProtocol, @unchecked Sendable {
     let kept = await t.signOut(at: b, sessionId: "sid-b")
     expectEqual(kept.status, 500)
     expectEqual(t.storedCookie(origin: b.origin), "sid-b")
-    serveSession { _ in .init(status: 403, body: errorBody("csrf_rejected")) }
+    // A body with only its code, not a whole `Error`: the code must still come through.
+    serveSession { _ in .init(status: 403, body: json(.object(["code": .string("csrf_rejected")]))) }
     let refused = await t.signOut(at: b, sessionId: "sid-b")
     expectEqual(refused.status, 403)
     expectEqual(refused.code, "csrf_rejected")
@@ -308,7 +309,7 @@ final class StubEndpointProtocol: URLProtocol, @unchecked Sendable {
     serve { _ in .init(status: 429, headers: ["Retry-After": "7"]) }
     let f = await t.catalogue(from: a, entitlement: .none).failure
     expectEqual(f, .throttled(retryAfter: 7))
-    serve { _ in .init(status: 403, body: errorBody("authorization_stale")) }
+    serve { _ in .init(status: 403, body: json(.object(["code": .string("authorization_stale")]))) }
     let refused = await t.requestGrant(at: a, sessionId: "s", audienceInstance: "L1")
     expectEqual(refused.status, 403)
     expectEqual(refused.code, "authorization_stale")

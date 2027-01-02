@@ -278,9 +278,10 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     return await (reply.value ?? .failure(.malformed), answer)
   }
 
-  /// As `refusal`, for a Reader API route: its code is that of the contract's `Error`.
+  /// As `refusal`: the code is read on its own, so a body that lacks another member of the contract's `Error` still carries it. The
+  /// callers act on it (a CSRF reset, a revoked authorization), and dropping it would hide the refusal.
   private func readerRefusal<T: Sendable>(_ status: Int, _ headers: [String: String], _ data: Data) -> EndpointReply<T> {
-    status == 429 ? refusal(status, headers, data) : EndpointReply(status: status, code: errorBody(data)?.code)
+    refusal(status, headers, data)
   }
 
   private func readerStatus(_ r: Fetched) -> EndpointReply<Void> {
