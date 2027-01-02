@@ -278,11 +278,13 @@ MC1Services/Sources/MC1Services/Simulator/MockDataProvider+DMMessages.swift	M	id
 MC1Services/Sources/MC1Services/Simulator/MockDataProvider.swift	M	identity-rename
 MC1Services/Sources/MC1Services/Sync/SyncCoordinator+HandlerHelpers.swift	M	packet-hash-join
 MC1Services/Sources/MC1Services/Sync/SyncCoordinator+MessageHandlers.swift	M	packet-hash-join
+MC1Services/Sources/MC1Services/Utilities/LogRedaction.swift	M	wifi-profile-redaction
 MC1Services/Tests/MC1ServicesTests/Helpers/ConnectionManagerRadioTestHarness.swift	M	reception-capture
 MC1Services/Tests/MC1ServicesTests/RegionalAreasTests.swift	M	test-determinism
 MC1Services/Tests/MC1ServicesTests/Services/MessageServiceACKFinalizationTests.swift	M	test-timing
 MC1Services/Tests/MC1ServicesTests/Transport/BLEStateMachineRestorationAndTeardownTests.swift	M	test-determinism
 MC1Services/Tests/MC1ServicesTests/Transport/BLEStateMachineTests.swift	M	test-determinism
+MC1Services/Tests/MC1ServicesTests/Utilities/LogRedactionTests.swift	M	wifi-profile-redaction
 MC1Tests/AppState/AppStateEnvironmentDefaultTests.swift	M	iap-removal
 MC1Tests/AppState/NavigationCoordinatorTests.swift	M	iap-removal
 MC1Tests/AppState/OnboardingStateTests.swift	M	first-launch

@@ -14,6 +14,9 @@ public enum LogRedaction {
     "prv.key",
     "ro.password",
   ]
+  /// `set wifi.profile <n> pwd <password>`: the profile form of the Wi-Fi password.
+  private static let wifiProfileKey = "wifi.profile"
+  private static let wifiProfileSecretFields: Set<String> = ["pwd"]
 
   /// Formats public key prefix as hex string.
   /// Public keys are not redacted since they're public.
@@ -44,6 +47,14 @@ public enum LogRedaction {
        parts[0].lowercased() == setCommand,
        redactedSetKeys.contains(parts[1].lowercased()) {
       return "\(parts[0]) \(parts[1]) \(passwordPlaceholder)"
+    }
+    if parts.count >= 3,
+       parts[0].lowercased() == setCommand,
+       parts[1].lowercased() == wifiProfileKey {
+      let profileParts = parts[2].split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
+      if profileParts.count >= 3, wifiProfileSecretFields.contains(profileParts[1].lowercased()) {
+        return "\(parts[0]) \(parts[1]) \(profileParts[0]) \(profileParts[1]) \(passwordPlaceholder)"
+      }
     }
     return command.count <= maxUnredactedCommandLength
       ? command

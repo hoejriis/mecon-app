@@ -11,6 +11,33 @@ struct LogRedactionTests {
     #expect(!redacted.contains("hunter2"))
   }
 
+  @Test(arguments: 0...9)
+  func `set wifi profile pwd redacts the value for every profile`(profile: Int) {
+    let redacted = LogRedaction.cliCommand("set wifi.profile \(profile) pwd hunter2")
+    #expect(redacted == "set wifi.profile \(profile) pwd [REDACTED]")
+    #expect(!redacted.contains("hunter2"))
+  }
+
+  @Test
+  func `set wifi profile pwd redacts long, spaced and upper case forms`() {
+    let long = String(repeating: "k", count: 63)
+    let longRedacted = LogRedaction.cliCommand("set wifi.profile 1 pwd \(long)")
+    #expect(longRedacted == "set wifi.profile 1 pwd [REDACTED]")
+    #expect(!longRedacted.contains("k"))
+
+    let spaced = LogRedaction.cliCommand("  SET WIFI.PROFILE 2  PWD\tcorrect horse battery")
+    #expect(spaced == "SET WIFI.PROFILE 2 PWD [REDACTED]")
+    #expect(!spaced.contains("correct"))
+    #expect(!spaced.contains("battery"))
+  }
+
+  @Test
+  func `set wifi profile fields other than pwd are unchanged`() {
+    #expect(LogRedaction.cliCommand("set wifi.profile 1 ssid HomeNet") == "set wifi.profile 1 ssid HomeNet")
+    #expect(LogRedaction.cliCommand("set wifi.profile 1 priority 60") == "set wifi.profile 1 priority 60")
+    #expect(LogRedaction.cliCommand("get wifi.profile 1") == "get wifi.profile 1")
+  }
+
   @Test
   func `set pin redacts the value`() {
     let redacted = LogRedaction.cliCommand("set pin 123456")
