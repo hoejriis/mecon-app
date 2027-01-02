@@ -1075,10 +1075,10 @@ final class MeconBackendModel {
 
   private func reloadLists(scope: AccountScope) async {
     guard let client = await account.client else { return }
-    let channels = try? await client.channels().items
     while true {
       let start = await cache.revision
       let contacts = try? await Self.allContacts(client)
+      let channels = try? await client.channels().items
       guard syncScope == scope, contacts != nil || channels != nil else { return }
       let stored = await cache.update(for: scope, contactsReadSince: contacts == nil ? .max : start) {
         if let contacts {
@@ -1110,11 +1110,17 @@ final class MeconBackendModel {
   }
 
   /// Shows the account's cached snapshot, after a change made to it here. The event stream applies
-  /// its next change on top of it.
+  /// its next change on top of it. One that the stream showed while this was read may be newer, so
+  /// then it is read again.
   private func showHeld(_ scope: AccountScope) async {
-    guard let held = await cache.snapshot(for: scope), syncScope == scope else { return }
-    snapshot = held
-    recordOffline(held)
+    while true {
+      let shown = snapshot
+      guard let held = await cache.snapshot(for: scope), syncScope == scope else { return }
+      guard snapshot == shown else { continue }
+      snapshot = held
+      recordOffline(held)
+      return
+    }
   }
 
   /// Reads the channels the account may join.

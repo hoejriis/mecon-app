@@ -295,6 +295,36 @@ import Testing
     }
   }
 
+  @Test func `a page dropped for a change leaves no cursor to read on from`() async throws {
+    let book = Book()
+    book.set { $0.failLater("p1") }
+    let cache = ReadModelCache()
+    let (sync, _) = Sync.make(Sync.Server(), scripts: [], cache: cache, handler: book.handler)
+    try await Load.running(sync) { updates in
+      book.set { $0.held = ["channels"] }
+      await waitUntil { Load.states(updates()).last == .failed }
+      let asked = book.asked.count
+      let reload = Task { try await Self.reload(sync, carriesOn: false) }
+      await waitUntil { book.asked.count == asked + 1 }
+      // Removed while the lists are read, so their first page is dropped; the read that replaces it fails.
+      book.set {
+        $0.entries.removeFirst()
+        $0.failures["-"] = jsonResponse(503, errorBody("synthetic"))
+      }
+      await cache.contactsChanged(for: Sync.alice) { $0.contacts.removeAll { $0.id == "contact_1" } }
+      book.set { $0.held = ["-"] }
+      await waitUntil { book.asked.count == asked + 2 }
+      let load = Task { await sync.loadContacts() }
+      await waitUntil { book.asked.count > asked + 2 }
+      expectEqual(book.asked.last, "-", "from the first page, not on from the one dropped")
+      book.set { $0.held = [] }
+      _ = await load.value
+      try await reload.value
+      let held = await sync.snapshot
+      expectTrue(held?.contactsState != .loaded || Load.ids(held) == ["contact_2", "contact_3"], "a part is not said to be all")
+    }
+  }
+
   @Test func `of two reads after writes, the one that began before the last write is not stored`() async throws {
     let cache = ReadModelCache()
     var snapshot = try CacheWorld.snapshot([])

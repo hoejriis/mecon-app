@@ -708,7 +708,8 @@ public actor AccountSync {
           break
         }
         // All contacts came to be held, or the caller changed one, while these were read: read them
-        // all again before anything is replaced.
+        // all again before anything is replaced. The page dropped leaves no cursor to read on from.
+        moreContacts = nil
         start = await cache.revision
         snapshot.contacts = try await loader.contacts().read
         snapshot.contactsState = .loaded

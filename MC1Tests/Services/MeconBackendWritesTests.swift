@@ -28,6 +28,9 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
   /// While set, `GET /contacts` has a second page, which waits before it answers.
   private var holdingMoreContacts = false
   private let hasMoreContacts: Bool
+  /// The read of that page, counted from 1, which waits on its own.
+  private var heldContactsRead: Int?
+  private var bobRemoved = false
   /// The session's `contact_channel_writes` capability.
   let writesCapability: String
   let userID: String
@@ -48,6 +51,20 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
 
   func releaseMoreContacts() {
     lock.withLock { holdingMoreContacts = false }
+  }
+
+  /// Holds the next read of the second page of contacts; its first page is answered at once. Nil lets it go.
+  func holdNextContactsRead(_ held: Bool) {
+    lock.withLock { heldContactsRead = held ? moreContactsReads.count + 1 : nil }
+  }
+
+  /// The reads of the second page of contacts, under the lock.
+  private var moreContactsReads: [HTTPRequest] {
+    requests.filter { $0.url.path.hasSuffix("/contacts") && $0.url.query()?.contains("cursor=") == true }
+  }
+
+  var contactsReadsToTheEnd: Int {
+    lock.withLock { moreContactsReads.count }
   }
 
   /// Changes Bob's label elsewhere, moving his revision on.
@@ -198,12 +215,13 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
     }
     if path.hasSuffix("/contacts") {
       if request.url.query()?.contains("cursor=") == true {
-        while lock.withLock({ holdingMoreContacts }) {
+        let read = contactsReadsToTheEnd
+        while lock.withLock({ holdingMoreContacts || heldContactsRead == read }) {
           try await Task.sleep(for: .milliseconds(5))
         }
         return Self.list([["id": "contact_later", "display_name": "Later (synthetic)", "public_key_prefix": "ef56", "last_heard_at": NSNull()]])
       }
-      return Self.list(lock.withLock { [bob()] }, next: hasMoreContacts ? "page_2" : nil)
+      return Self.list(lock.withLock { bobRemoved ? [] : [bob()] }, next: hasMoreContacts ? "page_2" : nil)
     }
     if path.hasSuffix("/channels") { return Self.list(lock.withLock { channels() }) }
     if path.hasSuffix("/devices") || path.hasSuffix("/conversations") { return Self.list([]) }
@@ -225,6 +243,7 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
       let write = Self.deviceWrite(id: writeID, kind: kind, identity: identity, targetKind: targetKind, target: target, status: status)
       lock.withLock { lastWrite = write }
       if status == "applied", kind == "channel_add" { lock.withLock { socialJoined = true } }
+      if status == "applied", kind == "contact_remove" { lock.withLock { bobRemoved = true } }
       if status == "applied", kind == "channel_leave" { lock.withLock { socialJoined = false } }
       let member = targetKind == "contact" ? "contact" : "channel"
       return Self.json([member: NSNull(), "device_write": write], status: 201)
@@ -580,6 +599,53 @@ struct MeconBackendWritesTests {
     try await waitUntil("all contacts read") { model.snapshot?.contactsState == .loaded }
     #expect(model.snapshot?.contacts.map(\.id) == ["contact_bob", "contact_later"])
     #expect(model.snapshot?.contacts.first?.label == "Neighbour")
+    await model.signOut()
+  }
+
+  /// A read of all contacts got its first page, then a contact is edited or removed here, and the
+  /// read ends last of all.
+  private func modelWithHeldRead(_ backend: WriteBackend) async throws -> (model: MeconBackendModel, read: Task<Void, Never>, reads: Int) {
+    let model = try await model(backend)
+    backend.releaseMoreContacts()
+    try await waitUntil("all contacts read") { model.snapshot?.contactsState == .loaded }
+    try await waitUntil("stream live") { if case .live = model.syncStatus { true } else { false } }
+    let reads = backend.contactsReadsToTheEnd
+    backend.holdNextContactsRead(true)
+    let read = Task { await model.reloadLists() }
+    try await waitUntil("the read is held") { backend.contactsReadsToTheEnd == reads + 1 }
+    return (model, read, reads)
+  }
+
+  @Test
+  func `a label changed while all contacts are read again is still there after the read`() async throws {
+    let backend = WriteBackend(holdingMoreContacts: true)
+    let (model, read, reads) = try await modelWithHeldRead(backend)
+    await model.editContact("contact_bob", label: .set("Neighbour"), favourite: nil)
+    #expect(model.snapshot?.contacts.first?.label == "Neighbour")
+    // Seen only by a read that begins after the edit.
+    backend.changeBobElsewhere()
+
+    backend.holdNextContactsRead(false)
+    await read.value
+    #expect(backend.contactsReadsToTheEnd == reads + 2, "read again, once")
+    #expect(model.snapshot?.contacts.map(\.id) == ["contact_bob", "contact_later"])
+    #expect(model.snapshot?.contacts.first?.label == "set elsewhere (synthetic)")
+    #expect(model.snapshot?.contacts.first?.revision == 5)
+    await model.signOut()
+  }
+
+  @Test
+  func `a contact removed by an applied write does not come back with a read that began before it`() async throws {
+    let backend = WriteBackend(answers: [.accept("applied")], holdingMoreContacts: true)
+    let (model, read, reads) = try await modelWithHeldRead(backend)
+    let id = try #require(model.removeContact("contact_bob", title: "Bob", as: "ident_1"))
+    try await waitUntil("applied") { write(model, id)?.isDone == true }
+    try await waitUntil("lists read again") { model.snapshot?.contacts.map(\.id) == ["contact_later"] }
+    #expect(backend.contactsReadsToTheEnd == reads + 2)
+
+    backend.holdNextContactsRead(false)
+    await read.value
+    #expect(model.snapshot?.contacts.map(\.id) == ["contact_later"])
     await model.signOut()
   }
 
