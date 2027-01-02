@@ -158,7 +158,11 @@ jobs:
               -parallel-testing-enabled NO -collect-test-diagnostics never \
               CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
               COMPILER_INDEX_STORE_ENABLE=NO </dev/null \
-              2>&1 | tee "$RUNNER_TEMP/shots/$slug/xcodebuild.log" | tail -n 60 || failed=1
+              2>&1 | tee "$RUNNER_TEMP/shots/$slug/xcodebuild.log" | tail -n 60 || {
+                failed=1
+                echo "$slug:"
+                ci/test-summary.sh print "$RUNNER_TEMP/shots/$slug/xcodebuild.log"
+              }
             set +o pipefail
           done < "$RUNNER_TEMP/devices.txt"
           exit "$failed"
@@ -323,7 +327,11 @@ jobs:
               -resultBundlePath "$out/$class.xcresult" \
               -parallel-testing-enabled NO -collect-test-diagnostics never \
               CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
-              2>&1 | tee "$out/$class.log" | tail -n 60 || failed=1
+              2>&1 | tee "$out/$class.log" | tail -n 60 || {
+                failed=1
+                echo "$class:"
+                ci/test-summary.sh print "$out/$class.log"
+              }
             set +o pipefail
           done
           exit "$failed"

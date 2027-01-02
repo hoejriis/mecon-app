@@ -89,9 +89,8 @@ final class ReviewDemoTests: XCTestCase {
     skip.tap()
 
     // 7. Chats list with at least one conversation. "Alice Chen" is the demo radio's first chat.
-    let chatsTab = app.tabBars.buttons["Chats"].firstMatch
-    XCTAssertTrue(chatsTab.waitForExistence(timeout: Self.timeout), "the main tab bar never appeared")
-    chatsTab.tap()
+    XCTAssertTrue(app.waitForMainTabs(timeout: Self.timeout), "the main tabs never appeared")
+    app.mainTab("Chats", symbol: "message.fill").tap()
     let alice = app.staticTexts["Alice Chen"].firstMatch
     XCTAssertTrue(alice.waitForExistence(timeout: Self.timeout), "no demo conversation in the Chats list")
     capture(app, "chats")
@@ -103,17 +102,22 @@ final class ReviewDemoTests: XCTestCase {
 
     // 9. Settings shows the Demo Mode section, switched on: the unlock really happened (on a
     // simulator the connect button reads "Connect Simulator" whether or not it did).
-    // The open conversation hides the tab bar: go back to the Chats list first.
-    let back = app.buttons["BackButton"].firstMatch
-    XCTAssertTrue(back.waitForExistence(timeout: Self.timeout), "no back button in the conversation")
-    back.tap()
-    let settingsTab = app.tabBars.buttons["Settings"].firstMatch
-    XCTAssertTrue(settingsTab.waitForExistence(timeout: Self.timeout), "the Settings tab never appeared")
-    settingsTab.tap()
+    // On iPhone the open conversation hides the tab bar: go back to the Chats list first. On iPad it fills the column beside
+    // the list and the tabs stay, so there is nothing to go back to.
+    if app.windows.firstMatch.horizontalSizeClass == .compact {
+      let back = app.buttons["BackButton"].firstMatch
+      XCTAssertTrue(back.waitForExistence(timeout: Self.timeout), "no back button in the conversation")
+      back.tap()
+    }
+    XCTAssertTrue(app.waitForMainTabs(timeout: Self.timeout), "the main tabs never came back after the conversation")
+    app.mainTab("Settings", symbol: "gear").tap()
+    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: Self.timeout), "the Settings page never appeared")
     let demoToggle = app.switches["Enabled"].firstMatch
     var swipes = 0
+    // The list itself is swiped: on iPad it is a column at the side, and a swipe in the middle of the screen misses it.
+    let list = app.collectionViews.firstMatch
     while !demoToggle.exists, swipes < 12 {
-      app.swipeUp()
+      (list.exists ? list : app).swipeUp()
       swipes += 1
     }
     XCTAssertTrue(demoToggle.exists, "no Demo Mode switch in Settings")
