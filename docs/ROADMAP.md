@@ -10,7 +10,7 @@ mecon-app is a native client for MeshContinuum on iPhone and iPad. It is a MeshC
 - Offline mode, and push registration.
 - Reception capture on the device, and coverage contribution.
 
-**Planned** work is in the tracker, as [milestones](https://git.deimos.dk/hoejriis/mecon-app/milestones) and [issues](https://git.deimos.dk/hoejriis/mecon-app/issues), and nowhere else. Builds are on the [releases page](https://git.deimos.dk/hoejriis/mecon-app/releases).
+**Planned** work is in the tracker, as [issues](https://git.deimos.dk/hoejriis/mecon-app/issues), and nowhere else. Each release is a tag on the [tags page](https://git.deimos.dk/hoejriis/mecon-app/tags).
 
 ## Principles
 
@@ -20,4 +20,4 @@ mecon-app is a native client for MeshContinuum on iPhone and iPad. It is a MeshC
 - Mobile packet observation is independent of the opt-in location-correlated coverage contribution. The app has no access to internal raw-capture interfaces.
 - Fleet and Instance administration are web-only; the app does not offer them.
 
-Public contracts: [Backend](https://github.com/hoejriis/mecon-backend/tree/main/contracts), [firmware](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract).
+Public contracts: [Backend](https://github.com/hoejriis/mecon-backend/tree/main/contracts) (mirror), [firmware](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract) (mirror).

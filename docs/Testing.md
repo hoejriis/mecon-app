@@ -67,11 +67,11 @@ The Mac jobs keep their build state between runs. `ci/cache-dir.sh` creates a di
 
 On a pull request, each job begins with a changed-files step (`ci/changed-files.sh`) and skips its other steps when the change touches nothing it checks, so it still reports success. A push to `main` runs every job in full (apart from the tested-tree case above), so `main`'s gate never rests on an earlier commit's result other than the same tree's. The step lists both sides of a moved file and reads file names unquoted, so a move or a non-ASCII name cannot hide a change. `linting`, `scripts`, `spm-tests` and `app-tests` are skipped for a change that touches only `docs/` or Markdown files. The `reader-*` jobs run only for changes under `MECONReaderAPI/`, `MECONReaderClient/` or `ci/backend-journey/`, and `meshcore-linux-build` only for changes under `MeshCore/`; a change to `ci.yml` runs both groups. When the base commit cannot be established the job runs.
 
-The `scripts` job also compares the vendored Backend contracts with their pinned release tag (`MECONReaderAPI/scripts/contracts.py check`, run when `MECONReaderAPI/Contract/`, `MECONReaderAPI/scripts/` or `ci.yml` changes; it fetches the tag from the forge). A second advisory workflow, "Contract drift" (`contract-drift.yml`), runs `contracts.py drift` every night and by hand: when the newest Backend release has other contracts than the vendored ones, it opens or updates one Issue that names the changed operations and schemas. It never closes that Issue and never fails for a difference. A third, "Backend latest" (`backend-latest.yml`), runs the backend journey every night and by hand against mecon-backend's newest release tag (chosen as the drift check chooses it), and beside it against the commit `reader-journey` pins (`MECON_BACKEND_REF`); `ci/backend_latest.py` resolves the two refs, and each job names what it tested in a notice and the run summary. A red newest-release job with a green pinned one means the pin needs a move or the Backend changed something the app relies on. Nothing gates on it.
+The `scripts` job also compares the vendored Backend contracts with their pinned release tag (`MECONReaderAPI/scripts/contracts.py check`, run when `MECONReaderAPI/Contract/`, `MECONReaderAPI/scripts/` or `ci.yml` changes; it fetches the tag from the forge). An advisory workflow, "Contract drift" (`contract-drift.yml`), runs `contracts.py drift` every night and by hand: when the newest Backend release has other contracts than the vendored ones, it opens or updates one Issue that names the changed operations and schemas. It never closes that Issue and never fails for a difference. Another, "Backend latest" (`backend-latest.yml`), runs the backend journey every night and by hand against mecon-backend's newest release tag (chosen as the drift check chooses it), and beside it against the commit `reader-journey` pins (`MECON_BACKEND_REF`); `ci/backend_latest.py` resolves the two refs, and each job names what it tested in a notice and the run summary. A red newest-release job with a green pinned one means the pin needs a move or the Backend changed something the app relies on. Nothing gates on it.
 
 The full app suite also has its own advisory workflow, "App Tests" (`app-tests.yml`), for runs outside a pull request: by hand and weekly on `main`. Start a manual run from the Actions tab's "Run workflow" button (optionally with `only` for chosen tests, `iterations`, or `animation_frames`), or with `POST /api/v1/repos/{owner}/{repo}/actions/workflows/app-tests.yml/dispatches` and a body such as `{"ref": "main", "inputs": {"only": "MC1Tests/SomeTests"}}`. The workflow has a concurrency group per ref that never cancels a running run, so manual and weekly runs on one ref queue; a run still waiting is replaced by a newer one on that ref. It uses its own cache directories. A failed advisory run ends with an `::error::` line that carries the run's URL; nothing files an Issue for it, so a failure there is followed up by hand. A full run takes about 35 to 50 minutes; the job limit is 180 minutes, which also covers waits for the simulator slot. Outside an `iterations` dispatch, a failing test runs once more (`-retry-tests-on-failure -test-iterations 2`), so a real failure still fails the job. Several imported upstream tests are timing-sensitive. Every test that failed before passing is named in the job summary and as a warning, and each one needs its own flake Issue. Switches for timing-sensitive checks are listed under "Switches for timing-sensitive checks" below. The StoreKit suites are not run in CI. Run them locally with the make targets above.
 
-A third workflow, "Review Demo" (`review-demo.yml`), runs by hand only. Its UI test, `ReviewDemoTests` in the `MC1ScreenshotUITests` target, launches the Release build on an erased simulator and walks the App Review demo path as a reviewer would: onboarding, unlocking demo mode with three taps on the scan title, connecting the simulated radio and opening a conversation in Chats, with a screenshot attached at each step. The steps are described in [AppReviewNotes.md](AppReviewNotes.md). The Report action's decision logic has unit tests (`ReportActionTests`). Both run against the simulator only.
+The "Review Demo" workflow (`review-demo.yml`) runs by hand only. Its UI test, `ReviewDemoTests` in the `MC1ScreenshotUITests` target, launches the Release build on an erased simulator and walks the App Review demo path as a reviewer would: onboarding, unlocking demo mode with three taps on the scan title, connecting the simulated radio and opening a conversation in Chats, with a screenshot attached at each step. The steps are described in [AppReviewNotes.md](AppReviewNotes.md). The Report action's decision logic has unit tests (`ReportActionTests`). Both run against the simulator only.
 
 For a local app test run that saves logs and an `.xcresult` bundle, use `scripts/test-app-ci.py`. It runs `make test-app` on iPhone 17e / iOS 27.0 (the CI workflow passes a longer `--timeout`) and reuses `.derivedData` in the checkout, or the directories named by `APP_TEST_DERIVED_DATA` and `APP_TEST_SOURCE_PACKAGES` when set. It builds with four compile jobs (`-jobs 4`): one job per core swapped the shared runner host and timed out CPU-bound tests in jobs beside it.
 
@@ -168,21 +168,21 @@ The `=== Backend ===` section ends with the last 500 Reader API requests and syn
 
 ### Simulator acceptance tests
 
-`MC1ScreenshotUITests/AcceptanceTests.swift` checks the acceptance steps a simulator can, one test per step, and saves a screenshot named after its Issue (`acceptance-<issue>-…`). The `acceptance` job of `screenshots.yml` runs them by hand and on every `v*` tag and uploads the screenshots, logs and result bundles. They do not replace a step that needs a device or a radio.
+`MC1ScreenshotUITests/AcceptanceTests.swift` checks the acceptance steps a simulator can, one test per step, and saves a screenshot named `acceptance-…` for the step. The `acceptance` job of `screenshots.yml` runs them by hand and on every `v*` tag and uploads the screenshots, logs and result bundles. They do not replace a step that needs a device or a radio.
 
-| Issue | Checked in the simulator | Not checked |
+| Behaviour | Checked in the simulator | Not checked |
 |---|---|---|
-| — | The Settings build identity line: version (build, commit), contract, Backend host and state | The commit a TestFlight build records (a local build shows `dev`) |
-| 96 | Onboarding, three-tap demo unlock, demo chats listed, Demo Mode on in Settings | The "Continue in Demo Mode" label, which only a device build has (the test is skipped) |
-| 50 | Active coverage asks for consent and location, then the test can be run | Running the test against real repeaters |
-| 2 | An invitation link opens Settings > MECON Backend and starts a join | iOS handing a tapped `mecon.cloud/join` link to the app |
-| 14 | Offline banner, unlock, a typed draft kept with its reason and no Send button, and offline mode starting while the app stays open | A real loss of network |
-| 145 | The header with the Backend connected and no radio, both connected, and neither: the Backend button's state, the pill's text, the button on every tab and where it leads | A radio lost while the Backend stays connected: the simulator never searches for one (`BackendHeaderRadioSearchTests` covers it) |
-| 49 | The banner clears, Send returns and the draft is still there, after returning to the app | Noticing a returned network path |
-| 68 | The radio's "Public" and "Public (Backend)" are listed and titled apart | The radio of a device and the Backend of a real account |
-| 47 | Leave shows on the private channel's row only, and asks first | Leaving: the demo Backend does not carry the change out |
-| 23 | A message with the same packet hash in the radio's store and the Backend's history is one row with both path marks | That a radio and a real Backend compute the same hash for a reception |
-| 6 | One timeline with a Backend message and the radio's own, and a Backend send that ends up in the history once, with nothing left pending | A send through a connected radio, and anything over the air |
+| Build identity | The Settings build identity line: version (build, commit), contract, Backend host and state | The commit a TestFlight build records (a local build shows `dev`) |
+| Demo mode | Onboarding, three-tap demo unlock, demo chats listed, Demo Mode on in Settings | The "Continue in Demo Mode" label, which only a device build has (the test is skipped) |
+| Active coverage | Active coverage asks for consent and location, then the test can be run | Running the test against real repeaters |
+| Invitation link | An invitation link opens Settings > MECON Backend and starts a join | iOS handing a tapped `mecon.cloud/join` link to the app |
+| Going offline | Offline banner, unlock, a typed draft kept with its reason and no Send button, and offline mode starting while the app stays open | A real loss of network |
+| Backend in the header | The header with the Backend connected and no radio, both connected, and neither: the Backend button's state, the pill's text, the button on every tab and where it leads | A radio lost while the Backend stays connected: the simulator never searches for one (`BackendHeaderRadioSearchTests` covers it) |
+| Returning online | The banner clears, Send returns and the draft is still there, after returning to the app | Noticing a returned network path |
+| Radio and Backend "Public" channels | The radio's "Public" and "Public (Backend)" are listed and titled apart | The radio of a device and the Backend of a real account |
+| Leaving a channel | Leave shows on the private channel's row only, and asks first | Leaving: the demo Backend does not carry the change out |
+| One message by both paths | A message with the same packet hash in the radio's store and the Backend's history is one row with both path marks | That a radio and a real Backend compute the same hash for a reception |
+| One timeline and sending | One timeline with a Backend message and the radio's own, and a Backend send that ends up in the history once, with nothing left pending | A send through a connected radio, and anything over the air |
 
 The tests run in two classes, each on a fresh install (`AcceptanceDemoTests` starts at onboarding). The build must be signed ad hoc (`CODE_SIGN_IDENTITY=-` without `CODE_SIGNING_ALLOWED=NO`), since coverage needs the Keychain. To run one class:
 
@@ -193,7 +193,7 @@ xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots -destination 'plat
   -only-testing:MC1ScreenshotUITests/AcceptanceTests -derivedDataPath .derivedData -parallel-testing-enabled NO CODE_SIGN_IDENTITY=-
 ```
 
-The tests for Issues 68, 47, 23, 6 and 188 add `-screenshotAcceptanceData` (with `-screenshotMode`, Debug simulator builds only): the synthetic Backend's identity is then the simulated radio's, and it serves a "Public" channel, contact and channel lists, a conversation the radio also holds, two offers to assign a device, and Backend sends. Without it the demo data, and so the README screenshots, are unchanged.
+The tests that need a radio and a Backend side by side (channel titles, leaving a channel, the merged timeline and sending, and the device-assignment offers) add `-screenshotAcceptanceData` (with `-screenshotMode`, Debug simulator builds only): the synthetic Backend's identity is then the simulated radio's, and it serves a "Public" channel, contact and channel lists, a conversation the radio also holds, two offers to assign a device, and Backend sends. Without it the demo data, and so the README screenshots, are unchanged.
 
 Offline and back is switched by a Debug-simulator-only launch argument, `-screenshotOfflineFile <path>` (with `-screenshotMode`): the synthetic Backend is unreachable while that file exists. `-screenshotNoRadio` starts the same demo with no radio connected.
 
@@ -213,6 +213,10 @@ The scripts under `ci/` are called by the workflows in `.github/workflows/`. Pyt
 | `ci/push_tested_tree.py` | On a push to `main`, detects a tree that the pull request's own run already tested, so the Mac jobs are not repeated. |
 | `ci/cache-dir.sh` | Prints the per-job build-cache directory on the runner and removes stale ones. |
 | `ci/backend-journey/run.sh`, `relay_codes.py` | Start mecon-backend's app test endpoint and run the Backend journey against it (see above). |
+| `ci/app_tests_due.py` | Decides whether a pull request's run includes the app suite: an approved head, or the `full-ci` label. |
+| `ci/backend_latest.py` | Resolves the two mecon-backend refs of the "Backend latest" workflow: the newest release tag and the pinned commit. |
+| `ci/test-summary.sh` | Runs a `swift test` command and, when it fails, repeats the failures at the end of the output. |
+| `ci/upstream_delta.py` | Checks that [upstream-delta.tsv](upstream-delta.tsv) matches the difference from the pinned upstream commit. |
 | `ci/release_candidate.py` | Tags a release candidate from a green `main`, at most once per two hours, when the version in `project.yml` has no tag yet. |
 | `ci/testflight_gate.py` | Refuses a TestFlight build unless the tag is `vX.Y.Z`, the commit is on `main`, every `MARKETING_VERSION` equals the tag and the commit has a green `ci / gate` status. |
 | `scripts/testflight_status.py` | After the upload, polls App Store Connect with the job's API key until the build's `processingState` is `VALID`; fails on `INVALID` or `FAILED`, and only warns after 25 minutes. |
@@ -227,7 +231,7 @@ The release flow:
 1. Raise `MARKETING_VERSION` in `project.yml` (every target) in a pull request.
 2. When that is merged and `main` is green, `release_candidate.py` pushes the tag `vX.Y.Z`.
 3. The tag runs `testflight.yml`, which runs `testflight_gate.py` before it reads any signing secret, then builds a signed Release build and uploads it to TestFlight for internal testing. The job then waits for App Store Connect to process the build and records `TestFlight build <n> (<version>, <commit>) processingState=<state> at <UTC time>` in its log and on the sitting sheet (a sheet rewritten by hand with `sitting-sheet.yml` does not carry that line). On `INVALID` or `FAILED` the upload job fails and the `sitting-sheet` job is skipped: there is no sheet for an unusable build, and the state line is then only in the job log.
-4. Releases are on the [releases page](https://git.deimos.dk/hoejriis/mecon-app/releases). Nothing goes to the App Store.
+4. Each release is its tag, listed on the [tags page](https://git.deimos.dk/hoejriis/mecon-app/tags). Nothing goes to the App Store.
 
 ## Test Targets
 
@@ -236,8 +240,12 @@ The release flow:
 | `MC1Tests` | Xcode project | Swift Testing | ViewModels, AppState, views, models, utilities |
 | `MC1ServicesTests` | MC1Services (SPM) | Swift Testing | Services, transport, persistence, connection management |
 | `MeshCoreTests` | MeshCore (SPM) | Swift Testing | Protocol parsing, crypto, transport codecs |
+| `MECONReaderAPITests` | MECONReaderAPI (SPM) | Swift Testing | The Reader API client, its models and the Backend journeys |
+| `MECONReaderClientTests` | MECONReaderClient (SPM) | Swift Testing | The generated Reader and coverage clients |
+| `MC1ScreenshotUITests` | Xcode project | XCTest | Screenshots, acceptance steps and flows; in the `MC1Screenshots` scheme, not in `make test-app` |
+| `MC1AccessibilityUITests` | not in `project.yml` | XCTest | VoiceOver checks on the `MC1AccessibilityFixture` app. Not wired in: no target builds them, so they never run |
 
-All test targets use Swift Testing (`@Suite`, `@Test`, `#expect`), including the byte-level protocol compatibility tests in `MeshCoreTests/Validation/` and `MeshCoreTests/Protocol/`. The keyboard and scroll suites cover these 25 cases:
+The unit test targets use Swift Testing (`@Suite`, `@Test`, `#expect`), including the byte-level protocol compatibility tests in `MeshCoreTests/Validation/` and `MeshCoreTests/Protocol/`. The keyboard and scroll suites cover these 25 cases:
 
 | Suite | Cases | What it tests |
 |-------|-------|-------------------|
@@ -366,4 +374,10 @@ MeshCoreTests/
 ├── Session/           # Session timeout and lifecycle tests
 ├── Transport/         # WiFi codec and transport tests
 └── Validation/        # Byte-level protocol tests
+
+MECONReaderAPI/Tests/MECONReaderAPITests/        # Reader API package
+MECONReaderClient/Tests/MECONReaderClientTests/  # Generated clients
+MC1ScreenshotUITests/                            # UI tests in the MC1Screenshots scheme
+MC1AccessibilityUITests/                         # Not in project.yml; never run
+MC1AccessibilityFixture/                         # Their fixture app; not in project.yml
 ```

@@ -6,38 +6,43 @@ This guide provides information for developers who want to contribute to this pr
 
 ### Prerequisites
 
-- **Xcode 27** (`xcodeVersion` in `project.yml`; CI uses Xcode 27 on GitHub-hosted `xcode-27` runners)
-- **Swift 6.2+**
-- **XcodeGen**: Required for project file generation.
-  ```bash
-  brew install xcodegen
-  ```
-- **SwiftGen**: Required for localization code generation (runs as an Xcode pre-build script).
-  ```bash
-  brew install swiftgen
-  ```
-- **xcsift** (optional): Transforms verbose Xcode output into concise JSON.
-  ```bash
-  brew install xcsift
-  ```
+- **Xcode 27** (`xcodeVersion` in `project.yml`; CI uses it on the forge's own `xcode-27` Mac runner), selected as the active developer directory, and [Homebrew](https://brew.sh).
+- **Swift 6.2** language mode (`SWIFT_VERSION` in `project.yml`).
+- **GNU Make 3.82 or newer** (`make`): the system make on macOS is older and the `Makefile` refuses it.
+- **XcodeGen** (project generation) and **SwiftGen** (localization code).
+- **SwiftLint** and **SwiftFormat**: needed by `make lint` and `make check`. CI uses the SwiftFormat version that `ci.yml` pins, so another version can format differently.
+- **xcsift**: required by `make test-app` (and so by `make test` and `make check`), which pipes `xcodebuild` through it.
 
 ### Project Setup
 
-1. **Clone the repository**.
-2. **Generate the Xcode project** from `project.yml`:
-   ```bash
-   make generate # creates a gitignored dev.yml; set your Apple team ID there for local signing
-   ```
-   > **Note:** Do not edit `MC1.xcodeproj` directly — it is generated from `project.yml` and will be overwritten. Make project configuration changes in `project.yml` and regenerate.
-3. **Open `MC1.xcodeproj`**.
+```bash
+git clone https://git.deimos.dk/hoejriis/mecon-app.git
+cd mecon-app
+brew install make xcodegen swiftgen swiftlint swiftformat xcsift
+# Homebrew installs GNU Make as gmake. This also makes plain `make` mean it, in this shell.
+export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+gmake generate        # writes MC1.xcodeproj, and a gitignored dev.yml for your Apple team ID
+gmake test-packages   # MeshCore and MC1Services package tests on the macOS host
+```
+
+The app suite defaults to the simulator `iPhone 17e` with `OS=27.2`. If you have another one, name it:
+
+```bash
+gmake test-app SIM="platform=iOS Simulator,name=<device>,OS=<version>"
+```
+
+> **Note:** Do not edit `MC1.xcodeproj` directly: it is generated from `project.yml` and will be overwritten. Make project configuration changes in `project.yml` and regenerate. Then open `MC1.xcodeproj`.
 
 ## Building the Project
 
-MeshCore One uses a modular structure with Swift Packages:
+The project uses a modular structure with Swift Packages, the app target and a widget extension:
 
-- `MeshCore`: The protocol framework.
+- [`MeshCore`](../MeshCore/README.md): The protocol framework.
 - `MC1Services`: The business logic framework.
-- `MeshCore One`: The main iOS application.
+- `MC1`: The main iOS application (`MC1/`; display name MeshContinuum).
+- `MC1Widgets`: The widget extension: a Live Activity for the mesh status (`MeshStatusLiveActivity`) and a Control Center or Action button control that opens the app (`MC1RadioControl`). `Shared/` holds the code it shares with the app.
+- [`MECONReaderAPI`](../MECONReaderAPI/README.md): The client package for the Backend Reader API.
+- [`MECONReaderClient`](../MECONReaderClient/README.md): The clients generated from the vendored Backend contracts. `MECONReaderClient/generate.sh` writes them (and `MECONReaderAPI/REFERENCE.md`), and `generate.sh --check` verifies the committed files; never edit them by hand.
 
 ### Command Line Build
 
@@ -231,11 +236,9 @@ If SwiftLint is not installed: `brew install swiftlint`
 Before committing:
 
 ```bash
-# Lint
-swiftlint lint
-
-# Build and test
-xcodebuild test 2>&1 | xcsift --Werror
+git add -A   # make lint fails on any unstaged change (its generated-code check)
+make lint    # SwiftLint --strict, SwiftFormat and the generated-code check
+make check   # lint, script tests, package tests and the app suite, as CI orders them
 ```
 
 ## Documentation (DocC)
@@ -265,18 +268,7 @@ packages:
 
 For iOS 18+ device pairing, the project uses AccessorySetupKit. The `AccessorySetupKitService` in MC1Services handles the pairing flow.
 
-Required Info.plist keys:
-
-```xml
-<key>NSAccessorySetupKitSupports</key>
-<array>
-    <string>Bluetooth</string>
-</array>
-<key>NSAccessorySetupBluetoothServices</key>
-<array>
-    <string>6E400001-B5A3-F393-E0A9-E50E24DCCA9E</string>
-</array>
-```
+The Info.plist keys it needs (`NSAccessorySetupKitSupports`, `NSAccessorySetupBluetoothServices`) are set in `project.yml`.
 
 ### iOS 18+ Features
 
@@ -305,18 +297,7 @@ The inherited MeshCore One code leverages several modern iOS 18+ APIs and framew
 
 ### Bluetooth Requirements
 
-The app requires Bluetooth and location permissions plus background BLE mode:
-
-```xml
-<key>NSBluetoothAlwaysUsageDescription</key>
-<string>MeshCore One uses Bluetooth to maintain connections with MeshCore radios, even in the background, so you can send and receive messages without opening the app.</string>
-<key>NSLocationWhenInUseUsageDescription</key>
-<string>MeshCore One uses your location to suggest a recommended radio preset for your area, show your position on maps, and sort contacts by distance. When you enable location sharing, MeshCore One also advertises your location to your mesh contacts.</string>
-<key>UIBackgroundModes</key>
-<array>
-    <string>bluetooth-central</string>
-</array>
-```
+The app requires Bluetooth and location permissions and background modes. The permission texts and `UIBackgroundModes` are in `project.yml`, under the `MC1` target's settings, with the plists `MC1/Info.plist` and `MC1/Info-Debug.plist`.
 
 ## BLE Transport Architecture
 

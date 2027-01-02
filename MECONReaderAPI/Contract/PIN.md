@@ -3,7 +3,7 @@
 The three contracts vendored in this directory come from one mecon-backend release. Do not edit them or this file
 by hand: `MECONReaderAPI/scripts/contracts.py` writes both, and CI compares them with the release.
 
-- Source repository: https://github.com/hoejriis/mecon-backend
+- Source repository: https://github.com/hoejriis/mecon-backend (GitHub mirror)
 - Release tag: `v0.9.71`
 - Commit: `27aa2a5da0cd9b0739d635c482aecac5704910be`
 

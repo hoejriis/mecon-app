@@ -1,10 +1,10 @@
 # Application architecture
 
-This document describes what the app does, as shipped. How far each part has been checked, and on what, is in the [README](../README.md#status); planned work is in the [issue tracker](https://git.deimos.dk/hoejriis/mecon-app/issues). The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) and the versioned public contracts govern behaviour shared with the Backend.
+This document describes what the app does, as shipped. How far each part has been checked, and on what, is in the [README](../README.md#status); planned work is in the [issue tracker](https://git.deimos.dk/hoejriis/mecon-app/issues). The [architecture decision register](https://github.com/hoejriis/mecon-backend/blob/main/docs/ARCHITECTURE_DECISIONS.md) (mirror) and the versioned public contracts govern behaviour shared with the Backend.
 
 ## Place in MECON
 
-mecon-backend is made of eight components: core, the reader-backend facade, reader, connector, capture, processing, coverage and deploy. Each public contract lives under `contracts/<name>/v1` in the [mecon-backend repository](https://github.com/hoejriis/mecon-backend/tree/main/contracts). This app is an external component: it is not part of the Backend, and it talks to it only through those contracts and to a Companion through the firmware's device interface ([firmware contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract)).
+mecon-backend is made of eight components: core, the reader-backend facade, reader, connector, capture, processing, coverage and deploy. Each public contract lives under `contracts/<name>/v1` in the [mecon-backend repository](https://github.com/hoejriis/mecon-backend/tree/main/contracts) (mirror). This app is an external component: it is not part of the Backend, and it talks to it only through those contracts and to a Companion through the firmware's device interface ([firmware contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract) (mirror)).
 
 The app consumes:
 
@@ -13,7 +13,7 @@ The app consumes:
 - **coverage-ingestion**: the native upload route for coverage records.
 - **the firmware's device interface**, over Bluetooth to the Companion.
 
-The app pins each contract it consumes; the pin files name the revision and the mecon-backend commit. The Backend's own `main` may be ahead of a pin. The CI journeys (see [Testing](Testing.md#backend-journey)) run the package against a mecon-backend release that CI pins by commit, in [ci.yml](../.github/workflows/ci.yml). That release can serve an older Reader API revision than the one the app pins, so a green journey does not exercise the newest pinned operations. The discovery journey runs against the commit its pin names.
+The app pins each contract it consumes; the pin files name the revision and the mecon-backend commit. The Backend's own `main` may be ahead of a pin. The CI journeys (see [Testing](Testing.md#backend-journey)) run the package against a mecon-backend release that CI pins by commit, in [ci.yml](../.github/workflows/ci.yml). That release can serve an older Reader API revision than the one the app pins, so a green journey does not exercise the newest pinned operations. CI pins the commit for the discovery journey separately, also in `ci.yml`.
 
 ## Boundaries
 
@@ -31,13 +31,17 @@ The app talks to documented public interfaces. MQTT, internal service ports, dat
 
 | Interface | Source |
 | --- | --- |
-| Reader REST and SSE | [Reader API OpenAPI](https://github.com/hoejriis/mecon-backend/blob/main/contracts/reader-api/v1/openapi.yaml) |
-| Endpoint trust and failover | [endpoint-discovery/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/endpoint-discovery/v1) |
-| Device capabilities and operations | [Firmware contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract) |
-| Packet capture | Local only; the Backend's [raw-capture/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/raw-capture/v1) and [observation-subscription/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/observation-subscription/v1) are internal ingestion interfaces, not for a mobile client |
-| Coverage upload | [coverage-ingestion/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/coverage-ingestion/v1) |
+| Reader REST and SSE | [Reader API OpenAPI](https://github.com/hoejriis/mecon-backend/blob/main/contracts/reader-api/v1/openapi.yaml) (mirror) |
+| Endpoint trust and failover | [endpoint-discovery/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/endpoint-discovery/v1) (mirror) |
+| Device capabilities and operations | [Firmware contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract) (mirror) |
+| Packet capture | Local only; the Backend's [raw-capture/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/raw-capture/v1) (mirror) and [observation-subscription/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/observation-subscription/v1) (mirror) are internal ingestion interfaces, not for a mobile client |
+| Coverage upload | [coverage-ingestion/v1](https://github.com/hoejriis/mecon-backend/tree/main/contracts/coverage-ingestion/v1) (mirror) |
 
 The Reader API, coverage-ingestion and endpoint-discovery contracts have one pin, a Backend release tag ([PIN.md](../MECONReaderAPI/Contract/PIN.md)). A pin or a synthetic test does not establish that a deployed Backend serves the revision: the app reads the advertised capabilities and shows an operation that is not offered as unavailable.
+
+## Widgets
+
+The `MC1Widgets` extension has two widgets. The Live Activity shows the connected radio on the Lock Screen and in the Dynamic Island: connection state, unread count, packet rate and battery. The radio control, for Control Center or the Action button, only opens the app: a control has no radio access.
 
 ## Messaging and trust
 

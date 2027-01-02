@@ -94,9 +94,9 @@ The application is licensed under the GNU General Public License v3 (`LICENSE`).
 | MessagingUI (fork of swiftui-messaging-ui) | app dependency | Apache-2.0 |
 | MECP language packs | `MC1Services/…/MECP/` | CC BY 4.0 |
 | urlhaus-filter host list | `MC1/Resources/` | CC0 1.0 |
-| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://github.com/hoejriis/MeshContinuum/tree/main/brand), [`docs/BRAND.md`](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
+| Continuum mark (app icon, `AppIcon.icon`) and the MeshContinuum palette | [MeshContinuum `brand/`](https://github.com/hoejriis/MeshContinuum/tree/main/brand) (mirror), [`docs/BRAND.md`](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md) (mirror) | Apache-2.0 (the artwork grants no right to the project's names or marks) |
 
-The app shows these notices in Settings (`MC1/Settings.bundle/Packages`).
+Settings shows the notices for Emojibase, MECP, MapLibre Native, MessagingUI, swift-docc-plugin, SymbolKit and urlhaus-filter (`MC1/Settings.bundle/Packages`). It does not show the notices for the MeshCore library, swift-openapi-runtime and swift-http-types.
 
 **Not yet established:**
 - the origin and license of the Live Map sounds (`MC1/Resources/Sounds/LiveMap`);
@@ -110,8 +110,8 @@ The project is generated with [XcodeGen](https://github.com/yonaskolb/XcodeGen) 
 
 ```sh
 brew install xcodegen swiftgen make
-make generate          # writes MC1.xcodeproj and an empty dev.yml for local signing
-make test-packages     # MeshCore and MC1Services package tests on the macOS host
+gmake generate          # Homebrew's GNU Make; writes MC1.xcodeproj and an empty dev.yml for local signing
+gmake test-packages     # MeshCore and MC1Services package tests on the macOS host
 ```
 
 CI runs on the forge's `xcode-27` Mac runner and Linux runners with no signing secrets. The single workflow `ci.yml` runs on every pull request to `main` and every push to `main`: lint, format and code-generation checks, the script tests, the MeshCore and MC1Services package tests, the full app test suite (on a pull request, only for an approved head or with the `full-ci` label), the MeshCore Linux build, and the `MECONReaderAPI` package tests and journeys on Linux and macOS, ending in a `gate` job. A separate advisory `App Tests` workflow runs the app suite by hand and weekly on `main`; see [Testing](Testing.md).

@@ -104,7 +104,7 @@ def render_pin(tag: str, commit: str, files: Files) -> str:
 The three contracts vendored in this directory come from one mecon-backend release. Do not edit them or this file
 by hand: `MECONReaderAPI/scripts/contracts.py` writes both, and CI compares them with the release.
 
-- Source repository: https://github.com/hoejriis/mecon-backend
+- Source repository: https://github.com/hoejriis/mecon-backend (GitHub mirror)
 - Release tag: `{tag}`
 - Commit: `{commit}`
 

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Why a request path is never sent.
 public enum RouteRefusal: String, Sendable, Equatable {
   case pathNotNormal = "path_not_normal"
@@ -14,5 +16,16 @@ public enum RouteGuard {
     let lower = path.lowercased()
     if lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") || path.contains("\\") { return .pathNotNormal }
     return allowedPrefixes.contains(where: { path.hasPrefix($0) }) ? nil : .routeNotAllowed
+  }
+
+  /// Why a request for `target` (a path, with its query if it has one) at `url` may not be sent. Both are judged: the target as it
+  /// was written, and the path of the URL it became, so an origin cannot add to the path and a target cannot change the host.
+  static func refusal(forTarget target: String, at url: URL) -> RouteRefusal? {
+    refusal(forPath: path(ofTarget: target)) ?? refusal(forPath: url.path(percentEncoded: true))
+  }
+
+  /// `target` without its query and fragment.
+  static func path(ofTarget target: String) -> String {
+    String(target.prefix { $0 != "?" && $0 != "#" })
   }
 }
