@@ -11,6 +11,11 @@ protocol DeploymentDiscoveryDriving: AnyObject, Sendable {
   func recordSession(endpoint: String, sid: String, expires: Int) async -> DiscoveredEndpoint?
   /// The Deployment a previous run enrolled in, if any.
   func enrolledDeployment() async -> String?
+  /// Whether a probe found a session of the Deployment revoked and `clearRevocationSeen` has not been called since. It
+  /// survives a restart.
+  func revocationSeen() async -> Bool
+  /// The revocation has been acted on.
+  func clearRevocationSeen() async
   /// Signs out of every endpoint it can reach, keeps the revocations of the others and forgets the enrolment.
   func leave() async
 }
@@ -82,6 +87,14 @@ final class AppDiscoveryDriver: DeploymentDiscoveryDriving {
     let state = await runner.state()
     pins.replace(with: state.pinsByOrigin)
     return state.isEnrolled ? state.deploymentId : nil
+  }
+
+  func revocationSeen() async -> Bool {
+    await runner.state().revocationSeen
+  }
+
+  func clearRevocationSeen() async {
+    await runner.clearRevocationSeen()
   }
 
   func leave() async {
@@ -252,6 +265,11 @@ final class DeploymentJoin {
   func step() async {
     guard let driver, case let .joined(deployment) = phase else { return }
     let chosen = await driver.step(now: now())
+    // Before the choice is followed: a probe drops the revoked session, so the account of the endpoint chosen next has none
+    // and would only read signed out. Not recorded: asked again at the next step.
+    if await driver.revocationSeen(), await model.discoveredSessionRevoked(deploymentID: deployment, next: chosen) {
+      await driver.clearRevocationSeen()
+    }
     await model.followDiscovery(deploymentID: deployment, endpoint: chosen)
   }
 

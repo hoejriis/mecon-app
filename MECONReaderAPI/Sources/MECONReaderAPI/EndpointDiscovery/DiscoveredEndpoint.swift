@@ -76,6 +76,8 @@ public final class EndpointDiscoveryRunner: Sendable {
     /// The pins of every `pinned_spki` endpoint of the catalogue held, by origin: what a transport needs to probe an endpoint
     /// before it is chosen.
     public var pinsByOrigin: [String: [String]] = [:]
+    /// A probe found a session revoked; the account's offline store is to be purged, then `clearRevocationSeen` called.
+    public var revocationSeen = false
   }
 
   private enum Input: Sendable {
@@ -86,6 +88,7 @@ public final class EndpointDiscoveryRunner: Sendable {
     case leave(LeftRevocationQueue, CheckedContinuation<SignOutResult, Never>)
     case networkChanged
     case clockJumped(Int)
+    case clearRevocationSeen(CheckedContinuation<Void, Never>)
     case snapshot(CheckedContinuation<DiscoverySnapshot, Never>)
     case state(CheckedContinuation<State, Never>)
   }
@@ -142,6 +145,10 @@ public final class EndpointDiscoveryRunner: Sendable {
           client.networkChanged()
         case let .clockJumped(now):
           client.clockJumped(to: now)
+        case let .clearRevocationSeen(done):
+          client.clearRevocationSeen()
+          save()
+          done.resume()
         case let .snapshot(done):
           done.resume(returning: client.snapshot())
         case let .state(done):
@@ -150,7 +157,8 @@ public final class EndpointDiscoveryRunner: Sendable {
             pins[e.origin, default: []].append(contentsOf: e.tls.pins)
           }
           done.resume(returning: State(
-            isEnrolled: client.store.catalogue != nil, deploymentId: client.store.pinned?.deploymentId, saveError: saveError, pinsByOrigin: pins
+            isEnrolled: client.store.catalogue != nil, deploymentId: client.store.pinned?.deploymentId, saveError: saveError, pinsByOrigin: pins,
+            revocationSeen: client.revocationSeen
           ))
         }
       }
@@ -194,6 +202,11 @@ public final class EndpointDiscoveryRunner: Sendable {
 
   public func clockJumped(to now: Int) {
     inputs.yield(.clockJumped(now))
+  }
+
+  /// The revocation `State.revocationSeen` reports has been acted on.
+  public func clearRevocationSeen() async {
+    await withCheckedContinuation { inputs.yield(.clearRevocationSeen($0)) }
   }
 
   public func snapshot() async -> DiscoverySnapshot {

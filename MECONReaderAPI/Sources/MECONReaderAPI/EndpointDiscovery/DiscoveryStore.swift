@@ -52,5 +52,8 @@ public struct DiscoveryStore: Sendable, Equatable, Codable {
   public var drafts: [DraftRecord] = []
   public var attempts: [DiscoverySendAttempt] = []
   public var pendingRevocations: [PendingRevocation] = []
+  /// A session check was answered with a confirmed revocation and the account's offline store has not been told yet. Nil in a file
+  /// written before this was kept.
+  public var revocationSeen: Bool?
   public init() {}
 }

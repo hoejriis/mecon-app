@@ -11,8 +11,15 @@ public extension OfflineCache {
   }
 
   /// The account last activated in the namespace, to read offline when no session can be read.
-  /// Nil when none is remembered (never signed in here, signed out, or purged).
+  /// Nil when none is remembered (never signed in here, signed out, or purged), or when it was
+  /// revoked and its purge is still owed.
   func rememberedAccount(namespace: String) throws -> OfflineCacheScope? {
+    try isPurgePending(namespace: namespace) ? nil : storedAccount(namespace: namespace)
+  }
+
+  /// The namespace's account item as stored, a revoked account included: for a purge, never to
+  /// read its store.
+  func storedAccount(namespace: String) throws -> OfflineCacheScope? {
     guard let data = try keys.read(name: accountMarkerName(namespace)),
           let scope = try? JSONDecoder().decode(OfflineCacheScope.self, from: data),
           scope.namespace == namespace
@@ -124,6 +131,12 @@ public extension LocalMapping {
 }
 
 extension OfflineCacheNaming {
+  /// The second half of every pending-purge mark's name: the same in every namespace, so the
+  /// marks can be found without knowing one, and never a scope's own.
+  static func pendingPurgeTag(digest: ([UInt8]) -> [UInt8]) -> String {
+    String(DiscoveryEncoding.hex(digest(Array("MECON-OFFLINE-PURGE-1".utf8))).prefix(scopeTagLength))
+  }
+
   /// `<namespace tag>-<marker tag>`: the shape of a store name, never a scope's own.
   static func accountMarkerName(_ namespace: String, digest: ([UInt8]) -> [UInt8]) -> String {
     let marker = Data("MECON-OFFLINE-ACCOUNT-1".utf8) + Data([0]) + Data(namespace.utf8)
