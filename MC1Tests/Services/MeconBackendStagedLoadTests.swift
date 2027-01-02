@@ -143,6 +143,72 @@ struct MeconBackendStagedLoadTests {
   }
 
   @Test
+  func `contacts still being read are said to be loading, a failure is said and can be tried again`() async throws {
+    let backend = FakeBackend()
+    backend.stage {
+      $0.contactPrefix = "9f9f9f"
+      $0.secondContactsPage = true
+      $0.holdingContacts = true
+      $0.refusingContacts = true
+    }
+    let model = try makeModel(backend)
+    await model.loadIfNeeded()
+    // The stream is live and the lists are shown while the second page has no answer.
+    try await waitUntil("stream live") { if case .live = model.syncStatus { true } else { false } }
+    #expect(model.snapshot?.conversations.isEmpty == false)
+    #expect(model.snapshot?.contactsState == .loading)
+
+    let host = try SettingsTabHarness.make(connected: false)
+    defer { host.tearDown() }
+    let view = MeconBackendContactsView(model: model, identityID: "ident_1")
+    let loading = L10n.Settings.MeconBackend.Contacts.loading
+    let failed = L10n.Settings.MeconBackend.Contacts.failed
+    let first = try await rendered(view, in: host) { Self.shows($0, loading) }
+    #expect(Self.shows(first, "Peer"), "drawn: \(first)")
+    #expect(Self.shows(first, loading), "drawn: \(first)")
+
+    backend.stage { $0.holdingContacts = false }
+    try await waitUntil("the failure is shown") { Self.shows(Self.drawnText(in: host.window), failed) }
+    let after = Self.drawnText(in: host.window)
+    #expect(Self.shows(after, "Peer"), "drawn: \(after)")
+    #expect(!Self.shows(after, loading), "drawn: \(after)")
+
+    backend.stage { $0.refusingContacts = false }
+    await model.loadContacts()
+    try await waitUntil("all contacts are shown") { Self.shows(Self.drawnText(in: host.window), "Later") }
+    let whole = Self.drawnText(in: host.window)
+    #expect(!Self.shows(whole, failed), "drawn: \(whole)")
+    #expect(!Self.shows(whole, loading), "drawn: \(whole)")
+    #expect(model.snapshot?.contactsState == .loaded)
+    await model.signOut()
+  }
+
+  @Test
+  func `a conversation whose contact is not read yet maps to nothing, not to a refusal`() async throws {
+    let backend = FakeBackend()
+    backend.stage {
+      $0.contactPrefix = "9f9f9f"
+      $0.secondContactsPage = true
+      $0.holdingContacts = true
+    }
+    let model = try makeModel(backend)
+    await model.loadIfNeeded()
+    try await waitUntil("lists read") { model.snapshot != nil }
+    let later = Target(kind: .contact, id: "contact_2")
+    let partial = try #require(model.snapshot)
+    #expect(partial.contactsState == .loading)
+    #expect(BackendLocalSend.mapping(later, snapshot: partial, contacts: [], channels: []) == nil)
+
+    backend.stage { $0.holdingContacts = false }
+    try await waitUntil("contacts read") { model.snapshot?.contactsState == .loaded }
+    let whole = try #require(model.snapshot)
+    #expect(BackendLocalSend.mapping(later, snapshot: whole, contacts: [], channels: []) == .refused(.contactNotOnDevice))
+    let unlisted = Target(kind: .contact, id: "contact_9")
+    #expect(BackendLocalSend.mapping(unlisted, snapshot: whole, contacts: [], channels: []) == .refused(.targetUnknown))
+    await model.signOut()
+  }
+
+  @Test
   func `the Companion's copies show while the Backend history is not read`() async throws {
     let backend = FakeBackend()
     backend.stage {

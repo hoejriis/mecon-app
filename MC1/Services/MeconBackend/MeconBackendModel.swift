@@ -506,6 +506,11 @@ final class MeconBackendModel {
     return loaded
   }
 
+  /// Reads the contacts again after they could not all be read.
+  func loadContacts() async {
+    await currentSync?.loadContacts()
+  }
+
   /// Marks a conversation read up to its newest loaded message, when it has unread
   /// messages. The event stream then brings the new count; a failure changes nothing.
   func markRead(conversationID: String) async {
@@ -1050,10 +1055,14 @@ final class MeconBackendModel {
     guard let client = await account.client else { return }
     let contacts = try? await Self.allContacts(client)
     let channels = try? await client.channels().items
-    guard syncScope == scope, var held = snapshot, contacts != nil || channels != nil else { return }
-    if let contacts { held.contacts = contacts }
-    if let channels { held.channels = channels }
-    await publishLists(held, scope: scope)
+    guard syncScope == scope, contacts != nil || channels != nil else { return }
+    await publishLists(scope: scope) {
+      if let contacts {
+        $0.contacts = contacts
+        $0.contactsState = .loaded
+      }
+      if let channels { $0.channels = channels }
+    }
     if catalogue != nil { await loadCatalogue() }
   }
 
@@ -1071,16 +1080,15 @@ final class MeconBackendModel {
     return items.filter { ids.insert($0.id).inserted }
   }
 
-  /// Shows a changed snapshot and keeps it as the account's cached one, so the event stream
-  /// applies its next change on top of it.
-  private func publishLists(_ changed: ReadSnapshot, scope: AccountScope) async {
+  /// Shows the snapshot with `change` and makes the same change to the account's cached one,
+  /// so the event stream applies its next change on top of it. Only the change: a history or
+  /// the rest of the contacts, read meanwhile, stay.
+  private func publishLists(scope: AccountScope, _ change: @escaping @Sendable (inout ReadSnapshot) -> Void) async {
+    guard var changed = snapshot else { return }
+    change(&changed)
     snapshot = changed
     recordOffline(changed)
-    // Only the lists: a history read meanwhile stays.
-    await cache.update(for: scope) {
-      $0.contacts = changed.contacts
-      $0.channels = changed.channels
-    }
+    await cache.update(for: scope, change)
   }
 
   /// Reads the channels the account may join.
@@ -1125,9 +1133,11 @@ final class MeconBackendModel {
     }
     guard syncScope == scope else { return }
     contactEdits[contactID] = result
-    if let saved, var held = snapshot, let index = held.contacts.firstIndex(where: { $0.id == contactID }) {
-      held.contacts[index] = saved
-      await publishLists(held, scope: scope)
+    if let saved {
+      await publishLists(scope: scope) {
+        guard let index = $0.contacts.firstIndex(where: { $0.id == contactID }) else { return }
+        $0.contacts[index] = saved
+      }
     }
   }
 
