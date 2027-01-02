@@ -106,7 +106,7 @@ The lease is renewed, when it is missing or past half its lifetime, each time a 
 - **Offline store:** one sealed file and one key per user and Deployment or host. It holds history (at most 30 days and 50 MB), the lease, lease keys, the high-water mark, drafts (at most 100 of 16 KiB) and attempts (at most 200).
   - It is deleted on sign-out, endpoint removal, leaving the Deployment, another user on the same scope, the stream's revoked end, a session read or discovery probe that answers revoked, and a revoked lease key.
   - A revocation is marked before the session's cookie is forgotten, and the mark goes only once the purge has succeeded. Until then the account is not offered for offline reading.
-  - A sign-out keeps the configured endpoint and the discovery enrolment. The manual endpoint is cleared only by removing it, the enrolment by leaving the Deployment. Changing the manual endpoint to another host keeps the old host's store and key.
+  - A sign-out keeps the configured endpoint and the discovery enrolment. The manual endpoint is cleared only by removing it, the enrolment by leaving the Deployment. What a leave could not sign out of is kept apart (endpoint id, origin, pins, session) until the endpoint answers. Changing the manual endpoint to another host keeps the old host's store and key.
 - **Lease verification:** Ed25519 over `MECON-LEASE-1\0` and the payload, by an active or retired key from `GET /leases/keys`, checked before the payload is parsed. Further checks:
   - `key_id` matches;
   - `issued_at` is inside the key's validity;
@@ -153,7 +153,6 @@ Measured against the vendored contracts at the pin in `MECONReaderAPI/Contract/P
 8. **The identity-proof nonce is predictable** (time and endpoint id). The contract asks for a fresh one.
 9. **The unlock does not relock on backgrounding.**
 10. **The route allowlist is not wired in.** The transports use fixed routes. Only `EndpointDiscoveryClient.checkRequest(path:)` calls `RouteGuard`, and nothing calls that.
-11. **Leaving a Deployment can leave sessions unrevoked.** An endpoint that does not answer the sign-out is queued, but the discovery store is then erased, so it is never retried.
 
 ## 6. Open choices
 

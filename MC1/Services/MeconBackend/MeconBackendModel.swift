@@ -1839,6 +1839,8 @@ final class MeconBackendModel {
   /// Whether a reconnect attempt is running; a second trigger meanwhile does nothing.
   private var isReconnecting = false
   private var networkTask: Task<Void, Never>?
+  /// Called each time the network path returns, online or offline, beside the model's own try.
+  var networkReturned: (@MainActor () async -> Void)?
 
   /// When a returning network path triggers retries of an offline Backend (tests use `[.zero]`).
   var reconnectDelays: [Duration] = [.zero, .seconds(3), .seconds(10)]
@@ -1866,6 +1868,7 @@ final class MeconBackendModel {
         let returned = satisfied && wasSatisfied != true
         wasSatisfied = satisfied
         guard returned else { continue }
+        if let networkReturned = self?.networkReturned { Task { await networkReturned() } }
         // A path can report satisfied a moment before names resolve: try a few times, spaced out.
         guard let delays = self?.reconnectDelays else { return }
         for delay in delays {
