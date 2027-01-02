@@ -29,6 +29,16 @@ public enum IdentityRole: Sendable, Equatable {
   case deviceAbsent
 }
 
+/// How far a list of many pages has come. What is missing from it is known only when it is
+/// `loaded`.
+public enum ListReadState: Sendable, Equatable {
+  /// The first page is held, the rest is being read.
+  case loading
+  case loaded
+  /// The last read failed; it is tried again when the stream next connects, or when asked.
+  case failed
+}
+
 /// A read-only picture of one account at one moment: the session, its devices,
 /// identities, conversations, contacts and channels, and the history of the conversations
 /// read so far.
@@ -40,6 +50,8 @@ public struct ReadSnapshot: Sendable, Equatable {
   public var identities: [Identity]
   public var conversations: [Conversation]
   public var contacts: [Contact]
+  /// The contacts can be many pages, so a first load publishes the lists with the first page.
+  public var contactsState: ListReadState = .loaded
   public var channels: [Channel]
   /// Messages per conversation id, newest first (as the Backend lists them). A conversation
   /// with no entry has not had its history read: that is not an empty history.
@@ -108,6 +120,11 @@ public struct ReadModelLoader: Sendable {
   /// Reads the account's lists. No messages are read here: there is one request per
   /// conversation, so each history is read when it is wanted (`history(of:)`).
   public func load() async throws -> ReadSnapshot {
+    try await loadLists(allContacts: true).snapshot
+  }
+
+  /// The same; without `allContacts` only their first page, and where the rest of them starts.
+  func loadLists(allContacts: Bool) async throws -> (snapshot: ReadSnapshot, moreContacts: String?) {
     let session = try await phase(.session) { try await client.session() }
     let capabilities = ReaderCapabilities(session: session)
     let scope = AccountScope(host: client.host, userID: session.user.id)
@@ -123,6 +140,7 @@ public struct ReadModelLoader: Sendable {
     var identities: [Identity] = []
     var conversations: [Conversation] = []
     var contacts: [Contact] = []
+    var moreContacts: String?
     var channels: [Channel] = []
 
     if capabilities.isAvailable(.messaging) {
@@ -130,8 +148,10 @@ public struct ReadModelLoader: Sendable {
       conversations = try await phase(.conversations, count: \.count) {
         try await all { try await client.conversations(cursor: $0, limit: 200) }
       }
-      contacts = try await phase(.contacts, count: \.count) {
-        try await draft("contacts", &unserved) { try await all { try await client.contacts(cursor: $0, limit: 200) } }
+      contacts = try await draft("contacts", &unserved) {
+        let (read, more) = try await self.contacts(pages: allContacts ? Self.maximumPages : 1)
+        if !allContacts { moreContacts = more }
+        return read
       }
       channels = try await phase(.channels, count: \.count) {
         try await draft("channels", &unserved) { try await all { _ in try await client.channels() } }
@@ -140,11 +160,20 @@ public struct ReadModelLoader: Sendable {
 
     try await phase(.confirm) { try await confirm(userID: session.user.id) }
 
-    return ReadSnapshot(
+    let snapshot = ReadSnapshot(
       scope: scope, user: session.user, capabilities: capabilities, devices: devices,
-      identities: identities, conversations: conversations, contacts: contacts, channels: channels,
-      messages: [:], moreHistory: [], unservedLists: unserved, loadedAt: now()
+      identities: identities, conversations: conversations, contacts: contacts, contactsState: moreContacts == nil ? .loaded : .loading,
+      channels: channels, messages: [:], moreHistory: [], unservedLists: unserved, loadedAt: now()
     )
+    return (snapshot, moreContacts)
+  }
+
+  /// Up to `pages` pages of contacts from `cursor` on, and the cursor of the page after them.
+  /// One page after another: a page's cursor comes only with the page before it.
+  func contacts(from cursor: String? = nil, pages: Int = Self.maximumPages) async throws -> (read: [Contact], more: String?) {
+    try await phase(.contacts, count: \.read.count) {
+      try await follow(from: cursor, pages: pages) { try await client.contacts(cursor: $0, limit: 200) }
+    }
   }
 
   /// The latest page of one conversation, and whether older messages exist.
@@ -184,16 +213,28 @@ public struct ReadModelLoader: Sendable {
 
   /// Follows `next_cursor` until it ends (or `maximumPages`), dropping repeated ids.
   private func all<Item: Identifiable>(_ fetch: (String?) async throws -> Page<Item>) async throws -> [Item] where Item.ID == String {
+    try await follow(from: nil, pages: Self.maximumPages, fetch).read
+  }
+
+  /// The same from `cursor` on, for at most `pages` pages; also the cursor left when it stopped
+  /// there.
+  private func follow<Item: Identifiable>(
+    from start: String?, pages: Int, _ fetch: (String?) async throws -> Page<Item>
+  ) async throws -> (read: [Item], more: String?) where Item.ID == String {
     var items: [Item] = []
-    var cursor: String?
+    var cursor = start
+    var more: String?
     var seenCursors = Set<String>()
-    for _ in 0..<Self.maximumPages {
+    if let start { seenCursors.insert(start) }
+    for _ in 0..<pages {
       let page = try await fetch(cursor)
       items += page.items
+      more = nil
       guard let next = page.nextCursor, seenCursors.insert(next).inserted else { break }
       cursor = next
+      more = next
     }
-    return dedupe(items, by: \.id)
+    return (dedupe(items, by: \.id), more)
   }
 
   private func draft<T>(_ name: String, _ unserved: inout Set<String>, _ body: () async throws -> [T]) async throws -> [T] {
@@ -206,7 +247,7 @@ public struct ReadModelLoader: Sendable {
   }
 }
 
-private func dedupe<T>(_ items: [T], by key: KeyPath<T, String>) -> [T] {
+func dedupe<T>(_ items: [T], by key: KeyPath<T, String>) -> [T] {
   var seen = Set<String>()
   return items.filter { seen.insert($0[keyPath: key]).inserted }
 }

@@ -28,6 +28,57 @@ struct AdaptationTests {
     """)
   }
 
+  @Test func `implications that only limit the members go, and the members stay`() throws {
+    try expect("""
+    type: object
+    properties: {kind: {type: string}, heard: {type: array}, node: {type: object}, none: {type: boolean}}
+    allOf:
+      - {if: {properties: {kind: {const: rx}}}, then: {required: [heard], properties: {heard: {minItems: 1, maxItems: 1}}}}
+      - {if: {properties: {kind: {const: disc}}}, then: {oneOf: [{required: [node]}, {required: [none]}]}}
+      - {if: {properties: {kind: {const: defer}}}, then: {not: {anyOf: [{required: [heard]}]}}}
+    """, becomes: """
+    type: object
+    properties: {kind: {type: string}, heard: {type: array}, node: {type: object}, none: {type: boolean}}
+    """)
+  }
+
+  @Test(arguments: [
+    "{if: {properties: {a: {const: 1}}}, then: {required: [b]}}",
+    "{if: {properties: {a: {const: 1}}}, then: {properties: {a: {format: date}}}}",
+    "{if: {properties: {a: {const: 1}}}, then: {oneOf: [{required: [b]}]}}",
+    "{if: {required: [a]}, then: {}, else: {required: [a]}}",
+    "{type: object, properties: {b: {type: string}}}"
+  ]) func `an allOf branch that says more than a limit is an error`(branch: String) {
+    #expect(throws: AdaptationError.membersBesideComposition(path: "", keyword: "allOf")) {
+      try adapt("{type: object, properties: {a: {type: integer}}, allOf: [\(branch)]}", openEnums: [], clearable: [])
+    }
+  }
+
+  @Test func `members beside an allOf of references become a branch of it`() throws {
+    try expect("{description: D., allOf: [{$ref: '#/A'}], required: [b], properties: {b: {type: string}}, unevaluatedProperties: false}",
+               becomes: "{description: D., allOf: [{$ref: '#/A'}, {type: object, required: [b], properties: {b: {type: string}}}]}")
+  }
+
+  @Test func `a closed object is open, so a reference around which it was closed is the reference`() throws {
+    try expect("{description: D., allOf: [{$ref: '#/A'}], unevaluatedProperties: false}", becomes: "{description: D., $ref: '#/A'}")
+  }
+
+  @Test func `a schema keeps only the members it must have as required`() throws {
+    let contract = "{components: {schemas: {E: {required: [a, b], properties: {a: {type: string}, b: {type: string}}}, F: {required: [a, b]}}}}"
+    #expect(try Yams.compose(yaml: adapt(contract, openEnums: [], clearable: [], onlyRequired: ["E": ["a"]])) == Yams.compose(yaml:
+      "{components: {schemas: {E: {required: [a], properties: {a: {type: string}, b: {type: string}}}, F: {required: [a, b]}}}}"))
+    for (name, member) in [("G", "a"), ("E", "c")] {
+      #expect(throws: AdaptationError.notRequired(schema: name)) {
+        try adapt(contract, openEnums: [], clearable: [], onlyRequired: [name: [member]])
+      }
+    }
+  }
+
+  @Test func `a constant without a type gets the type of its value`() throws {
+    try expect("{a: {const: true}, b: {const: word}, c: {type: string, const: 'true'}, d: {const: 1}}",
+               becomes: "{a: {const: true, type: boolean}, b: {const: word, type: string}, c: {type: string, const: 'true'}, d: {const: 1}}")
+  }
+
   @Test func `a null beside an inline type becomes a type with null`() throws {
     try expect("{properties: {h: {oneOf: [{type: string, pattern: '^a$'}, {type: 'null'}]}}}",
                becomes: "{properties: {h: {type: [string, 'null'], pattern: '^a$'}}}")

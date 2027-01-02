@@ -41,7 +41,8 @@ public enum SyncUpdate: Sendable, Equatable {
 /// that resource's current state: replayed events are dropped by `event_id`, and events
 /// out of order are harmless because the refetch reads what the Backend holds now.
 ///
-/// The load is staged: the account's lists are published first, then the stream opens.
+/// The load is staged: the account's lists are published first, then the stream opens. Of the
+/// contacts, which can be many pages, a first load waits for the first page only.
 /// A conversation's messages are read when asked for (`loadHistory(of:)`); the most
 /// recent few are also read in the background once the stream is live.
 /// Read-only: it never sends, and it never takes an observation as proof of delivery.
@@ -93,6 +94,9 @@ public actor AccountSync {
   private var following: Task<Void, Never>?
   private var prefetching: Task<Void, Never>?
   private var historyLoads: [String: Task<Bool, Never>] = [:]
+  private var contactsLoad: Task<Bool, Never>?
+  /// Where the contacts go on after the first page of the full read numbered `generation`.
+  private var moreContacts: (cursor: String, generation: Int)?
   private var finished = false
   public private(set) var status: SyncStatus = .connecting
   /// The id of the last event applied, for resuming after a relaunch.
@@ -142,6 +146,7 @@ public actor AccountSync {
     // It stores what it reads, so it ends before `run` does.
     await requestedReload?.value
     prefetching?.cancel()
+    contactsLoad?.cancel()
     for load in historyLoads.values {
       load.cancel()
     }
@@ -172,6 +177,7 @@ public actor AccountSync {
             lastSyncedAt = now()
             set(.live(since: now()))
             startPrefetch()
+            await startContacts()
           case let .reconnecting(attempt, _, reason):
             ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .failed(reason))
             streamStep = ContinuousClock.now
@@ -341,6 +347,89 @@ public actor AccountSync {
   /// changed with no event saying so, so a reload is requested. The write is not repeated.
   public func requestReload(after error: ReaderAPIError) {
     if case .notFound = error { requestReload() }
+  }
+
+  // MARK: Contacts
+
+  /// Reads the rest of the contacts when the held snapshot does not have them all; asked again while a read
+  /// is under way, it waits for that one. True once they are held.
+  @discardableResult
+  public func loadContacts() async -> Bool {
+    await contactsTask(inBackground: false).value
+  }
+
+  /// The same in the background: after a first load, and again at every connect until they are held.
+  private func startContacts() async {
+    guard await cache.snapshot(for: scope)?.contactsState != .loaded else { return }
+    _ = contactsTask(inBackground: true)
+  }
+
+  private func contactsTask(inBackground: Bool) -> Task<Bool, Never> {
+    if let contactsLoad { return contactsLoad }
+    let task = Task {
+      let read = await readContacts(inBackground: inBackground)
+      contactsLoad = nil
+      return read
+    }
+    contactsLoad = task
+    return task
+  }
+
+  private func readContacts(inBackground: Bool) async -> Bool {
+    while !finished, !hasEnded, !Task.isCancelled {
+      guard let held = await cache.snapshot(for: scope) else { return false }
+      switch held.contactsState {
+      case .loaded: return true
+      case .failed: await setContactsState(.loading)
+      case .loading: break
+      }
+      let started = generation
+      do {
+        // On from the first page held; after a failure or a restart, all of them again.
+        let rest = moreContacts.flatMap { $0.generation == started ? $0.cursor : nil }
+        moreContacts = nil
+        let contacts = try await loader.contacts(from: rest).read
+        try await loader.confirm(userID: scope.userID)
+        guard !hasEnded, !Task.isCancelled else { return false }
+        // The lists were read again meanwhile, perhaps because access changed.
+        guard started == generation else { continue }
+        await commit { snapshot in
+          // Read again after a write meanwhile: that read is the newer one.
+          guard snapshot.contactsState != .loaded else { return }
+          snapshot.contacts = rest == nil ? contacts : dedupe(snapshot.contacts + contacts, by: \.id)
+          snapshot.contactsState = .loaded
+        }
+        return true
+      } catch ReadModelError.accountChanged {
+        await end(.accountChanged, discard: true)
+        return false
+      } catch {
+        // Stopped: still owed to the next sync of this account.
+        guard !hasEnded, !Task.isCancelled else { return false }
+        if OfflineCache.isConfirmedRevocation(error) {
+          await end(.revoked, discard: true)
+          return false
+        }
+        // The lists were read again meanwhile: what failed was not a read of theirs.
+        guard started == generation else { continue }
+        if case ReaderAPIError.unauthenticated = error {
+          if !inBackground {
+            await end(.signedOut, discard: true)
+            return false
+          }
+          // As in a background history read, a plain 401 is left to the stream.
+        }
+        await setContactsState(.failed)
+        return false
+      }
+    }
+    return false
+  }
+
+  private func setContactsState(_ state: ListReadState) async {
+    await commit { snapshot in
+      if snapshot.contactsState != .loaded { snapshot.contactsState = state }
+    }
   }
 
   // MARK: History
@@ -565,15 +654,20 @@ public actor AccountSync {
   private func readAll(keepingOnRetryableError: Bool) async -> Bool {
     guard !hasEnded else { return false }
     do {
-      let snapshot = try await loader.load()
+      // Until the contacts were read once, nothing waits for more than their first page. After
+      // that a full read replaces everything at once, so no contact disappears meanwhile.
+      let held = await cache.snapshot(for: scope)
+      let (snapshot, more) = try await loader.loadLists(allContacts: held?.contactsState == .loaded)
       guard !hasEnded, !Task.isCancelled else { return false }
       guard snapshot.scope == scope else {
         await end(.accountChanged, discard: true)
         return false
       }
       generation += 1
+      moreContacts = more.map { ($0, generation) }
       try await cache.store(snapshot, for: scope)
       continuation.yield(.snapshot(snapshot))
+      await startContacts()
       reloadPending = false
       pendingReloadIsRequested = false
       lastSyncedAt = now()

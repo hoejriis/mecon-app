@@ -7,7 +7,7 @@ import Foundation
 /// One request on the native route. The bearer credential is held for the transport only and never printed.
 public struct CoverageHTTPRequest: Sendable, CustomStringConvertible {
   public let endpoint: URL
-  public let path = CoverageBounds.nativePath
+  public var path = CoverageBounds.nativePath
   public let bearer: String
   /// Names the batch for logs; duplicates are decided by `observation_id`, never by this header.
   public let idempotencyKey: String
@@ -176,7 +176,6 @@ public actor CoverageUploader {
 
   struct Batch {
     var observations: [CoverageObservation]
-    var body: Data
     var key: String
   }
 
@@ -267,9 +266,12 @@ public actor CoverageUploader {
     guard let batch = try await currentBatch() else { return .idle }
 
     let startedIn = generation
-    let request = CoverageHTTPRequest(endpoint: endpoint, bearer: credential, idempotencyKey: batch.key, body: batch.body)
-    let response: CoverageHTTPResponse
-    do { response = try await transport.send(request) } catch CoverageTransportError.insecureEndpoint {
+    let answer: CoverageUploadAnswer
+    do {
+      answer = try await CoverageUploadClient.upload(
+        batch.observations, to: endpoint, bearer: credential, idempotencyKey: batch.key, transport: transport
+      )
+    } catch CoverageTransportError.insecureEndpoint {
       guard startedIn == generation else { return .blocked(.noConsent) }
       // Not a lost answer: nothing left the device and no retry can change that. The batch stays queued.
       configurationFault = .insecureEndpoint
@@ -280,7 +282,7 @@ public actor CoverageUploader {
     }
     // Consent was withdrawn while the request was out: the answer is of no use and the outbox is already empty.
     guard startedIn == generation else { return .blocked(.noConsent) }
-    return try await handle(response, batch: batch, credential: credential)
+    return try await handle(answer, batch: batch, credential: credential)
   }
 
   /// The next endpoint in rotation that has a credential; the credential is asked for per endpoint.
@@ -301,9 +303,8 @@ public actor CoverageUploader {
     while limit >= 1 {
       let head = await outbox.head(limit: limit)
       if head.isEmpty { return nil }
-      let body = try Self.encode(CoverageUploadRequest(observations: head))
-      if body.count <= CoverageBounds.maxBodyBytes || head.count == 1 {
-        let batch = Batch(observations: head, body: body, key: Self.key(for: head))
+      if try CoverageUploadClient.body(head).count <= CoverageBounds.maxBodyBytes || head.count == 1 {
+        let batch = Batch(observations: head, key: Self.key(for: head))
         inFlight = batch
         return batch
       }
@@ -313,46 +314,44 @@ public actor CoverageUploader {
   }
 
   static func encode(_ request: CoverageUploadRequest) throws -> Data {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys]
-    return try encoder.encode(request)
+    try CoverageUploadClient.body(request.observations)
   }
 
   static func key(for batch: [CoverageObservation]) -> String {
     "\(batch[0].observationID).\(batch.count)"
   }
 
-  private func handle(_ response: CoverageHTTPResponse, batch: Batch, credential: String) async throws -> CoverageFlushResult {
-    let code = (try? JSONDecoder().decode(CoverageErrorBody.self, from: response.body))?.code
-    switch response.status {
+  private func handle(_ answer: CoverageUploadAnswer, batch: Batch, credential: String) async throws -> CoverageFlushResult {
+    let code = answer.code
+    switch answer.status {
     case 200:
-      return try await acknowledge(response, batch: batch)
+      return try await acknowledge(answer.result, batch: batch)
     case 429, 503:
-      return scheduleRetry(retryAfter: response.retryAfterSeconds, status: response.status)
+      return scheduleRetry(retryAfter: answer.retryAfterSeconds, status: answer.status)
     case 401, 403:
-      if response.status == 403, code == "consent_required" || code == "consent_withdrawn" {
+      if answer.status == 403, code == "consent_required" || code == "consent_withdrawn" {
         consentRefused = true
         return .blocked(.consentRefusedByBackend(code: code ?? ""))
       }
       // A revoked credential is gone for good: the provider forgets it, and the uploader stops using it.
-      if response.status == 401, code == "credential_revoked" { await credentials.credentialWasRevoked(credential) }
+      if answer.status == 401, code == "credential_revoked" { await credentials.credentialWasRevoked(credential) }
       refusedCredential = credential
-      refusedCode = code ?? "http_\(response.status)"
+      refusedCode = code ?? "http_\(answer.status)"
       return .blocked(.credentialRefused(code: refusedCode))
     case 413:
       return try await shrink(batch)
     case 400, 404, 405, 406, 410, 415, 422:
-      requestRefused = code ?? "http_\(response.status)"
+      requestRefused = code ?? "http_\(answer.status)"
       inFlight = nil
       return .blocked(.requestRefused(code: requestRefused ?? ""))
     default:
       // 502 outcome_unknown, 504 upstream_timeout, other 5xx and anything unforeseen: not known to be stored.
-      return scheduleRetry(retryAfter: response.retryAfterSeconds, status: response.status)
+      return scheduleRetry(retryAfter: answer.retryAfterSeconds, status: answer.status)
     }
   }
 
-  private func acknowledge(_ response: CoverageHTTPResponse, batch: Batch) async throws -> CoverageFlushResult {
-    guard let result = try? JSONDecoder().decode(CoverageUploadResult.self, from: response.body), result.durable else {
+  private func acknowledge(_ result: CoverageUploadResult?, batch: Batch) async throws -> CoverageFlushResult {
+    guard let result, result.durable else {
       // Not a durable answer: the outcome is unknown, so the same batch goes again.
       return scheduleRetry(retryAfter: nil, status: 200)
     }
