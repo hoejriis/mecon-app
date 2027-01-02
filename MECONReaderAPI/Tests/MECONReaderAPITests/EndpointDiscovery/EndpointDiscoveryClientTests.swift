@@ -52,6 +52,37 @@ import Testing
     expectEqual(restored.pendingRevocations.count, 1)
   }
 
+  @Test(arguments: [("session_revoked", true), ("credential_revoked", true), ("unauthenticated", false)])
+  func `a probe answered revoked is kept until the caller has acted on it; a plain 401 is not one`(
+    answer: (code: String, revoked: Bool)
+  ) async throws {
+    let h = try await harness(login: ["ep-local", "ep-cloud"])
+    await h.advance(2)
+    expectEqual(h.client.snapshot().active, "ep-local")
+    expectFalse(h.client.revocationSeen)
+    h.world.unknownSessionCode = answer.code
+    h.world.instances["C1"]?.sessions = [:]
+    await h.advance(40)
+    expectEqual(h.client.revocationSeen, answer.revoked)
+    let restored = try JSONDecoder().decode(DiscoveryStore.self, from: JSONEncoder().encode(h.client.store))
+    expectEqual(restored.revocationSeen == true, answer.revoked, "kept over a restart")
+    h.client.clearRevocationSeen()
+    expectFalse(h.client.revocationSeen)
+  }
+
+  @Test(arguments: [("session_revoked", true), ("unauthenticated", false)])
+  func `the active endpoint's stream answered revoked is kept as a probe's is`(answer: (code: String, revoked: Bool)) async throws {
+    let h = try await harness(login: ["ep-local"])
+    await h.advance(2)
+    let local = try unwrap(h.client.endpoints["ep-local"])
+    expectNotNil(h.client.store.cursors[local.instance], "the stream is followed")
+    h.world.unknownSessionCode = answer.code
+    h.world.instances["L1"]?.sessions = [:]
+    await h.client.pollStream(local)
+    expectNil(h.client.store.sessions["ep-local"])
+    expectEqual(h.client.revocationSeen, answer.revoked)
+  }
+
   @Test func `a return needs the hold-down on the endpoint it is leaving, to the second`() async throws {
     let h = try await harness()
     await h.advance(100)

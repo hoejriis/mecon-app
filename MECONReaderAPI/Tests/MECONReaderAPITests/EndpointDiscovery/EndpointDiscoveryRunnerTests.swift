@@ -113,6 +113,23 @@ import Testing
     expectEqual(state.pinsByOrigin, expected)
   }
 
+  @Test func `a revoked session a probe finds is in the state and the saved store until cleared`() async throws {
+    let archive = DiscoveryStoreArchive(file: InMemoryDiscoveryBlobStorage(), secrets: InMemoryDiscoverySecretItem())
+    let (world, runner) = try runner(archive: archive)
+    try await enrol(world, runner)
+    _ = await advance(world, runner, 2)
+    world.unknownSessionCode = "session_revoked"
+    world.instances["C1"]?.sessions = [:]
+    _ = await advance(world, runner, 40)
+    let seen = await runner.state()
+    expectTrue(seen.revocationSeen)
+    try expectEqual(archive.load().store.revocationSeen, true)
+    await runner.clearRevocationSeen()
+    let after = await runner.state()
+    expectFalse(after.revocationSeen)
+    try expectNil(archive.load().store.revocationSeen)
+  }
+
   @Test func `a non-https origin has no Reader API base`() {
     let e = DiscoveredEndpoint(deploymentId: "d", endpointId: "e", instanceId: "i", origin: "http://example.invalid", kind: .cloud, idScope: "deployment")
     expectNil(e.readerBaseURL)

@@ -393,7 +393,23 @@ public final class EndpointDiscoveryClient {
   func validateSession(_ e: EndpointRuntime) async {
     guard let s = store.sessions[e.id] else { return }
     let r = await transport.checkSession(at: e.ref, sessionId: s.sid)
-    if r.status == 401 { store.sessions[e.id] = nil }
+    if r.status == 401 { dropSession(e, code: r.code) }
+  }
+
+  /// The endpoint no longer knows the session. When its code says the session or credential was revoked, that is kept until the caller
+  /// has purged the account's offline store (`clearRevocationSeen`): with the session gone, no later read would be told.
+  private func dropSession(_ e: EndpointRuntime, code: String?) {
+    store.sessions[e.id] = nil
+    if let code, OfflineCache.revocationCodes.contains(code) { store.revocationSeen = true }
+  }
+
+  /// Whether a session was found revoked and the caller has not acted on it yet. It survives a restart with the store.
+  public var revocationSeen: Bool {
+    store.revocationSeen == true
+  }
+
+  public func clearRevocationSeen() {
+    store.revocationSeen = nil
   }
 
   func watchActive() async {
@@ -539,7 +555,7 @@ public final class EndpointDiscoveryClient {
     guard let s = store.sessions[e.id], let cursor = store.cursors[e.instance] else { return }
     let r = await transport.events(at: e.ref, sessionId: s.sid, cursor: cursor)
     if r.status == 401 {
-      store.sessions[e.id] = nil
+      dropSession(e, code: r.code)
       state = .needsSignin
       return
     }
