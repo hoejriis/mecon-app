@@ -32,7 +32,7 @@ private final class LinkBackend: HTTPTransport, EventStreamTransport, @unchecked
   func send(_ request: HTTPRequest) async throws -> HTTPResponse {
     let path = request.url.path
     if path.hasSuffix("/login") {
-      return HTTPResponse(status: 200, body: Data(
+      return HTTPResponse(status: 202, body: Data(
         #"{"request_id":"login_capability_0123456789","poll_after_ms":500,"expires_at":"2030-01-31T00:00:00Z"}"#.utf8
       ))
     }
@@ -155,7 +155,7 @@ struct MeconBackendLogTests {
   func `a sign-in writes its requests and transitions`() async throws {
     let lines = try await flowLines()
     #expect(lines.has("MeconBackend: sign-in requested"))
-    #expect(lines.has("MeconBackend: request POST login status=200 duration_ms="))
+    #expect(lines.has("MeconBackend: request POST login status=202 duration_ms="))
     #expect(lines.has("MeconBackend: sign-in step ended state=signed in duration_ms="))
     #expect(lines.has("MeconBackend: state no endpoint -> ended: session expired"))
     #expect(lines.has("MeconBackend: state ", "-> signed in"))
