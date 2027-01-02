@@ -18,6 +18,10 @@ struct MeconBackendContactsView: View {
     (model.snapshot?.contacts ?? []).sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
   }
 
+  private var state: ListReadState {
+    model.snapshot?.contactsState ?? .loaded
+  }
+
   private var writable: Bool {
     model.canWrite(as: identityID)
   }
@@ -31,7 +35,7 @@ struct MeconBackendContactsView: View {
       )
 
       Section {
-        if contacts.isEmpty {
+        if contacts.isEmpty, state == .loaded {
           Text(Strings.empty).foregroundStyle(.secondary)
             .meconIdentifier(.contactsEmpty)
         }
@@ -52,6 +56,21 @@ struct MeconBackendContactsView: View {
               .meconIdentifier(.contactsSwipeRemove, item: contact.id)
             }
           }
+        }
+        // The list is not whole yet, so what is missing from it is not known.
+        switch state {
+        case .loading:
+          Text(Strings.loading).foregroundStyle(.secondary)
+            .meconIdentifier(.contactsLoading)
+        case .failed:
+          Text(Strings.failed).foregroundStyle(.secondary)
+            .meconIdentifier(.contactsFailed)
+          Button(L10n.Settings.MeconBackend.Sync.retry) {
+            Task { await model.loadContacts() }
+          }
+          .meconIdentifier(.contactsRetry)
+        case .loaded:
+          EmptyView()
         }
       } header: {
         Text(L10n.Settings.MeconBackend.Writes.contacts)

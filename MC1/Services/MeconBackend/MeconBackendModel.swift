@@ -126,6 +126,8 @@ final class MeconBackendModel {
   private var syncScope: AccountScope?
   /// The sync step under way or waiting last; the next one waits for it.
   private var syncStep: Task<Void, Never>?
+  /// Discovery changes asked for whose step has not ended: `discovery` may still change.
+  private var discoverySteps = 0
   /// Tests hold a sync here, between its session read and its start.
   var syncWillStart: @MainActor () async -> Void = {}
   /// How a pause reads where to resume from; tests hold it.
@@ -249,6 +251,13 @@ final class MeconBackendModel {
   func loadIfNeeded() async {
     guard !loaded else { return }
     loaded = true
+    // A revocation seen in an earlier run whose purge was lost or failed.
+    enqueueOffline { [weak self] cache in
+      for account in await cache.runPendingPurges() {
+        await self?.forgetIntegration(account)
+      }
+    }
+    await settleOfflineCache()
     await run { await self.account.restore() }
     hasRestored = true
   }
@@ -465,6 +474,7 @@ final class MeconBackendModel {
     isBusy = true
     errorText = nil
     defer { isBusy = false }
+    await recordRevocations(of: account, deploymentID: discovery?.deploymentID)
     do {
       try await body()
     } catch {
@@ -502,6 +512,11 @@ final class MeconBackendModel {
     MeconLog.backend.info("history \(loaded ? "held" : "not read") conversation=\(MeconLog.id(conversationID)) "
       + "duration_ms=\(MeconLog.milliseconds(since: started))")
     return loaded
+  }
+
+  /// Reads the contacts again after they could not all be read.
+  func loadContacts() async {
+    await currentSync?.loadContacts()
   }
 
   /// Marks a conversation read up to its newest loaded message, when it has unread
@@ -716,9 +731,13 @@ final class MeconBackendModel {
   /// In discovery mode a send is bound to the instance it was first posted to: it is
   /// checked only while the account is on an endpoint of that instance, and never posted
   /// to another (another instance cannot deduplicate it).
+  ///
+  /// The repeat is posted even if sending has been switched off since: the Backend may hold
+  /// the attempt, and only its answer can tell. The send stays "not confirmed" until an
+  /// answer proves either way.
   func checkAgain(_ id: String) {
     guard let item = outgoing.first(where: { $0.id == id }), item.canCheckAgain, isOnInstance(of: item) else { return }
-    if case .notConfirmed = item.phase { submit(id) } else { follow(id) }
+    if case .notConfirmed = item.phase { submit(id, repeating: true) } else { follow(id) }
   }
 
   /// Whether the account is on the instance the send is bound to (always, in manual mode).
@@ -786,10 +805,12 @@ final class MeconBackendModel {
     }
   }
 
-  private func submit(_ id: String) {
+  /// `repeating`: the same request was posted before and its outcome is unknown.
+  private func submit(_ id: String, repeating: Bool = false) {
     guard let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
+    let signedOut: BackendOutgoing.Phase = repeating ? .notConfirmed : .refused(.signedOut)
     guard let scope = syncScope else {
-      outgoing[index].phase = .refused(.signedOut)
+      outgoing[index].phase = signedOut
       return
     }
     outgoing[index].phase = .submitting
@@ -800,7 +821,7 @@ final class MeconBackendModel {
     sendTasks[id]?.cancel()
     sendTasks[id] = Task { [weak self] in
       guard let client = await account.client else {
-        self?.update(id, scope, .refused(.signedOut))
+        self?.update(id, scope, signedOut)
         return
       }
       // A switch since `submit` made this send "not confirmed"; it is not posted anywhere.
@@ -808,10 +829,10 @@ final class MeconBackendModel {
             self?.outgoing.first(where: { $0.id == id })?.phase == .submitting
       else { return }
       do {
-        let attempt = try await client.createSendAttempt(request)
+        let attempt = try await client.createSendAttempt(request, repeating: repeating)
         self?.update(id, scope, .accepted(attempt))
         await self?.poll(id, scope: scope, client: client)
-      } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+      } catch let error as ReaderAPIError where repeating ? error.isDefiniteRepeatRefusal : error.isDefiniteSendRefusal {
         MeconLog.backend.warning("send refused attempt=\(MeconLog.id(id)) \(error.logDescription)")
         var refusal = BackendOutgoing.refusal(for: error)
         await self?.reloadForStaleIdentity(scope, after: error)
@@ -819,7 +840,8 @@ final class MeconBackendModel {
         self?.update(id, scope, .refused(refusal))
       } catch {
         MeconLog.backend.warning("send not confirmed attempt=\(MeconLog.id(id)) \(MeconLog.describe(error))")
-        // A lost answer, a timeout or a 5xx: the attempt may exist.
+        // A lost answer, a timeout or a 5xx, or a repeat the Backend did not look up: the
+        // attempt may exist.
         self?.update(id, scope, .notConfirmed)
       }
     }
@@ -1048,10 +1070,14 @@ final class MeconBackendModel {
     guard let client = await account.client else { return }
     let contacts = try? await Self.allContacts(client)
     let channels = try? await client.channels().items
-    guard syncScope == scope, var held = snapshot, contacts != nil || channels != nil else { return }
-    if let contacts { held.contacts = contacts }
-    if let channels { held.channels = channels }
-    await publishLists(held, scope: scope)
+    guard syncScope == scope, contacts != nil || channels != nil else { return }
+    await publishLists(scope: scope) {
+      if let contacts {
+        $0.contacts = contacts
+        $0.contactsState = .loaded
+      }
+      if let channels { $0.channels = channels }
+    }
     if catalogue != nil { await loadCatalogue() }
   }
 
@@ -1069,16 +1095,15 @@ final class MeconBackendModel {
     return items.filter { ids.insert($0.id).inserted }
   }
 
-  /// Shows a changed snapshot and keeps it as the account's cached one, so the event stream
-  /// applies its next change on top of it.
-  private func publishLists(_ changed: ReadSnapshot, scope: AccountScope) async {
+  /// Shows the snapshot with `change` and makes the same change to the account's cached one,
+  /// so the event stream applies its next change on top of it. Only the change: a history or
+  /// the rest of the contacts, read meanwhile, stay.
+  private func publishLists(scope: AccountScope, _ change: @escaping @Sendable (inout ReadSnapshot) -> Void) async {
+    guard var changed = snapshot else { return }
+    change(&changed)
     snapshot = changed
     recordOffline(changed)
-    // Only the lists: a history read meanwhile stays.
-    await cache.update(for: scope) {
-      $0.contacts = changed.contacts
-      $0.channels = changed.channels
-    }
+    await cache.update(for: scope, change)
   }
 
   /// Reads the channels the account may join.
@@ -1123,9 +1148,11 @@ final class MeconBackendModel {
     }
     guard syncScope == scope else { return }
     contactEdits[contactID] = result
-    if let saved, var held = snapshot, let index = held.contacts.firstIndex(where: { $0.id == contactID }) {
-      held.contacts[index] = saved
-      await publishLists(held, scope: scope)
+    if let saved {
+      await publishLists(scope: scope) {
+        guard let index = $0.contacts.firstIndex(where: { $0.id == contactID }) else { return }
+        $0.contacts[index] = saved
+      }
     }
   }
 
@@ -1287,7 +1314,8 @@ final class MeconBackendModel {
   }
 
   /// Runs one sync step at a time, in the order asked for: a step reads what the one before
-  /// it left, never a half-made change.
+  /// it left, never a half-made change. Every start, pause and stop of a sync runs in a step.
+  /// A step must not ask for another one and wait for it: that one waits for this to end.
   private func serialized(_ name: StaticString, _ step: @escaping @MainActor () async -> Void) async {
     let previous = syncStep
     let next = Task {
@@ -1323,8 +1351,14 @@ final class MeconBackendModel {
     defer { updateOfflineMode() }
     // A session read answered revoked (launch, foreground, reconnect try): offline use ends too,
     // and the account is torn down below even within a switch.
-    let revoked = state == .ended(.revoked)
-    if revoked { purgeRevokedOffline() }
+    // Asked of the account too: a second read, its cookie gone, has replaced the state.
+    let taken = await account.takeRevocation()
+    let revoked = taken || state == .ended(.revoked)
+    if revoked {
+      if let namespace = endpointNamespace { purgeRevokedOffline(namespace: namespace) }
+      // Signed in again since: a new session, started from nothing.
+      if case .signedIn = state { await stopSync() }
+    }
     if case let .signedIn(session) = state, let client = await account.client {
       let scope = AccountScope(host: client.host, userID: session.user.id)
       await coverageCredentials?.accountSignedIn(
@@ -1383,22 +1417,48 @@ final class MeconBackendModel {
   ///   instances' ids cannot be matched (then it is dropped at once);
   /// - resumes the new endpoint's event stream from its own cursor, never another's.
   func followDiscovery(deploymentID: String, endpoint next: DiscoveredEndpoint?) async {
-    if let current = discovery, current.deploymentID == deploymentID, current.endpoint == next { return }
+    // Asked every second: with nothing to switch, and no switch under way, no step is made.
+    if discoverySteps == 0, keepsDiscovery(deploymentID: deploymentID, endpoint: next) { return }
+    // At once, not when the step's turn comes: a send that has not left yet is posted nowhere.
+    if discovery?.deploymentID == deploymentID { interruptSends() }
+    await discoveryStep("discovery-switch") {
+      if self.keepsDiscovery(deploymentID: deploymentID, endpoint: next) {
+        // The step before this one went there: only the sends stopped above go on.
+        self.resumeFollowing()
+        return
+      }
+      if let next, next.deploymentId == deploymentID, let url = next.readerBaseURL {
+        await self.switchDiscovery(deploymentID: deploymentID, to: next, url: url)
+      } else {
+        await self.switchDiscovery(deploymentID: deploymentID, to: nil, url: nil)
+      }
+    }
+  }
+
+  /// A change of the endpoint followed, as one sync step: another sync that ran while the new
+  /// account's session is read would take it for another account and drop drafts and sends.
+  private func discoveryStep(_ name: StaticString, _ step: @escaping @MainActor () async -> Void) async {
+    discoverySteps += 1
+    defer { discoverySteps -= 1 }
+    await serialized(name, step)
+  }
+
+  /// Whether the endpoint chosen is the one followed already. When only its session's end
+  /// moved, takes over the new end.
+  private func keepsDiscovery(deploymentID: String, endpoint next: DiscoveredEndpoint?) -> Bool {
+    if let current = discovery, current.deploymentID == deploymentID, current.endpoint == next { return true }
     // Only the session's end moved (a renewal): nothing to switch.
     if let current = discovery, current.deploymentID == deploymentID, var held = current.endpoint, let next {
       held.sessionExpires = next.sessionExpires
       if held == next {
         discovery = (deploymentID, next)
-        return
+        return true
       }
     }
-    guard let next, next.deploymentId == deploymentID, let url = next.readerBaseURL else {
-      await switchDiscovery(deploymentID: deploymentID, to: nil, url: nil)
-      return
-    }
-    await switchDiscovery(deploymentID: deploymentID, to: next, url: url)
+    return false
   }
 
+  /// Runs inside a sync step.
   private func switchDiscovery(deploymentID: String, to next: DiscoveredEndpoint?, url: URL?) async {
     let within = discovery?.deploymentID == deploymentID
     let previous = discovery?.endpoint
@@ -1433,8 +1493,9 @@ final class MeconBackendModel {
     account = makeDiscoveredAccount(next, url)
     isBusy = true
     defer { isBusy = false }
+    await recordRevocations(of: account, deploymentID: deploymentID)
     await account.restore()
-    await sync(switching: within)
+    await performSync(switching: within)
   }
 
   /// After a sign-in at the discovered endpoint: the new session goes to the discovery
@@ -1462,15 +1523,23 @@ final class MeconBackendModel {
 
   /// Leaves discovery mode for the manual account, as it was before.
   func leaveDiscovery() async {
-    guard discovery != nil else { return }
-    MeconLog.backend.info("discovery left deployment=\(MeconLog.id(discovery?.deploymentID))")
-    await stopSync()
-    syncError = nil
-    discovery = nil
-    discoveryUserID = nil
-    resumeCursors = [:]
-    account = manualAccount
-    await run { await self.account.restore() }
+    guard discovery != nil || discoverySteps > 0 else { return }
+    await discoveryStep("discovery-leave") {
+      guard let deploymentID = self.discovery?.deploymentID else { return }
+      MeconLog.backend.info("discovery left deployment=\(MeconLog.id(deploymentID))")
+      await self.stopSync()
+      self.syncError = nil
+      self.discovery = nil
+      self.discoveryUserID = nil
+      self.resumeCursors = [:]
+      self.account = self.manualAccount
+      self.isBusy = true
+      self.errorText = nil
+      defer { self.isBusy = false }
+      await self.recordRevocations(of: self.account, deploymentID: nil)
+      await self.account.restore()
+      await self.performSync(switching: false)
+    }
   }
 
   /// At a switch: a send whose answer has not come may have reached the endpoint left, so
@@ -1513,7 +1582,11 @@ final class MeconBackendModel {
 
   /// The namespace of the account in use: the signed-in one, else the Deployment or endpoint.
   private var offlineNamespace: String? {
-    if let offlineScope { return offlineScope.namespace }
+    offlineScope?.namespace ?? endpointNamespace
+  }
+
+  /// The namespace of the Deployment or endpoint in use, whoever is signed in.
+  private var endpointNamespace: String? {
     if let discovery { return OfflineCacheScope.deploymentNamespace(discovery.deploymentID) }
     return endpoint?.host.map(OfflineCacheScope.hostNamespace)
   }
@@ -1558,14 +1631,54 @@ final class MeconBackendModel {
     enqueueOffline { cache in try? await cache.recordSnapshot(snapshot, as: scope) }
   }
 
-  private func purgeOffline(_ scope: OfflineCacheScope) {
+  /// - Parameter revoked: the account was revoked: the purge is marked as owed until it succeeds.
+  private func purgeOffline(_ scope: OfflineCacheScope, revoked: Bool = false) {
     if offlineScope == scope {
       offlineScope = nil
       leaseRefresh = nil
     }
     if unsavedDraftScope == scope { dropUnsavedDrafts() }
     if offlineAccount == scope { closeOfflineAccount() }
-    enqueueOffline { cache in try? await cache.purge(scope) }
+    enqueueOffline { cache in
+      if revoked { try? await cache.purgeRevoked(scope) } else { try? await cache.purge(scope) }
+    }
+  }
+
+  /// Marks a revocation in the offline cache as soon as the account reads it, before its cookie
+  /// goes: if the app ends, or the purge fails, it runs at the next launch.
+  private func recordRevocations(of account: ReaderAccount, deploymentID: String?) async {
+    guard let offlineCache else { return }
+    await account.onRevocation { url in
+      let namespace = deploymentID.map(OfflineCacheScope.deploymentNamespace) ?? url.host.map(OfflineCacheScope.hostNamespace)
+      guard let namespace else { return }
+      try? await offlineCache.markRevoked(namespace: namespace)
+    }
+  }
+
+  /// A discovery probe found a session of the Deployment revoked: purged as for a session read.
+  /// Signed in at another endpoint of it that stays the one chosen (`next`), the account goes on
+  /// there with a new, empty store. Otherwise it is torn down. False when the revocation could be neither recorded nor acted on:
+  /// nothing was done, and the caller asks again.
+  func discoveredSessionRevoked(deploymentID: String, next: DiscoveredEndpoint?) async -> Bool {
+    let namespace = OfflineCacheScope.deploymentNamespace(deploymentID)
+    if let offlineCache, await (try? offlineCache.markRevoked(namespace: namespace)) == nil,
+       await (try? offlineCache.purgeNamespace(namespace)) == nil { return false }
+    await serialized("revoked") {
+      let linked = self.integrationScope
+      self.purgeRevokedOffline(namespace: namespace)
+      guard let current = self.discovery, current.deploymentID == deploymentID else { return }
+      let stays = next != nil && next?.endpointId == current.endpoint?.endpointId && next?.sessionId == current.endpoint?.sessionId
+      if stays, case .signedIn = self.state, let linked, let client = await self.account.client {
+        self.integrations.recordIfFirst(linked, now: .now)
+        self.startOfflineCache(linked, client: client)
+        if let snapshot = self.snapshot { self.recordOffline(snapshot) }
+      } else {
+        await self.coverageCredentials?.sessionEnded()
+        self.nativePush.sessionEnded()
+        await self.stopSync()
+      }
+    }
+    return true
   }
 
   /// A session read answered revoked: the store, the lease and the key of the account go, as on
@@ -1573,22 +1686,16 @@ final class MeconBackendModel {
   /// time. The session's user is not known here, so the signed-in, unlocked or remembered account
   /// of the endpoint or Deployment in use is the one; a namespace remembers one account, the last
   /// signed in. A scope left from another endpoint or Deployment is never touched.
-  private func purgeRevokedOffline() {
-    let namespace: String? = if let discovery {
-      OfflineCacheScope.deploymentNamespace(discovery.deploymentID)
-    } else {
-      endpoint?.host.map(OfflineCacheScope.hostNamespace)
-    }
-    guard let namespace else { return }
+  private func purgeRevokedOffline(namespace: String) {
     MeconLog.backend.info("session revoked; purging the offline store")
     for scope in [integrationScope, offlineScope, offlineAccount].compactMap(\.self) where scope.namespace == namespace {
       integrations.forget(scope)
-      purgeOffline(scope)
+      purgeOffline(scope, revoked: true)
     }
     enqueueOffline { [weak self] cache in
-      guard let remembered = try? await cache.rememberedAccount(namespace: namespace) else { return }
-      try? await cache.purge(remembered)
-      await self?.forgetIntegration(remembered)
+      let remembered = try? await cache.storedAccount(namespace: namespace)
+      try? await cache.purgeRevoked(namespace: namespace)
+      if let remembered { await self?.forgetIntegration(remembered) }
     }
   }
 
@@ -1615,7 +1722,7 @@ final class MeconBackendModel {
     }
   }
 
-  /// Waits for the offline-cache work asked for so far. For tests.
+  /// Waits for the offline-cache work asked for so far.
   func settleOfflineCache() async {
     await offlineWork?.value
   }
@@ -1739,6 +1846,8 @@ final class MeconBackendModel {
   /// Whether a reconnect attempt is running; a second trigger meanwhile does nothing.
   private var isReconnecting = false
   private var networkTask: Task<Void, Never>?
+  /// Called each time the network path returns, online or offline, beside the model's own try.
+  var networkReturned: (@MainActor () async -> Void)?
 
   /// When a returning network path triggers retries of an offline Backend (tests use `[.zero]`).
   var reconnectDelays: [Duration] = [.zero, .seconds(3), .seconds(10)]
@@ -1766,6 +1875,7 @@ final class MeconBackendModel {
         let returned = satisfied && wasSatisfied != true
         wasSatisfied = satisfied
         guard returned else { continue }
+        if let networkReturned = self?.networkReturned { Task { await networkReturned() } }
         // A path can report satisfied a moment before names resolve: try a few times, spaced out.
         guard let delays = self?.reconnectDelays else { return }
         for delay in delays {
@@ -1918,6 +2028,8 @@ final class MeconBackendModel {
   // MARK: Read-only sync
 
   private func startSync(client: ReaderAPIClient, scope: AccountScope) {
+    // Its step stopped the sync before it; never two at once, should one be missed.
+    syncTask?.cancel()
     syncScope = scope
     syncStatus = .connecting
     let sync = AccountSync(client: client, scope: scope, cache: cache, resumeFrom: resumeCursors[scope])
@@ -1942,7 +2054,7 @@ final class MeconBackendModel {
       // A failed sync keeps its last snapshot on screen, marked stopped, with Retry.
       if case .failed = reason { return }
       // A confirmed revocation ends offline use too: the account's cache and its key go.
-      if case .revoked = reason, let offline = self.offlineScope { self.purgeOffline(offline) }
+      if case .revoked = reason, let offline = self.offlineScope { self.purgeOffline(offline, revoked: true) }
       if case .revoked = reason, let linked = self.integrationScope { self.integrations.forget(linked) }
       // The session ended or changed hands: forget what was shown and let the account
       // read its session again, which moves to signed out or to the new user.

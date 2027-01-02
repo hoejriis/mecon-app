@@ -36,7 +36,8 @@ public extension EndpointDiscoveryClient {
     guard let k = store.attempts.firstIndex(where: { $0.id == id }) else { return DiscoverySendResult(posted: false, reason: "no_such_attempt") }
     switch reply {
     case let .answered(status, code, retryAfter):
-      if status == 201 {
+      // 201: created. 200: a repeat, answered with the attempt the endpoint already holds.
+      if status == 201 || status == 200 {
         store.attempts[k].state = .accepted
         return DiscoverySendResult(posted: true, state: .accepted)
       }

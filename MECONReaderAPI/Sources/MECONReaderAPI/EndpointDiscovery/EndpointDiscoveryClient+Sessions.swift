@@ -63,7 +63,7 @@ extension EndpointDiscoveryClient {
     for (id, s) in store.sessions.sorted(by: { $0.key < $1.key }) {
       var r = EndpointReply<Void>.failed(.refused)
       if let e = endpoints[id] { r = await transport.signOut(at: e.ref, sessionId: s.sid) }
-      if r.status == 204 {
+      if r.status == 204 || r.status == 200 {
         done.append(id)
       } else if let i = store.pendingRevocations.firstIndex(where: { $0.endpoint == id }) {
         store.pendingRevocations[i].sid = s.sid
@@ -80,7 +80,7 @@ extension EndpointDiscoveryClient {
     for p in store.pendingRevocations {
       guard let e = endpoints[p.endpoint], e.status == .up else { continue }
       let r = await transport.signOut(at: e.ref, sessionId: p.sid)
-      if r.status == 204 || r.status == 401 { store.pendingRevocations.removeAll { $0.endpoint == p.endpoint } }
+      if r.saysSessionIsGone { store.pendingRevocations.removeAll { $0.endpoint == p.endpoint } }
     }
   }
 }

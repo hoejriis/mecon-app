@@ -125,6 +125,56 @@ import Testing
     try expectNil(harness.cookies["reader-a.example.invalid"]?.load())
   }
 
+  @Test func `a revocation outlives a second session read, and is recorded before the cookie goes`() async throws {
+    let code = Lock("session_revoked")
+    let harness = Harness(endpoint: Self.hostA, cookieA: SessionCookie(value: "synthetic")) { _ in
+      jsonResponse(401, errorBody(code.with { $0 }))
+    }
+    let account = harness.account()
+    let recorded = Lock<[String]>([])
+    let cookies = harness.cookies["reader-a.example.invalid"]
+    await account.onRevocation { url in
+      let held = (try? cookies?.load()) != nil
+      recorded.with { $0.append("\(url.host ?? "") cookie=\(held)") }
+    }
+    await account.restore()
+    expectEqual(recorded.with { $0 }, ["reader-a.example.invalid cookie=true"])
+    try expectNil(cookies?.load())
+    // The next read carries no cookie, so it is a plain 401.
+    code.with { $0 = "unauthenticated" }
+    await account.restore()
+    let state = await account.state
+    expectEqual(state, .signedOut)
+    let taken = await account.takeRevocation()
+    expectTrue(taken)
+    let again = await account.takeRevocation()
+    expectFalse(again, "taken once")
+  }
+
+  @Test func `a revocation at one host is not another's`() async throws {
+    let harness = Harness(endpoint: Self.hostA, cookieA: SessionCookie(value: "synthetic")) { _ in
+      jsonResponse(401, errorBody("session_revoked"))
+    }
+    let account = harness.account()
+    await account.restore()
+    try await account.configure(baseURL: Self.hostB)
+    let taken = await account.takeRevocation()
+    expectFalse(taken)
+  }
+
+  @Test func `a plain 401 records no revocation`() async {
+    let harness = Harness(endpoint: Self.hostA, cookieA: SessionCookie(value: "synthetic")) { _ in
+      jsonResponse(401, errorBody("unauthenticated"))
+    }
+    let account = harness.account()
+    let recorded = Lock(0)
+    await account.onRevocation { _ in recorded.with { $0 += 1 } }
+    await account.restore()
+    expectEqual(recorded.with { $0 }, 0)
+    let taken = await account.takeRevocation()
+    expectFalse(taken)
+  }
+
   @Test func `no stored session reads as signed out, not expired`() async {
     let harness = Harness(endpoint: Self.hostA) { _ in jsonResponse(401, errorBody("unauthenticated")) }
     let account = harness.account()

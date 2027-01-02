@@ -1,10 +1,14 @@
 # MECONReaderClient
 
-A Reader API client generated from the vendored reader-api contract ([`MECONReaderAPI/Contract`](../MECONReaderAPI/Contract/PIN.md), the one Backend pin). [`MECONReaderAPI`](../MECONReaderAPI/README.md) uses it for every read and wraps it in the models the app uses.
+Two generated clients, each a module of its own because every generated client has the same type names.
 
-- `Sources/MECONReaderClient/Generated/`: the generated types and client. Do not edit them.
+`MECONReaderClient` is a Reader API client generated from the vendored reader-api contract ([`MECONReaderAPI/Contract`](../MECONReaderAPI/Contract/PIN.md), the one Backend pin). [`MECONReaderAPI`](../MECONReaderAPI/README.md) uses it for every read and wraps it in the models the app uses.
+
+`MECONCoverageClient` is generated from the vendored coverage-ingestion contract. It has the one route the app calls, the native upload; `CoverageUploader` sends every batch through it. The credential and consent calls are Reader API routes and belong to the first client.
+
+- `Sources/*/Generated/`: the generated types and clients. Do not edit them.
 - `generate.sh`: writes them again, and the contract's [reference](../MECONReaderAPI/REFERENCE.md). Run it after each new pin and commit the result. `generate.sh --check` only compares; CI runs it.
-- `Generator/`: the tools, in a package of their own, so a build of the client does not build the generator.
+- `Generator/`: the tools and each client's configuration, in a package of their own, so a build of the client does not build the generator.
 
 ## Choices
 
@@ -19,8 +23,8 @@ The caller has to know these. `MECONReaderAPI` checks both of an answer:
 - Patterns, lengths and number bounds.
 - Conditions between members, such as "a contact update has a label or a favourite" and "a message report has no contact id".
 
-A required member that may be null has the type `ReaderNullable`, and an answer without it does not decode. An optional member is a Swift optional: null and absent both read as `nil`, and in a request `nil` leaves the member out and never sends null.
+A required member that may be null has the type `ReaderNullable`, and an answer without it does not decode. Generation fails when such a member has a pattern or a bound that is not listed in `handChecked` (`Adaptation.swift`), so a new pin cannot add one unnoticed. An optional member is a Swift optional: null and absent both read as `nil`, and in a request `nil` leaves the member out and never sends null.
 
 ## Tests
 
-`swift test --package-path MECONReaderClient` decodes every example of the contract with its generated type, encodes it again and compares, so a member the types lost is found. It also names each member whose null was read as an absent one; only the optional members may be there. `swift test --package-path MECONReaderClient/Generator` tests the adaptation rules and the reference.
+`swift test --package-path MECONReaderClient` decodes every example of the contracts' parts that are generated with its generated type, encodes it again and compares, so a member the types lost is found. It also names each member whose null was read as an absent one; only the optional members may be there. `swift test --package-path MECONReaderClient/Generator` tests the adaptation rules and the reference.

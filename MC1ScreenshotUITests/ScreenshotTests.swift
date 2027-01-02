@@ -37,13 +37,10 @@ final class ScreenshotTests: XCTestCase {
     ]
     app.launch()
 
-    // iPhone shows a tab bar; iPad may show a top tab bar or a sidebar, whose entries are plain
-    // buttons. Each tab is found by its title in the tab bar, else by its symbol name (the
-    // accessibility identifier the hierarchy shows) or title anywhere in the app.
-    XCTAssertTrue(waitForNavigation(app), "tab bar or sidebar never appeared")
+    XCTAssertTrue(app.waitForMainTabs(timeout: Self.timeout), "tab bar or sidebar never appeared")
 
     // Chats list.
-    tabButton(app, title: "Chats", symbol: "message.fill").tap()
+    app.mainTab("Chats", symbol: "message.fill").tap()
     let alice = app.staticTexts["Alice Chen"].firstMatch
     XCTAssertTrue(alice.waitForExistence(timeout: Self.timeout), "demo conversations never appeared")
     dismissSystemAlerts()
@@ -68,12 +65,12 @@ final class ScreenshotTests: XCTestCase {
     }
 
     // Map.
-    tabButton(app, title: "Map", symbol: "map.fill").tap()
+    app.mainTab("Map", symbol: "map.fill").tap()
     dismissSystemAlerts()
     capture(app, name: "map-\(suffix)")
 
     // Settings, then the MECON Backend page.
-    tabButton(app, title: "Settings", symbol: "gear").tap()
+    app.mainTab("Settings", symbol: "gear").tap()
     let backend = app.staticTexts["MECON Backend"].firstMatch
     var swipes = 0
     while !backend.exists || !backend.isHittable, swipes < 8 {
@@ -88,28 +85,6 @@ final class ScreenshotTests: XCTestCase {
     XCTAssertTrue(signedIn.waitForExistence(timeout: Self.timeout), "the MECON Backend page is not signed in")
     XCTAssertTrue(app.buttons["Sign Out"].exists, "no Sign Out button on the signed-in MECON Backend page")
     capture(app, name: "backend-\(suffix)")
-  }
-
-  /// The navigation (tab bar, or an iPad sidebar of buttons) is on screen.
-  private func waitForNavigation(_ app: XCUIApplication) -> Bool {
-    let deadline = Date().addingTimeInterval(Self.timeout)
-    while Date() < deadline {
-      if app.tabBars.firstMatch.exists || app.buttons["message.fill"].exists || app.buttons["Chats"].exists {
-        return true
-      }
-      Thread.sleep(forTimeInterval: 0.5)
-    }
-    return false
-  }
-
-  /// The button for a main tab, wherever the idiom puts it.
-  private func tabButton(_ app: XCUIApplication, title: String, symbol: String) -> XCUIElement {
-    let candidates = [
-      app.tabBars.buttons[title].firstMatch,
-      app.buttons[symbol].firstMatch,
-      app.buttons[title].firstMatch
-    ]
-    return candidates.first { $0.exists } ?? candidates[0]
   }
 
   /// Declines a permission prompt (location, notifications) so it does not cover a screen.

@@ -102,7 +102,10 @@ jobs:
             -parallel-testing-enabled NO -collect-test-diagnostics never \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO </dev/null \
-            2>&1 | tee "$RUNNER_TEMP/review-demo/xcodebuild.log" | tail -n 60
+            2>&1 | tee "$RUNNER_TEMP/review-demo/xcodebuild.log" | tail -n 60 || {
+              ci/test-summary.sh print "$RUNNER_TEMP/review-demo/xcodebuild.log"
+              exit 1
+            }
 
       - name: Export the attachments
         if: always()

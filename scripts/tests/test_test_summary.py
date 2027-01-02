@@ -1,4 +1,4 @@
-"""ci/test-summary.sh and the SPM test steps of ci.yml: a failed run ends with its failures and keeps its status."""
+"""ci/test-summary.sh, the SPM test steps of ci.yml and the UI test steps: a failed run ends with its failures and keeps its status."""
 
 import os
 import re
@@ -101,6 +101,48 @@ class TestSummary(unittest.TestCase):
                 r = self.run_step(script, PASSES, 0)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(r.stdout, PASSES)
+
+    # The job log keeps the last 60 lines of each xcodebuild run, and those name the failed test but not why.
+    UI_STEPS = [("screenshots.yml", "Capture the screenshots", ["iphone-17e", "ipad-13"]),
+                ("screenshots.yml", "Run the acceptance tests", ["AcceptanceDemoTests", "AcceptanceTests"]),
+                ("review-demo.yml", "Run the review demo test (Release)", None)]
+
+    def run_ui_step(self, workflow, name, fails_on):
+        """Runs the step with a fake xcodebuild, which fails when its arguments hold `fails_on`."""
+        with open(os.path.join(ROOT, ".github", "workflows", workflow), encoding="utf-8") as f:
+            block = re.search(rf"- name: {re.escape(name)}\n[\s\S]*?run: \|\n((?:          .*\n|\n)+)", f.read())
+        fakes = {"xcrun": "#!/bin/sh\n",
+                 "xcodebuild": f'#!/bin/sh\necho "{XCTEST}"\nseq 200\ncase "$*" in *{fails_on}*) exit 65;; esac\n'}
+        for command, text in fakes.items():
+            path = os.path.join(self.tmp.name, command)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.chmod(path, 0o755)
+        with open(os.path.join(self.tmp.name, "devices.txt"), "w", encoding="utf-8") as f:
+            f.write("iphone-17e|A\nipad-13|B\n")
+        with open(os.path.join(self.tmp.name, "review-demo-udid.txt"), "w", encoding="utf-8") as f:
+            f.write("C\n")
+        return self.run_command(["bash", "-e", "-o", "pipefail", "-c", textwrap.dedent(block.group(1))], RUNNER_TEMP=self.tmp.name,
+                                MC1_SIM_SLOT_HELD="1", UDID="D", PATH=self.tmp.name + os.pathsep + os.environ["PATH"])
+
+    def test_the_ui_test_steps_say_why_a_test_failed(self):
+        for workflow, name, runs in self.UI_STEPS:
+            for failing in runs or ["xcresult"]:
+                with self.subTest(f"{name}: {failing}"):
+                    r = self.run_ui_step(workflow, name, failing if runs is None else f"/{failing}")
+                    self.assertEqual(r.returncode, 1, r.stderr)
+                    self.assertEqual(r.stdout.count("===== Failed tests ====="), 1)
+                    block = r.stdout.split("===== Failed tests =====")
+                    self.assertIn(XCTEST, block[1].split("===== End of failed tests =====")[0])
+                    if runs:
+                        self.assertTrue(block[0].rstrip().endswith(f"{failing}:"))
+
+    def test_the_ui_test_steps_print_no_summary_when_they_pass(self):
+        for workflow, name, _ in self.UI_STEPS:
+            with self.subTest(name):
+                r = self.run_ui_step(workflow, name, "nothing-fails")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn("Failed tests", r.stdout)
 
 
 if __name__ == "__main__":

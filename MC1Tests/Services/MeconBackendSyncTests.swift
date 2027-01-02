@@ -56,6 +56,16 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var extraConversations = 0
     var identityPrefix = "ab12"
     var contactPrefix: String?
+    /// While set, the first `GET /session` waits before it answers; later ones answer at once.
+    var holdingFirstSession = false
+    /// `GET /contacts` has a second page, with one contact more.
+    var secondContactsPage = false
+    /// While set, that page waits before it answers.
+    var holdingContacts = false
+    /// While set, that page is refused.
+    var refusingContacts = false
+    /// While set, the session reports `send` as unavailable: sending was switched off.
+    var sendingOff = false
   }
 
   func stage(_ change: (inout Staging) -> Void) {
@@ -159,6 +169,10 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     }
   }
 
+  var sessionReads: Int {
+    lock.withLock { requests.count { $0.url.path.hasSuffix("/session") } }
+  }
+
   var methods: [HTTPMethod] {
     lock.withLock { requests.map(\.method) }
   }
@@ -172,8 +186,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
   }
 
-  private static func list(_ items: [[String: Any]]) -> HTTPResponse {
-    json(["items": items, "next_cursor": NSNull(), "as_of": "2030-01-15T10:00:00Z"])
+  private static func list(_ items: [[String: Any]], next: String? = nil) -> HTTPResponse {
+    json(["items": items, "next_cursor": next as Any? ?? NSNull(), "as_of": "2030-01-15T10:00:00Z"])
   }
 
   func send(_ request: HTTPRequest) async throws -> HTTPResponse {
@@ -232,10 +246,15 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       return Self.attempt(client, status)
     }
     if path.hasSuffix("/session") {
+      if sessionReads == 1 {
+        while staged.holdingFirstSession {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+      }
       return Self.json([
         "user": ["id": userID, "display_name": "Alice (synthetic)"],
         "capabilities": [
-          "devices": "available", "messaging": "available", "send": sendCapability, "events": "available", "observations": "unavailable",
+          "devices": "available", "messaging": "available", "send": staged.sendingOff ? "unavailable" : sendCapability, "events": "available", "observations": "unavailable",
           "send_extensions": extensions ? "available" : "unavailable",
           "push_native": pushNative ? "available" : "unavailable",
         ],
@@ -243,7 +262,15 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       ])
     }
     if path.hasSuffix("/contacts"), let prefix = staged.contactPrefix {
-      return Self.list([["id": "contact_1", "display_name": "Peer", "public_key_prefix": prefix, "last_heard_at": NSNull()]])
+      if request.url.query()?.contains("cursor=") == true {
+        while staged.holdingContacts {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+        if staged.refusingContacts { return HTTPResponse(status: 403) }
+        return Self.list([["id": "contact_2", "display_name": "Later", "public_key_prefix": prefix, "last_heard_at": NSNull()]])
+      }
+      return Self.list([["id": "contact_1", "display_name": "Peer", "public_key_prefix": prefix, "last_heard_at": NSNull()]],
+                       next: staged.secondContactsPage ? "page_2" : nil)
     }
     if path.hasSuffix("/devices") || path.hasSuffix("/contacts") || path.hasSuffix("/channels") { return Self.list([]) }
     if path.hasSuffix("/identities") {
@@ -466,6 +493,50 @@ struct MeconBackendSyncTests {
     #expect(posts.count == 2)
     #expect(posts[0].body == posts[1].body)
     #expect(posts.map { $0.headers["Idempotency-Key"] } == [id, id])
+    await model.signOut()
+  }
+
+  @Test
+  func `check again asks the Backend after sending was switched off, and shows the attempt it holds`() async throws {
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [.lose, .accept("queued")], polledStatus: "acked")
+    let model = try await sendingModel(backend)
+    let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    try await waitUntil("not confirmed") { phase(model, id) == .notConfirmed }
+    backend.stage { $0.sendingOff = true }
+    await model.refresh()
+    #expect(backend.sendRequests.count == 1)
+
+    model.checkAgain(id)
+    try await waitUntil("acked") { status(model, id) == .acked }
+    let posts = backend.sendRequests
+    #expect(posts.count == 2)
+    #expect(posts.first?.body == posts.last?.body)
+    await model.signOut()
+  }
+
+  @Test
+  func `check again reads as refused only when the answer proves that no attempt is held`() async throws {
+    func refusal(_ code: String) -> String {
+      #"{"code":"\#(code)","message":"synthetic","request_id":"req_1","retryable":false}"#
+    }
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [
+      .lose, .refuse(429, refusal("rate_limited")), .refuse(409, refusal("conflict")), .refuse(403, refusal("sending_disabled")),
+    ])
+    let model = try await sendingModel(backend)
+    let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    try await waitUntil("not confirmed") { phase(model, id) == .notConfirmed }
+
+    model.checkAgain(id)
+    try await waitUntil("limited") { backend.sendRequests.count == 2 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .notConfirmed, "a rate limit says nothing about the first post")
+
+    model.checkAgain(id)
+    try await waitUntil("conflict") { backend.sendRequests.count == 3 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .notConfirmed, "a conflict says that something is held under this attempt id")
+
+    model.checkAgain(id)
+    try await waitUntil("refused") { backend.sendRequests.count == 4 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .refused(.notAllowed))
     await model.signOut()
   }
 

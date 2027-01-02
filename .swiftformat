@@ -4,7 +4,7 @@
 --swiftversion 6.2
 
 # Match .swiftlint.yml exclusions
---exclude .build,.worktrees,build,tmp,MC1.xcodeproj,MC1/Resources/Generated,MeshCore/.build,MeshCoreBridge/.build,mc-ref,MC1Services/.build,MECONReaderClient/.build,MECONReaderClient/Generator/.build,MECONReaderClient/Sources/MECONReaderClient/Generated,fastlane,scripts
+--exclude .build,.worktrees,build,tmp,MC1.xcodeproj,MC1/Resources/Generated,MeshCore/.build,MeshCoreBridge/.build,mc-ref,MC1Services/.build,MECONReaderClient/.build,MECONReaderClient/Generator/.build,MECONReaderClient/Sources/MECONReaderClient/Generated,MECONReaderClient/Sources/MECONCoverageClient/Generated,fastlane,scripts
 
 # Indentation — 2 spaces, no tabs
 --indent 2
