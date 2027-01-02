@@ -32,6 +32,44 @@ struct LogRedactionTests {
   }
 
   @Test
+  func `mistyped wifi profile password forms are redacted too`() {
+    let forms = [
+      ("set wifi.profile pwd secretpw", "set wifi.profile pwd [REDACTED]"),
+      ("set wifi.profile  pwd  two words", "set wifi.profile pwd [REDACTED]"),
+      ("set wifi.profile 1 x pwd secretpw", "set wifi.profile 1 x pwd [REDACTED]"),
+      ("set wifi.profile 1.pwd secretpw", "set wifi.profile 1.pwd [REDACTED]"),
+      ("set wifi.profile.1.pwd secretpw", "set wifi.profile.1.pwd [REDACTED]"),
+      ("set wifi.profile1 pwd secretpw", "set wifi.profile1 pwd [REDACTED]"),
+      ("set wifi.profile 1 psk secretpw", "set wifi.profile 1 psk [REDACTED]"),
+      ("set wifi.profile 1 password secretpw", "set wifi.profile 1 password [REDACTED]"),
+    ]
+    for (command, expected) in forms {
+      let redacted = LogRedaction.cliCommand(command)
+      #expect(redacted == expected)
+      #expect(!redacted.contains("secretpw"))
+      #expect(!redacted.contains("words"))
+    }
+  }
+
+  @Test(arguments: 0...5)
+  func `set mqtt profile pwd and user redact their values`(profile: Int) {
+    #expect(LogRedaction.cliCommand("set mqtt.profile \(profile) pwd s3cret") == "set mqtt.profile \(profile) pwd [REDACTED]")
+    #expect(LogRedaction.cliCommand("set mqtt.profile \(profile) user brokerUser") == "set mqtt.profile \(profile) user [REDACTED]")
+  }
+
+  @Test
+  func `set mqtt profile host and port are unchanged`() {
+    #expect(LogRedaction.cliCommand("set mqtt.profile 0 host broker.example") == "set mqtt.profile 0 host broker.example")
+    #expect(LogRedaction.cliCommand("set mqtt.profile 0 port 8883") == "set mqtt.profile 0 port 8883")
+  }
+
+  @Test
+  func `mqtt password and token redact their values`() {
+    #expect(LogRedaction.cliCommand("set mqtt.password brokerSecret") == "set mqtt.password [REDACTED]")
+    #expect(LogRedaction.cliCommand("set mqtt.token brokerToken") == "set mqtt.token [REDACTED]")
+  }
+
+  @Test
   func `set wifi profile fields other than pwd are unchanged`() {
     #expect(LogRedaction.cliCommand("set wifi.profile 1 ssid HomeNet") == "set wifi.profile 1 ssid HomeNet")
     #expect(LogRedaction.cliCommand("set wifi.profile 1 priority 60") == "set wifi.profile 1 priority 60")

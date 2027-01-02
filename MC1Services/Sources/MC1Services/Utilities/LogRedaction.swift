@@ -13,10 +13,17 @@ public enum LogRedaction {
     "bridge.secret",
     "prv.key",
     "ro.password",
+    "mqtt.password",
+    "mqtt.token",
   ]
-  /// `set wifi.profile <n> pwd <password>`: the profile form of the Wi-Fi password.
-  private static let wifiProfileKey = "wifi.profile"
-  private static let wifiProfileSecretFields: Set<String> = ["pwd"]
+  /// Profile keys and their secret fields: `set wifi.profile <n> pwd <password>`, and
+  /// `set mqtt.profile <n> pwd|user <value>` (the firmware masks both). A key that starts with one
+  /// of these is matched, so a mistyped form (no profile number, a stray word, a dotted key) is
+  /// redacted too: the command is logged before the radio answers.
+  private static let profileSecretFields: [(prefix: String, fields: Set<String>)] = [
+    ("wifi.profile", ["pwd", "password", "pass", "psk"]),
+    ("mqtt.profile", ["pwd", "password", "pass", "user", "token"]),
+  ]
 
   /// Formats public key prefix as hex string.
   /// Public keys are not redacted since they're public.
@@ -48,17 +55,23 @@ public enum LogRedaction {
        redactedSetKeys.contains(parts[1].lowercased()) {
       return "\(parts[0]) \(parts[1]) \(passwordPlaceholder)"
     }
-    if parts.count >= 3,
-       parts[0].lowercased() == setCommand,
-       parts[1].lowercased() == wifiProfileKey {
-      let profileParts = parts[2].split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
-      if profileParts.count >= 3, wifiProfileSecretFields.contains(profileParts[1].lowercased()) {
-        return "\(parts[0]) \(parts[1]) \(profileParts[0]) \(profileParts[1]) \(passwordPlaceholder)"
-      }
-    }
+    if let redacted = redactedProfileCommand(trimmed) { return redacted }
     return command.count <= maxUnredactedCommandLength
       ? command
       : String(command.prefix(maxUnredactedCommandLength)) + "..."
+  }
+
+  /// The words of a `set <profile key>...` command up to its first secret field, then the
+  /// placeholder; nil when the command is not one, or names no secret field followed by a value.
+  private static func redactedProfileCommand(_ command: String) -> String? {
+    let words = command.split(omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
+    guard words.count >= 3, words[0].lowercased() == setCommand else { return nil }
+    let key = words[1].lowercased()
+    guard let fields = profileSecretFields.first(where: { key.hasPrefix($0.prefix) })?.fields else { return nil }
+    let namesField = { (word: Substring) in word.lowercased().split(separator: ".").contains { fields.contains(String($0)) } }
+    guard let field = words.indices.dropFirst().first(where: { namesField(words[$0]) }),
+          field < words.count - 1 else { return nil }
+    return (words[...field].map(String.init) + [passwordPlaceholder]).joined(separator: " ")
   }
 
   /// Placeholder for password values that should never be logged.
