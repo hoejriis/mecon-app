@@ -23,7 +23,7 @@ The caller has to know these. `MECONReaderAPI` checks both of an answer:
 - Patterns, lengths and number bounds.
 - Conditions between members, such as "a contact update has a label or a favourite" and "a message report has no contact id".
 
-A required member that may be null has the type `ReaderNullable`, and an answer without it does not decode. An optional member is a Swift optional: null and absent both read as `nil`, and in a request `nil` leaves the member out and never sends null.
+A required member that may be null has the type `ReaderNullable`, and an answer without it does not decode. Generation fails when such a member has a pattern or a bound that is not listed in `handChecked` (`Adaptation.swift`), so a new pin cannot add one unnoticed. An optional member is a Swift optional: null and absent both read as `nil`, and in a request `nil` leaves the member out and never sends null.
 
 ## Tests
 
