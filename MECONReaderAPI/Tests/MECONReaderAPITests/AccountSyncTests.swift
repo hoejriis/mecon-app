@@ -484,11 +484,13 @@ import Testing
     }
 
     func until(_ condition: () -> Bool) async throws {
-      for _ in 0..<2000 {
+      let clock = ContinuousClock()
+      let start = clock.now
+      while start.duration(to: clock.now) < testWaitLimit {
         if condition() { return }
         try await Task.sleep(for: .milliseconds(2))
       }
-      Issue.record("timed out")
+      Issue.record("timed out after \(start.duration(to: clock.now))")
     }
 
     func stop() async {
@@ -761,10 +763,11 @@ import Testing
   }
 
   /// Cancels a run that has not ended by itself, so a broken one fails a test instead of
-  /// hanging it.
+  /// hanging it. On the wall clock, so no shorter than `testWaitLimit`: a loaded host holds a
+  /// run that works for longer than it takes one to break.
   static func deadline(_ run: Task<Void, Never>) -> Task<Void, any Error> {
     Task {
-      try await Task.sleep(for: .seconds(10))
+      try await Task.sleep(for: testWaitLimit)
       run.cancel()
     }
   }

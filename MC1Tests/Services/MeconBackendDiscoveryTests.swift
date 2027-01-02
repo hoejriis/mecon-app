@@ -210,6 +210,69 @@ struct MeconBackendDiscoveryTests {
     await model.signOut()
   }
 
+  // MARK: A switch while another sync is asked for
+
+  @Test
+  func `a push refresh while the new endpoint's session is read drops no draft and no send`() async throws {
+    let local = FakeBackend(sendCapability: "available")
+    let cloud = FakeBackend(sendCapability: "available")
+    let model = try makeModel(endpoints: ["local.example.invalid": local, "cloud.example.invalid": cloud])
+    model.pushSettleDelay = .milliseconds(50)
+    await model.loadIfNeeded()
+    await model.followDiscovery(deploymentID: deployment, endpoint: endpoint("ep-local", instance: "i-local", host: "local.example.invalid"))
+    try await loaded(model, host: "local.example.invalid")
+    let sent = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    try await waitUntil("accepted") { model.outgoing.first?.attemptID != nil }
+    model.setDraft("still typing (synthetic)", for: "conv_1")
+
+    // The switch waits in `restore()`: the new endpoint's first session read has no answer.
+    cloud.stage { $0.holdingFirstSession = true }
+    let onCloud = endpoint("ep-cloud", instance: "i-cloud", host: "cloud.example.invalid")
+    let deployment = deployment
+    let switching = Task { await model.followDiscovery(deploymentID: deployment, endpoint: onCloud) }
+    try await waitUntil("restore is held") { cloud.sessionReads == 1 }
+
+    // The push refresh reads the new endpoint's session too, and gets its answer first.
+    let refresh = Task { await model.refreshForPush(conversationID: "conv_1", inForeground: false) }
+    try await waitUntil("the refresh read the session") { cloud.sessionReads == 2 }
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(model.draft(for: "conv_1") == "still typing (synthetic)")
+    #expect(model.outgoing.map(\.id) == [sent])
+    #expect(model.snapshot != nil, "kept on screen until the new one is read")
+
+    cloud.stage { $0.holdingFirstSession = false }
+    await switching.value
+    _ = await refresh.value
+    try await loaded(model, host: "cloud.example.invalid")
+    #expect(model.draft(for: "conv_1") == "still typing (synthetic)")
+    #expect(model.outgoing.map(\.id) == [sent])
+    await model.signOut()
+  }
+
+  @Test
+  func `leaving while a switch is under way ends at the manual endpoint`() async throws {
+    let manual = FakeBackend(sendCapability: "available")
+    let cloud = FakeBackend(sendCapability: "available")
+    let model = try makeModel(manual: manual, endpoints: ["cloud.example.invalid": cloud])
+    await model.loadIfNeeded()
+    try await loaded(model, host: "manual.example.invalid")
+    cloud.stage { $0.holdingFirstSession = true }
+    let onCloud = endpoint("ep-cloud", instance: "i-cloud", host: "cloud.example.invalid")
+    let deployment = deployment
+    let switching = Task { await model.followDiscovery(deploymentID: deployment, endpoint: onCloud) }
+    try await waitUntil("restore is held") { cloud.sessionReads == 1 }
+
+    let leaving = Task { await model.leaveDiscovery() }
+    try await Task.sleep(for: .milliseconds(100))
+    cloud.stage { $0.holdingFirstSession = false }
+    await switching.value
+    await leaving.value
+    #expect(model.discovery == nil)
+    #expect(model.endpoint == manualURL)
+    try await loaded(model, host: "manual.example.invalid")
+    await model.signOut()
+  }
+
   // MARK: Reconciling
 
   @Test

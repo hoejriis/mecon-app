@@ -255,6 +255,10 @@ struct MC1App: App {
       Task {
         await MeconBackendModel.shared.returnedToForeground()
       }
+      // Sign-outs still owed to a Deployment that was left.
+      Task {
+        await DeploymentJoin.shared.retryLeftRevocations()
+      }
     case .background:
       appState.handleEnterBackground()
       // Flush the shared buffer, not services?.debugLogBuffer: while disconnected

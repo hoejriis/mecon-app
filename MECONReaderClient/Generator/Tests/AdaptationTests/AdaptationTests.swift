@@ -95,7 +95,7 @@ struct AdaptationTests {
           properties:
             first: {description: Or null., oneOf: [{type: 'null'}, {$ref: '#/components/schemas/A'}]}
             last: {oneOf: [{$ref: '#/components/schemas/A'}, {type: 'null'}]}
-            text: {type: [string, 'null'], maxLength: 5}
+            text: {type: [string, 'null'], description: Or null.}
             count: {oneOf: [{type: integer}, {type: 'null'}]}
             at: {type: [string, 'null'], format: date-time}
             free: {type: [string, 'null']}
@@ -110,7 +110,7 @@ struct AdaptationTests {
           properties:
             first: {description: Or null., $ref: '#/components/schemas/NullableA'}
             last: {$ref: '#/components/schemas/NullableA'}
-            text: {$ref: '#/components/schemas/NullableString'}
+            text: {description: Or null., $ref: '#/components/schemas/NullableString'}
             count: {$ref: '#/components/schemas/NullableInt'}
             at: {$ref: '#/components/schemas/NullableTimestamp'}
             free: {type: [string, 'null']}
@@ -146,6 +146,16 @@ struct AdaptationTests {
     """))
   }
 
+  /// The endpoint checks what it is sent. A required member is read from an answer as well, so being in `clearable` does not spare it.
+  @Test func `a constraint is an error for a required member in clearable, not for an optional one`() throws {
+    let member = "properties: {label: {type: [string, 'null'], maxLength: 5}}", path = "T/properties/label"
+    let adapted = try adapt("{components: {schemas: {}}, T: {\(member)}}", openEnums: [], clearable: [path])
+    #expect(try nullableTypes(adapted) == ["NullableString": "ReaderNullable<String>"])
+    #expect(throws: AdaptationError.constrained(path: path, keywords: ["maxLength"])) {
+      try adapt("{components: {schemas: {}}, T: {required: [label], \(member)}}", openEnums: [], clearable: [path])
+    }
+  }
+
   @Test(arguments: ["gone", "plain"]) func `a member in clearable that is not there or takes no null is an error`(name: String) {
     let path = "components/schemas/U/properties/" + name
     #expect(throws: AdaptationError.notClearable(path: path)) {
@@ -158,6 +168,30 @@ struct AdaptationTests {
   func `a required member that may be null and has no such type is an error`(member: String) {
     #expect(throws: AdaptationError.nullable(member: "T/m")) {
       try adapt("{components: {schemas: {}}, T: {required: [m], properties: {m: \(member)}}}", openEnums: [], clearable: [])
+    }
+  }
+
+  /// Nothing else tells that the caller has to check the value: neither the added type nor the generator says so.
+  @Test(arguments: [
+    ("{type: [string, 'null'], pattern: '^a$', maxLength: 5}", ["maxLength", "pattern"]),
+    ("{oneOf: [{type: integer, minimum: 1}, {type: 'null'}], description: Or null.}", ["minimum"]),
+    ("{oneOf: [{$ref: '#/A'}, {type: 'null'}], minLength: 1}", ["minLength"]),
+    ("{oneOf: [{$ref: '#/A', maxLength: 5}, {type: 'null'}]}", ["maxLength"])
+  ]) func `a constraint of a required member that may be null is an error until the caller checks it`(member: String, keywords: [String]) throws {
+    let contract = "{components: {schemas: {}}, T: {required: [m], properties: {m: \(member)}}}"
+    #expect(throws: AdaptationError.constrained(path: "T/properties/m", keywords: keywords)) {
+      try adapt(contract, openEnums: [], clearable: [])
+    }
+    let adapted = try adapt(contract, openEnums: [], clearable: [], handChecked: ["T/properties/m"])
+    #expect(try nullableTypes(adapted).count == 1)
+  }
+
+  @Test(arguments: [
+    "{required: [m], properties: {m: {type: [string, 'null']}}}", "{properties: {m: {type: [string, 'null'], maxLength: 5}}}",
+    "{required: [m], properties: {m: {type: string, maxLength: 5}}}", "{}"
+  ]) func `a member named as checked by hand that loses nothing is an error`(schema: String) {
+    #expect(throws: AdaptationError.notConstrained(path: "T/properties/m")) {
+      try adapt("{components: {schemas: {}}, T: \(schema)}", openEnums: [], clearable: [], handChecked: ["T/properties/m"])
     }
   }
 

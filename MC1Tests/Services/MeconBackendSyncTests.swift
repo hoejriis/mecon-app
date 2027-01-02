@@ -56,6 +56,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var extraConversations = 0
     var identityPrefix = "ab12"
     var contactPrefix: String?
+    /// While set, the first `GET /session` waits before it answers; later ones answer at once.
+    var holdingFirstSession = false
     /// `GET /contacts` has a second page, with one contact more.
     var secondContactsPage = false
     /// While set, that page waits before it answers.
@@ -165,6 +167,10 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     }
   }
 
+  var sessionReads: Int {
+    lock.withLock { requests.count { $0.url.path.hasSuffix("/session") } }
+  }
+
   var methods: [HTTPMethod] {
     lock.withLock { requests.map(\.method) }
   }
@@ -238,6 +244,11 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       return Self.attempt(client, status)
     }
     if path.hasSuffix("/session") {
+      if sessionReads == 1 {
+        while staged.holdingFirstSession {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+      }
       return Self.json([
         "user": ["id": userID, "display_name": "Alice (synthetic)"],
         "capabilities": [

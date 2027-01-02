@@ -102,6 +102,60 @@ final class FakeDiscoveryDriver: DeploymentDiscoveryDriving, @unchecked Sendable
   }
 }
 
+/// An endpoint of a Deployment that was left: it gives the sign-out the answer set, none at first.
+final class LeftEndpoint: EndpointTransport, @unchecked Sendable {
+  private let lock = NSLock()
+  private var reply = EndpointReply<Void>.failed(.timeout)
+  private var _tries = 0
+
+  var tries: Int {
+    lock.withLock { _tries }
+  }
+
+  func answer(_ reply: EndpointReply<Void>) {
+    lock.withLock { self.reply = reply }
+  }
+
+  func signOut(at _: EndpointRef, sessionId _: String) async -> EndpointReply<Void> {
+    lock.withLock {
+      _tries += 1
+      return reply
+    }
+  }
+
+  func catalogue(from _: EndpointRef, entitlement _: CatalogueEntitlement) async -> EndpointReply<EndpointCatalogue> {
+    .failed(.refused)
+  }
+
+  func identity(from _: EndpointRef, nonce _: String) async -> EndpointReply<IdentityResponse> {
+    .failed(.refused)
+  }
+
+  func checkSession(at _: EndpointRef, sessionId _: String) async -> EndpointReply<Void> {
+    .failed(.refused)
+  }
+
+  func requestGrant(at _: EndpointRef, sessionId _: String, audienceInstance _: String) async -> EndpointReply<GrantDocument> {
+    .failed(.refused)
+  }
+
+  func exchange(at _: EndpointRef, grant _: GrantDocument) async -> EndpointReply<ExchangedSession> {
+    .failed(.refused)
+  }
+
+  func send(to _: EndpointRef, request _: DiscoverySendRequest) async -> DiscoverySendReply {
+    .noAnswer
+  }
+
+  func events(at _: EndpointRef, sessionId _: String, cursor _: String?) async -> EndpointReply<EventPage> {
+    .failed(.refused)
+  }
+
+  func connectionRefused(at _: EndpointRef) async -> Bool {
+    true
+  }
+}
+
 @Suite("Joining a MECON Deployment", .serialized)
 @MainActor
 struct DeploymentJoinTests {
@@ -366,6 +420,49 @@ struct DeploymentJoinTests {
     #expect(made.value == 0, "no discovery driver is made")
     #expect(join.phase == .idle)
     #expect(model.discovery == nil, "nothing is followed")
+  }
+
+  @Test
+  func `the sign-outs of a Deployment left earlier are sent at launch and when the network returns`() async throws {
+    let endpoint = LeftEndpoint()
+    let queue = LeftRevocationQueue(secrets: InMemoryDiscoverySecretItem()) { _ in endpoint }
+    await queue.add([LeftRevocation(endpoint: "ep-cloud", origin: "https://cloud.example.invalid", pins: [], sid: "synthetic")])
+    let model = try makeModel(endpoints: [:])
+    let join = DeploymentJoin(model: model, leftRevocations: queue) { FakeDiscoveryDriver(choosing: nil) }
+
+    await join.resumeIfEnrolled()
+    try await waitUntil("tried at launch") { endpoint.tries == 1 }
+    try await waitUntilEmpty(queue, is: false)
+
+    endpoint.answer(EndpointReply(status: 204))
+    let (paths, input) = AsyncStream<Bool>.makeStream()
+    model.startNetworkMonitoring(paths)
+    input.yield(false)
+    input.yield(true)
+    try await waitUntilEmpty(queue, is: true)
+    #expect(endpoint.tries == 2)
+    input.finish()
+  }
+
+  @Test
+  func `a join that does not resume enrolment sends no earlier sign-out`() async throws {
+    let endpoint = LeftEndpoint()
+    let queue = LeftRevocationQueue(secrets: InMemoryDiscoverySecretItem()) { _ in endpoint }
+    await queue.add([LeftRevocation(endpoint: "ep-cloud", origin: "https://cloud.example.invalid", pins: [], sid: "synthetic")])
+    let join = try DeploymentJoin(model: makeModel(endpoints: [:]), leftRevocations: queue) { FakeDiscoveryDriver(choosing: nil) }
+    join.resumesEnrolment = false
+    await join.resumeIfEnrolled()
+    await join.retryLeftRevocations()
+    #expect(endpoint.tries == 0)
+  }
+
+  private func waitUntilEmpty(_ queue: LeftRevocationQueue, is empty: Bool) async throws {
+    for _ in 0..<200 {
+      if await queue.waiting.isEmpty == empty { return }
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    Issue.record("Timed out: the queue is empty: \(empty)")
+    throw CancellationError()
   }
 
   @Test

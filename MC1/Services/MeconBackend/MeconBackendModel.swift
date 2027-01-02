@@ -126,6 +126,8 @@ final class MeconBackendModel {
   private var syncScope: AccountScope?
   /// The sync step under way or waiting last; the next one waits for it.
   private var syncStep: Task<Void, Never>?
+  /// Discovery changes asked for whose step has not ended: `discovery` may still change.
+  private var discoverySteps = 0
   /// Tests hold a sync here, between its session read and its start.
   var syncWillStart: @MainActor () async -> Void = {}
   /// How a pause reads where to resume from; tests hold it.
@@ -1305,7 +1307,8 @@ final class MeconBackendModel {
   }
 
   /// Runs one sync step at a time, in the order asked for: a step reads what the one before
-  /// it left, never a half-made change.
+  /// it left, never a half-made change. Every start, pause and stop of a sync runs in a step.
+  /// A step must not ask for another one and wait for it: that one waits for this to end.
   private func serialized(_ name: StaticString, _ step: @escaping @MainActor () async -> Void) async {
     let previous = syncStep
     let next = Task {
@@ -1407,22 +1410,48 @@ final class MeconBackendModel {
   ///   instances' ids cannot be matched (then it is dropped at once);
   /// - resumes the new endpoint's event stream from its own cursor, never another's.
   func followDiscovery(deploymentID: String, endpoint next: DiscoveredEndpoint?) async {
-    if let current = discovery, current.deploymentID == deploymentID, current.endpoint == next { return }
+    // Asked every second: with nothing to switch, and no switch under way, no step is made.
+    if discoverySteps == 0, keepsDiscovery(deploymentID: deploymentID, endpoint: next) { return }
+    // At once, not when the step's turn comes: a send that has not left yet is posted nowhere.
+    if discovery?.deploymentID == deploymentID { interruptSends() }
+    await discoveryStep("discovery-switch") {
+      if self.keepsDiscovery(deploymentID: deploymentID, endpoint: next) {
+        // The step before this one went there: only the sends stopped above go on.
+        self.resumeFollowing()
+        return
+      }
+      if let next, next.deploymentId == deploymentID, let url = next.readerBaseURL {
+        await self.switchDiscovery(deploymentID: deploymentID, to: next, url: url)
+      } else {
+        await self.switchDiscovery(deploymentID: deploymentID, to: nil, url: nil)
+      }
+    }
+  }
+
+  /// A change of the endpoint followed, as one sync step: another sync that ran while the new
+  /// account's session is read would take it for another account and drop drafts and sends.
+  private func discoveryStep(_ name: StaticString, _ step: @escaping @MainActor () async -> Void) async {
+    discoverySteps += 1
+    defer { discoverySteps -= 1 }
+    await serialized(name, step)
+  }
+
+  /// Whether the endpoint chosen is the one followed already. When only its session's end
+  /// moved, takes over the new end.
+  private func keepsDiscovery(deploymentID: String, endpoint next: DiscoveredEndpoint?) -> Bool {
+    if let current = discovery, current.deploymentID == deploymentID, current.endpoint == next { return true }
     // Only the session's end moved (a renewal): nothing to switch.
     if let current = discovery, current.deploymentID == deploymentID, var held = current.endpoint, let next {
       held.sessionExpires = next.sessionExpires
       if held == next {
         discovery = (deploymentID, next)
-        return
+        return true
       }
     }
-    guard let next, next.deploymentId == deploymentID, let url = next.readerBaseURL else {
-      await switchDiscovery(deploymentID: deploymentID, to: nil, url: nil)
-      return
-    }
-    await switchDiscovery(deploymentID: deploymentID, to: next, url: url)
+    return false
   }
 
+  /// Runs inside a sync step.
   private func switchDiscovery(deploymentID: String, to next: DiscoveredEndpoint?, url: URL?) async {
     let within = discovery?.deploymentID == deploymentID
     let previous = discovery?.endpoint
@@ -1459,7 +1488,7 @@ final class MeconBackendModel {
     defer { isBusy = false }
     await recordRevocations(of: account, deploymentID: deploymentID)
     await account.restore()
-    await sync(switching: within)
+    await performSync(switching: within)
   }
 
   /// After a sign-in at the discovered endpoint: the new session goes to the discovery
@@ -1487,15 +1516,23 @@ final class MeconBackendModel {
 
   /// Leaves discovery mode for the manual account, as it was before.
   func leaveDiscovery() async {
-    guard discovery != nil else { return }
-    MeconLog.backend.info("discovery left deployment=\(MeconLog.id(discovery?.deploymentID))")
-    await stopSync()
-    syncError = nil
-    discovery = nil
-    discoveryUserID = nil
-    resumeCursors = [:]
-    account = manualAccount
-    await run { await self.account.restore() }
+    guard discovery != nil || discoverySteps > 0 else { return }
+    await discoveryStep("discovery-leave") {
+      guard let deploymentID = self.discovery?.deploymentID else { return }
+      MeconLog.backend.info("discovery left deployment=\(MeconLog.id(deploymentID))")
+      await self.stopSync()
+      self.syncError = nil
+      self.discovery = nil
+      self.discoveryUserID = nil
+      self.resumeCursors = [:]
+      self.account = self.manualAccount
+      self.isBusy = true
+      self.errorText = nil
+      defer { self.isBusy = false }
+      await self.recordRevocations(of: self.account, deploymentID: nil)
+      await self.account.restore()
+      await self.performSync(switching: false)
+    }
   }
 
   /// At a switch: a send whose answer has not come may have reached the endpoint left, so
@@ -1802,6 +1839,8 @@ final class MeconBackendModel {
   /// Whether a reconnect attempt is running; a second trigger meanwhile does nothing.
   private var isReconnecting = false
   private var networkTask: Task<Void, Never>?
+  /// Called each time the network path returns, online or offline, beside the model's own try.
+  var networkReturned: (@MainActor () async -> Void)?
 
   /// When a returning network path triggers retries of an offline Backend (tests use `[.zero]`).
   var reconnectDelays: [Duration] = [.zero, .seconds(3), .seconds(10)]
@@ -1829,6 +1868,7 @@ final class MeconBackendModel {
         let returned = satisfied && wasSatisfied != true
         wasSatisfied = satisfied
         guard returned else { continue }
+        if let networkReturned = self?.networkReturned { Task { await networkReturned() } }
         // A path can report satisfied a moment before names resolve: try a few times, spaced out.
         guard let delays = self?.reconnectDelays else { return }
         for delay in delays {
@@ -1981,6 +2021,8 @@ final class MeconBackendModel {
   // MARK: Read-only sync
 
   private func startSync(client: ReaderAPIClient, scope: AccountScope) {
+    // Its step stopped the sync before it; never two at once, should one be missed.
+    syncTask?.cancel()
     syncScope = scope
     syncStatus = .connecting
     let sync = AccountSync(client: client, scope: scope, cache: cache, resumeFrom: resumeCursors[scope])
