@@ -19,7 +19,6 @@ Every Markdown file in the repository, with its purpose. The DocC articles of th
 | `docs/COMPANION_MATRIX.md` | Evidence matrix of tests on real Companions. |
 | `docs/AppReviewNotes.md` | Draft App Review notes and the demo path (not submitted). |
 | `docs/Reactions.md` | The emoji reaction wire format. |
-| `docs/interface-references.md` | Proposed interface sketches (not approved or implemented). |
 | `docs/DOCS_INVENTORY.md` | This index. |
 | `.github/ISSUE_TEMPLATE/bug_report.md` | Bug report template. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | Feature request template. |

@@ -1,5 +1,8 @@
 # MeshCore One (MC1)
 
+> **Historical: this is the README of the upstream app, MeshCore One, kept as it was.** It does not describe this project: the downloads, App Store link, purchases and themes it names are upstream's. Start at the [mecon-app README](../README.md).
+
+
 A MeshCore client built for Apple devices in Swift.   
 Disclaimer: Decisions are made by a human, but almost all code is created with AI.
 
@@ -78,7 +81,7 @@ Download from the App Store or sideload using unsigned IPA files under [Releases
 2.  Run `make generate` (creates a gitignored `dev.yml` — set your Apple team ID there for local signing).
 3.  Open `MC1.xcodeproj`.
 
-For more details, see the [Development Guide](docs/Development.md).
+For more details, see the [Development Guide](Development.md).
 
 ## Supporting MeshCore One
 MeshCore One is free and open source, with all mesh features unlocked. If you'd like to support ongoing development, you can unlock the optional Theme Bundle or leave a tip in Settings in the App Store app, or sponsor on [GitHub Sponsors](https://github.com/sponsors/Avi0n).
@@ -94,5 +97,5 @@ Maps use [MapLibre Native](https://maplibre.org/). Emoji data comes from [Emojib
 
 ## License
 
-MeshCore One - GNU General Public License v3.0 ([CLA](CLA.md) required for contributions to permit official app store distribution)   
+MeshCore One - GNU General Public License v3.0 (upstream's CLA required for contributions to permit official app store distribution)   
 Swift MeshCore - MIT

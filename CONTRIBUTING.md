@@ -2,9 +2,9 @@
 
 mecon-app is an experimental native Apple client for MeshContinuum, forked from the GPL-3.0 [MeshCore One](https://github.com/MeshCore-One/MeshCoreOne) app. Contributions are welcome through issues and pull requests on [hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app).
 
-Documentation and the source mirror are on GitHub ([github.com/hoejriis/mecon-app](https://github.com/hoejriis/mecon-app)); Issues, pull requests, CI and TestFlight builds are on the forge ([git.deimos.dk/hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app)). Please file Issues and open pull requests on the forge.
+The source, Issues, pull requests, CI and TestFlight builds are on the forge ([git.deimos.dk/hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app)). GitHub holds a mirror of the source and documentation ([github.com/hoejriis/mecon-app](https://github.com/hoejriis/mecon-app), mirror). Please file Issues and open pull requests on the forge.
 
-If you have no forge account, send problems, questions and beta interest as a [GitHub Issue on the mirror](https://github.com/hoejriis/mecon-app/issues). The project refiles anything actionable on the forge and closes the GitHub Issue with a pointer.
+If you have no forge account, send problems and questions as a [GitHub Issue on the mirror](https://github.com/hoejriis/mecon-app/issues). The project refiles anything actionable on the forge and closes the GitHub Issue with a pointer. TestFlight is for internal testing only, so there is no external beta to join.
 
 Changes to code that comes from upstream and is not specific to this project may also be worth offering to the upstream project, which has its own process (see [Upstream reference](#upstream-reference-meshcore-one-guidance)). Questions about this fork belong in this repository, not with upstream.
 
@@ -16,7 +16,7 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 
 - Describe the change and why it is made.
 - Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
-- Run `swiftlint lint` and fix warnings and errors. CI also checks formatting and generated code.
+- Stage your changes (`git add`), then run `make lint` and fix warnings and errors: SwiftLint (strict), SwiftFormat and the generated-code check, as CI's linting job does. It ends by failing on any unstaged change, which is how it catches generated code that was not regenerated.
 - State how you tested it and on which simulator or device. CI runs lint and the package tests on every pull request, and the full app suite on an approved head (below; see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
 - Docs change in the pull request that ships the behaviour, and nowhere else. `docs/ARCHITECTURE.md` describes what is shipped; planned work is an Issue, not a sentence in `docs/`.
 - Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.
@@ -44,33 +44,38 @@ Contributions are licensed under the repository's license (GPL-3.0; the MeshCore
 
 ### Owner steps and the sitting sheet
 
-An Issue that waits for acceptance by the owner carries the `Awaiting UAT` label and states what to do in a comment whose first non-empty line is exactly `**Owner step**`. A line `Needs: first` (a step the others depend on, listed before every group), `Needs: none` (no radio), `Needs: radio` (a radio over BLE) or `Needs: device` (a paired Companion or another physical device) says what the step requires; without it, `device` is assumed. Write the step against "the current TestFlight build", not a version number. Only the latest such comment on an Issue counts, and only one written by the repository's owner or a collaborator: a step posted by anyone else is ignored. `scripts/sitting_sheet.py` collects these steps into one comment on Issue #14, filling in the build, and lists the Issues that have none. After each TestFlight upload, a job of `testflight.yml` rewrites that comment with the uploaded build's number; the `sitting sheet` workflow does the same by hand (its optional input is the build number). `FORGE_TOKEN=<token> python3 scripts/sitting_sheet.py --dry-run` prints it; the token lets it check who wrote each step.
+An Issue that waits for acceptance by the owner carries the `Awaiting UAT` label and states what to do in a comment whose first non-empty line is exactly `**Owner step**`. A line `Needs: first` (a step the others depend on, listed before every group), `Needs: none` (no radio), `Needs: radio` (a radio over BLE) or `Needs: device` (a paired Companion or another physical device) says what the step requires; without it, `device` is assumed. Write the step against "the current TestFlight build", not a version number. Only the latest such comment on an Issue counts, and only one written by the repository's owner or a collaborator: a step posted by anyone else is ignored. `scripts/sitting_sheet.py` collects these steps into one comment on the acceptance grouping Issue, filling in the build, and lists the Issues that have none. After each TestFlight upload, a job of `testflight.yml` rewrites that comment with the uploaded build's number; the `sitting sheet` workflow does the same by hand (its optional input is the build number). `FORGE_TOKEN=<token> python3 scripts/sitting_sheet.py --dry-run` prints it; the token lets it check who wrote each step.
 
 ## Getting started
 
 ### Prerequisites
 
-- **Xcode 27** (`xcodeVersion` in `project.yml`)
-- **Swift 6.2** language mode (`SWIFT_VERSION` in `project.yml`)
-- **XcodeGen** for project generation and **SwiftGen** for localization:
-  ```bash
-  brew install xcodegen swiftgen
-  ```
-- **GNU Make 3.82 or newer** (the `Makefile` refuses older versions); on macOS `brew install make`.
-- **xcsift** (optional): concise Xcode output.
-  ```bash
-  brew install xcsift
-  ```
+- **Xcode 27** (`xcodeVersion` in `project.yml`), selected as the active developer directory, and [Homebrew](https://brew.sh).
+- **Swift 6.2** language mode (`SWIFT_VERSION` in `project.yml`).
+- **GNU Make 3.82 or newer** (`make`): the system make on macOS is older and the `Makefile` refuses it.
+- **XcodeGen** (project generation) and **SwiftGen** (localization code).
+- **SwiftLint** and **SwiftFormat**: needed by `make lint` and `make check`. CI uses the SwiftFormat version that `ci.yml` pins, so another version can format differently.
+- **xcsift**: required by `make test-app` (and so by `make test` and `make check`), which pipes `xcodebuild` through it.
 
 ### Project setup
 
-1. Clone the repository.
-2. Generate the Xcode project:
-   ```bash
-   make generate # creates a gitignored dev.yml; set your Apple team ID there for local signing
-   ```
-   The project is generated by XcodeGen from `project.yml`; never edit `MC1.xcodeproj` directly. Make configuration changes in `project.yml`. Project and scheme names (`MC1`) are still upstream's.
-3. Open `MC1.xcodeproj`.
+```bash
+git clone https://git.deimos.dk/hoejriis/mecon-app.git
+cd mecon-app
+brew install make xcodegen swiftgen swiftlint swiftformat xcsift
+# Homebrew installs GNU Make as gmake. This also makes plain `make` mean it, in this shell.
+export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+gmake generate        # writes MC1.xcodeproj, and a gitignored dev.yml for your Apple team ID
+gmake test-packages   # MeshCore and MC1Services package tests on the macOS host
+```
+
+The app suite defaults to the simulator `iPhone 17e` with `OS=27.2`. If you have another one, name it:
+
+```bash
+gmake test-app SIM="platform=iOS Simulator,name=<device>,OS=<version>"
+```
+
+The project is generated by XcodeGen from `project.yml`; never edit `MC1.xcodeproj` directly. Make configuration changes in `project.yml` and regenerate. Project and scheme names (`MC1`) are still upstream's. Then open `MC1.xcodeproj`.
 
 Run `make help` for the developer shortcuts. See [docs/Development.md](docs/Development.md) and [docs/Testing.md](docs/Testing.md).
 

@@ -1,8 +1,8 @@
 # mecon-app
 
-Experimental native Apple client for [MeshContinuum (MECON)](https://github.com/hoejriis/MeshContinuum), based on [MeshCore One](https://github.com/MeshCore-One/MeshCoreOne).
+Experimental native Apple client for [MeshContinuum (MECON)](https://github.com/hoejriis/MeshContinuum) (mirror), based on [MeshCore One](https://github.com/MeshCore-One/MeshCoreOne).
 
-Documentation and the source mirror are on GitHub ([github.com/hoejriis/mecon-app](https://github.com/hoejriis/mecon-app)); Issues, pull requests, CI and TestFlight builds are on the forge ([git.deimos.dk/hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app)).
+The source, Issues, pull requests, CI and TestFlight builds are on the forge ([git.deimos.dk/hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app)). GitHub holds a mirror of the source and documentation ([github.com/hoejriis/mecon-app](https://github.com/hoejriis/mecon-app), mirror).
 
 The project aims to retain ordinary MeshCore communication while adding optional online messaging and mobile observation through a compatible MECON Backend.
 
@@ -13,12 +13,13 @@ The project aims to retain ordinary MeshCore communication while adding optional
 - Reception capture: a local record of what the connected Companion hears.
 - Optional location-correlated coverage contribution to a Backend and simple active coverage tests, complementing rather than replacing dedicated mapping applications.
 - Clear connectivity, identity and transmission status.
+- Widgets: a Live Activity with the radio's status, and a Control Center or Action button control that opens the app.
 
 Standalone radio mode (the MeshCore One behaviour: your Companion, contacts and channels) does not require a MECON account or Backend. Account-bound mode applies only after you add a Backend and sign in; its conversations then appear beside, never merged with, the radio's. Fleet and Deployment administration remain in the web Reader.
 
 ## Status
 
-Experimental, in initial development. The latest release version is `MARKETING_VERSION` in `project.yml`, and releases are listed on the [releases page](https://git.deimos.dk/hoejriis/mecon-app/releases). A release is built and uploaded to TestFlight by the `testflight.yml` workflow, for internal testing only. Owner testing has been recorded on an earlier TestFlight build, on one real Companion (see [docs/COMPANION_MATRIX.md](docs/COMPANION_MATRIX.md)). There is no App Store release and no supported public build.
+Experimental, in initial development. The latest release version is `MARKETING_VERSION` in `project.yml`, and each release is a `vX.Y.Z` tag, listed on the [tags page](https://git.deimos.dk/hoejriis/mecon-app/tags). A release is built and uploaded to TestFlight by the `testflight.yml` workflow, for internal testing only. Owner testing has been recorded on an earlier TestFlight build, on one real Companion (see [docs/COMPANION_MATRIX.md](docs/COMPANION_MATRIX.md)). There is no App Store release and no supported public build.
 
 Implemented against a MECON Backend, and checked so far only in the simulator, in unit and UI tests and in CI against a synthetic Backend:
 
@@ -37,12 +38,26 @@ Acceptance of each of these against a deployed Backend and on a real device is s
 | Area | State |
 | --- | --- |
 | MeshCore One baseline (v1.9.0) | Imported with its history. The app has its own identity (display name MeshContinuum, bundle prefix `io.github.hoejriis.mecon`, URL scheme `mecon://`); upstream's in-app purchases are removed and there is no theme to buy. |
-| CI | On the forge's `xcode-27` Mac runner (Xcode 27, iOS 27 simulator, iPhone 17e). Every pull request runs lint, format and code-generation checks, and the package tests. The full app test suite runs on an approved pull request head (or one labelled `full-ci`), about 35 to 50 minutes, with a few simulator-unreliable checks switched off (listed in `docs/Testing.md`). Other workflows: `app-tests.yml` (the full app suite by hand and weekly), `screenshots.yml` (synthetic screenshots), `review-demo.yml` (by hand: a UI test that walks the App Review demo path on a fresh simulator with the Release build, attaching a screenshot at each step; see [docs/AppReviewNotes.md](docs/AppReviewNotes.md)) and `testflight.yml`. |
+| CI | On the forge's `xcode-27` Mac runner (Xcode 27, iOS 27 simulator, iPhone 17e). Every pull request runs lint, format and code-generation checks, and the package tests. The full app test suite runs on an approved pull request head (or one labelled `full-ci`), about 35 to 50 minutes, with a few simulator-unreliable checks switched off (listed in `docs/Testing.md`). Other workflows: `app-tests.yml` (the full app suite by hand and weekly), `screenshots.yml` (synthetic screenshots), `backend-latest.yml` (nightly, the Backend journey against mecon-backend's newest release), `contract-drift.yml` (nightly, compares the vendored contracts with that release), `release-candidate.yml` (by hand, tags a release from a green `main`), `sitting-sheet.yml` (by hand, rewrites the list of the owner's acceptance steps), `review-demo.yml` (by hand: a UI test that walks the App Review demo path on a fresh simulator with the Release build, attaching a screenshot at each step; see [docs/AppReviewNotes.md](docs/AppReviewNotes.md)) and `testflight.yml`. |
 | `MECONReaderAPI` | A standalone Swift package for the Backend Reader API, tested with synthetic data against mock transports and, in CI, against mecon-backend's app test endpoint. See its [README](MECONReaderAPI/README.md). |
 | Not built | A coverage map, reporting offline sends to the Backend once it answers again, and Backend abuse reporting. |
 | Contract pins | The app pins the Backend's Reader API, coverage-ingestion and endpoint-discovery contracts to one Backend release (vendored copies, [PIN.md](MECONReaderAPI/Contract/PIN.md)). A pin is not evidence that any deployed Backend serves that revision, and the Backend's `main` may be ahead of it. The Backend journey runs against a mecon-backend release that [`ci.yml`](.github/workflows/ci.yml) pins and that can lag the contract pin. |
 | Verified so far | Simulated only: in CI the package and the app's Backend screens run against the public facade's synthetic two-fleet world, and endpoint discovery against a synthetic Deployment. The package journeys have also passed against a deployed test endpoint serving that world. The first run on a real Companion (an earlier TestFlight build) covered only pairing, reconnect and channel read. Nothing else has been verified on a real device, with a real Companion or against a deployed Backend. |
 | Distribution | TestFlight, for internal testing only: pushing a release tag `vX.Y.Z` on `main` runs `testflight.yml`, which builds and uploads a signed Release build once it has checked that the tag's commit is on `main` and that the app's version equals the tag. A green `main` is tagged automatically (see [CONTRIBUTING.md](CONTRIBUTING.md)). Nothing is on the App Store. |
+
+## Requirements and build
+
+iOS and iPadOS 18.0 or later (`project.yml`). Building needs Xcode 27 and Homebrew:
+
+```bash
+git clone https://git.deimos.dk/hoejriis/mecon-app.git
+cd mecon-app
+brew install make xcodegen swiftgen
+gmake generate
+gmake test-packages
+```
+
+Then open `MC1.xcodeproj`. [CONTRIBUTING.md](CONTRIBUTING.md#getting-started) lists the further tools that linting and the app tests need.
 
 ## Place in MECON
 
@@ -50,7 +65,7 @@ The MECON Backend is eight components: core, the reader-backend facade, reader, 
 
 ## Appearance
 
-The app always uses the MeshContinuum palette; there is no theme selection (Settings → Appearance only sets light, dark or system, and a theme choice stored by an earlier build is ignored). The app icon is the Continuum mark. The palette and the usage rules come from the MeshContinuum [brand guide](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md); the artwork is [Apache-2.0](https://github.com/hoejriis/MeshContinuum/tree/main/brand).
+The app always uses the MeshContinuum palette; there is no theme selection (Settings → Appearance only sets light, dark or system, and a theme choice stored by an earlier build is ignored). The app icon is the Continuum mark. The palette and the usage rules come from the MeshContinuum [brand guide](https://github.com/hoejriis/MeshContinuum/blob/main/docs/BRAND.md) (mirror); the artwork is [Apache-2.0](https://github.com/hoejriis/MeshContinuum/tree/main/brand) (mirror).
 
 | Colour | Hex | Role |
 |---|---|---|
@@ -75,10 +90,9 @@ The app always uses the MeshContinuum palette; there is no theme selection (Sett
 - [App Review notes](docs/AppReviewNotes.md) (draft)
 - [Reactions wire format](docs/Reactions.md)
 - [CI scripts, the tag and TestFlight flow](docs/Testing.md#ci-scripts-and-the-release-flow)
-- [Proposed interface references](docs/interface-references.md) (not approved or implemented)
 - [Documentation index](docs/DOCS_INVENTORY.md)
-- [Public Backend contracts](https://github.com/hoejriis/mecon-backend/tree/main/contracts)
-- [Public firmware and device contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract)
+- [Public Backend contracts](https://github.com/hoejriis/mecon-backend/tree/main/contracts) (mirror)
+- [Public firmware and device contracts](https://github.com/hoejriis/mecon-firmware/tree/main/docs/contract) (mirror)
 
 ## Licensing
 

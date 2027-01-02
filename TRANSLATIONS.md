@@ -1,6 +1,6 @@
 # Translations
 
-The app inherits MeshCore One's translations and supports multiple languages. This guide is adapted from upstream for this repository. You can help improve translations entirely through GitHub's website — no coding tools or experience required.
+The app inherits MeshCore One's translations and supports multiple languages. This guide is adapted from upstream for this repository. You can help improve translations without any coding tools or experience.
 
 ## Supported Languages
 
@@ -10,16 +10,18 @@ The app inherits MeshCore One's translations and supports multiple languages. Th
 | English               | en      | Complete (source)  |
 | French                | fr      | AI-translated      |
 | German                | de      | AI-translated      |
-| Italian               | it      | Verified by corradoignoti #376 |
+| Italian               | it      | Verified by corradoignoti |
 | Korean                | ko      | AI-translated      |
 | Polish                | pl      | AI-translated      |
-| Portuguese (Portugal) | pt      | Verified by zadoke #413 |
+| Portuguese (Portugal) | pt      | Verified by zadoke |
 | Russian               | ru      | AI-translated      |
-| Simplified Chinese    | zh-Hans | Verified by MGJ520 #225 |
+| Simplified Chinese    | zh-Hans | Verified by MGJ520 |
 | Spanish               | es      | AI-translated      |
 | Ukrainian             | uk      | AI-translated      |
 
 Languages marked "AI-translated" were generated using AI and may contain errors. Native speaker verification is welcome.
+
+"Verified" covers the strings inherited from MeshCore One. Text added by this project is in English only, in every other language too: the MECON Backend screens, coverage, reception capture, reporting, the first-launch choices and a few Chats messages.
 
 ## Quick Reference
 
@@ -38,18 +40,10 @@ Translation files use a simple format:
 
 ## How to Improve Existing Translations
 
-You can fix a translation directly on GitHub — no tools needed.
+Changes are made on the forge, [git.deimos.dk/hoejriis/mecon-app](https://git.deimos.dk/hoejriis/mecon-app), where pull requests and CI run. The copy on GitHub is a mirror: nothing is merged there.
 
-1. Go to the [Localization folder](https://github.com/hoejriis/mecon-app/tree/main/MC1/Resources/Localization) and open your language's folder (e.g., `de.lproj` for German).
-2. Click the `.strings` file you want to edit (e.g., `Settings.strings`).
-3. Click the **pencil icon** (Edit this file) near the top-right of the file.
-4. GitHub will ask you to **fork the repository** — click **"Fork this repository"**. This creates your own copy so you can make changes.
-5. The editor opens. Find the line you want to fix and change the text on the **right side** of the `=` sign.
-6. Click **"Commit changes…"**, then click **"Propose changes"**.
-
-**If you want to edit more files** before submitting, don't create the pull request yet. Instead, go to your fork (GitHub shows a link to it at the top of the page). Find the branch it created (e.g., `patch-1`), navigate to the next file you want to edit, and repeat steps 5–6. Each edit adds another commit to the same branch.
-
-**When you're done with all your edits**, go to the "Comparing changes" page (GitHub shows this after each commit, or you can find it on your fork under "Contribute" → "Open pull request"). Use the **base** dropdown to select **`main`** as the target branch, then click **Create pull request**.
+- **With a forge account:** open your language's folder under [`MC1/Resources/Localization/`](MC1/Resources/Localization/) (for example `de.lproj` for German), fork the repository on the forge, edit the `.strings` file in your fork, and open a pull request against `main`.
+- **Without one:** send the change as an Issue, with the language, the file, the key and your text. [CONTRIBUTING.md](CONTRIBUTING.md) says where.
 
 **Example:** Fixing a German translation in `de.lproj/Settings.strings`:
 
@@ -63,19 +57,15 @@ You can fix a translation directly on GitHub — no tools needed.
 
 ## How to Add Missing Translations
 
-If you see English text while using the app in another language, a translation is missing. Here's how to add it:
+If you see English text while using the app in another language, a translation is missing. Text that this project added (see above) is English only for now.
 
-1. First, find the English text. Go to `MC1/Resources/Localization/en.lproj/` and search through the `.strings` files until you find the line with that English text.
+1. Find the English text in the `.strings` files under `MC1/Resources/Localization/en.lproj/`.
 2. Note the **key** (the left side of the `=` sign) and which **file** it's in.
-3. Go to the same file in your language's folder (e.g., `de.lproj/`).
-4. Click the **pencil icon** to edit, then click **"Fork this repository"** when prompted.
-5. Add a new line with the key and your translation:
+3. Add a line with the key and your translation to the same file in your language's folder (e.g., `de.lproj/`):
    ```
    "the.key.you.found" = "Your translation here";
    ```
-6. Click **"Commit changes…"**, then click **"Propose changes"**.
-7. To add more missing translations, navigate to the next file on your fork's branch and repeat steps 5–6.
-8. When you're done, go to the "Comparing changes" page, use the **base** dropdown to select **`main`**, then click **Create pull request**.
+4. Send it as described above.
 
 ## How to Request a New Language
 
@@ -99,10 +89,14 @@ Localization/
     Chats.stringsdict         # Pluralization for chat feature
     Contacts.strings          # Contacts and nodes
     Map.strings               # Map feature
+    Map.stringsdict           # Pluralization for map feature
     Onboarding.strings        # Onboarding flow
     Settings.strings          # Settings screens
+    Settings.stringsdict      # Pluralization for settings screens
     Tools.strings             # Tools feature
     RemoteNodes.strings       # Remote nodes feature
+    RemoteNodes.stringsdict   # Pluralization for remote nodes
+    WhatsNew.strings          # What's New screen
   de.lproj/           # German
   nl.lproj/           # Dutch
   ...                 # Other languages
@@ -142,7 +136,7 @@ L10n.Settings.Account.title
 
 #### Step 3: Add Translations
 
-Add the same key to all other language files. You can use AI translation as a starting point, but mark it for review:
+For a string on a screen inherited from MeshCore One, add the same key to all other language files. The screens this project added are English only; add their strings to `en.lproj` alone. You can use AI translation as a starting point, but mark it for review:
 
 ```
 /* Location: MyView.swift - Purpose: Button to submit form */
