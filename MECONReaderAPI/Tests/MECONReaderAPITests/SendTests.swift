@@ -313,19 +313,20 @@ import Testing
     }
   }
 
-  @Test func `a repeat is refused for certain only by an answer given after the attempt was looked up`() {
-    let looked: [(Int, String)] = [
-      (403, "sending_disabled"), (403, "forbidden"), (404, "not_found"), (409, "conflict"),
+  @Test func `a repeat is refused for certain only by an answer that no attempt is held`() {
+    let proving: [(Int, String)] = [
+      (403, "sending_disabled"), (403, "forbidden"), (404, "not_found"),
       (422, "scope_not_available"), (422, "over_budget"), (400, "invalid"),
     ]
-    for (status, code) in looked {
+    for (status, code) in proving {
       expectTrue(apiError(status: status, headers: [:], body: errorBody(code)).isDefiniteRepeatRefusal, "\(status) \(code)")
     }
-    let before: [(Int, String)] = [
+    let unproven: [(Int, String)] = [
+      (409, "conflict"), (409, "path_conflict"),
       (401, "unauthenticated"), (403, "csrf_failed"), (403, "origin_rejected"),
       (429, "throttled"), (429, "rate_limited"), (503, "unavailable"),
     ]
-    for (status, code) in before {
+    for (status, code) in unproven {
       expectFalse(apiError(status: status, headers: [:], body: errorBody(code)).isDefiniteRepeatRefusal, "\(status) \(code)")
     }
     for error: ReaderAPIError in [.forbidden(nil), .unsupportedOperation("x"), .invalidArgument("x"), .insecureBaseURL("x")] {

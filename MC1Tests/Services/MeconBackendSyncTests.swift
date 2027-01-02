@@ -509,7 +509,7 @@ struct MeconBackendSyncTests {
       #"{"code":"\#(code)","message":"synthetic","request_id":"req_1","retryable":false}"#
     }
     let backend = FakeBackend(sendCapability: "available", sendAnswers: [
-      .lose, .refuse(429, refusal("rate_limited")), .refuse(403, refusal("sending_disabled")),
+      .lose, .refuse(429, refusal("rate_limited")), .refuse(409, refusal("conflict")), .refuse(403, refusal("sending_disabled")),
     ])
     let model = try await sendingModel(backend)
     let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
@@ -520,7 +520,11 @@ struct MeconBackendSyncTests {
     #expect(phase(model, id) == .notConfirmed, "a rate limit says nothing about the first post")
 
     model.checkAgain(id)
-    try await waitUntil("refused") { backend.sendRequests.count == 3 && phase(model, id) != .submitting }
+    try await waitUntil("conflict") { backend.sendRequests.count == 3 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .notConfirmed, "a conflict says that something is held under this attempt id")
+
+    model.checkAgain(id)
+    try await waitUntil("refused") { backend.sendRequests.count == 4 && phase(model, id) != .submitting }
     #expect(phase(model, id) == .refused(.notAllowed))
     await model.signOut()
   }
