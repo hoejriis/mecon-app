@@ -78,22 +78,27 @@ public extension ReaderAPIClient {
   /// Nothing is retried. After an ambiguous failure (`isDefiniteSendRefusal` is false) the
   /// only safe follow-up is this call again with the same offer and `idempotencyKey`.
   func acceptAssignmentOffer(id: String, idempotencyKey: String) async throws -> AssignmentOffer {
-    try await answerOffer(id, "accept", leaves: .accepted, key: idempotencyKey, operation: "acceptAssignmentOffer")
+    try await answerOffer(id, leaves: .accepted, key: idempotencyKey, operation: "acceptAssignmentOffer") {
+      try await $0.acceptAssignmentOffer(path: .init(offerId: id), headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey)).ok.body.json
+    }
   }
 
   /// `POST /assignment-offers/{id}/decline`: ends the offer and assigns nothing. Answers the
   /// offer, now declined. Idempotency as for `acceptAssignmentOffer`.
   func declineAssignmentOffer(id: String, idempotencyKey: String) async throws -> AssignmentOffer {
-    try await answerOffer(id, "decline", leaves: .declined, key: idempotencyKey, operation: "declineAssignmentOffer")
+    try await answerOffer(id, leaves: .declined, key: idempotencyKey, operation: "declineAssignmentOffer") {
+      try await $0.declineAssignmentOffer(path: .init(offerId: id), headers: .init(xCSRFToken: $1, idempotencyKey: idempotencyKey)).ok.body.json
+    }
   }
 
-  private func answerOffer(_ id: String, _ answer: String, leaves state: AssignmentOffer.State, key: String,
-                           operation: String) async throws -> AssignmentOffer {
+  private func answerOffer(
+    _ id: String, leaves state: AssignmentOffer.State, key: String, operation: String,
+    _ call: @escaping @Sendable (Client, String) async throws -> Components.Schemas.AssignmentOffer
+  ) async throws -> AssignmentOffer {
     try Self.checkOpaqueID(id, "offer_id")
     try Self.checkOpaqueID(key, "Idempotency-Key")
     try await require(.assignmentOffers, operation)
-    let response = try await write(segments: ["assignment-offers", id, answer], body: nil, headers: ["Idempotency-Key": key])
-    let offer = try decode(AssignmentOffer.self, from: response)
+    let offer = try await write(AssignmentOffer.init, call)
     // Anything else is not this request's answer: unreadable, never taken as done.
     guard offer.id == id else { throw ReaderAPIError.decoding("answer is another offer") }
     guard offer.state == state else { throw ReaderAPIError.decoding("offer is \(offer.state.rawValue), not \(state.rawValue)") }

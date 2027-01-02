@@ -148,6 +148,23 @@ private func bodyObject(_ request: HTTPRequest) throws -> [String: Any] {
     expectEqual(replayed.sourceID, sourceA)
   }
 
+  @Test func `a replayed credential of no possible source is refused`() {
+    let credential: [String: Any] = ["id": "c", "kind": "native", "created_at": "2030-01-01T00:00:00Z", "expires_at": NSNull(), "state": "active", "revoked_at": NSNull()]
+    for (source, reads) in [(sourceA, true), ("src_0123456789ABCDEF", false), ("src_0123", false)] {
+      let ref = try? JSONDecoder().decode(CoverageCredentialRef.self, from: jsonData(["source_id": source, "credential": credential]))
+      expectEqual(ref != nil, reads, source)
+    }
+  }
+
+  @Test(arguments: [200, 201]) func `consent recorded for another source is not taken as this one's`(status: Int) async throws {
+    var consent = try Contract.fixtureObject("coverage-consent")
+    consent["source_id"] = "src_fedcba9876543210"
+    let body = jsonData(consent)
+    do {
+      _ = try await makeClient(MockTransport(handler: routes { _ in jsonResponse(status, body) })).recordCoverageConsent(sourceID: sourceA, noticeVersion: "n"); failTest()
+    } catch ReaderAPIError.decoding {}
+  }
+
   @Test func `recording consent names the notice and the one scope, and tells 201 from 200`() async throws {
     let consent = try Contract.fixture("coverage-consent")
     let created = MockTransport(handler: routes { _ in jsonResponse(201, consent) })

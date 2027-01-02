@@ -559,7 +559,8 @@ import Testing
     do {
       _ = try await makeClient(other).createChannelInvite(channelID: "chn_synthetic_other"); failTest()
     } catch ReaderAPIError.decoding {}
-    for bad in ["https://example.org/x", "mecon-channel:v1?invite=short", "mecon-channel:v1?invite=" + String(repeating: "a", count: 129)] {
+    for bad in ["https://example.org/x", "mecon-channel:v1?invite=short", "mecon-channel:v1?invite=" + String(repeating: "a", count: 129),
+                "mecon-channel:v1?invite=abcdefghijklmnopqrstu+/", "mecon-channel:v1?invite=abcdefghijklmnopqrstuvé"] {
       var object = try Contract.fixtureObject("channel-invite")
       object["invite"] = bad
       do {

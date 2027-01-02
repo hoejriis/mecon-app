@@ -465,6 +465,18 @@ import Testing
     try expectThrows(JSONDecoder().decode(LocalSendRecord.self, from: jsonData(object)))
   }
 
+  @Test func `a record keeps its status and the message it became`() throws {
+    var object = try unwrap(JSONSerialization.jsonObject(with: Contract.fixture("local-send-record")) as? [String: Any])
+    for (wire, status) in [("timed_out", SendStatus.timedOut), ("a_later_status", .unknown)] {
+      object["status"] = wire
+      try expectEqual(JSONDecoder().decode(LocalSendRecord.self, from: jsonData(object)).status, status)
+    }
+    for id in ["msg_synthetic_1", nil] {
+      object["message_id"] = id ?? NSNull()
+      try expectEqual(JSONDecoder().decode(LocalSendRecord.self, from: jsonData(object)).messageID, id)
+    }
+  }
+
   @Test func `a record for another attempt is not taken as this one`() async throws {
     var object = try unwrap(JSONSerialization.jsonObject(with: Contract.fixture("local-send-record")) as? [String: Any])
     object["client_attempt_id"] = "att_synthetic_other"

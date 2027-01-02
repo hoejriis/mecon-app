@@ -76,6 +76,8 @@ import Testing
     Write(path: "channels/\(encoded)/invites", body: #"{"expires_in_s":3600,"max_uses":2}"#) {
       _ = try await $0.createChannelInvite(channelID: id, ChannelInviteRequest(expiresInSeconds: 3600, maxUses: 2))
     },
+    Write(path: "assignment-offers/\(encoded)/accept", key: key) { _ = try await $0.acceptAssignmentOffer(id: id, idempotencyKey: key) },
+    Write(path: "assignment-offers/\(encoded)/decline", key: key) { _ = try await $0.declineAssignmentOffer(id: id, idempotencyKey: key) },
     Write(path: "leases") { _ = try await $0.createLease() },
     Write(method: .put, path: "push/native", body: pushBody) { _ = try await $0.registerNativePush(push) },
     Write(method: .delete, path: "push/native", body: pushBody) { try await $0.deregisterNativePush(push) },
@@ -95,7 +97,7 @@ import Testing
 
   @Test(arguments: writes.indices) func `each write sends its method, path, headers and body as they were given`(index: Int) async throws {
     let write = Self.writes[index]
-    let extra = Dictionary(uniqueKeysWithValues: ["send", "send_extensions", "contact_channel_writes", "coverage_sources", "push_native", "leases", "local_send_reports"]
+    let extra = Dictionary(uniqueKeysWithValues: ["send", "send_extensions", "contact_channel_writes", "coverage_sources", "push_native", "leases", "local_send_reports", "assignment_offers"]
       .map { ($0, "available") })
     let transport = MockTransport { request in
       request.url.path.hasSuffix("/session") ? jsonResponse(sessionData(extra: extra, csrf: Self.token)) : HTTPResponse(status: 500)

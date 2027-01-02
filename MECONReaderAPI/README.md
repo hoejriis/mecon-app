@@ -30,7 +30,7 @@ Unless it is asked to, no test touches a real Backend or a real account: they us
 - **The coverage upload does retry.** `CoverageUploader` keeps the batch and sends the same one again, after a backoff, on 429, any 5xx or a lost answer.
 - **An accepted device write is not a done one.** Only `applied` reads as done.
 - **Decoding is strict.** A missing member, a wrong type or a value outside a closed enum fails with `.decoding`; an extra member is ignored. That holds for a member that may be null too: null is a value, missing is an error. A send or write status and an event kind this package does not know decode as `unknown`, which is never shown as failed.
-- **Reads go through the generated client** (`GeneratedClient.swift`), with `ReaderAPIClient` as its transport. Writes, events and error bodies are still encoded and decoded here.
+- **Reads and writes go through the generated client** (`GeneratedClient.swift`), with `ReaderAPIClient` as its transport. Events and error bodies decode with the generated types. Idempotency keys, the one CSRF retry, `Origin`, the request that opens the event stream and the reconnect rules are this package's own.
 - **A coverage credential's value is in one answer only.** Store it before anything else; a lost one can only be rotated.
 
 ## Security options
