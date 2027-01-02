@@ -167,6 +167,32 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     return Self.json(Self.offer(request.url.lastPathComponent == "accept" ? "accepted" : "declined"))
   }
 
+  /// Answers a read of the open offers, and a post that accepts or declines one.
+  private func answerOffers(_ request: HTTPRequest) async throws -> HTTPResponse {
+    guard request.url.path.hasSuffix("/assignment-offers") else { return await answerOffer(request) }
+    while staged.holdingOffers {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    if staged.refusingOffers { return HTTPResponse(status: 503) }
+    return Self.list(staged.offeringDevice && offerPosts.isEmpty ? [Self.offer("pending")] : [])
+  }
+
+  private func answerReport(_ request: HTTPRequest) -> HTTPResponse {
+    let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let answer: SendAnswer = lock.withLock { reportAnswers.isEmpty ? .accept("transmitted") : reportAnswers.removeFirst() }
+    switch answer {
+    case let .accept(status):
+      return Self.json([
+        "id": "lsr_server_1", "client_attempt_id": body?["client_attempt_id"] as? String ?? "", "path": "ble",
+        "identity_id": "ident_1", "status": status, "matched": false, "message_id": "m_local_1",
+        "backend_transmissions": 0, "created_at": "2030-01-15T10:00:00Z", "updated_at": "2030-01-15T10:00:00Z",
+      ])
+    case .lose: return HTTPResponse(status: 503)
+    case let .refuse(status, body):
+      return HTTPResponse(status: status, headers: ["Content-Type": "application/json"], body: Data(body.utf8))
+    }
+  }
+
   /// The reads of the open offers.
   var offerReads: Int {
     lock.withLock { requests.filter { $0.url.path.hasSuffix("/assignment-offers") }.count }
@@ -247,29 +273,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       let code = lock.withLock { refusalCode }
       return HTTPResponse(status: 401, body: Data(#"{"code":"\#(code)","message":"synthetic","request_id":"req_1","retryable":false}"#.utf8))
     }
-    if path.contains("/assignment-offers/") { return await answerOffer(request) }
-    if path.hasSuffix("/assignment-offers") {
-      while staged.holdingOffers {
-        try await Task.sleep(for: .milliseconds(5))
-      }
-      if staged.refusingOffers { return HTTPResponse(status: 503) }
-      return Self.list(staged.offeringDevice && offerPosts.isEmpty ? [Self.offer("pending")] : [])
-    }
-    if path.hasSuffix("/local-send-reports"), request.method == .post {
-      let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-      let answer: SendAnswer = lock.withLock { reportAnswers.isEmpty ? .accept("transmitted") : reportAnswers.removeFirst() }
-      switch answer {
-      case let .accept(status):
-        return Self.json([
-          "id": "lsr_server_1", "client_attempt_id": body?["client_attempt_id"] as? String ?? "", "path": "ble",
-          "identity_id": "ident_1", "status": status, "matched": false, "message_id": "m_local_1",
-          "backend_transmissions": 0, "created_at": "2030-01-15T10:00:00Z", "updated_at": "2030-01-15T10:00:00Z",
-        ])
-      case .lose: return HTTPResponse(status: 503)
-      case let .refuse(status, body):
-        return HTTPResponse(status: status, headers: ["Content-Type": "application/json"], body: Data(body.utf8))
-      }
-    }
+    if path.contains("/assignment-offers") { return try await answerOffers(request) }
+    if path.hasSuffix("/local-send-reports"), request.method == .post { return answerReport(request) }
     if path.hasSuffix("/send-attempts"), request.method == .post {
       while lock.withLock({ holdingSends }) {
         try await Task.sleep(for: .milliseconds(5))
