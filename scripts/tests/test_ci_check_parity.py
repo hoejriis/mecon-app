@@ -84,7 +84,8 @@ class Parity(unittest.TestCase):
         for name in ("spm-tests", "app-tests"):
             job = re.split(r"\n  (?=[a-z0-9-]+:\n)", ci.split(f"\n  {name}:\n", 1)[1])[0]
             self.assertIn("\n    needs: [changes, lint-linux]\n", "\n" + job)
-            condition = re.search(r"^    if: (.*)$", job, re.MULTILINE).group(1)
+            # Read the whole `${{ }}` expression: a folded `if: >-` block would hide what follows.
+            condition = re.search(r"^    if: (\$\{\{ .* \}\})$", job, re.MULTILINE).group(1)
             # A status function would let the job run after a failed lint.
             self.assertNotRegex(condition, r"(always|cancelled|failure)\(")
 
@@ -100,6 +101,13 @@ class Parity(unittest.TestCase):
 
         lint = condition("lint-linux")
         self.assertEqual(lint, "needs.changes.outputs.code != 'false'")
+        lint_job = ci.split("\n  lint-linux:\n", 1)[1].split("\n  linting:\n", 1)[0]
+        self.assertIn("\n    needs: changes\n", lint_job)
+        # Its steps skip on the same filter as the macOS lint job's, so a code change always lints.
+        linting = ci.split("\n  linting:\n", 1)[1].split("\n  scripts:\n", 1)[0]
+        step_filter = "run: ci/changed-files.sh ignore '^docs/' '\\.md$'"
+        self.assertIn(step_filter, lint_job)
+        self.assertIn(step_filter, linting)
         for name in ("spm-tests", "app-tests"):
             terms = [t.strip() for t in condition(name).split("&&")]
             self.assertNotIn("||", condition(name), name)

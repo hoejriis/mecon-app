@@ -114,6 +114,12 @@ jobs:
       - name: curl and unzip
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: |
+          # The pinned zips are x86_64 builds: say so plainly on any other runner.
+          arch="$(uname -m)"
+          if [ "$arch" != x86_64 ]; then
+            echo "::error::lint-linux needs an x86_64 runner (the pinned SwiftLint and SwiftFormat builds); this one is $arch"
+            exit 1
+          fi
           if ! command -v curl >/dev/null || ! command -v unzip >/dev/null; then
             apt-get update -qq && apt-get install -qq -y --no-install-recommends ca-certificates curl unzip
           fi
