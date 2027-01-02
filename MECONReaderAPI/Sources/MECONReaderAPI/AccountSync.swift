@@ -172,8 +172,7 @@ public actor AccountSync {
             streamStep = ContinuousClock.now
             streamConnected = true
             await awaitRequestedReload()
-            if hasEnded { return }
-            if reloadPending { guard await owedReload() else { return } }
+            guard !hasEnded, await readOwedReload() else { return reportStreamClosed(since: streamStep) }
             lastSyncedAt = now()
             set(.live(since: now()))
             startPrefetch()
@@ -184,10 +183,11 @@ public actor AccountSync {
             streamConnected = false
             set(.reconnecting(attempt: attempt, lastSyncedAt: lastSyncedAt))
           case let .envelope(envelope):
-            guard await apply(envelope) else { return }
+            guard await apply(envelope) else { return reportStreamClosed(since: streamStep) }
           }
         }
-        // The stream ends normally only after `session_revoked`, which `apply` handled.
+        // The stream ends normally only after `session_revoked`, which `apply` handled, or when this task is cancelled.
+        ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .cancelled)
         return
       } catch let ReaderAPIError.gone(body) {
         ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .failed(.gone(body)))
@@ -198,6 +198,7 @@ public actor AccountSync {
         resume = nil
         cursor = nil
       } catch is CancellationError {
+        ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .cancelled)
         return
       } catch {
         ReaderAPIPhaseLog.report(.stream, since: streamStep, outcome: .failed(error as? ReaderAPIError))
@@ -205,6 +206,17 @@ public actor AccountSync {
         return
       }
     }
+  }
+
+  /// Reports the end of a stream that this side closed, with what ended synchronization; cancelled when nothing did.
+  private func reportStreamClosed(since start: ContinuousClock.Instant) {
+    let outcome: ReaderAPIPhase.Outcome = switch status {
+    case .ended(.revoked), .ended(.signedOut): .failed(.unauthenticated(nil))
+    case .ended(.accountChanged): .failed(nil)
+    case let .ended(.failed(error)): .failed(error)
+    case .connecting, .loading, .live, .reconnecting, .reloading: .cancelled
+    }
+    ReaderAPIPhaseLog.report(.stream, since: start, outcome: outcome)
   }
 
   // MARK: Events
@@ -343,6 +355,11 @@ public actor AccountSync {
     await reload(keepingOnRetryableError: pendingReloadIsRequested)
   }
 
+  /// The same when there is one; true when nothing is owed.
+  private func readOwedReload() async -> Bool {
+    reloadPending ? await owedReload() : true
+  }
+
   /// For a write that names an identity and failed: not found may mean that the identity
   /// changed with no event saying so, so a reload is requested. The write is not repeated.
   public func requestReload(after error: ReaderAPIError) {
@@ -389,7 +406,7 @@ public actor AccountSync {
         let rest = moreContacts.flatMap { $0.generation == started ? $0.cursor : nil }
         moreContacts = nil
         let contacts = try await loader.contacts(from: rest).read
-        try await loader.confirm(userID: scope.userID)
+        try await loader.confirm(userID: scope.userID, as: .contactsConfirm)
         guard !hasEnded, !Task.isCancelled else { return false }
         // The lists were read again meanwhile, perhaps because access changed.
         guard started == generation else { continue }
@@ -463,7 +480,7 @@ public actor AccountSync {
       let started = generation
       do {
         let history = try await loader.history(of: id)
-        try await loader.confirm(userID: scope.userID)
+        try await loader.confirm(userID: scope.userID, as: .historyConfirm)
         guard !hasEnded, !Task.isCancelled else { return false }
         // The lists were read again meanwhile: what was just read may predate them.
         guard started == generation else { continue }
@@ -540,6 +557,10 @@ public actor AccountSync {
   /// whole latest page, never the new message alone.
   private func refreshConversation(_ id: String, newMessage: Bool) async throws {
     guard await cache.snapshot(for: scope) != nil else { return }
+    try await ReaderAPIPhaseLog.measure(.conversationRefresh) { try await readConversation(id, newMessage: newMessage) }
+  }
+
+  private func readConversation(_ id: String, newMessage: Bool) async throws {
     let started = generation
     let conversation: Conversation
     do {
@@ -608,16 +629,17 @@ public actor AccountSync {
 
   private func refreshDevices() async throws {
     guard await cache.snapshot(for: scope)?.capabilities.isAvailable(.devices) == true else { return }
-    var devices: [Device] = []
-    var cursor: String?
-    for _ in 0..<ReadModelLoader.maximumPages {
-      let page = try await client.devices(cursor: cursor, limit: 200)
-      devices += page.items
-      guard let next = page.nextCursor else { break }
-      cursor = next
+    let unique = try await ReaderAPIPhaseLog.measure(.devicesRefresh, count: \.count) {
+      var devices: [Device] = []
+      var cursor: String?
+      for _ in 0..<ReadModelLoader.maximumPages {
+        let page = try await client.devices(cursor: cursor, limit: 200)
+        devices += page.items
+        guard let next = page.nextCursor else { break }
+        cursor = next
+      }
+      return dedupe(devices, by: \.id)
     }
-    var seen = Set<String>()
-    let unique = devices.filter { seen.insert($0.id).inserted }
     await commit { $0.devices = unique }
   }
 
