@@ -303,12 +303,19 @@ public actor ReaderAPIClient {
   /// the same `SendRequest`, which the Backend answers with the existing attempt. A
   /// `scopeID` needs `send_extensions`; without it this throws before sending, rather than
   /// dropping the scope and sending wider than asked.
-  public func createSendAttempt(_ request: SendRequest) async throws -> SendAttempt {
+  ///
+  /// Pass `repeating: true` when this exact request was posted before and its outcome is
+  /// unknown. It is then posted whatever the capabilities say: the Backend answers an
+  /// attempt it holds before it looks at whether sending is on, so only its answer can tell.
+  /// On an error, read `isDefiniteRepeatRefusal` instead.
+  public func createSendAttempt(_ request: SendRequest, repeating: Bool = false) async throws -> SendAttempt {
     try Self.checkSendFields(draft: request.clientDraftID, attempt: request.clientAttemptID,
                              identity: request.identityID, target: request.target,
                              text: request.text, scope: request.scopeID)
-    try await require(.send, "createSendAttempt")
-    if request.scopeID != nil { try await require(.sendExtensions, "createSendAttempt with scope_id") }
+    if !repeating {
+      try await require(.send, "createSendAttempt")
+      if request.scopeID != nil { try await require(.sendExtensions, "createSendAttempt with scope_id") }
+    }
     let body = try Components.Schemas.SendRequest(
       clientDraftId: request.clientDraftID, clientAttemptId: request.clientAttemptID, identityId: request.identityID,
       target: .init(kind: same(request.target.kind), id: request.target.id), content: .init(kind: .text, text: request.text), scopeId: request.scopeID

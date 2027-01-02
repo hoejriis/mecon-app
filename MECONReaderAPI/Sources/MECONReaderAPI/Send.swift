@@ -313,4 +313,20 @@ public extension ReaderAPIError {
     case .gone, .server, .decoding, .timeout, .transport, .limitExceeded: false
     }
   }
+
+  /// Whether a failed repeat of a `POST /send-attempts` with an unknown outcome proves that
+  /// the Backend holds no attempt.
+  ///
+  /// The Backend looks the attempt up right after the session, before the refusals that
+  /// depend on state, so those answers prove it. A 409 proves the opposite: something is held
+  /// under this `client_attempt_id`. What can come before that look-up says nothing about the
+  /// first post, which stays unknown: 401, 403 `csrf_failed` or `origin_rejected` (and a 403
+  /// with no code), 429, and every error raised on this side.
+  var isDefiniteRepeatRefusal: Bool {
+    switch self {
+    case .conflict, .unauthenticated, .rateLimited, .invalidArgument, .unsupportedOperation, .insecureBaseURL: false
+    case let .forbidden(body): body.map { !["csrf_failed", "origin_rejected"].contains($0.code) } ?? false
+    default: isDefiniteSendRefusal
+    }
+  }
 }

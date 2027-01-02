@@ -64,6 +64,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var holdingContacts = false
     /// While set, that page is refused.
     var refusingContacts = false
+    /// While set, the session reports `send` as unavailable: sending was switched off.
+    var sendingOff = false
   }
 
   func stage(_ change: (inout Staging) -> Void) {
@@ -252,7 +254,7 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       return Self.json([
         "user": ["id": userID, "display_name": "Alice (synthetic)"],
         "capabilities": [
-          "devices": "available", "messaging": "available", "send": sendCapability, "events": "available", "observations": "unavailable",
+          "devices": "available", "messaging": "available", "send": staged.sendingOff ? "unavailable" : sendCapability, "events": "available", "observations": "unavailable",
           "send_extensions": extensions ? "available" : "unavailable",
           "push_native": pushNative ? "available" : "unavailable",
         ],
@@ -491,6 +493,50 @@ struct MeconBackendSyncTests {
     #expect(posts.count == 2)
     #expect(posts[0].body == posts[1].body)
     #expect(posts.map { $0.headers["Idempotency-Key"] } == [id, id])
+    await model.signOut()
+  }
+
+  @Test
+  func `check again asks the Backend after sending was switched off, and shows the attempt it holds`() async throws {
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [.lose, .accept("queued")], polledStatus: "acked")
+    let model = try await sendingModel(backend)
+    let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    try await waitUntil("not confirmed") { phase(model, id) == .notConfirmed }
+    backend.stage { $0.sendingOff = true }
+    await model.refresh()
+    #expect(backend.sendRequests.count == 1)
+
+    model.checkAgain(id)
+    try await waitUntil("acked") { status(model, id) == .acked }
+    let posts = backend.sendRequests
+    #expect(posts.count == 2)
+    #expect(posts.first?.body == posts.last?.body)
+    await model.signOut()
+  }
+
+  @Test
+  func `check again reads as refused only when the answer proves that no attempt is held`() async throws {
+    func refusal(_ code: String) -> String {
+      #"{"code":"\#(code)","message":"synthetic","request_id":"req_1","retryable":false}"#
+    }
+    let backend = FakeBackend(sendCapability: "available", sendAnswers: [
+      .lose, .refuse(429, refusal("rate_limited")), .refuse(409, refusal("conflict")), .refuse(403, refusal("sending_disabled")),
+    ])
+    let model = try await sendingModel(backend)
+    let id = try #require(model.send(text: "hello (synthetic)", conversationID: "conv_1", scopeID: nil))
+    try await waitUntil("not confirmed") { phase(model, id) == .notConfirmed }
+
+    model.checkAgain(id)
+    try await waitUntil("limited") { backend.sendRequests.count == 2 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .notConfirmed, "a rate limit says nothing about the first post")
+
+    model.checkAgain(id)
+    try await waitUntil("conflict") { backend.sendRequests.count == 3 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .notConfirmed, "a conflict says that something is held under this attempt id")
+
+    model.checkAgain(id)
+    try await waitUntil("refused") { backend.sendRequests.count == 4 && phase(model, id) != .submitting }
+    #expect(phase(model, id) == .refused(.notAllowed))
     await model.signOut()
   }
 

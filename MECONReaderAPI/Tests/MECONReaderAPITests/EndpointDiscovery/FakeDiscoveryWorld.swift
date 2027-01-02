@@ -419,7 +419,7 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
     inst.executions[a] = 1
     if outcome == "lost_response" { return .noAnswer }
     if outcome == "pending" { return .inFlight }
-    return .answered(status: 201, code: nil, retryAfter: nil)
+    return .answered(status: outcome == "held" ? 200 : 201, code: nil, retryAfter: nil)
   }
 
   func events(at endpoint: EndpointRef, sessionId: String, cursor: String?) async -> EndpointReply<EventPage> {
