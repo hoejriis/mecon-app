@@ -18,12 +18,16 @@ import Yams
 ///    `openapi-generator-config.yaml` gives `Timestamp`.
 /// 7. **A required member that may be null** becomes the reference to `NullableX`, a schema this rule adds, and `nullableTypes` gives it the type
 ///    `ReaderNullable<X>`. The generator writes an optional for a null and for an absent member alike, so an answer without the member would
-///    read as null. The reference stays required, so the decoder refuses that answer.
+///    read as null. The reference stays required, so the decoder refuses that answer. The member's own constraints, such as a pattern or a
+///    bound, have no place in that type. The generated types check none, of any member, so the caller has to: such a member is an error until
+///    it is checked there and named in `handChecked`.
 /// 8. **A `const` without a `type`** gets the type of its value. Without one the generator takes any value at all.
 /// 9. **Members beside an `allOf` of references** become one more branch of it. An object has the members of every branch either way, and the
 ///    generator reads only the branches.
 /// 10. **A schema in `onlyRequired`** keeps just those members as required. The app acts on one member of an answer even when the rest is missing.
-public func adapt(_ contract: String, openEnums: [String] = openEnums, onlyRequired: [String: [String]] = [:]) throws -> String {
+public func adapt(
+  _ contract: String, openEnums: [String] = openEnums, onlyRequired: [String: [String]] = [:], handChecked: [String] = []
+) throws -> String {
   guard var document = try Yams.compose(yaml: contract) else { throw AdaptationError.empty }
   for (name, members) in onlyRequired {
     guard let required = document["components"]?["schemas"]?[name]?["required"]?.sequence?.compactMap(\.string),
@@ -35,9 +39,10 @@ public func adapt(_ contract: String, openEnums: [String] = openEnums, onlyRequi
     let steps = path.split(separator: "/").map(String.init)
     guard try openEnum(&document, steps[...]) else { throw AdaptationError.noEnum(path: path) }
   }
-  var nullable: [String: Node] = [:]
+  var nullable = NullableMembers(handChecked: Set(handChecked))
   var adapted = try schema(document, at: [], &nullable)
-  try add(nullable, to: &adapted)
+  if let path = nullable.handChecked.min() { throw AdaptationError.notConstrained(path: path) }
+  try add(nullable.schemas, to: &adapted)
   return try Yams.serialize(node: adapted, width: -1, allowUnicode: true)
 }
 
@@ -94,6 +99,21 @@ public let openEnums = [
   "components/schemas/SendOptions/properties/paths/properties/direct/properties/reason"
 ]
 
+/// The required members of the Reader API contract that may be null and have constraints of their own, by their place in it.
+/// `MECONReaderAPI` checks each in the `init` that reads the answer: `slot` in `DeviceWrite`, `label` in `CoverageSource`.
+public let handChecked = [
+  "components/schemas/DeviceWrite/properties/slot",
+  "components/schemas/CoverageSource/properties/label"
+]
+
+/// What rule 7 gathers on its way through the contract.
+private struct NullableMembers {
+  /// The schemas to add, by name.
+  var schemas: [String: Node] = [:]
+  /// The members of `handChecked` not met yet.
+  var handChecked: Set<String>
+}
+
 /// Whether there was an enum to open.
 private func openEnum(_ node: inout Node, _ path: ArraySlice<String>) throws -> Bool {
   guard var object = node.mapping else { return false }
@@ -118,11 +138,18 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   case notRequired(schema: String)
   /// Rule 7 has no type for this required member that may be null.
   case nullable(member: String)
+  /// Rule 7 would drop these keywords of the member at this path, and `handChecked` does not name it.
+  case constrained(path: String, keywords: [String])
+  /// The contract has no member at this path of `handChecked` whose constraints rule 7 drops.
+  case notConstrained(path: String)
 
   public var description: String {
     switch self {
     case .empty: "the contract is empty"
     case let .nullable(member): "\(member): required, may be null, and neither a reference nor a plain string, integer, number or boolean"
+    case let .constrained(path, keywords):
+      "\(path): required, may be null, and its \(keywords.joined(separator: ", ")) would be lost; check it in MECONReaderAPI, then name it in handChecked in Adaptation.swift"
+    case let .notConstrained(path): "\(path): no constraints of a required member that may be null are lost here; correct handChecked in Adaptation.swift"
     case let .notRequired(schema): "components/schemas/\(schema): not there, or a member to keep is not required; correct coverageOnlyRequired in Adaptation.swift"
     case let .noEnum(path): "\(path): no enum here to open; correct openEnums in Adaptation.swift"
     case let .membersBesideComposition(path, keyword):
@@ -131,7 +158,7 @@ public enum AdaptationError: Error, Equatable, CustomStringConvertible {
   }
 }
 
-private func schema(_ node: Node, at path: [String], _ nullable: inout [String: Node]) throws -> Node {
+private func schema(_ node: Node, at path: [String], _ nullable: inout NullableMembers) throws -> Node {
   switch node {
   case let .sequence(items):
     return try Node(items.enumerated().map { try schema($0.element, at: path + [String($0.offset)], &nullable) }, items.tag, items.style)
@@ -252,7 +279,7 @@ private func inlineNull(_ object: inout Node.Mapping) {
 }
 
 /// Rule 1 by reference, and rule 7: the member's object holds both the member and `required`.
-private func nullableMembers(_ object: inout Node.Mapping, at path: [String], _ nullable: inout [String: Node]) throws {
+private func nullableMembers(_ object: inout Node.Mapping, at path: [String], _ nullable: inout NullableMembers) throws {
   guard var properties = object["properties"]?.mapping else { return }
   let required = Set(object["required"]?.sequence?.compactMap(\.string) ?? [])
   for (key, value) in properties {
@@ -269,8 +296,15 @@ private func nullableMembers(_ object: inout Node.Mapping, at path: [String], _ 
       continue
     }
     if required.contains(name) {
+      // Beside the null, a reference may have keywords of its own.
+      let keywords = member.keys.map(\.string) + (besideNull(member)?.keys.map(\.string) ?? [])
+      let lost = keywords.compactMap(\.self).filter { !["type", "oneOf", "description", "$ref"].contains($0) }
+      let place = (path + ["properties", name]).joined(separator: "/")
+      guard lost.isEmpty || nullable.handChecked.remove(place) != nil else {
+        throw AdaptationError.constrained(path: place, keywords: lost.sorted())
+      }
       let target = plain["$ref"]?.string?.split(separator: "/").last.map(String.init) ?? swiftTypes[plain["type"]?.string ?? ""] ?? ""
-      nullable[nullablePrefix + target] = .mapping(plain)
+      nullable.schemas[nullablePrefix + target] = .mapping(plain)
       member = member.filter { $0.key.string == "description" }.reduce(into: [:]) { $0[$1.key] = $1.value }
       member["$ref"] = Node("#/components/schemas/" + nullablePrefix + target)
     } else {
