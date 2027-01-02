@@ -88,6 +88,23 @@ class Parity(unittest.TestCase):
             # A status function would let the job run after a failed lint.
             self.assertNotRegex(condition, r"(always|cancelled|failure)\(")
 
+    def test_the_linux_lint_is_skipped_only_when_the_mac_test_jobs_are(self):
+        # A skipped lint-linux skips the Mac test jobs, and the gate counts skipped as passed, so
+        # lint-linux may run on no narrower condition than theirs: each of theirs must require
+        # lint-linux's whole condition, joined by `&&` only.
+        ci = read(".github", "workflows", "ci.yml")
+
+        def condition(name):
+            job = re.split(r"\n  (?=[a-z0-9-]+:\n)", ci.split(f"\n  {name}:\n", 1)[1])[0]
+            return re.search(r"^    if: \$\{\{ (.*) \}\}$", job, re.MULTILINE).group(1)
+
+        lint = condition("lint-linux")
+        self.assertEqual(lint, "needs.changes.outputs.code != 'false'")
+        for name in ("spm-tests", "app-tests"):
+            terms = [t.strip() for t in condition(name).split("&&")]
+            self.assertNotIn("||", condition(name), name)
+            self.assertIn(lint, terms, name)
+
     def test_package_and_app_targets_exist_in_the_makefile_for_the_ci_jobs(self):
         ci = read(".github", "workflows", "ci.yml")
         self.assertIn("swift test --package-path MeshCore", ci)
