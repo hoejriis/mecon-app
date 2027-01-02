@@ -16,7 +16,7 @@ Open an issue on this repository to discuss non-trivial changes first, so that e
 
 - Describe the change and why it is made.
 - Keep a pull request to one logical change. Do not bundle unrelated commits or drive-by refactors.
-- Stage your changes (`git add`), then run `make lint` and fix warnings and errors: SwiftLint (strict), SwiftFormat and the generated-code check, as CI's linting job does. It ends by failing on any unstaged change, which is how it catches generated code that was not regenerated.
+- Stage your changes (`git add`), then run `make lint` and fix warnings and errors: SwiftLint (strict), SwiftFormat and the generated-code check, as CI's lint-linux and linting jobs do. It ends by failing on any unstaged change, which is how it catches generated code that was not regenerated.
 - State how you tested it and on which simulator or device. CI runs lint and the package tests on every pull request, and the full app suite on an approved head (below; see [docs/Testing.md](docs/Testing.md)); while developing, run the relevant suites locally, or `make check` for the checks a Mac can run.
 - Docs change in the pull request that ships the behaviour, and nowhere else. `docs/ARCHITECTURE.md` describes what is shipped; planned work is an Issue, not a sentence in `docs/`.
 - Use only synthetic data in tests, fixtures, screenshots and examples: no real tokens, sessions, device keys, contacts, locations or message content.

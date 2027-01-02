@@ -82,9 +82,103 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: python3 ci/app_tests_due.py
 
+  lint-linux:
+    # SwiftLint and SwiftFormat, on Linux, so a lint fault stops the run before the Mac test jobs
+    # (they need this job). The same two commands as `make lint`.
+    name: SwiftLint and SwiftFormat (Linux)
+    needs: changes
+    if: ${{ needs.changes.outputs.code != 'false' }}
+    runs-on: mecon-public
+    container: swift:6.2-noble
+    timeout-minutes: 15
+
+    steps:
+      # Plain git, not actions/checkout: the forge's runner does not put Node.js into job
+      # containers, and this image has none. The repository is public, so no credential is used.
+      - name: Checkout
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" || git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H'
+      - name: Changed files
+        id: changes
+        env:
+          # Only pull requests are filtered: a push to main runs every job, so main's gate never
+          # rests on an earlier, possibly red, commit.
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+        run: ci/changed-files.sh ignore '^docs/' '\.md$'
+
+      - name: curl and unzip
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          if ! command -v curl >/dev/null || ! command -v unzip >/dev/null; then
+            apt-get update -qq && apt-get install -qq -y --no-install-recommends ca-certificates curl unzip
+          fi
+
+      # Both tools are the upstream Linux (x86_64) release zips of realm/SwiftLint and
+      # nicklockwood/SwiftFormat, unchanged, mirrored on this forge's package registry; the
+      # pinned hashes below are what make them trusted.
+      - name: Install SwiftLint
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        env:
+          SWIFTLINT_VERSION: 0.65.1
+          SWIFTLINT_SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+        run: |
+          cache="$HOME/.cache/swiftlint/${SWIFTLINT_VERSION}"
+          zip="$cache/swiftlint_linux_amd64.zip"
+          mkdir -p "$cache"
+          if ! echo "${SWIFTLINT_SHA256}  $zip" | sha256sum -c - > /dev/null 2>&1; then
+            curl -sSL --fail -o "$zip.part" \
+              "${GITHUB_SERVER_URL}/api/packages/hoejriis/generic/swiftlint/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip"
+            mv "$zip.part" "$zip"
+          fi
+          echo "${SWIFTLINT_SHA256}  $zip" | sha256sum -c -
+          bin="$RUNNER_TEMP/swiftlint-bin"
+          rm -rf "$bin"
+          unzip -o -q "$zip" -d "$bin"
+          chmod +x "$bin/swiftlint"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install SwiftFormat
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        env:
+          SWIFTFORMAT_VERSION: 0.64.5
+          SWIFTFORMAT_SHA256: 56c50d955903cfedbe28996a70e7551a873cdb6dfa5e416d9332925c455ab365
+        run: |
+          cache="$HOME/.cache/swiftformat/${SWIFTFORMAT_VERSION}"
+          zip="$cache/swiftformat_linux.zip"
+          mkdir -p "$cache"
+          if ! echo "${SWIFTFORMAT_SHA256}  $zip" | sha256sum -c - > /dev/null 2>&1; then
+            curl -sSL --fail -o "$zip.part" \
+              "${GITHUB_SERVER_URL}/api/packages/hoejriis/generic/swiftformat/${SWIFTFORMAT_VERSION}/swiftformat_linux.zip"
+            mv "$zip.part" "$zip"
+          fi
+          echo "${SWIFTFORMAT_SHA256}  $zip" | sha256sum -c -
+          bin="$RUNNER_TEMP/swiftformat-bin"
+          rm -rf "$bin"
+          unzip -o -q "$zip" -d "$bin"
+          mv "$bin/swiftformat_linux" "$bin/swiftformat"
+          chmod +x "$bin/swiftformat"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Lint
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          swiftlint version
+          swiftlint lint --strict
+
+      - name: Format
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: |
+          swiftformat --version
+          swiftformat --lint --strict .
+
   linting:
-    # One Mac job: formatting, linting and the generated-code check share a checkout.
-    name: Formatting, Linting and Code Generation
+    # The generated-code check: SwiftGen runs on macOS here. SwiftLint and SwiftFormat are lint-linux.
+    name: Code Generation
     runs-on: xcode-27
     needs: changes
     if: ${{ needs.changes.outputs.code != 'false' }}
@@ -103,48 +197,6 @@ jobs:
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: ci/changed-files.sh ignore '^docs/' '\.md$'
-
-      - name: Install dependencies
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
-
-      - name: Install SwiftFormat
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        env:
-          SWIFTFORMAT_VERSION: 0.64.5
-          SWIFTFORMAT_SHA256: ec017c91fdd46233e5a22dc43ff9564a3cc4b37023d3b4681b6c7d7b781de113
-        run: |
-          # Pinned rather than using the runner image's preinstalled build, so an
-          # image update cannot change the lint result without a commit here. Only the
-          # release zip is kept under the runner user's home, to skip the download; it is
-          # checked against the pinned hash on every run and unpacked into this job's
-          # temporary directory, so a changed cache file is downloaded again, never run.
-          cache="$HOME/.cache/swiftformat/${SWIFTFORMAT_VERSION}"
-          zip="$cache/swiftformat.zip"
-          mkdir -p "$cache"
-          if ! echo "${SWIFTFORMAT_SHA256}  $zip" | shasum -a 256 -c - > /dev/null 2>&1; then
-            # The release zip is mirrored on this forge's package registry (the upstream
-            # release, unchanged; the pinned hash below is what makes it trusted).
-            curl -sSL --fail -o "$zip.part" \
-              "${GITHUB_SERVER_URL}/api/packages/hoejriis/generic/swiftformat/${SWIFTFORMAT_VERSION}/swiftformat.zip"
-            mv "$zip.part" "$zip"
-          fi
-          echo "${SWIFTFORMAT_SHA256}  $zip" | shasum -a 256 -c -
-          bin="$RUNNER_TEMP/swiftformat-bin"
-          rm -rf "$bin"
-          unzip -o -q "$zip" -d "$bin"
-          chmod +x "$bin/swiftformat"
-          echo "$bin" >> "$GITHUB_PATH"
-
-      - name: Lint
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: swiftlint lint --strict
-
-      - name: Format
-        if: ${{ steps.changes.outputs.changed == 'true' }}
-        run: |
-          swiftformat --version
-          swiftformat --lint --strict .
 
       - name: Install SwiftGen
         if: ${{ steps.changes.outputs.changed == 'true' }}
@@ -296,7 +348,9 @@ jobs:
   spm-tests:
     name: SPM Package Tests
     runs-on: xcode-27
-    needs: changes
+    # Also after lint-linux: a lint fault holds no Mac slot. No status function in `if`, so a failed
+    # lint-linux skips this job; lint-linux is skipped only when this job is skipped too.
+    needs: [changes, lint-linux]
     if: ${{ needs.changes.outputs.code != 'false' }}
     # A cold build takes most of this; later runs reuse the build directories (Build cache step).
     timeout-minutes: 60
@@ -496,7 +550,9 @@ jobs:
   app-tests:
     name: App Test Suite (iOS 27 simulator)
     runs-on: xcode-27
-    needs: changes
+    # Also after lint-linux: a lint fault holds no Mac slot. No status function in `if`, so a failed
+    # lint-linux skips this job; lint-linux is skipped only when this job is skipped too.
+    needs: [changes, lint-linux]
     # On a pull request, only for an approved head or with the `full-ci` label; the gate job fails
     # while it waits.
     if: ${{ needs.changes.outputs.code != 'false' && needs.changes.outputs.app_tests != 'false' }}
@@ -955,6 +1011,7 @@ jobs:
     if: ${{ always() }}
     needs:
       - changes
+      - lint-linux
       - linting
       - scripts
       - spm-tests

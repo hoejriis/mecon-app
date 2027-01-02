@@ -70,12 +70,23 @@ class Parity(unittest.TestCase):
         self.assertTrue(in_ci)
         self.assertEqual(in_ci, make_recipe(self.make, "test-scripts"))
 
-    def test_lint_target_runs_the_linting_job_commands(self):
+    def test_lint_target_runs_the_lint_jobs_commands(self):
         ci = read(".github", "workflows", "ci.yml")
-        job = ci.split("\n  linting:\n", 1)[1].split("\n  scripts:\n", 1)[0]
-        for command in ("swiftlint lint --strict", "swiftformat --lint --strict .", "swiftgen config run --config swiftgen.yml"):
+        lint_linux = ci.split("\n  lint-linux:\n", 1)[1].split("\n  linting:\n", 1)[0]
+        linting = ci.split("\n  linting:\n", 1)[1].split("\n  scripts:\n", 1)[0]
+        for job, command in ((lint_linux, "swiftlint lint --strict"), (lint_linux, "swiftformat --lint --strict ."),
+                             (linting, "swiftgen config run --config swiftgen.yml")):
             self.assertIn(command, job)
             self.assertIn(command, make_recipe(self.make, "lint"))
+
+    def test_the_mac_test_jobs_wait_for_the_linux_lint(self):
+        ci = read(".github", "workflows", "ci.yml")
+        for name in ("spm-tests", "app-tests"):
+            job = re.split(r"\n  (?=[a-z0-9-]+:\n)", ci.split(f"\n  {name}:\n", 1)[1])[0]
+            self.assertIn("\n    needs: [changes, lint-linux]\n", "\n" + job)
+            condition = re.search(r"^    if: (.*)$", job, re.MULTILINE).group(1)
+            # A status function would let the job run after a failed lint.
+            self.assertNotRegex(condition, r"(always|cancelled|failure)\(")
 
     def test_package_and_app_targets_exist_in_the_makefile_for_the_ci_jobs(self):
         ci = read(".github", "workflows", "ci.yml")

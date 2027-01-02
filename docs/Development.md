@@ -231,6 +231,8 @@ The configuration sets thresholds slightly above current codebase maximums. Thes
 
 If SwiftLint is not installed: `brew install swiftlint`
 
+Lint also runs on Linux: CI runs SwiftLint and SwiftFormat there, and `swiftlint lint --strict` and `swiftformat --lint --strict .` work the same on a Linux machine with both tools installed.
+
 ### Pre-Commit Workflow
 
 Before committing:
