@@ -63,6 +63,7 @@ struct BackendComposer: View {
       companionHoldsIdentity ? "held" : "", appState.connectedDevice?.radioID.uuidString ?? "",
       String(appState.servicesVersion), conversation.target.kind.rawValue, conversation.target.id,
       model.snapshot?.loadedAt.timeIntervalSince1970.description ?? "",
+      model.snapshot.map { "\($0.contactsState)" } ?? "",
     ].joined(separator: "\u{0}")
   }
 
@@ -275,7 +276,8 @@ struct BackendComposer: View {
                                                  radioID: radioID)
     guard !Task.isCancelled else { return }
     localMapping = mapping
-    optionsFailed = mapping == nil
+    // The rest of the contacts is still being read: that is waiting, not a failure.
+    optionsFailed = mapping == nil && snapshot.contactsState != .loading
   }
 
   private func loadOptions() async {

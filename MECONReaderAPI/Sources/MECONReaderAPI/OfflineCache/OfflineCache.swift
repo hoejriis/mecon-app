@@ -158,7 +158,8 @@ public actor OfflineCache {
     try mutate(scope) { contents in
       contents.conversations = snapshot.conversations.map(CachedConversation.init)
       contents.identities = snapshot.identities.map(CachedIdentity.init)
-      contents.contacts = snapshot.contacts.map(CachedContact.init)
+      // A part of the contacts does not replace those kept.
+      if snapshot.contactsState == .loaded { contents.contacts = snapshot.contacts.map(CachedContact.init) }
       contents.channels = snapshot.channels.map(CachedChannel.init)
       var byID = Dictionary(contents.history.map { (Self.key($0), $0) }) { _, latest in latest }
       for messages in snapshot.messages.values {

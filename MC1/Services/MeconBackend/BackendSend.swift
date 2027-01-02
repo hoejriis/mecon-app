@@ -291,14 +291,16 @@ enum BackendLocalSend {
       .map { DeviceChannelSlot(slot: $0.index, name: $0.name, hash: ChannelCrypto.channelHash(for: $0.secret)) }
   }
 
-  /// Maps the conversation's target on the device's current tables.
+  /// Maps the conversation's target on the device's current tables; nil while its contact is
+  /// not among those read so far.
   static func mapping(_ target: Target, snapshot: ReadSnapshot, contacts: [ContactDTO],
-                      channels: [ChannelDTO]) -> LocalMapping {
-    LocalMapping.map(target, contacts: snapshot.contacts, channels: snapshot.channels,
+                      channels: [ChannelDTO]) -> LocalMapping? {
+    LocalMapping.map(target, in: snapshot,
                      deviceContactKeys: contacts.map(\.publicKey), deviceChannels: deviceChannels(channels))
   }
 
-  /// Reads the device's tables and maps the target; nil when they cannot be read.
+  /// Reads the device's tables and maps the target; nil when they cannot be read, or while the
+  /// target's contact is not among those read so far.
   static func mapping(_ target: Target, snapshot: ReadSnapshot, store: PersistenceStore,
                       radioID: UUID) async -> LocalMapping? {
     do {
