@@ -47,6 +47,15 @@ private struct FailingBackend: HTTPTransport, EventStreamTransport {
 @Suite("MECON diagnostics export", .serialized)
 @MainActor
 struct MeconDiagnosticsTests {
+  private static let deployment = "dep_00112233445566778899aabbccddeeff"
+
+  /// An endpoint of `deployment`, each host an instance of its own.
+  private func discovered(host: String) -> DiscoveredEndpoint {
+    DiscoveredEndpoint(deploymentId: Self.deployment, endpointId: "ep-\(host)", instanceId: "i-\(host)",
+                       origin: "https://\(host)", kind: .cloud, idScope: "deployment",
+                       sessionId: "synthetic-session", sessionExpires: 2_000_000_000)
+  }
+
   private func failedSection(_ backend: FailingBackend) async throws -> String {
     try await MeconDiagnostics.section(model: failedModel(backend), coverage: nil)
   }
@@ -74,6 +83,46 @@ struct MeconDiagnosticsTests {
     await model.signOut()
     #expect(model.lastSyncError == nil)
     #expect(MeconDiagnostics.section(model: model, coverage: nil).contains("Last sync error: none"))
+  }
+
+  /// A switch within the Deployment keeps the error, so only its host hides it at the new endpoint.
+  @Test
+  func `in discovery mode an error at one endpoint is not shown at another`() async throws {
+    let failingHost = "failing.example.invalid"
+    let workingHost = "working.example.invalid"
+    let failing = FailingBackend()
+    let working = FakeBackend()
+    let model = MeconBackendModel(account: ReaderAccount(
+      endpointStore: InMemoryEndpointStore(), cookieStores: { _ in InMemorySessionCookieStore() }
+    )) { endpoint, url in
+      let cookies = InMemorySessionCookieStore(initial: endpoint.sessionId.map { SessionCookie(value: $0) })
+      return ReaderAccount(
+        endpointStore: InMemoryEndpointStore(initial: url), cookieStores: { _ in cookies },
+        makeClient: { url, _ in
+          url.host == failingHost
+            ? ReaderAPIClient(baseURL: url, transport: failing, eventTransport: failing)
+            : ReaderAPIClient(baseURL: url, transport: working, eventTransport: working)
+        }
+      )
+    }
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: discovered(host: failingHost))
+    for _ in 0..<200 where model.lastSyncError == nil {
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    #expect(model.lastSyncError?.requestID == "req_seeded_7")
+    #expect(MeconDiagnostics.section(model: model, coverage: nil).contains("request id=req_seeded_7"))
+
+    await model.followDiscovery(deploymentID: Self.deployment, endpoint: discovered(host: workingHost))
+    for _ in 0..<200 where model.snapshot?.scope.host != workingHost {
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    #expect(model.snapshot?.scope.host == workingHost)
+    #expect(model.lastSyncError == nil)
+    let section = MeconDiagnostics.section(model: model, coverage: nil)
+    #expect(section.contains("Endpoint host: \(workingHost)"))
+    #expect(section.contains("Last sync error: none"))
+    await model.signOut()
   }
 
   @Test
