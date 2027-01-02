@@ -721,9 +721,13 @@ final class MeconBackendModel {
   /// In discovery mode a send is bound to the instance it was first posted to: it is
   /// checked only while the account is on an endpoint of that instance, and never posted
   /// to another (another instance cannot deduplicate it).
+  ///
+  /// The repeat is posted even if sending has been switched off since: the Backend may hold
+  /// the attempt, and only its answer can tell. The send stays "not confirmed" until an
+  /// answer proves either way.
   func checkAgain(_ id: String) {
     guard let item = outgoing.first(where: { $0.id == id }), item.canCheckAgain, isOnInstance(of: item) else { return }
-    if case .notConfirmed = item.phase { submit(id) } else { follow(id) }
+    if case .notConfirmed = item.phase { submit(id, repeating: true) } else { follow(id) }
   }
 
   /// Whether the account is on the instance the send is bound to (always, in manual mode).
@@ -791,10 +795,12 @@ final class MeconBackendModel {
     }
   }
 
-  private func submit(_ id: String) {
+  /// `repeating`: the same request was posted before and its outcome is unknown.
+  private func submit(_ id: String, repeating: Bool = false) {
     guard let index = outgoing.firstIndex(where: { $0.id == id }) else { return }
+    let signedOut: BackendOutgoing.Phase = repeating ? .notConfirmed : .refused(.signedOut)
     guard let scope = syncScope else {
-      outgoing[index].phase = .refused(.signedOut)
+      outgoing[index].phase = signedOut
       return
     }
     outgoing[index].phase = .submitting
@@ -805,7 +811,7 @@ final class MeconBackendModel {
     sendTasks[id]?.cancel()
     sendTasks[id] = Task { [weak self] in
       guard let client = await account.client else {
-        self?.update(id, scope, .refused(.signedOut))
+        self?.update(id, scope, signedOut)
         return
       }
       // A switch since `submit` made this send "not confirmed"; it is not posted anywhere.
@@ -813,10 +819,10 @@ final class MeconBackendModel {
             self?.outgoing.first(where: { $0.id == id })?.phase == .submitting
       else { return }
       do {
-        let attempt = try await client.createSendAttempt(request)
+        let attempt = try await client.createSendAttempt(request, repeating: repeating)
         self?.update(id, scope, .accepted(attempt))
         await self?.poll(id, scope: scope, client: client)
-      } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+      } catch let error as ReaderAPIError where repeating ? error.isDefiniteRepeatRefusal : error.isDefiniteSendRefusal {
         MeconLog.backend.warning("send refused attempt=\(MeconLog.id(id)) \(error.logDescription)")
         var refusal = BackendOutgoing.refusal(for: error)
         await self?.reloadForStaleIdentity(scope, after: error)
@@ -824,7 +830,8 @@ final class MeconBackendModel {
         self?.update(id, scope, .refused(refusal))
       } catch {
         MeconLog.backend.warning("send not confirmed attempt=\(MeconLog.id(id)) \(MeconLog.describe(error))")
-        // A lost answer, a timeout or a 5xx: the attempt may exist.
+        // A lost answer, a timeout or a 5xx, or a repeat the Backend did not look up: the
+        // attempt may exist.
         self?.update(id, scope, .notConfirmed)
       }
     }

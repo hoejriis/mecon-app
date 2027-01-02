@@ -126,6 +126,19 @@ import Testing
     expectEqual(missing, DiscoverySendResult(posted: false, reason: "no_such_attempt"))
   }
 
+  @Test func `a check answered 200 with the attempt the endpoint holds ends accepted`() async throws {
+    let h = try await harness()
+    await h.advance(2)
+    h.client.saveDraft(id: "d1", text: "x")
+    h.world.outcomes["a1"] = ["lost_response", "held"]
+    let lost = await h.client.send(attempt: "a1", draft: "d1")
+    expectEqual(lost.state, .ambiguous)
+    let check = await h.client.recheck(attempt: "a1")
+    expectTrue(check.rechecked)
+    expectEqual(check.send, DiscoverySendResult(posted: true, state: .accepted))
+    expectEqual(h.client.store.attempts.first { $0.id == "a1" }?.state, .accepted)
+  }
+
   @Test func `only 400, 403, 404, 409 and 422 are definite refusals`() {
     expectEqual(definiteSendRefusals, [400, 403, 404, 409, 422])
   }

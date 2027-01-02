@@ -186,6 +186,47 @@ import Testing
     expectEqual(posts[0].header("Idempotency-Key"), posts[1].header("Idempotency-Key"))
   }
 
+  @Test func `a repeat is posted after sending was switched off, and a new send is not`() async throws {
+    let off = Lock(false)
+    let posts = Lock(0)
+    let transport = MockTransport(handler: router([
+      "/session": { _ in
+        let state = off.with { $0 } ? "unavailable" : "available"
+        return jsonResponse(self.sendSession(send: state, extensions: state))
+      },
+      "/send-attempts": { _ in
+        posts.with { $0 += 1; return $0 } == 1
+          ? jsonResponse(503, errorBody("unavailable", retryable: true))
+          : jsonResponse(200, self.attemptJSON(status: "transmitted"))
+      },
+    ]))
+    let client = makeClient(transport)
+    let send = request(scope: "scp_synthetic_regional")
+    do {
+      _ = try await client.createSendAttempt(send); failTest()
+    } catch let error as ReaderAPIError {
+      expectFalse(error.isDefiniteSendRefusal)
+    }
+    off.with { $0 = true }
+    try await client.session()
+
+    do {
+      _ = try await client.createSendAttempt(send); failTest("a new send needs the capability")
+    } catch let error as ReaderAPIError {
+      guard case .unsupportedOperation = error else { failTest("\(error)"); return }
+      expectTrue(error.isDefiniteSendRefusal)
+      expectFalse(error.isDefiniteRepeatRefusal)
+    }
+    expectEqual(posts.with { $0 }, 1)
+
+    let attempt = try await client.createSendAttempt(send, repeating: true)
+    expectEqual(attempt.status, .transmitted)
+    let sent = transport.requests.filter { $0.url.path.hasSuffix("/send-attempts") }
+    expectEqual(sent.count, 2)
+    expectEqual(sent[0].body, sent[1].body)
+    expectEqual(sent[0].header("Idempotency-Key"), sent[1].header("Idempotency-Key"))
+  }
+
   @Test func `a CSRF refusal is retried once with the same key`() async throws {
     let tokens = Lock(["csrf_synthetic_OLD_OLD_OLD_", "csrf_synthetic_NEW_NEW_NEW_"])
     let transport = MockTransport(handler: router([
@@ -268,6 +309,27 @@ import Testing
     }
     for error in ambiguous {
       expectFalse(error.isDefiniteSendRefusal, "\(error)")
+      expectFalse(error.isDefiniteRepeatRefusal, "\(error)")
+    }
+  }
+
+  @Test func `a repeat is refused for certain only by an answer given after the attempt was looked up`() {
+    let looked: [(Int, String)] = [
+      (403, "sending_disabled"), (403, "forbidden"), (404, "not_found"), (409, "conflict"),
+      (422, "scope_not_available"), (422, "over_budget"), (400, "invalid"),
+    ]
+    for (status, code) in looked {
+      expectTrue(apiError(status: status, headers: [:], body: errorBody(code)).isDefiniteRepeatRefusal, "\(status) \(code)")
+    }
+    let before: [(Int, String)] = [
+      (401, "unauthenticated"), (403, "csrf_failed"), (403, "origin_rejected"),
+      (429, "throttled"), (429, "rate_limited"), (503, "unavailable"),
+    ]
+    for (status, code) in before {
+      expectFalse(apiError(status: status, headers: [:], body: errorBody(code)).isDefiniteRepeatRefusal, "\(status) \(code)")
+    }
+    for error: ReaderAPIError in [.forbidden(nil), .unsupportedOperation("x"), .invalidArgument("x"), .insecureBaseURL("x")] {
+      expectFalse(error.isDefiniteRepeatRefusal, "\(error)")
     }
   }
 
