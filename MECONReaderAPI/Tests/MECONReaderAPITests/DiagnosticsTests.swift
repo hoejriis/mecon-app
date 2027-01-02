@@ -263,6 +263,113 @@ struct DiagnosticsTests {
     }
 
     let stream = reports.steps.filter { $0.hasPrefix("stream") }
-    #expect(stream == ["stream ok -", "stream transport -", "stream ok -"])
+    #expect(stream == ["stream ok -", "stream transport -", "stream ok -", "stream cancelled -"])
+  }
+
+  // MARK: Every end of the stream, and the reads outside a load
+
+  /// The steps one sync reports over the lists already held, until `stop` holds or it ends.
+  private func steps(
+    _ server: AccountSyncTests.Server, _ events: [String],
+    onceHeld change: (inout AccountSyncTests.Server.State) -> Void = { _ in },
+    until stop: @escaping @Sendable ([SyncUpdate]) -> Bool = { _ in false }
+  ) async -> [String] {
+    let cache = await AccountSyncTests.held(server)
+    server.set(change)
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let (sync, _) = AccountSyncTests.make(server, scripts: [.frames(events, ends: false)], cache: cache, resumeFrom: "c0")
+    await Observed.$here.withValue(true) { _ = await AccountSyncTests.run(sync, until: stop) }
+    return reports.steps
+  }
+
+  @Test
+  func `a cancelled stream reports one end`() async {
+    let steps = await steps(AccountSyncTests.Server(), [], until: { updates in
+      AccountSyncTests.statuses(updates).contains { if case .live = $0 { true } else { false } }
+    })
+    #expect(steps == ["stream ok -", "stream cancelled -"])
+  }
+
+  @Test
+  func `a revoked session ends the stream with the kind of its error`() async {
+    let steps = await steps(AccountSyncTests.Server(), [AccountSyncTests.event("e1", "session_revoked", nil)])
+    #expect(steps == ["stream ok -", "stream unauthenticated -"])
+  }
+
+  @Test
+  func `an event whose read ends the sync ends the stream with that error`() async {
+    let steps = await steps(
+      AccountSyncTests.Server(), [AccountSyncTests.event("e1", "message")], onceHeld: { $0.conversationFailures = [401] }
+    )
+    #expect(steps == ["stream ok -", "conversation_refresh unauthenticated -", "stream unauthenticated -"])
+  }
+
+  @Test
+  func `another account found by an event's reload ends the stream with an error`() async {
+    let steps = await steps(
+      AccountSyncTests.Server(), [AccountSyncTests.event("e1", "authorization_changed", nil)],
+      onceHeld: { $0.bobAfterSessionReads = 0 }
+    )
+    #expect(steps.filter { $0.hasPrefix("stream") } == ["stream ok -", "stream error -"])
+  }
+
+  @Test
+  func `the reads an event asks for are reported as steps`() async {
+    let steps = await steps(AccountSyncTests.Server(), [
+      AccountSyncTests.event("e1", "message"), AccountSyncTests.event("e2", "device_status", "dev_x_1"),
+    ], until: { AccountSyncTests.snapshots($0).count == 2 })
+    #expect(steps == ["stream ok -", "conversation_refresh ok -", "devices_refresh ok 1", "stream cancelled -"])
+  }
+
+  @Test
+  func `the account check after a history read is a step of its own`() async {
+    let server = AccountSyncTests.Server()
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    await Observed.$here.withValue(true) { _ = await AccountSyncTests.held(server) }
+    #expect(reports.steps.filter { $0.hasPrefix("history") } == ["history ok 1", "history_confirm ok -"])
+  }
+
+  @Test
+  func `the account check after the rest of the contacts is a step of its own`() async {
+    let contacts = ContactsLoadTests.Contacts()
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let server = AccountSyncTests.Server()
+    let (sync, _) = AccountSyncTests.make(server, scripts: [.frames([], ends: false)], handler: contacts.handler(server))
+    await Observed.$here.withValue(true) {
+      _ = await AccountSyncTests.run(sync) { ContactsLoadTests.states($0).last == .loaded }
+    }
+    #expect(reports.steps.filter { $0.hasPrefix("contacts") } == ["contacts ok 1", "contacts ok 2", "contacts_confirm ok -"])
+  }
+
+  /// The session becomes another user's after this many reads: two belong to the load, and the third is the
+  /// check after a history read.
+  @Test(arguments: [(1, "confirm"), (2, "history_confirm")])
+  func `a check that finds another account is reported as failed`(sessionReads: Int, step: String) async {
+    let server = AccountSyncTests.Server()
+    server.set { $0.bobAfterSessionReads = sessionReads }
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    await Observed.$here.withValue(true) { _ = await AccountSyncTests.held(server) }
+    #expect(reports.steps.filter { $0.contains("confirm") }.last == "\(step) error -")
+  }
+
+  @Test
+  func `a check after the rest of the contacts that finds another account is reported as failed`() async {
+    let contacts = ContactsLoadTests.Contacts()
+    let reports = Reports()
+    reports.install()
+    defer { Reports.uninstall() }
+    let server = AccountSyncTests.Server()
+    server.set { $0.bobAfterSessionReads = 2 }
+    let (sync, _) = AccountSyncTests.make(server, scripts: [.frames([], ends: false)], handler: contacts.handler(server))
+    await Observed.$here.withValue(true) { _ = await AccountSyncTests.run(sync) { _ in false } }
+    #expect(reports.steps.filter { $0.contains("confirm") } == ["confirm ok -", "contacts_confirm error -"])
   }
 }

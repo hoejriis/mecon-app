@@ -465,6 +465,16 @@ struct MeconBackendLogTests {
   }
 
   @Test
+  func `a request the discovery transport refused gets a line without its query or a secret`() async throws {
+    let token = String(repeating: "0a1b2c3d", count: 8)
+    let lines = try await record {
+      MeconLog.record(ReaderAPIRouteRefusal(reason: .routeNotAllowed, target: "/internal/\(token)?nonce=n1"))
+    }
+    #expect(lines.has("MeconBackend: request not sent: reason=route_not_allowed path=/internal/redacted"))
+    #expect(!lines.all.contains { $0.contains(token) || $0.contains("nonce") })
+  }
+
+  @Test
   func `an id that looks like a secret is redacted`() {
     let hex = String(repeating: "0a1b2c3d", count: 8)
     let session = "Zm9vYmFy-c2Vzc2lvbl92YWx1ZQ_Q1NSRnRva2VuMTIz"
