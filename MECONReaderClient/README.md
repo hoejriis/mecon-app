@@ -2,7 +2,7 @@
 
 Two generated clients, each a module of its own because every generated client has the same type names.
 
-`MECONReaderClient` is a Reader API client generated from the vendored reader-api contract ([`MECONReaderAPI/Contract`](../MECONReaderAPI/Contract/PIN.md), the one Backend pin). [`MECONReaderAPI`](../MECONReaderAPI/README.md) uses it for every read and wraps it in the models the app uses.
+`MECONReaderClient` is a Reader API client generated from the vendored reader-api contract ([`MECONReaderAPI/Contract`](../MECONReaderAPI/Contract/PIN.md), the one Backend pin). [`MECONReaderAPI`](../MECONReaderAPI/README.md) builds every Reader API request with it and wraps its answers in the models the app uses.
 
 `MECONCoverageClient` is generated from the vendored coverage-ingestion contract. It has the one route the app calls, the native upload; `CoverageUploader` sends every batch through it. The credential and consent calls are Reader API routes and belong to the first client.
 
