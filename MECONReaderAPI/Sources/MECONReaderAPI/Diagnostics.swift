@@ -237,6 +237,36 @@ public enum ReaderAPIPhaseLog {
   }
 }
 
+/// A request the discovery transport refused to send because its path is not one of `RouteGuard`'s, reduced to what may be logged.
+public struct ReaderAPIRouteRefusal: Sendable, Equatable {
+  public let reason: RouteRefusal
+  /// The path without its query. The path is not one the client knows, so a segment may be anything, a token included: one that is
+  /// not shaped like an identifier is `unreadable`, one that could be a secret is `redacted` (`LogIdentifier.filter`).
+  public let path: String
+
+  /// - Parameter target: the path as it was to be requested, with its query if it has one.
+  public init(reason: RouteRefusal, target: String) {
+    self.reason = reason
+    path = RouteGuard.path(ofTarget: target).split(separator: "/", omittingEmptySubsequences: false)
+      .map { $0.isEmpty ? "" : LogIdentifier.filter(String($0)) ?? "unreadable" }.joined(separator: "/")
+  }
+}
+
+/// The process-wide observer of the requests the discovery transport refused to send.
+public enum ReaderAPIRouteRefusalLog {
+  private final class Box: @unchecked Sendable {
+    let lock = NSLock()
+    var observer: (@Sendable (ReaderAPIRouteRefusal) -> Void)?
+  }
+
+  private static let box = Box()
+
+  public static var observer: (@Sendable (ReaderAPIRouteRefusal) -> Void)? {
+    get { box.lock.lock(); defer { box.lock.unlock() }; return box.observer }
+    set { box.lock.lock(); defer { box.lock.unlock() }; box.observer = newValue }
+  }
+}
+
 /// The process-wide observer of the client's exchanges. The package has no logger of its own.
 public enum ReaderAPIExchangeLog {
   private final class Box: @unchecked Sendable {

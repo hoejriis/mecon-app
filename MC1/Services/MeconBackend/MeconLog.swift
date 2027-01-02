@@ -83,7 +83,13 @@ struct MeconLog: Sendable {
       MeconLog.record($0)
     }
     ReaderAPIPhaseLog.observer = { MeconWorkLog.current.add($0) }
+    ReaderAPIRouteRefusalLog.observer = { MeconLog.record($0) }
   }()
+
+  /// A request the discovery transport did not send: its path is not a route of the client. That is a fault in the client.
+  static func record(_ refusal: ReaderAPIRouteRefusal) {
+    backend.error("request not sent: reason=\(refusal.reason.rawValue) path=\(refusal.path)")
+  }
 
   /// A request slower than this is logged even when it succeeded.
   static let slowRequest = Duration.seconds(2)
