@@ -2479,6 +2479,9 @@
 /* Shown when a stored session is no longer valid */
 "mecon_backend.ended.session_expired" = "Your session has ended. Sign in again.";
 
+/* Shown when the Backend revoked the session or the device's credential */
+"mecon_backend.ended.revoked" = "This session was revoked, and what this device kept for offline use was removed. Sign in again.";
+
 /* Shown when the link was opened but this app did not receive the sign-in */
 "mecon_backend.ended.approval_lost" = "The link was opened, but this app did not receive the sign-in. Send a new link.";
 
@@ -2674,6 +2677,69 @@
 /* MECON Backend: Shown when an invitation arrives while a Deployment is already joined */
 "mecon_backend.join.already_joined" = "This app has already joined a Deployment. Leave it before joining from another invitation.";
 // MARK: - MECON Backend contact and channel writes
+
+/* MECON Backend: section header for the devices assigned to the account */
+"mecon_backend.devices.header" = "Devices";
+
+/* MECON Backend: a device's type, a Companion radio */
+"mecon_backend.devices.role.companion" = "Companion";
+
+/* MECON Backend: a device's type, a repeater */
+"mecon_backend.devices.role.repeater" = "Repeater";
+
+/* MECON Backend: a device's type, a room server */
+"mecon_backend.devices.role.room_server" = "Room server";
+
+/* MECON Backend: a device's type when the Backend does not know it */
+"mecon_backend.devices.role.unknown" = "Unknown type";
+
+/* MECON Backend: section header for the offers to assign a device to the account */
+"mecon_backend.offers.header" = "Device Offers";
+
+/* MECON Backend: footer explaining what accepting a device offer does */
+"mecon_backend.offers.footer" = "Accepting assigns the device to your account at once. Declining ends the offer.";
+
+/* MECON Backend: who offers the device (first argument) and when the offer expires (second) */
+"mecon_backend.offers.detail" = "Offered by %@. Expires %@.";
+
+/* MECON Backend: button that accepts a device offer */
+"mecon_backend.offers.accept" = "Accept";
+
+/* MECON Backend: button that declines a device offer */
+"mecon_backend.offers.decline" = "Decline";
+
+/* MECON Backend: title of the question before a device offer is declined; the argument is the device's name */
+"mecon_backend.offers.confirm_decline" = "Decline %@?";
+
+/* MECON Backend: a device offer the user accepted */
+"mecon_backend.offers.accepted" = "Accepted. The device is assigned to you.";
+
+/* MECON Backend: a device offer the user declined */
+"mecon_backend.offers.declined" = "Declined.";
+
+/* MECON Backend: shown when the device offers could not be read */
+"mecon_backend.offers.failed" = "The device offers could not be read.";
+
+/* MECON Backend: an answer refused because the offer expired */
+"mecon_backend.offers.refused.expired" = "The offer has expired. Nothing was changed.";
+
+/* MECON Backend: an answer refused because the offer was answered before */
+"mecon_backend.offers.refused.answered" = "The offer was already answered.";
+
+/* MECON Backend: an answer refused because the offer was withdrawn or replaced */
+"mecon_backend.offers.refused.withdrawn" = "The offer was withdrawn. Nothing was changed.";
+
+/* MECON Backend: an accept refused because the offerer may no longer assign the device */
+"mecon_backend.offers.refused.authority_lost" = "Whoever made this offer may no longer assign the device. You can only decline it.";
+
+/* MECON Backend: an accept refused because another account has the device */
+"mecon_backend.offers.refused.device_assigned" = "The device is assigned to another account. Nothing was changed.";
+
+/* MECON Backend: an answer refused because the Backend does not know the offer */
+"mecon_backend.offers.refused.not_found" = "The Backend no longer has this offer.";
+
+/* MECON Backend: an answer not sent because the Backend does not serve device offers */
+"mecon_backend.offers.refused.not_offered" = "This Backend does not offer device assignment.";
 
 /* MECON Backend: section header for the links to an identity's Backend contacts and channels */
 "mecon_backend.writes.header" = "Contacts and Channels";

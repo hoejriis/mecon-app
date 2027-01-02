@@ -19,6 +19,7 @@ Unless it is asked to, no test touches a real Backend or a real account: they us
 | Sending, and mapping a conversation to the connected device | `createSendAttempt`, `reportLocalSend`, `LocalMapping` |
 | One timeline from the Backend's and the Companion's copies | `ConversationReconciler` |
 | Joining a Deployment, endpoint choice and failover | `EndpointDiscoveryRunner`, `InvitationParser` |
+| Device assignment offers | `AssignmentOffers.swift` |
 | Offline leases, the encrypted store, offline sends | `LeaseVerifier`, `OfflineCache`, `OfflineGate` |
 | Coverage: sources and credentials, the outbox and upload | `CoverageSourcesClient.swift`, `CoverageUploadController` |
 
@@ -48,6 +49,8 @@ Unless it is asked to, no test touches a real Backend or a real account: they us
 | `maxEventDataBytes` | 1 MiB | the `data` of one event |
 | `maxBodyBytes` | 8 MiB | a JSON response body, error bodies included |
 
+**Opening the event stream.** On Apple platforms the stream opens when the first bytes of the body arrive, not at the response head (`DarwinEventStreamTests`). The connect timeout (30 s) therefore also covers the wait for the first frame or heartbeat, which the contract asks for within 25 s.
+
 **Pinned endpoints.** A `pinned_spki` endpoint is accepted on Apple platforms only when its key matches the catalogue's pin, with no fallback to the system store; on Linux it is refused. The key must be P-256, P-384, RSA 2048 or RSA 4096.
 
 ## Running the tests
@@ -64,4 +67,4 @@ The journeys against mecon-backend's app test endpoint are described in [Testing
 
 ## Not implemented
 
-Web Push, device assignment offers and Backend reports; the event stream and sends in endpoint discovery's own transport; Reader API traffic to a pinned endpoint; TLS pinning and background tasks for the coverage upload; the coverage contract's compatibility and federation routes.
+Web Push and Backend reports; the event stream and sends in endpoint discovery's own transport; Reader API traffic to a pinned endpoint; TLS pinning and background tasks for the coverage upload; the coverage contract's compatibility and federation routes.

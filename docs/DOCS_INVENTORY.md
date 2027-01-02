@@ -9,6 +9,7 @@ Every Markdown file in the repository, with its purpose. The DocC articles of th
 | `SECURITY.md` | How to report a security problem. |
 | `TRANSLATIONS.md` | How to contribute and check translations. |
 | `docs/ARCHITECTURE.md` | The app's place in MECON, its boundaries, interfaces, messaging, trust, offline, capture and coverage rules, as shipped. |
+| `docs/OfflineAndEndpoints.md` | Offline authorisation and multiple endpoints: threat model, states and transitions, conformance checks, known gaps and open choices. |
 | `docs/ROADMAP.md` | What the app is, what is shipped, the principles, and the tracker for planned work. |
 | `docs/Development.md` | Building, coding conventions, linting and diagnostics. |
 | `docs/Testing.md` | Running tests, the Backend journey, CI scripts and the tag and TestFlight flow. |

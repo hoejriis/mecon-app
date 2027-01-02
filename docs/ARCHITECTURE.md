@@ -63,11 +63,13 @@ One command goes to one endpoint. A switch keeps drafts and every attempt id; a 
 
 **Contacts and channels.** The MECON Backend page lists each identity's contacts and channels, apart from the radio's own, and changes them on the identity's Companion through the Backend when it offers `contact_channel_writes`; otherwise they are read-only. A write keeps its idempotency key and shows its state. Only an applied write reads as done, and nothing is sent again unless the user asks.
 
+**Devices and offers.** The MECON Backend page lists the account's devices. When the session offers `assignment_offers` it also lists the open offers to assign a device to the account, read each time the page opens, each with Accept and Decline. An accepted offer is followed by a read of the devices, identities and conversations. An answer is posted once and keeps its idempotency key; one that is not confirmed is posted again only when the user asks. When the offerer may no longer assign the device, only Decline stays.
+
 **Push.** When the session offers `push_native`, the app registers its APNs token with the Backend and removes it at sign-out, when the Backend is removed and before switching to another address. A push carries only a conversation reference; the app then reads from the Backend.
 
 **Reports.** A radio sender can be reported from a message or a contact: the sender is blocked on the device and nothing is sent.
 
-**Offline cache and lease.** A signed-in account's conversations, messages, lease, lease keys and clock high-water mark are kept in one encrypted store per user and Deployment or host.
+**Offline cache and lease.** (The threat model, states, conformance checks and known gaps are in [OfflineAndEndpoints.md](OfflineAndEndpoints.md).) A signed-in account's conversations, messages, lease, lease keys and clock high-water mark are kept in one encrypted store per user and Deployment or host.
 
 - It is sealed with AES-256-GCM under a random key of its own. The key is a Keychain item readable only while this device is unlocked (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`), never synchronised. The file is excluded from backups and written with complete file protection.
 - History is kept at most 30 days and within 50 MB, oldest out first; drafts and attempts are bounded apart from it.

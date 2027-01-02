@@ -23,6 +23,10 @@ struct RetirementContractCallerTests {
       }
       let source = try #require(fixture.manager.currentConnection)
       let sourceServices = try #require(fixture.manager.services)
+      // Connecting schedules badge updates that publish 100 ms later. This one replaces any still pending and is awaited, so none can land
+      // after the badges are captured below.
+      await sourceServices.notificationService.updateBadgeCount()
+      #expect(!fixture.firstNotifications.badges.isEmpty)
       let frame = ContactFrame(
         publicKey: Data(repeating: 41, count: ProtocolLimits.publicKeySize), type: .chat,
         flags: 0, outPathLength: 0, outPath: Data(), name: "Deleted", lastAdvertTimestamp: 0,

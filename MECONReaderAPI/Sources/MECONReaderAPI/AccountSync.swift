@@ -277,6 +277,32 @@ public actor AccountSync {
     let asked = now()
     if let last = lastRequestedReload, asked.timeIntervalSince(last) < Self.minimumRequestedReloadInterval { return }
     lastRequestedReload = asked
+    startRequestedReload()
+  }
+
+  /// Reads the whole snapshot again after a change the caller made, such as an accepted
+  /// device. Returns once the read has ended, whether or not it succeeded; one that fails for
+  /// a while stays owed, as with `requestReload()`.
+  ///
+  /// Never dropped for a read already under way, which may have been answered before the
+  /// change: this one follows it.
+  public func reloadAfterChange() async {
+    guard !finished, !hasEnded else { return }
+    guard following != nil else {
+      // `run` reads it once the stream is connected, if not before.
+      if !reloadPending { pendingReloadIsRequested = true }
+      reloadPending = true
+      return
+    }
+    await requestedReload?.value
+    _ = await lastReload?.value
+    guard !finished, !hasEnded else { return }
+    // One requested meanwhile began after the change.
+    if requestedReload == nil { startRequestedReload() }
+    await requestedReload?.value
+  }
+
+  private func startRequestedReload() {
     let before = status
     set(.reloading)
     if !reloadPending { pendingReloadIsRequested = true }

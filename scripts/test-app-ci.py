@@ -118,6 +118,11 @@ def stop(process, rows):
     process.wait(timeout=COMMAND_TIMEOUT_SECONDS)
 
 
+# Compile jobs for the app build. One per core swaps the shared runner host and starves
+# CPU-bound jobs beside it; parallel testing is already off in make test-app.
+BUILD_JOBS = 4
+
+
 def run(artifacts, timeout, extra_arguments):
     artifacts.mkdir(parents=True, exist_ok=False)
     for executable in ["make", "xcodebuild", "xcodegen", "swiftgen", "xcsift", "xcrun", "sample"]:
@@ -127,7 +132,7 @@ def run(artifacts, timeout, extra_arguments):
                  "-derivedDataPath", DERIVED_DATA,
                  *(["-clonedSourcePackagesDirPath", SOURCE_PACKAGES] if SOURCE_PACKAGES else []),
                  'CODE_SIGN_IDENTITY=-', "CODE_SIGNING_REQUIRED=NO", "CODE_SIGNING_ALLOWED=NO",
-                 "COMPILER_INDEX_STORE_ENABLE=NO", *extra_arguments]
+                 "COMPILER_INDEX_STORE_ENABLE=NO", "-jobs", str(BUILD_JOBS), *extra_arguments]
     # Outside CI the build and test run at background priority (scripts/low_priority.sh).
     command = [str(ROOT / "scripts" / "low_priority.sh"), "make", "test-app", f"SIM={SIMULATOR}",
                f"XCODEBUILD_TEST_ARGS={shlex.join(arguments)}",

@@ -6238,6 +6238,20 @@ public enum L10n {
           return L10n.tr("Settings", "mecon_backend.conversations.unread_capped", p1, fallback: "%d+ unread")
         }
       }
+      public enum Devices {
+        /// MECON Backend: section header for the devices assigned to the account
+        public static let header = L10n.tr("Settings", "mecon_backend.devices.header", fallback: "Devices")
+        public enum Role {
+          /// MECON Backend: a device's type, a Companion radio
+          public static let companion = L10n.tr("Settings", "mecon_backend.devices.role.companion", fallback: "Companion")
+          /// MECON Backend: a device's type, a repeater
+          public static let repeater = L10n.tr("Settings", "mecon_backend.devices.role.repeater", fallback: "Repeater")
+          /// MECON Backend: a device's type, a room server
+          public static let roomServer = L10n.tr("Settings", "mecon_backend.devices.role.room_server", fallback: "Room server")
+          /// MECON Backend: a device's type when the Backend does not know it
+          public static let unknown = L10n.tr("Settings", "mecon_backend.devices.role.unknown", fallback: "Unknown type")
+        }
+      }
       public enum Email {
         /// Placeholder for the e-mail address used to sign in
         public static let placeholder = L10n.tr("Settings", "mecon_backend.email.placeholder", fallback: "Email")
@@ -6251,6 +6265,8 @@ public enum L10n {
         public static let codeAttemptsExhausted = L10n.tr("Settings", "mecon_backend.ended.code_attempts_exhausted", fallback: "Too many wrong codes. Send a new link.")
         /// Shown when the sign-in link expired
         public static let linkExpired = L10n.tr("Settings", "mecon_backend.ended.link_expired", fallback: "The link expired before it was opened. Send a new link.")
+        /// Shown when the Backend revoked the session or the device's credential
+        public static let revoked = L10n.tr("Settings", "mecon_backend.ended.revoked", fallback: "This session was revoked, and what this device kept for offline use was removed. Sign in again.")
         /// Shown when a stored session is no longer valid
         public static let sessionExpired = L10n.tr("Settings", "mecon_backend.ended.session_expired", fallback: "Your session has ended. Sign in again.")
       }
@@ -6361,6 +6377,46 @@ public enum L10n {
         public static let join = L10n.tr("Settings", "mecon_backend.mode.join", fallback: "Join a Deployment")
         /// MECON Backend: Choice: one Backend address the user enters, for a self-hosted Backend
         public static let single = L10n.tr("Settings", "mecon_backend.mode.single", fallback: "Single endpoint (self-hosted)")
+      }
+      public enum Offers {
+        /// MECON Backend: button that accepts a device offer
+        public static let accept = L10n.tr("Settings", "mecon_backend.offers.accept", fallback: "Accept")
+        /// MECON Backend: a device offer the user accepted
+        public static let accepted = L10n.tr("Settings", "mecon_backend.offers.accepted", fallback: "Accepted. The device is assigned to you.")
+        /// MECON Backend: title of the question before a device offer is declined; the argument is the device's name
+        public static func confirmDecline(_ p1: Any) -> String {
+          return L10n.tr("Settings", "mecon_backend.offers.confirm_decline", String(describing: p1), fallback: "Decline %@?")
+        }
+        /// MECON Backend: button that declines a device offer
+        public static let decline = L10n.tr("Settings", "mecon_backend.offers.decline", fallback: "Decline")
+        /// MECON Backend: a device offer the user declined
+        public static let declined = L10n.tr("Settings", "mecon_backend.offers.declined", fallback: "Declined.")
+        /// MECON Backend: who offers the device (first argument) and when the offer expires (second)
+        public static func detail(_ p1: Any, _ p2: Any) -> String {
+          return L10n.tr("Settings", "mecon_backend.offers.detail", String(describing: p1), String(describing: p2), fallback: "Offered by %@. Expires %@.")
+        }
+        /// MECON Backend: shown when the device offers could not be read
+        public static let failed = L10n.tr("Settings", "mecon_backend.offers.failed", fallback: "The device offers could not be read.")
+        /// MECON Backend: footer explaining what accepting a device offer does
+        public static let footer = L10n.tr("Settings", "mecon_backend.offers.footer", fallback: "Accepting assigns the device to your account at once. Declining ends the offer.")
+        /// MECON Backend: section header for the offers to assign a device to the account
+        public static let header = L10n.tr("Settings", "mecon_backend.offers.header", fallback: "Device Offers")
+        public enum Refused {
+          /// MECON Backend: an answer refused because the offer was answered before
+          public static let answered = L10n.tr("Settings", "mecon_backend.offers.refused.answered", fallback: "The offer was already answered.")
+          /// MECON Backend: an accept refused because the offerer may no longer assign the device
+          public static let authorityLost = L10n.tr("Settings", "mecon_backend.offers.refused.authority_lost", fallback: "Whoever made this offer may no longer assign the device. You can only decline it.")
+          /// MECON Backend: an accept refused because another account has the device
+          public static let deviceAssigned = L10n.tr("Settings", "mecon_backend.offers.refused.device_assigned", fallback: "The device is assigned to another account. Nothing was changed.")
+          /// MECON Backend: an answer refused because the offer expired
+          public static let expired = L10n.tr("Settings", "mecon_backend.offers.refused.expired", fallback: "The offer has expired. Nothing was changed.")
+          /// MECON Backend: an answer refused because the Backend does not know the offer
+          public static let notFound = L10n.tr("Settings", "mecon_backend.offers.refused.not_found", fallback: "The Backend no longer has this offer.")
+          /// MECON Backend: an answer not sent because the Backend does not serve device offers
+          public static let notOffered = L10n.tr("Settings", "mecon_backend.offers.refused.not_offered", fallback: "This Backend does not offer device assignment.")
+          /// MECON Backend: an answer refused because the offer was withdrawn or replaced
+          public static let withdrawn = L10n.tr("Settings", "mecon_backend.offers.refused.withdrawn", fallback: "The offer was withdrawn. Nothing was changed.")
+        }
       }
       public enum Role {
         /// MECON Backend: identity role, another identity the user may send from

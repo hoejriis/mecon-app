@@ -1,0 +1,66 @@
+name: release-candidate
+
+# Cuts the release candidate that ci.yml's release-candidate job skipped inside the two-hour
+# window, without a new push to main. Run it by hand on main: it tags v<MARKETING_VERSION> on
+# main's tip with the same checks as the ci.yml job (ci/release_candidate.py): the tag absent,
+# the commit still main's tip, no release tag in the last two hours, and a successful
+# `ci / gate` status on that commit, read once: dispatch it only once main's CI is green, since
+# this job holds the one-job short lane that main's gate runs on. A skip is an error here
+# (--dispatched), so a run that tagged nothing ends red with its reason. The tag starts
+# testflight.yml as before.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-candidate:
+    name: release-candidate
+    runs-on: short
+    timeout-minutes: 10
+    concurrency:
+      group: release-candidate
+      cancel-in-progress: false
+    steps:
+      # Only main: the tag must land on main's tip (the script checks that again). Another ref
+      # fails here, before any secret is read, so the run is red rather than skipped.
+      - name: Only main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error title=release candidate::run this on main, not $REF"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Fetch tags
+        run: git fetch -q --force --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+
+      - name: Tag when due
+        # The same step as ci.yml's release-candidate job: the release deploy key (secret
+        # RELEASE_TAG_KEY) pushes the tag, so testflight.yml starts; the key file lives in the
+        # runner's temp directory and is removed when the step ends.
+        env:
+          RELEASE_TAG_KEY: ${{ secrets.RELEASE_TAG_KEY }}
+          RELEASE_TAG_SSH_URL: ${{ vars.RELEASE_TAG_SSH_URL }}
+          RELEASE_TAG_KNOWN_HOSTS: ${{ vars.RELEASE_TAG_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/release-tag-key"
+          known_hosts="$RUNNER_TEMP/release-tag-known-hosts"
+          # EXIT removes the files; a cancelled or timed-out step gets INT or TERM, which exit and so run it too.
+          trap 'rm -f "$key" "$known_hosts"' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          : > "$key"
+          if [ -n "$RELEASE_TAG_KEY" ]; then printf '%s\n' "$RELEASE_TAG_KEY" > "$key"; fi
+          printf '%s\n' "$RELEASE_TAG_KNOWN_HOSTS" > "$known_hosts"
+          env -u RELEASE_TAG_KEY RELEASE_TAG_KEY_FILE="$key" RELEASE_TAG_KNOWN_HOSTS_FILE="$known_hosts" \
+            python3 ci/release_candidate.py "$GITHUB_SHA" --dispatched
