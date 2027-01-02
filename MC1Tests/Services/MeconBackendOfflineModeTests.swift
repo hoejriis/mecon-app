@@ -434,6 +434,24 @@ struct MeconBackendOfflineModeTests {
   }
 
   @Test
+  func `leaving a Deployment marks the manual account's revocation too`() async throws {
+    let device = Device()
+    let backend = try await firstRunOnline(device)
+    backend.inner.endSession(code: "session_revoked")
+    let account = try revokedAccount(backend)
+    let model = MeconBackendModel(account: account, offlineCache: device.cache())
+    // Launched in a Deployment with no endpoint chosen: the manual account is first read on leaving.
+    await model.followDiscovery(deploymentID: "0123456789abcdef0123456789abcdef", endpoint: nil)
+    await model.leaveDiscovery()
+    #expect(model.state == .ended(.revoked))
+    await model.settleOfflineCache()
+    #expect(try device.keys.names().isEmpty)
+    // A read the model does not follow: only the mark tells the next launch.
+    await account.refreshSession()
+    #expect(try await device.cache().isPurgePending(namespace: Self.alice.namespace))
+  }
+
+  @Test
   func `a revoked answer to the offline reconnect try ends offline use`() async throws {
     let device = Device()
     let backend = try await firstRunOnline(device)
