@@ -156,6 +156,11 @@ final class MeconBackendModel {
   private(set) var contactEdits: [String: BackendContactEdit] = [:]
   /// The latest invite created per channel id.
   private(set) var invites: [String: BackendChannelInvite] = [:]
+  /// The device assignment offers last read, with the user's answers.
+  private(set) var offers: [BackendOffer] = []
+  /// The last read of the offers failed.
+  private(set) var offersFailed = false
+  private var offerTasks: [String: Task<Void, Never>] = [:]
   /// The encrypted offline cache (one store per user and Deployment or host). Nil keeps
   /// nothing on disk, as in tests that do not ask for it.
   private let offlineCache: OfflineCache?
@@ -497,6 +502,11 @@ final class MeconBackendModel {
     MeconLog.backend.info("history \(loaded ? "held" : "not read") conversation=\(MeconLog.id(conversationID)) "
       + "duration_ms=\(MeconLog.milliseconds(since: started))")
     return loaded
+  }
+
+  /// Reads the contacts again after they could not all be read.
+  func loadContacts() async {
+    await currentSync?.loadContacts()
   }
 
   /// Marks a conversation read up to its newest loaded message, when it has unread
@@ -1043,10 +1053,14 @@ final class MeconBackendModel {
     guard let client = await account.client else { return }
     let contacts = try? await Self.allContacts(client)
     let channels = try? await client.channels().items
-    guard syncScope == scope, var held = snapshot, contacts != nil || channels != nil else { return }
-    if let contacts { held.contacts = contacts }
-    if let channels { held.channels = channels }
-    await publishLists(held, scope: scope)
+    guard syncScope == scope, contacts != nil || channels != nil else { return }
+    await publishLists(scope: scope) {
+      if let contacts {
+        $0.contacts = contacts
+        $0.contactsState = .loaded
+      }
+      if let channels { $0.channels = channels }
+    }
     if catalogue != nil { await loadCatalogue() }
   }
 
@@ -1064,16 +1078,15 @@ final class MeconBackendModel {
     return items.filter { ids.insert($0.id).inserted }
   }
 
-  /// Shows a changed snapshot and keeps it as the account's cached one, so the event stream
-  /// applies its next change on top of it.
-  private func publishLists(_ changed: ReadSnapshot, scope: AccountScope) async {
+  /// Shows the snapshot with `change` and makes the same change to the account's cached one,
+  /// so the event stream applies its next change on top of it. Only the change: a history or
+  /// the rest of the contacts, read meanwhile, stay.
+  private func publishLists(scope: AccountScope, _ change: @escaping @Sendable (inout ReadSnapshot) -> Void) async {
+    guard var changed = snapshot else { return }
+    change(&changed)
     snapshot = changed
     recordOffline(changed)
-    // Only the lists: a history read meanwhile stays.
-    await cache.update(for: scope) {
-      $0.contacts = changed.contacts
-      $0.channels = changed.channels
-    }
+    await cache.update(for: scope, change)
   }
 
   /// Reads the channels the account may join.
@@ -1118,9 +1131,11 @@ final class MeconBackendModel {
     }
     guard syncScope == scope else { return }
     contactEdits[contactID] = result
-    if let saved, var held = snapshot, let index = held.contacts.firstIndex(where: { $0.id == contactID }) {
-      held.contacts[index] = saved
-      await publishLists(held, scope: scope)
+    if let saved {
+      await publishLists(scope: scope) {
+        guard let index = $0.contacts.firstIndex(where: { $0.id == contactID }) else { return }
+        $0.contacts[index] = saved
+      }
     }
   }
 
@@ -1165,6 +1180,112 @@ final class MeconBackendModel {
     catalogue = nil
     contactEdits = [:]
     invites = [:]
+    dropOffers()
+  }
+
+  // MARK: Device assignment offers
+
+  /// The account whose offers can be read; nil when the session serves none.
+  var offersScope: AccountScope? {
+    capabilities?.isAvailable(.assignmentOffers) == true ? syncScope : nil
+  }
+
+  /// Reads the open offers. An offer whose answer is under way or not confirmed stays, listed
+  /// or not; one answered before this read goes once it is no longer listed.
+  func loadOffers() async {
+    guard let scope = offersScope, let client = await account.client else { return }
+    let settled = Set(offers.filter { $0.answer?.phase == .done }.map(\.id))
+    do {
+      let listed = try await client.assignmentOffers().items
+      guard offersScope == scope else { return }
+      let answers = Dictionary(offers.map { ($0.id, $0.answer) }, uniquingKeysWith: { first, _ in first })
+      let ids = Set(listed.map(\.id))
+      let kept = offers.filter { !ids.contains($0.id) && ($0.isOpen || ($0.answer?.phase == .done && !settled.contains($0.id))) }
+      offers = kept + listed.map { BackendOffer(offer: $0, answer: answers[$0.id] ?? nil) }
+      offersFailed = false
+    } catch {
+      // The page was left.
+      guard !Task.isCancelled else { return }
+      MeconLog.backend.warning("offers failed \(MeconLog.describe(error))")
+      guard offersScope == scope else { return }
+      offersFailed = true
+    }
+  }
+
+  /// Answers an offer, when it may still be answered that way. Posted once.
+  func answerOffer(_ id: String, _ choice: BackendOffer.Choice) {
+    guard offersScope != nil, let index = offers.firstIndex(where: { $0.id == id }),
+          choice == .accept ? offers[index].canAccept : offers[index].canDecline
+    else { return }
+    postAnswer(BackendOffer.Answer(choice: choice, key: BackendWrite.newKey(), phase: .submitting), at: index)
+  }
+
+  /// The user's follow-up on an answer that was not confirmed: the same request with the same
+  /// key, which the Backend answers as the first time. Nothing calls this by itself.
+  func repeatOfferAnswer(_ id: String) {
+    guard offersScope != nil, let index = offers.firstIndex(where: { $0.id == id }), offers[index].canTryAgain,
+          var answer = offers[index].answer
+    else { return }
+    answer.phase = .submitting
+    postAnswer(answer, at: index, repeated: true)
+  }
+
+  private func postAnswer(_ answer: BackendOffer.Answer, at index: Int, repeated: Bool = false) {
+    let id = offers[index].id
+    offers[index].answer = answer
+    MeconLog.backend.info("offer answer requested choice=\(answer.choice.rawValue) offer=\(MeconLog.id(id))")
+    let account = account
+    offerTasks[id] = Task { [weak self] in
+      guard let client = await account.client else {
+        self?.settleAnswer(answer, to: id, repeated ? .notConfirmed : .refused(.other(.signedOut)))
+        return
+      }
+      guard !Task.isCancelled else { return }
+      do {
+        switch answer.choice {
+        case .accept: _ = try await client.acceptAssignmentOffer(id: id, idempotencyKey: answer.key)
+        case .decline: _ = try await client.declineAssignmentOffer(id: id, idempotencyKey: answer.key)
+        }
+        guard self?.settleAnswer(answer, to: id, .done) == true else { return }
+        if answer.choice == .accept { await self?.reloadForAcceptedOffer() }
+      } catch let error as ReaderAPIError where error.isDefiniteSendRefusal {
+        MeconLog.backend.warning("offer answer refused offer=\(MeconLog.id(id)) \(error.logDescription)")
+        let refusal = BackendOfferRefusal(error)
+        let phase: BackendOffer.Phase = repeated && !refusal.settlesRepeat ? .notConfirmed : .refused(refusal)
+        guard self?.settleAnswer(answer, to: id, phase) == true else { return }
+        // It may have been accepted elsewhere, or by an earlier answer that was lost.
+        if refusal == .offer(.answered) { await self?.reloadForAcceptedOffer() }
+      } catch {
+        MeconLog.backend.warning("offer answer not confirmed offer=\(MeconLog.id(id)) \(MeconLog.describe(error))")
+        self?.settleAnswer(answer, to: id, .notConfirmed)
+      }
+    }
+  }
+
+  /// False when the answer is no longer held: the account or its endpoint was left.
+  @discardableResult
+  private func settleAnswer(_ answer: BackendOffer.Answer, to id: String, _ phase: BackendOffer.Phase) -> Bool {
+    guard let index = offers.firstIndex(where: { $0.id == id }), offers[index].answer?.key == answer.key else { return false }
+    offers[index].answer?.phase = phase
+    return true
+  }
+
+  /// Reads the devices, identities and conversations again: the accepted device brings them.
+  private func reloadForAcceptedOffer() async {
+    // Not in the middle of a sync that is being paused or replaced.
+    await syncStep?.value
+    await currentSync?.reloadAfterChange()
+  }
+
+  /// Another account's or endpoint's offers are never shown. An answer under way may have
+  /// reached the Backend: the next read of the offers tells.
+  private func dropOffers() {
+    for task in offerTasks.values {
+      task.cancel()
+    }
+    offerTasks = [:]
+    offers = []
+    offersFailed = false
   }
 
   /// Starts the read-only sync again after it stopped on an error.
@@ -1299,6 +1420,7 @@ final class MeconBackendModel {
       resumeCursors = [:]
     } else {
       interruptSends()
+      dropOffers()
     }
     discovery = (deploymentID, next)
     MeconLog.backend.info("discovery switch deployment=\(MeconLog.id(deploymentID)) "
