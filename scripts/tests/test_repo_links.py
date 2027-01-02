@@ -2,7 +2,8 @@
 
 Tracker links (Issues, new Issue, tags), the clone URL and the in-app Feedback link stay on the forge, where Issues, pull
 requests, CI and release tags live. No forge ``src/branch`` documentation link may remain in tracked
-text files, except in the vendored contract copies, which are never edited here.
+text files, except in the vendored contract copies, which are never edited here,
+and the in-app privacy link, which opens the forge's copy.
 """
 
 import os
@@ -13,6 +14,8 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 FORGE_DOC = re.compile(r"git\.deimos\.dk/[^\s)\]\"'`]*/src/branch/")
 FORGE_LINK = re.compile(r"git\.deimos\.dk/hoejriis/[^\s)\]\"'`]*")
+ABOUT = "MC1/Views/Settings/Sections/AboutSection.swift"
+PRIVACY = "https://git.deimos.dk/hoejriis/mecon-app/src/branch/main/docs/PRIVACY.md"
 SUFFIXES = (".swift", ".md", ".yml", ".yaml", ".json", ".strings", ".xcstrings")
 SELF = "scripts/tests/test_repo_links.py"
 DOC_FILES = (
@@ -41,7 +44,12 @@ def lines(path):
 
 class RepoLinks(unittest.TestCase):
     def test_no_forge_source_link_is_left(self):
-        found = [f"{p}:{n}" for p in tracked_files() for n, line in lines(p) if FORGE_DOC.search(line)]
+        found = [
+            f"{p}:{n}"
+            for p in tracked_files()
+            for n, line in lines(p)
+            if FORGE_DOC.search(line.replace(f'"{PRIVACY}"', "") if p == ABOUT else line)
+        ]
         self.assertEqual(found, [])
 
     def test_documentation_links_use_github(self):
@@ -66,10 +74,8 @@ class RepoLinks(unittest.TestCase):
     def test_the_in_app_links(self):
         for path, needle in (
             ("MC1/Views/Settings/FeedbackView.swift", "https://git.deimos.dk/hoejriis/mecon-app/issues"),
-            (
-                "MC1/Views/Settings/Sections/AboutSection.swift",
-                "https://github.com/hoejriis/mecon-app/blob/main/docs/PRIVACY.md",
-            ),
+            (ABOUT, f'"{PRIVACY}"'),
+            ("MC1/Views/Settings/MeconAboutRows.swift", '"https://git.deimos.dk/hoejriis/mecon-app"'),
         ):
             with self.subTest(path=path), open(os.path.join(ROOT, path), encoding="utf-8") as handle:
                 self.assertIn(needle, handle.read())

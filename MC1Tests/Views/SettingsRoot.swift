@@ -18,6 +18,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
   case receptionCapture
   case coverage
   case feedback
+  case license
 
   var detail: SettingsDetail {
     switch self {
@@ -37,6 +38,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .receptionCapture: .receptionCapture
     case .coverage: .coverage
     case .feedback: .feedback
+    case .license: .license
     }
   }
 
@@ -62,6 +64,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .receptionCapture: L10n.Settings.ReceptionCapture.title
     case .coverage: L10n.Settings.Coverage.title
     case .feedback: L10n.Settings.Feedback.title
+    case .license: L10n.Settings.About.license
     }
   }
 
@@ -99,6 +102,8 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
       [L10n.Settings.Coverage.Mode.header]
     case .feedback:
       [L10n.Settings.Feedback.GitHub.link]
+    case .license:
+      ["GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007", "Preamble"]
     }
   }
 
@@ -120,6 +125,7 @@ enum SettingsRoot: CaseIterable, Sendable, CustomTestStringConvertible {
     case .receptionCapture: "receptionCapture"
     case .coverage: "coverage"
     case .feedback: "feedback"
+    case .license: "license"
     }
   }
 }

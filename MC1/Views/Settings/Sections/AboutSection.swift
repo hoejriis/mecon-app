@@ -11,6 +11,26 @@ struct AboutSection: View {
         TintedLabel(L10n.Settings.Feedback.title, systemImage: "exclamationmark.bubble")
       }
 
+      MeconAboutRows()
+
+      Link(destination: URL(string: "https://git.deimos.dk/hoejriis/mecon-app/src/branch/main/docs/PRIVACY.md")!) {
+        HStack {
+          TintedLabel(L10n.Settings.About.privacyPolicy, systemImage: "hand.raised")
+          Spacer()
+          Image(systemName: "arrow.up.right")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+        }
+      }
+      .foregroundStyle(.primary)
+    } header: {
+      Text(L10n.Settings.About.header)
+    } footer: {
+      MeconAboutBasis()
+    }
+    .themedRowBackground(theme, flatten: isSidebar)
+
+    Section {
       Link(destination: URL(string: "https://meshcore.io")!) {
         HStack {
           TintedLabel(L10n.Settings.About.website, systemImage: "globe")
@@ -43,20 +63,8 @@ struct AboutSection: View {
         }
       }
       .foregroundStyle(.primary)
-
-      Link(destination: URL(string: "https://github.com/hoejriis/mecon-app/blob/main/docs/PRIVACY.md")!) {
-        HStack {
-          TintedLabel(L10n.Settings.About.privacyPolicy, systemImage: "hand.raised")
-          Spacer()
-          Image(systemName: "arrow.up.right")
-            .font(.caption)
-            .foregroundStyle(.tertiary)
-        }
-      }
-      .foregroundStyle(.primary)
-
     } header: {
-      Text(L10n.Settings.About.header)
+      Text(L10n.Settings.About.upstreamHeader)
     }
     .themedRowBackground(theme, flatten: isSidebar)
   }

@@ -173,6 +173,7 @@ The `=== Backend ===` section ends with the last 500 Reader API requests and syn
 | Behaviour | Checked in the simulator | Not checked |
 |---|---|---|
 | Build identity | The Settings build identity line: version (build, commit), contract, Backend host and state | The commit a TestFlight build records (a local build shows `dev`) |
+| About and license | Settings › About names MeshCore One and GPL-3.0, has the source link, and opens the license text | That the source and privacy links open their pages |
 | Demo mode | Onboarding, three-tap demo unlock, demo chats listed, Demo Mode on in Settings | The "Continue in Demo Mode" label, which only a device build has (the test is skipped) |
 | Active coverage | Active coverage asks for consent and location, then the test can be run | Running the test against real repeaters |
 | Invitation link | An invitation link opens Settings > MECON Backend and starts a join | iOS handing a tapped `mecon.cloud/join` link to the app |

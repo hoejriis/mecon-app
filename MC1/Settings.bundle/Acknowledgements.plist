@@ -66,6 +66,46 @@
 			<key>Type</key>
 			<string>PSChildPaneSpecifier</string>
 		</dict>
+		<dict>
+			<key>File</key>
+			<string>Packages/MeshCore</string>
+			<key>Title</key>
+			<string>MeshCore</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>Packages/SwiftOpenAPIRuntime</string>
+			<key>Title</key>
+			<string>swift-openapi-runtime</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>Packages/SwiftHTTPTypes</string>
+			<key>Title</key>
+			<string>swift-http-types</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>Packages/SwiftCrypto</string>
+			<key>Title</key>
+			<string>swift-crypto</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
+		<dict>
+			<key>File</key>
+			<string>Packages/SwiftASN1</string>
+			<key>Title</key>
+			<string>swift-asn1</string>
+			<key>Type</key>
+			<string>PSChildPaneSpecifier</string>
+		</dict>
 	</array>
 	<key>StringsTable</key>
 	<string>Acknowledgements</string>

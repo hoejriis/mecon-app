@@ -17,6 +17,7 @@ struct MeconIdentifiersTests {
     "Chats/ConversationListContent.swift": [.chats],
     "Settings/CoverageView.swift": [.coverage, .coverageConsent],
     "Settings/InvitationScannerView.swift": [.scanner],
+    "Settings/MeconAboutRows.swift": [.about],
     "Settings/MeconBackendChannelsView.swift": [.channels],
     "Settings/MeconBackendContactsView.swift": [.contacts, .contact],
     "Settings/MeconBackendOffersSection.swift": [.offers],
@@ -24,6 +25,7 @@ struct MeconIdentifiersTests {
     "Settings/MeconBackendWriteRow.swift": [.writes],
     "Settings/MeconBuildIdentityLine.swift": [.settings],
     "Settings/MeconConversationView.swift": [.conversation, .history],
+    "Settings/MeconLicenseView.swift": [.about],
     "Settings/ReceptionCaptureView.swift": [.capture],
   ]
 

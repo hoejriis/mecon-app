@@ -225,6 +225,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_repo_links.py -v
 
+      - name: Every linked package has a notice
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 scripts/tests/test_package_notices.py -v
+
       - name: App usage descriptions
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_info_plist.py -v

@@ -44,6 +44,9 @@ targets:
           - "**/*.md"
       - path: AppIcon.icon
       - path: Shared
+      # Shown on Settings › About › License
+      - path: LICENSE
+        buildPhase: resources
     dependencies:
       - package: MC1Services
       - package: MECONReaderAPI

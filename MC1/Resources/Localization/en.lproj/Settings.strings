@@ -313,6 +313,18 @@
 /* Link to the privacy policy */
 "about.privacyPolicy" = "Privacy Policy";
 
+/* What the app is based on and its license, under the about links */
+"about.basis" = "MeshContinuum is based on MeshCore One. It is free software under the GNU General Public License, version 3.";
+
+/* Link to this app's source code */
+"about.source" = "Source Code";
+
+/* Row and title of the page with the text of the app's license */
+"about.license" = "License";
+
+/* Section header for the links to MeshCore One, the app this one is based on */
+"about.upstreamHeader" = "MeshCore and MeshCore One";
+
 // MARK: - Advanced Radio Section
 
 /* Section header for manual radio parameters on Settings → Radio. */

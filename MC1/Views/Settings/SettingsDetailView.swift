@@ -54,6 +54,8 @@ struct SettingsDetailView: View {
       CoverageView()
     case .feedback:
       FeedbackView()
+    case .license:
+      MeconLicenseView()
     }
   }
 }

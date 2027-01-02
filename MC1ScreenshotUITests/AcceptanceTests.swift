@@ -158,6 +158,25 @@ final class AcceptanceTests: AcceptanceTestCase {
     capture(app, "acceptance-build-identity")
   }
 
+  // MARK: - Issue #269
+
+  /// Settings > About: what the app is based on, the link to its source, and the license text.
+  func testIssue269AboutShowsTheBasisSourceAndLicense() {
+    let app = launchDemo()
+    openSettingsTab(app)
+    let license = element(app, .aboutLicense)
+    scrollUp(app, to: license)
+    XCTAssertTrue(element(app, .aboutSource).exists, "no link to the app's source")
+    let basis = element(app, .aboutBasis)
+    scrollUp(app, to: basis)
+    XCTAssertTrue(basis.label.contains("based on MeshCore One"), "unexpected statement: \(basis.label)")
+    capture(app, "acceptance-issue-269-about")
+    license.tap()
+    XCTAssertTrue(element(app, .aboutLicenseText).waitForExistence(timeout: Self.timeout), "the license page never appeared")
+    XCTAssertTrue(app.staticTexts["GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007"].exists, "the page does not show the license")
+    capture(app, "acceptance-issue-269-license")
+  }
+
   // MARK: - Issue #50
 
   /// Settings > Coverage: choosing Active and accepting asks for location; once allowed, the test

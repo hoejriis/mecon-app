@@ -85,7 +85,7 @@ MC1/Resources/Assets.xcassets/Theme/Spruce/Card.colorset/Contents.json	R	theme-r
 MC1/Resources/Assets.xcassets/Theme/Spruce/Contents.json	D	theme-removal
 MC1/Resources/Assets.xcassets/Theme/Spruce/Hashtag.colorset/Contents.json	D	theme-removal
 MC1/Resources/Assets.xcassets/Theme/Spruce/OutgoingText.colorset/Contents.json	D	theme-removal
-MC1/Resources/Generated/L10n.swift	M	theme-removal,iap-removal,identity-rename,backend-settings,backend-chats,coverage,reception-capture,report,offline,join-links,first-launch,feedback-links,chats-loading,unread-badges,mecon-logging
+MC1/Resources/Generated/L10n.swift	M	theme-removal,iap-removal,identity-rename,backend-settings,backend-chats,coverage,reception-capture,report,offline,join-links,first-launch,feedback-links,chats-loading,unread-badges,mecon-logging,about-license
 MC1/Resources/Localization/de.lproj/Contacts.strings	M	identity-rename
 MC1/Resources/Localization/de.lproj/Localizable.strings	M	identity-rename
 MC1/Resources/Localization/de.lproj/Onboarding.strings	M	identity-rename
@@ -96,7 +96,7 @@ MC1/Resources/Localization/en.lproj/Chats.strings	M	backend-chats,report,chats-l
 MC1/Resources/Localization/en.lproj/Contacts.strings	M	identity-rename
 MC1/Resources/Localization/en.lproj/Localizable.strings	M	identity-rename
 MC1/Resources/Localization/en.lproj/Onboarding.strings	M	identity-rename,first-launch
-MC1/Resources/Localization/en.lproj/Settings.strings	M	identity-rename,iap-removal,theme-removal,feedback-links,backend-settings,coverage,reception-capture,offline,join-links,mecon-logging
+MC1/Resources/Localization/en.lproj/Settings.strings	M	identity-rename,iap-removal,theme-removal,feedback-links,backend-settings,coverage,reception-capture,offline,join-links,mecon-logging,about-license
 MC1/Resources/Localization/en.lproj/Tools.strings	M	identity-rename
 MC1/Resources/Localization/en.lproj/WhatsNew.strings	M	theme-removal
 MC1/Resources/Localization/es.lproj/Contacts.strings	M	identity-rename
@@ -163,7 +163,7 @@ MC1/Resources/PrivacyInfo.xcprivacy	M	privacy-manifest
 MC1/Services/LocationManagerControlling.swift	M	coverage
 MC1/Services/LocationService.swift	M	coverage
 MC1/Services/LogExportService.swift	M	identity-rename,build-identity
-MC1/Settings.bundle/Acknowledgements.plist	M	theme-removal
+MC1/Settings.bundle/Acknowledgements.plist	M	theme-removal,about-license
 MC1/Settings.bundle/Packages/Catppuccin.plist	D	theme-removal
 MC1/Settings.bundle/Packages/Nord.plist	D	theme-removal
 MC1/Settings.bundle/Packages/Solarized.plist	D	theme-removal
@@ -236,12 +236,12 @@ MC1/Views/Contacts/ContactsViewModel.swift	M	report,nodes-all
 MC1/Views/Onboarding/WelcomeView.swift	M	first-launch
 MC1/Views/Settings/AppBackupDocument.swift	M	identity-rename
 MC1/Views/Settings/FeedbackView.swift	M	feedback-links
-MC1/Views/Settings/Sections/AboutSection.swift	M	feedback-links,iap-removal,identity-rename
+MC1/Views/Settings/Sections/AboutSection.swift	M	feedback-links,iap-removal,identity-rename,about-license
 MC1/Views/Settings/Sections/AppearanceSection.swift	M	theme-removal
 MC1/Views/Settings/Sections/DiagnosticsSection.swift	M	mecon-logging
 MC1/Views/Settings/Sections/SupportSettingsSection.swift	D	iap-removal
-MC1/Views/Settings/SettingsDetail.swift	M	backend-settings,coverage,reception-capture,iap-removal
-MC1/Views/Settings/SettingsDetailView.swift	M	backend-settings,coverage,reception-capture,iap-removal
+MC1/Views/Settings/SettingsDetail.swift	M	backend-settings,coverage,reception-capture,iap-removal,about-license
+MC1/Views/Settings/SettingsDetailView.swift	M	backend-settings,coverage,reception-capture,iap-removal,about-license
 MC1/Views/Settings/SettingsListContent.swift	M	backend-settings,coverage,reception-capture,build-identity
 MC1/Views/Settings/SettingsSubpage.swift	M	iap-removal
 MC1/Views/Support/Components/ContributionRow.swift	D	iap-removal
@@ -342,7 +342,7 @@ MC1Tests/Views/SearchFilterSpacingTests.swift	M	theme-removal
 MC1Tests/Views/Settings/DangerZoneRemovalOverlapTests.swift	M	reset-seam
 MC1Tests/Views/Settings/DiagnosticsSectionCollectionTests.swift	M	theme-removal,mecon-logging
 MC1Tests/Views/SettingsDestination.swift	M	test-determinism
-MC1Tests/Views/SettingsRoot.swift	M	backend-settings,coverage,reception-capture,iap-removal
+MC1Tests/Views/SettingsRoot.swift	M	backend-settings,coverage,reception-capture,iap-removal,about-license
 MC1Tests/Views/SettingsRouteAdmissionTests.swift	M	iap-removal
 MC1Tests/Views/SettingsTabHarness+Actions.swift	M	test-timing
 MC1Tests/Views/SettingsTabNavigationTests+Helpers.swift	M	test-timing
@@ -382,6 +382,6 @@ docs/Testing.md	M	project-docs,test-determinism
 fastlane/Appfile	D	fastlane
 fastlane/Fastfile	D	fastlane
 fastlane/Matchfile	D	fastlane
-project.yml	M	identity-rename,backend-settings,version-line,join-links,push,coverage,offline,privacy-manifest,testflight-workflow,brand,accessibility-ids
+project.yml	M	identity-rename,backend-settings,version-line,join-links,push,coverage,offline,privacy-manifest,testflight-workflow,brand,accessibility-ids,about-license
 scripts/test-app-ci.py	M	ci-workflows,ci-tooling
 scripts/tests/test_app_ci.py	M	ci-tooling

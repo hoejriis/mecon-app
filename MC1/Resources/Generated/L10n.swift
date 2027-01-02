@@ -4942,14 +4942,22 @@ public enum L10n {
       }
     }
     public enum About {
+      /// What the app is based on and its license, under the about links
+      public static let basis = L10n.tr("Settings", "about.basis", fallback: "MeshContinuum is based on MeshCore One. It is free software under the GNU General Public License, version 3.")
       /// Link to GitHub repository
       public static let github = L10n.tr("Settings", "about.github", fallback: "GitHub")
       /// Section header for about links
       public static let header = L10n.tr("Settings", "about.header", fallback: "About")
+      /// Row and title of the page with the text of the app's license
+      public static let license = L10n.tr("Settings", "about.license", fallback: "License")
       /// Link to MeshCore online map
       public static let onlineMap = L10n.tr("Settings", "about.onlineMap", fallback: "MeshCore Online Map")
       /// Link to the privacy policy
       public static let privacyPolicy = L10n.tr("Settings", "about.privacyPolicy", fallback: "Privacy Policy")
+      /// Link to this app's source code
+      public static let source = L10n.tr("Settings", "about.source", fallback: "Source Code")
+      /// Section header for the links to MeshCore One, the app this one is based on
+      public static let upstreamHeader = L10n.tr("Settings", "about.upstreamHeader", fallback: "MeshCore and MeshCore One")
       /// Link to MeshCore website
       public static let website = L10n.tr("Settings", "about.website", fallback: "MeshCore Website")
     }
