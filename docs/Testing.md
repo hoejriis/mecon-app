@@ -192,7 +192,7 @@ xcodebuild test -project MC1.xcodeproj -scheme MC1Screenshots -destination 'plat
   -only-testing:MC1ScreenshotUITests/AcceptanceTests -derivedDataPath .derivedData -parallel-testing-enabled NO CODE_SIGN_IDENTITY=-
 ```
 
-The tests for Issues 68, 47, 23 and 6 add `-screenshotAcceptanceData` (with `-screenshotMode`, Debug simulator builds only): the synthetic Backend's identity is then the simulated radio's, and it serves a "Public" channel, contact and channel lists, a conversation the radio also holds, and Backend sends. Without it the demo data, and so the README screenshots, are unchanged.
+The tests for Issues 68, 47, 23, 6 and 188 add `-screenshotAcceptanceData` (with `-screenshotMode`, Debug simulator builds only): the synthetic Backend's identity is then the simulated radio's, and it serves a "Public" channel, contact and channel lists, a conversation the radio also holds, two offers to assign a device, and Backend sends. Without it the demo data, and so the README screenshots, are unchanged.
 
 Offline and back is switched by a Debug-simulator-only launch argument, `-screenshotOfflineFile <path>` (with `-screenshotMode`): the synthetic Backend is unreachable while that file exists.
 

@@ -56,6 +56,14 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var extraConversations = 0
     var identityPrefix = "ab12"
     var contactPrefix: String?
+    /// While set, the first `GET /session` waits before it answers; later ones answer at once.
+    var holdingFirstSession = false
+    /// `GET /contacts` has a second page, with one contact more.
+    var secondContactsPage = false
+    /// While set, that page waits before it answers.
+    var holdingContacts = false
+    /// While set, that page is refused.
+    var refusingContacts = false
   }
 
   func stage(_ change: (inout Staging) -> Void) {
@@ -159,6 +167,10 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     }
   }
 
+  var sessionReads: Int {
+    lock.withLock { requests.count { $0.url.path.hasSuffix("/session") } }
+  }
+
   var methods: [HTTPMethod] {
     lock.withLock { requests.map(\.method) }
   }
@@ -172,8 +184,8 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
   }
 
-  private static func list(_ items: [[String: Any]]) -> HTTPResponse {
-    json(["items": items, "next_cursor": NSNull(), "as_of": "2030-01-15T10:00:00Z"])
+  private static func list(_ items: [[String: Any]], next: String? = nil) -> HTTPResponse {
+    json(["items": items, "next_cursor": next as Any? ?? NSNull(), "as_of": "2030-01-15T10:00:00Z"])
   }
 
   func send(_ request: HTTPRequest) async throws -> HTTPResponse {
@@ -232,6 +244,11 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       return Self.attempt(client, status)
     }
     if path.hasSuffix("/session") {
+      if sessionReads == 1 {
+        while staged.holdingFirstSession {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+      }
       return Self.json([
         "user": ["id": userID, "display_name": "Alice (synthetic)"],
         "capabilities": [
@@ -243,7 +260,15 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
       ])
     }
     if path.hasSuffix("/contacts"), let prefix = staged.contactPrefix {
-      return Self.list([["id": "contact_1", "display_name": "Peer", "public_key_prefix": prefix, "last_heard_at": NSNull()]])
+      if request.url.query()?.contains("cursor=") == true {
+        while staged.holdingContacts {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+        if staged.refusingContacts { return HTTPResponse(status: 403) }
+        return Self.list([["id": "contact_2", "display_name": "Later", "public_key_prefix": prefix, "last_heard_at": NSNull()]])
+      }
+      return Self.list([["id": "contact_1", "display_name": "Peer", "public_key_prefix": prefix, "last_heard_at": NSNull()]],
+                       next: staged.secondContactsPage ? "page_2" : nil)
     }
     if path.hasSuffix("/devices") || path.hasSuffix("/contacts") || path.hasSuffix("/channels") { return Self.list([]) }
     if path.hasSuffix("/identities") {

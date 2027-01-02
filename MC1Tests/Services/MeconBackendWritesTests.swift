@@ -25,12 +25,18 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
   private var bobLabel: String?
   private var bobFavourite = false
   private var socialJoined = false
+  /// While set, `GET /contacts` has a second page, which waits before it answers.
+  private var holdingMoreContacts = false
+  private let hasMoreContacts: Bool
   /// The session's `contact_channel_writes` capability.
   let writesCapability: String
   let userID: String
 
-  init(writes: String = "available", answers: [Answer] = [], polledStatus: String = "applied", userID: String = "usr_synthetic_alice") {
+  init(writes: String = "available", answers: [Answer] = [], polledStatus: String = "applied", userID: String = "usr_synthetic_alice",
+       holdingMoreContacts: Bool = false) {
     writesCapability = writes
+    self.holdingMoreContacts = holdingMoreContacts
+    hasMoreContacts = holdingMoreContacts
     self.answers = answers
     self.polledStatus = polledStatus
     self.userID = userID
@@ -38,6 +44,10 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
 
   func setPolledStatus(_ status: String) {
     lock.withLock { polledStatus = status }
+  }
+
+  func releaseMoreContacts() {
+    lock.withLock { holdingMoreContacts = false }
   }
 
   /// Changes Bob's label elsewhere, moving his revision on.
@@ -78,8 +88,8 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
     HTTPResponse(status: status, headers: ["Content-Type": "application/json"], body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
   }
 
-  private static func list(_ items: [[String: Any]]) -> HTTPResponse {
-    json(["items": items, "next_cursor": NSNull(), "as_of": "2030-01-15T10:00:00Z"])
+  private static func list(_ items: [[String: Any]], next: String? = nil) -> HTTPResponse {
+    json(["items": items, "next_cursor": next as Any? ?? NSNull(), "as_of": "2030-01-15T10:00:00Z"])
   }
 
   private static func error(_ status: Int, _ code: String) -> HTTPResponse {
@@ -186,7 +196,15 @@ final class WriteBackend: HTTPTransport, EventStreamTransport, @unchecked Sendab
         ["id": "chan_social", "name": "Social (synthetic)", "visibility": "private", "joined": joined],
       ])
     }
-    if path.hasSuffix("/contacts") { return Self.list(lock.withLock { [bob()] }) }
+    if path.hasSuffix("/contacts") {
+      if request.url.query()?.contains("cursor=") == true {
+        while lock.withLock({ holdingMoreContacts }) {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+        return Self.list([["id": "contact_later", "display_name": "Later (synthetic)", "public_key_prefix": "ef56", "last_heard_at": NSNull()]])
+      }
+      return Self.list(lock.withLock { [bob()] }, next: hasMoreContacts ? "page_2" : nil)
+    }
     if path.hasSuffix("/channels") { return Self.list(lock.withLock { channels() }) }
     if path.hasSuffix("/devices") || path.hasSuffix("/conversations") { return Self.list([]) }
     if path.hasSuffix("/identities") {
@@ -546,6 +564,22 @@ struct MeconBackendWritesTests {
     await model.editContact("contact_bob", label: .clear, favourite: false)
     #expect(model.contactEdits["contact_bob"] == .saved)
     #expect(model.snapshot?.contacts.first { $0.id == "contact_bob" }?.label == nil)
+    await model.signOut()
+  }
+
+  @Test
+  func `a label changed while the rest of the contacts is read stays, and the rest still arrives`() async throws {
+    let backend = WriteBackend(holdingMoreContacts: true)
+    let model = try await model(backend)
+    #expect(model.snapshot?.contactsState == .loading)
+    await model.editContact("contact_bob", label: .set("Neighbour"), favourite: nil)
+    #expect(model.contactEdits["contact_bob"] == .saved)
+    #expect(model.snapshot?.contactsState == .loading)
+
+    backend.releaseMoreContacts()
+    try await waitUntil("all contacts read") { model.snapshot?.contactsState == .loaded }
+    #expect(model.snapshot?.contacts.map(\.id) == ["contact_bob", "contact_later"])
+    #expect(model.snapshot?.contacts.first?.label == "Neighbour")
     await model.signOut()
   }
 

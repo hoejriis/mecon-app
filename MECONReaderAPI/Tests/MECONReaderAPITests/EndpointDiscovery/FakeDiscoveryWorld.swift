@@ -77,6 +77,8 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
   var inviteTokensSeen: [String] = []
   var reach: Set<String>
   var outcomes: [String: [String]] = [:]
+  /// The code a session check and the event stream answer an unknown session with.
+  var unknownSessionCode = "unauthenticated"
   private let deployments: [String: String]
   /// Deployments whose id is given rather than derived from the genesis key.
   private let givenIDs: [String: String]
@@ -347,7 +349,7 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
   func checkSession(at endpoint: EndpointRef, sessionId: String) async -> EndpointReply<Void> {
     guard case let .open(ep, inst) = path(endpoint.id, probe: false) else { return pathFailure(endpoint.id) }
     note(ep, sid: sessionId, grant: false)
-    return session(inst, sessionId) == nil ? EndpointReply(status: 401, code: "unauthenticated") : .ok()
+    return session(inst, sessionId) == nil ? EndpointReply(status: 401, code: unknownSessionCode) : .ok()
   }
 
   func requestGrant(at endpoint: EndpointRef, sessionId: String, audienceInstance: String) async -> EndpointReply<GrantDocument> {
@@ -423,7 +425,7 @@ final class FakeDiscoveryWorld: EndpointTransport, @unchecked Sendable {
   func events(at endpoint: EndpointRef, sessionId: String, cursor: String?) async -> EndpointReply<EventPage> {
     guard case let .open(ep, inst) = path(endpoint.id, probe: false) else { return pathFailure(endpoint.id) }
     note(ep, sid: sessionId, grant: false)
-    guard session(inst, sessionId) != nil else { return EndpointReply(status: 401, code: "unauthenticated") }
+    guard session(inst, sessionId) != nil else { return EndpointReply(status: 401, code: unknownSessionCode) }
     let ev = inst.events
     guard let cursor else {
       inst.snapshots += 1

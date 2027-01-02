@@ -484,11 +484,13 @@ import Testing
     }
 
     func until(_ condition: () -> Bool) async throws {
-      for _ in 0..<2000 {
+      let clock = ContinuousClock()
+      let start = clock.now
+      while start.duration(to: clock.now) < testWaitLimit {
         if condition() { return }
         try await Task.sleep(for: .milliseconds(2))
       }
-      Issue.record("timed out")
+      Issue.record("timed out after \(start.duration(to: clock.now))")
     }
 
     func stop() async {
@@ -545,6 +547,47 @@ import Testing
     expectTrue(carriedOn)
     expectEqual(running.reads, 2)
     await running.stop()
+  }
+
+  @Test func `a reload after a change follows one under way and is not limited by the interval`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    running.held.with { $0 = true }
+    await running.sync.requestReload()
+    try await running.until { running.reads == 2 }
+    let changed = Task { await running.sync.reloadAfterChange() }
+    try await Task.sleep(for: .milliseconds(30))
+    running.held.with { $0 = false }
+    await changed.value
+    // The one under way may have been answered before the change.
+    expectEqual(running.reads, 3)
+    await running.sync.reloadAfterChange()
+    expectEqual(running.reads, 4)
+    try await running.until { running.snapshotCount == 4 && running.isLive }
+    await running.stop()
+    await running.sync.reloadAfterChange()
+    expectEqual(running.reads, 4)
+  }
+
+  @Test func `a reload after a change that fails for a while keeps the sync running and stays owed`() async throws {
+    let running = Running()
+    try await running.until { running.isLive }
+    running.failIdentities.with { $0 = true }
+    await running.sync.reloadAfterChange()
+    try await running.until { running.reads == 2 && running.isLive }
+    let cursor = await running.sync.resumeCursor
+    expectNil(cursor)
+    await running.stop()
+  }
+
+  @Test func `a reload after a change asked for before the sync runs is read by it`() async {
+    let server = Server()
+    let cache = await Self.held(server)
+    let (sync, transport) = Self.make(server, scripts: [.frames([], ends: false)], cache: cache, resumeFrom: "e0")
+    await sync.reloadAfterChange()
+    expectEqual(Self.count(transport, "/identities"), 0)
+    _ = await Self.run(sync) { Self.snapshots($0).count == 1 }
+    expectEqual(Self.count(transport, "/identities"), 1)
   }
 
   @Test func `a requested reload that fails for a while keeps the sync running`() async throws {
@@ -720,10 +763,11 @@ import Testing
   }
 
   /// Cancels a run that has not ended by itself, so a broken one fails a test instead of
-  /// hanging it.
+  /// hanging it. On the wall clock, so no shorter than `testWaitLimit`: a loaded host holds a
+  /// run that works for longer than it takes one to break.
   static func deadline(_ run: Task<Void, Never>) -> Task<Void, any Error> {
     Task {
-      try await Task.sleep(for: .seconds(10))
+      try await Task.sleep(for: testWaitLimit)
       run.cancel()
     }
   }

@@ -264,7 +264,8 @@ public enum ReaderAPIExchangeLog {
     "send-attempts", "send-attempts/:id", "local-send-reports", "device-writes/:id", "leases", "leases/keys",
     "push/native", "events", "coverage-sources", "coverage-sources/:id", "coverage-sources/:id/consent",
     "coverage-sources/:id/consent/withdraw", "coverage-sources/:id/credentials",
-    "coverage-sources/:id/credentials/:id/revoke",
+    "coverage-sources/:id/credentials/:id/revoke", "assignment-offers", "assignment-offers/:id/accept",
+    "assignment-offers/:id/decline",
   ]
 
   /// The template `path` is an instance of, or "unmatched": a segment of an unknown path may
