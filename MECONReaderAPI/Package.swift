@@ -21,6 +21,7 @@ let package = Package(
       dependencies: [
         .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
         "MECONReaderClient",
+        .product(name: "MECONCoverageClient", package: "MECONReaderClient"),
         .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")
       ],
       swiftSettings: [.swiftLanguageMode(.v6)]

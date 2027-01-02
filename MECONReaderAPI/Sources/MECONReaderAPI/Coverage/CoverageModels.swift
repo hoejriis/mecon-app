@@ -208,7 +208,7 @@ public struct CoverageUploadRequest: Codable, Sendable, Equatable {
   }
 }
 
-public struct CoverageItemResult: Codable, Sendable, Equatable {
+public struct CoverageItemResult: Encodable, Sendable, Equatable {
   public enum Status: String, Codable, Sendable { case accepted, duplicate, rejected, ignored }
   public var index: Int
   public var status: Status
@@ -220,7 +220,7 @@ public struct CoverageItemResult: Codable, Sendable, Equatable {
   enum CodingKeys: String, CodingKey { case index, status, observationID = "observation_id", reason, retryable }
 }
 
-public struct CoverageUploadResult: Codable, Sendable, Equatable {
+public struct CoverageUploadResult: Encodable, Sendable, Equatable {
   public var durable: Bool
   public var accepted: Int
   public var duplicate: Int
@@ -230,7 +230,7 @@ public struct CoverageUploadResult: Codable, Sendable, Equatable {
 }
 
 /// The Reader API's error body, `{code, message, request_id, retryable}`.
-public struct CoverageErrorBody: Codable, Sendable, Equatable {
+public struct CoverageErrorBody: Encodable, Sendable, Equatable {
   public var code: String
   public var message: String?
   public var requestID: String?
