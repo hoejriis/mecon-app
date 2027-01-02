@@ -30,7 +30,7 @@ Every Markdown file in the repository, with its purpose. The DocC articles of th
 | `MECONReaderAPI/Contract/coverage-ingestion-v1/README.md` | Vendored contract text; never edited here. |
 | `MECONReaderAPI/Contract/endpoint-discovery-v1/README.md` | Vendored contract text; never edited here. |
 | `MECONReaderAPI/Contract/reader-api-v1/fixtures/README.md` | Vendored fixture notes; never edited here. |
-| `MECONReaderClient/README.md` | The client generated from the reader-api contract: how it is made, the choices, what it does not check. |
+| `MECONReaderClient/README.md` | The clients generated from the reader-api and coverage-ingestion contracts: how they are made, the choices, what it does not check. |
 | `MeshCore/README.md` | The MeshCore Swift library (MIT). |
 | `MeshCore/Sources/MeshCore/MeshCore.docc/` | DocC articles and extensions for the MeshCore library. |
 | `MC1Tests/Services/OfflineMapEstimateCalibration.md` | Upstream's calibration record for offline map estimates. |
