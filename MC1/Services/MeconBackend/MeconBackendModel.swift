@@ -1381,8 +1381,8 @@ final class MeconBackendModel {
   func leaveDiscovery() async {
     guard discovery != nil || discoverySteps > 0 else { return }
     await discoveryStep("discovery-leave") {
-      guard let left = self.discovery else { return }
-      MeconLog.backend.info("discovery left deployment=\(MeconLog.id(left.deploymentID))")
+      guard let deploymentID = self.discovery?.deploymentID else { return }
+      MeconLog.backend.info("discovery left deployment=\(MeconLog.id(deploymentID))")
       await self.stopSync()
       self.syncError = nil
       self.discovery = nil
