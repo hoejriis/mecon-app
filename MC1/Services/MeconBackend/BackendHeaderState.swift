@@ -51,6 +51,11 @@ enum BackendHeaderState: Hashable, CaseIterable {
     }
   }
 
+  /// The header button's label: what it is about, and its state.
+  var title: String {
+    L10n.Settings.BleStatus.accessibilityValue(L10n.Settings.MeconBackend.title, text)
+  }
+
   /// With a Backend connected, a radio that is only being looked for reads as not connected: the
   /// app is usable without it. Without a Backend the search is the app's state, and is shown as one.
   /// A first connection the user started stays "connecting" either way.
