@@ -46,12 +46,6 @@
 /* Location: NodeAuthenticationSheet.swift - Error accessibility label prefix */
 "remoteNodes.auth.errorPrefix" = "Error: %@";
 
-/* Location: NodeAuthenticationSheet.swift - Password too long warning for repeaters */
-"remoteNodes.auth.passwordTooLongRepeaters" = "MeshCore repeaters only accept passwords up to %d characters. Extra characters will be ignored.";
-
-/* Location: NodeAuthenticationSheet.swift - Password too long warning for rooms */
-"remoteNodes.auth.passwordTooLongRooms" = "MeshCore rooms only accept passwords up to %d characters. Extra characters will be ignored.";
-
 /* Location: NodeAuthenticationSheet.swift - Countdown text showing seconds remaining */
 "remoteNodes.auth.secondsRemaining" = "Up to %d seconds remaining";
 
@@ -197,12 +191,6 @@
 
 /* Location: RepeaterSettingsView.swift - Coding rate accessibility hint */
 "remoteNodes.settings.codingRateHint" = "Higher values add error correction but decrease speed";
-
-/* Location: RepeaterSettingsView.swift - TX power label */
-"remoteNodes.settings.txPowerDbm" = "TX Power (dBm)";
-
-/* Location: RepeaterSettingsView.swift - dBm placeholder */
-"remoteNodes.settings.dbm" = "dBm";
 
 /* Location: RepeaterSettingsView.swift - Apply radio settings button */
 "remoteNodes.settings.applyRadioSettings" = "Apply Radio Settings";
@@ -393,9 +381,6 @@
 
 /* Location: RepeaterSettingsView.swift - Unscoped region with asterisk display */
 "remoteNodes.settings.regions.allTrafficWildcard" = "* (Unscoped)";
-
-/* Location: RepeaterSettingsView.swift - Home region picker label */
-"remoteNodes.settings.regions.homeRegion" = "Home Region";
 
 /* Location: RepeaterSettingsView.swift - Default scope picker label */
 "remoteNodes.settings.regions.defaultScope" = "Default Scope";

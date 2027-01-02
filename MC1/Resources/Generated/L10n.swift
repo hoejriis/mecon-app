@@ -693,20 +693,12 @@ public enum L10n {
         public static let encrypted = L10n.tr("Chats", "chats.input.encrypted", fallback: "Encrypted")
         /// Location: ChatInputBar.swift - Accessibility label for not encrypted indicator
         public static let notEncrypted = L10n.tr("Chats", "chats.input.notEncrypted", fallback: "Not encrypted")
-        /// Location: ChatInputBar.swift - Accessibility hint when over character limit - %d is characters to remove
-        public static func removeCharacters(_ p1: Int) -> String {
-          return L10n.tr("Chats", "chats.input.removeCharacters", p1, fallback: "Remove %d characters to send")
-        }
         /// Location: ChatInputBar.swift - Accessibility hint when not connected
         public static let requiresConnection = L10n.tr("Chats", "chats.input.requiresConnection", fallback: "Requires radio connection")
         /// Location: ChatInputBar.swift - Accessibility label for send button
         public static let sendMessage = L10n.tr("Chats", "chats.input.sendMessage", fallback: "Send message")
         /// Location: ChatInputBar.swift - Accessibility hint when ready to send
         public static let tapToSend = L10n.tr("Chats", "chats.input.tapToSend", fallback: "Tap to send your message")
-        /// Location: ChatInputBar.swift - Accessibility label when message too long
-        public static let tooLong = L10n.tr("Chats", "chats.input.tooLong", fallback: "Message too long")
-        /// Location: ChatInputBar.swift - Accessibility hint when message is empty
-        public static let typeFirst = L10n.tr("Chats", "chats.input.typeFirst", fallback: "Type a message first")
         public enum Placeholder {
           /// Location: ChatConversationView.swift - Input bar placeholder for direct messages
           public static let directMessage = L10n.tr("Chats", "chats.input.placeholder.directMessage", fallback: "Direct Message")
@@ -1046,8 +1038,6 @@ public enum L10n {
           public static let transportDatagram = L10n.tr("Chats", "chats.meshseq.detail.transportDatagram", fallback: "Channel data")
           /// Message details value when a MeshSeq sequence was sent as text
           public static let transportText = L10n.tr("Chats", "chats.meshseq.detail.transportText", fallback: "Text message")
-          /// Message details summary value for a MeshSeq sequence
-          public static let type = L10n.tr("Chats", "chats.meshseq.detail.type", fallback: "Sequence")
         }
       }
       public enum Message {
@@ -1126,8 +1116,6 @@ public enum L10n {
           public static let translating = L10n.tr("Chats", "chats.message.action.translating", fallback: "Translating")
           /// Location: UnifiedMessageBubble.swift - VoiceOver action to open an attached image full-screen
           public static let viewImage = L10n.tr("Chats", "chats.message.action.viewImage", fallback: "View Image")
-          /// Location: UnifiedMessageBubble.swift - Context menu action to view path
-          public static let viewPath = L10n.tr("Chats", "chats.message.action.viewPath", fallback: "View Path")
           /// Location: UnifiedMessageBubble.swift - VoiceOver action to open the reactions detail sheet
           public static let viewReactions = L10n.tr("Chats", "chats.message.action.viewReactions", fallback: "View Reactions")
           public enum HeardTimes {
@@ -1349,8 +1337,6 @@ public enum L10n {
         public static let copyHint = L10n.tr("Chats", "chats.path.copyHint", fallback: "Copies node IDs as hexadecimal values")
         /// Location: MessageActionsSheet.swift - Alert when extra path fetch fails
         public static let extrasLoadFailed = L10n.tr("Chats", "chats.path.extrasLoadFailed", fallback: "Couldn't load extra paths.")
-        /// Location: MessagePathMapView.swift - Path map button and sheet navigation title
-        public static let map = L10n.tr("Chats", "chats.path.map", fallback: "Path Map")
         public enum Accessibility {
           /// Location: MessagePathPreviewMap.swift - VoiceOver label for expanding the compact path map
           public static let viewOnMap = L10n.tr("Chats", "chats.path.accessibility.viewOnMap", fallback: "View path on map")
@@ -1493,8 +1479,6 @@ public enum L10n {
         }
       }
       public enum Repeats {
-        /// Location: RepeatRowView.swift - Unknown repeater name
-        public static let unknownRepeater = L10n.tr("Chats", "chats.repeats.unknownRepeater", fallback: "<unknown repeater>")
         public enum EmptyState {
           /// Location: RepeatDetailsSheet.swift - Empty state description
           public static let description = L10n.tr("Chats", "chats.repeats.emptyState.description", fallback: "Repeats will appear here as your message propagates through the mesh")
@@ -1508,16 +1492,6 @@ public enum L10n {
           }
           /// Location: RepeatRowView.swift - Singular hop label
           public static let singular = L10n.tr("Chats", "chats.repeats.hop.singular", fallback: "1 Hop")
-        }
-        public enum Row {
-          /// Location: RepeatRowView.swift - Accessibility label format - %@ is repeater name
-          public static func accessibility(_ p1: Any) -> String {
-            return L10n.tr("Chats", "chats.repeats.row.accessibility", String(describing: p1), fallback: "Repeat from %@")
-          }
-          /// Location: RepeatRowView.swift - Accessibility value format - %@ is quality, %@ is SNR, %@ is RSSI
-          public static func accessibilityValue(_ p1: Any, _ p2: Any, _ p3: Any) -> String {
-            return L10n.tr("Chats", "chats.repeats.row.accessibilityValue", String(describing: p1), String(describing: p2), String(describing: p3), fallback: "%@ signal, SNR %@, RSSI %@")
-          }
         }
       }
       public enum Report {
@@ -1597,10 +1571,6 @@ public enum L10n {
         public static let noMessages = L10n.tr("Chats", "chats.row.noMessages", fallback: "No messages yet")
         /// Location: ConversationRow.swift, ChannelConversationRow.swift, RoomConversationRow.swift - Accessibility label for the pin indicator
         public static let pin = L10n.tr("Chats", "chats.row.pin", fallback: "Pinned")
-        public enum ActionsMenu {
-          /// Location: ConversationListContent.swift - Accessibility label for the row actions menu
-          public static let accessibilityLabel = L10n.tr("Chats", "chats.row.actionsMenu.accessibilityLabel", fallback: "Conversation actions")
-        }
       }
       public enum ScanQR {
         /// Location: ScanChannelQRView.swift - Instruction to point camera
@@ -2748,16 +2718,6 @@ public enum L10n {
         /// Sensors
         public static let sensors = L10n.tr("Contacts", "contacts.segment.sensors", fallback: "Sensors")
       }
-      public enum Share {
-        /// Location: ContactQRShareSheet.swift - Purpose: Contact label in share text, %@ is contact name
-        public static func contactLabel(_ p1: Any) -> String {
-          return L10n.tr("Contacts", "contacts.share.contactLabel", String(describing: p1), fallback: "MeshContinuum Contact: %@")
-        }
-        /// Location: ContactQRShareSheet.swift - Purpose: Key label in share text, %@ is hex public key
-        public static func keyLabel(_ p1: Any) -> String {
-          return L10n.tr("Contacts", "contacts.share.keyLabel", String(describing: p1), fallback: "Key: %@")
-        }
-      }
       public enum Sort {
         /// Location: ContactsViewModel.swift - Purpose: Distance sort option
         public static let distance = L10n.tr("Contacts", "contacts.sort.distance", fallback: "Distance")
@@ -3536,10 +3496,6 @@ public enum L10n {
     public enum Tabs {
       /// Tab bar title for the messaging/conversations screen
       public static let chats = L10n.tr("Localizable", "tabs.chats", fallback: "Chats")
-      /// VoiceOver value announcing the unread message count on the Chats sidebar icon. %d is the count.
-      public static func chatsUnreadAccessibilityValue(_ p1: Int) -> String {
-        return L10n.tr("Localizable", "tabs.chatsUnreadAccessibilityValue", p1, fallback: "%d unread")
-      }
       /// Tab bar title for the map screen showing node locations
       public static let map = L10n.tr("Localizable", "tabs.map", fallback: "Map")
       /// Tab bar title for the nodes/contacts list screen
@@ -4074,8 +4030,6 @@ public enum L10n {
     public enum Welcome {
       /// Location: WelcomeView.swift - Button to skip the sign-in and pairing choices
       public static let continueWithout = L10n.tr("Onboarding", "welcome.continueWithout", fallback: "Continue without")
-      /// Location: WelcomeView.swift - Button to proceed to next onboarding step
-      public static let getStarted = L10n.tr("Onboarding", "welcome.getStarted", fallback: "Get Started")
       /// Location: WelcomeView.swift - Button to start the radio pairing flow
       public static let pairRadio = L10n.tr("Onboarding", "welcome.pairRadio", fallback: "Pair a radio")
       /// Location: WelcomeView.swift - Button to open the MECON Backend sign-in
@@ -4159,14 +4113,6 @@ public enum L10n {
         public static let noRouteSet = L10n.tr("RemoteNodes", "remoteNodes.auth.noRouteSet", fallback: "No route set")
         /// Location: NodeAuthenticationSheet.swift - Password field placeholder
         public static let password = L10n.tr("RemoteNodes", "remoteNodes.auth.password", fallback: "Password")
-        /// Location: NodeAuthenticationSheet.swift - Password too long warning for repeaters
-        public static func passwordTooLongRepeaters(_ p1: Int) -> String {
-          return L10n.tr("RemoteNodes", "remoteNodes.auth.passwordTooLongRepeaters", p1, fallback: "MeshCore repeaters only accept passwords up to %d characters. Extra characters will be ignored.")
-        }
-        /// Location: NodeAuthenticationSheet.swift - Password too long warning for rooms
-        public static func passwordTooLongRooms(_ p1: Int) -> String {
-          return L10n.tr("RemoteNodes", "remoteNodes.auth.passwordTooLongRooms", p1, fallback: "MeshCore rooms only accept passwords up to %d characters. Extra characters will be ignored.")
-        }
         /// Location: NodeAuthenticationSheet.swift - Path section header
         public static let path = L10n.tr("RemoteNodes", "remoteNodes.auth.path", fallback: "Path")
         /// Footer when a timeout clears the route and retries by flood
@@ -4471,8 +4417,6 @@ public enum L10n {
         public static let contactInfoFooter = L10n.tr("RemoteNodes", "remoteNodes.settings.contactInfoFooter", fallback: "Public contact details visible to other nodes. Use line breaks to separate fields.")
         /// Location: RepeaterSettingsView.swift - Contact info placeholder
         public static let contactInfoPlaceholder = L10n.tr("RemoteNodes", "remoteNodes.settings.contactInfoPlaceholder", fallback: "Frequency, operator name, website...")
-        /// Location: RepeaterSettingsView.swift - dBm placeholder
-        public static let dbm = L10n.tr("RemoteNodes", "remoteNodes.settings.dbm", fallback: "dBm")
         /// Location: RepeaterSettingsView.swift - Device actions section header
         public static let deviceActions = L10n.tr("RemoteNodes", "remoteNodes.settings.deviceActions", fallback: "Device Actions")
         /// Location: RepeaterSettingsView.swift - Device info section title
@@ -4589,8 +4533,6 @@ public enum L10n {
         public static let timeSynced = L10n.tr("RemoteNodes", "remoteNodes.settings.timeSynced", fallback: "Time synced")
         /// Location: RepeaterSettingsView.swift - Navigation title
         public static let title = L10n.tr("RemoteNodes", "remoteNodes.settings.title", fallback: "Repeater Settings")
-        /// Location: RepeaterSettingsView.swift - TX power label
-        public static let txPowerDbm = L10n.tr("RemoteNodes", "remoteNodes.settings.txPowerDbm", fallback: "TX Power (dBm)")
         /// Location: RepeaterSettingsViewModel.swift - Unexpected response error
         public static func unexpectedResponse(_ p1: Any) -> String {
           return L10n.tr("RemoteNodes", "remoteNodes.settings.unexpectedResponse", String(describing: p1), fallback: "Unexpected response: %@")
@@ -4642,8 +4584,6 @@ public enum L10n {
           public static let floodToggleCaption = L10n.tr("RemoteNodes", "remoteNodes.settings.regions.floodToggleCaption", fallback: "Flood packets are dropped for any region that is off.")
           /// Location: RepeaterSettingsView.swift - Accessibility hint for flood toggle
           public static let floodToggleHint = L10n.tr("RemoteNodes", "remoteNodes.settings.regions.floodToggleHint", fallback: "When off, flood packets from this region are dropped")
-          /// Location: RepeaterSettingsView.swift - Home region picker label
-          public static let homeRegion = L10n.tr("RemoteNodes", "remoteNodes.settings.regions.homeRegion", fallback: "Home Region")
           /// Location: RepeaterSettingsView.swift - Region name charset validation
           public static let invalidName = L10n.tr("RemoteNodes", "remoteNodes.settings.regions.invalidName", fallback: "Region names can only contain letters, numbers, and hyphens.")
           /// Location: RepeaterSettingsView.swift - Load default scope button
@@ -5083,8 +5023,6 @@ public enum L10n {
       public enum AccessibilityHint {
         /// Accessibility hint when connected
         public static let connected = L10n.tr("Settings", "bleStatus.accessibilityHint.connected", fallback: "Shows device connection options")
-        /// Accessibility hint when disconnected
-        public static let disconnected = L10n.tr("Settings", "bleStatus.accessibilityHint.disconnected", fallback: "Double tap to connect device")
       }
       public enum SendFloodAdvert {
         /// Accessibility hint for flood advert button
@@ -5348,8 +5286,6 @@ public enum L10n {
       public static let stepRadioParameters = L10n.tr("Settings", "configImport.stepRadioParameters", fallback: "Setting radio parameters")
       /// Import progress: setting TX power
       public static let stepTxPower = L10n.tr("Settings", "configImport.stepTxPower", fallback: "Setting TX power")
-      /// Generic device-name fallback used in confirmation messages when the node has no name
-      public static let thisDevice = L10n.tr("Settings", "configImport.thisDevice", fallback: "this device")
       /// Import screen navigation title
       public static let title = L10n.tr("Settings", "configImport.title", fallback: "Import Configuration")
       public enum Error {
@@ -6277,8 +6213,6 @@ public enum L10n {
       public enum Endpoint {
         /// Footer explaining the Backend endpoint
         public static let footer = L10n.tr("Settings", "mecon_backend.endpoint.footer", fallback: "The app works without a Backend. A Backend adds online messaging and is reached over HTTPS only.")
-        /// Section header for the Backend endpoint
-        public static let header = L10n.tr("Settings", "mecon_backend.endpoint.header", fallback: "Endpoint")
         /// Error when the entered endpoint is not an https address
         public static let invalid = L10n.tr("Settings", "mecon_backend.endpoint.invalid", fallback: "Enter an https address.")
         /// Placeholder for the Backend endpoint address
@@ -6311,8 +6245,6 @@ public enum L10n {
         }
         /// MECON Backend: Footer under the invitation buttons
         public static let footer = L10n.tr("Settings", "mecon_backend.join.footer", fallback: "An invitation names the Deployment and where to reach it. The app checks the Deployment's signature before using any of its addresses.")
-        /// MECON Backend: Section header for joining a Deployment from an invitation
-        public static let header = L10n.tr("Settings", "mecon_backend.join.header", fallback: "Invitation")
         /// MECON Backend: Shown once enrolled; %@ is the Deployment id
         public static func joined(_ p1: Any) -> String {
           return L10n.tr("Settings", "mecon_backend.join.joined", String(describing: p1), fallback: "Joined Deployment %@")
@@ -6684,8 +6616,6 @@ public enum L10n {
       public static let disabled = L10n.tr("Settings", "notifications.disabled", fallback: "Notifications Disabled")
       /// Companions & Sensors
       public static let discoveryCompanionsAndSensors = L10n.tr("Settings", "notifications.discoveryCompanionsAndSensors", fallback: "Companions & Sensors")
-      /// Toggle label for companion discovery notifications
-      public static let discoveryContact = L10n.tr("Settings", "notifications.discoveryContact", fallback: "Companion")
       /// Toggle label for repeater discovery notifications
       public static let discoveryRepeater = L10n.tr("Settings", "notifications.discoveryRepeater", fallback: "Repeater")
       /// Toggle label for room discovery notifications
@@ -6752,16 +6682,12 @@ public enum L10n {
       }
       /// Uncertainty shown beside saved map size estimates, including when a warning is visible.
       public static let estimateUncertainty = L10n.tr("Settings", "offlineMaps.estimateUncertainty", fallback: "Actual size may be much larger or smaller, depending on the area and detail.")
-      /// Download exceeds available storage
-      public static let exceedsStorage = L10n.tr("Settings", "offlineMaps.exceedsStorage", fallback: "Not enough storage on this device. Zoom in to select a smaller area.")
       /// Large tile download warning
       public static let largeTileWarning = L10n.tr("Settings", "offlineMaps.largeTileWarning", fallback: "Large download area. This may take a while and use significant storage.")
       /// Estimated layer size: first placeholder is the localized layer name, second is the formatted byte size.
       public static func layerEstimate(_ p1: Any, _ p2: Any) -> String {
         return L10n.tr("Settings", "offlineMaps.layerEstimate", String(describing: p1), String(describing: p2), fallback: "%@: ~%@")
       }
-      /// Layers section header
-      public static let layers = L10n.tr("Settings", "offlineMaps.layers", fallback: "Layers")
       /// No network available
       public static let noNetwork = L10n.tr("Settings", "offlineMaps.noNetwork", fallback: "An internet connection is required to download maps.")
       /// Pause download button
@@ -6786,8 +6712,6 @@ public enum L10n {
       public static let storageUsed = L10n.tr("Settings", "offlineMaps.storageUsed", fallback: "Storage Used")
       /// Navigation title for offline maps settings
       public static let title = L10n.tr("Settings", "offlineMaps.title", fallback: "Offline Maps")
-      /// Topography detail
-      public static let topographyDetail = L10n.tr("Settings", "offlineMaps.topographyDetail", fallback: "Topography detail")
       /// Fallback name for unknown region
       public static let unknownRegion = L10n.tr("Settings", "offlineMaps.unknownRegion", fallback: "Unknown Region")
       public enum Detail {
@@ -6807,8 +6731,6 @@ public enum L10n {
         }
       }
       public enum Error {
-        /// Error: insufficient disk space
-        public static let insufficientDiskSpace = L10n.tr("Settings", "offlineMaps.error.insufficientDiskSpace", fallback: "Not enough storage space. At least 100 MB is required.")
         /// Choose a supported map detail level.
         public static let invalidDetail = L10n.tr("Settings", "offlineMaps.error.invalidDetail", fallback: "Choose a supported map detail level.")
         /// The selected area exceeds the offline map provider limit.
@@ -7783,16 +7705,12 @@ public enum L10n {
         public static func labelPrefix(_ p1: Any) -> String {
           return L10n.tr("Settings", "textRules.archive.labelPrefix", String(describing: p1), fallback: "%@: ")
         }
-        /// My Node
-        public static let myNode = L10n.tr("Settings", "textRules.archive.myNode", fallback: "My Node")
         /// Rule
         public static let rule = L10n.tr("Settings", "textRules.archive.rule", fallback: "Rule")
         /// Time
         public static let time = L10n.tr("Settings", "textRules.archive.time", fallback: "Time")
         /// Recently Blocked
         public static let title = L10n.tr("Settings", "textRules.archive.title", fallback: "Recently Blocked")
-        /// Unknown Conversation
-        public static let unknownConversation = L10n.tr("Settings", "textRules.archive.unknownConversation", fallback: "Unknown Conversation")
         /// Unknown Radio
         public static let unknownRadio = L10n.tr("Settings", "textRules.archive.unknownRadio", fallback: "Unknown Radio")
       }
@@ -7992,8 +7910,6 @@ public enum L10n {
       public static let noiseFloor = L10n.tr("Tools", "tools.noiseFloor", fallback: "Noise Floor")
       /// Location: ToolsView.swift - Tool selection label
       public static let rxLog = L10n.tr("Tools", "tools.rxLog", fallback: "RX Log")
-      /// Location: ToolsView.swift - Empty state when no tool selected
-      public static let selectTool = L10n.tr("Tools", "tools.selectTool", fallback: "Select a tool")
       /// Location: ToolsView.swift - Navigation title
       public static let title = L10n.tr("Tools", "tools.title", fallback: "Tools")
       /// Location: ToolsView.swift - Tool selection label

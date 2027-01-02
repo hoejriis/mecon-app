@@ -642,12 +642,6 @@
 /* Location: ContactQRShareSheet.swift - Purpose: Share button */
 "contacts.qr.share" = "分享";
 
-/* Location: ContactQRShareSheet.swift - Purpose: Contact label in share text, %@ is contact name */
-"contacts.share.contactLabel" = "MeshContinuum 联系人：%@";
-
-/* Location: ContactQRShareSheet.swift - Purpose: Key label in share text, %@ is hex public key */
-"contacts.share.keyLabel" = "密钥：%@";
-
 // MARK: - Scan Contact QR
 
 /* Location: ScanContactQRView.swift - Purpose: Navigation title */

@@ -46,12 +46,6 @@
 /* Location: NodeAuthenticationSheet.swift - Error accessibility label prefix */
 "remoteNodes.auth.errorPrefix" = "Ошибка: %@";
 
-/* Location: NodeAuthenticationSheet.swift - Password too long warning for repeaters */
-"remoteNodes.auth.passwordTooLongRepeaters" = "Ретрансляторы MeshCore принимают пароли до %d символов. Лишние символы будут проигнорированы.";
-
-/* Location: NodeAuthenticationSheet.swift - Password too long warning for rooms */
-"remoteNodes.auth.passwordTooLongRooms" = "Комнаты MeshCore принимают пароли до %d символов. Лишние символы будут проигнорированы.";
-
 /* Location: NodeAuthenticationSheet.swift - Countdown text showing seconds remaining */
 "remoteNodes.auth.secondsRemaining" = "Осталось %d секунд";
 
@@ -194,12 +188,6 @@
 
 /* Location: RepeaterSettingsView.swift - Coding rate accessibility hint */
 "remoteNodes.settings.codingRateHint" = "Большие значения добавляют коррекцию ошибок, но уменьшают скорость";
-
-/* Location: RepeaterSettingsView.swift - TX power label */
-"remoteNodes.settings.txPowerDbm" = "Мощность TX (дБм)";
-
-/* Location: RepeaterSettingsView.swift - dBm placeholder */
-"remoteNodes.settings.dbm" = "дБм";
 
 /* Location: RepeaterSettingsView.swift - Apply radio settings button */
 "remoteNodes.settings.applyRadioSettings" = "Применить настройки радио";
@@ -390,9 +378,6 @@
 
 /* Location: RepeaterSettingsView.swift - Unscoped region with asterisk display */
 "remoteNodes.settings.regions.allTrafficWildcard" = "* (Без области)";
-
-/* Location: RepeaterSettingsView.swift - Home region picker label */
-"remoteNodes.settings.regions.homeRegion" = "Домашний регион";
 
 /* Location: RepeaterSettingsView.swift - Default scope picker label */
 "remoteNodes.settings.regions.defaultScope" = "Область по умолчанию";

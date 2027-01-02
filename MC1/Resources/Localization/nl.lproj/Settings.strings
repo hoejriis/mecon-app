@@ -807,9 +807,6 @@
 /* Toggle label for new contact discovered notifications */
 "notifications.newContactDiscovered" = "Nieuw contact ontdekt";
 
-/* Toggle label for companion discovery notifications */
-"notifications.discoveryContact" = "Companion";
-
 "notifications.discoveryCompanionsAndSensors" = "Companions & Sensoren";
 
 /* Toggle label for repeater discovery notifications */
@@ -1364,9 +1361,6 @@
 /* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
-/* Accessibility hint when disconnected */
-"bleStatus.accessibilityHint.disconnected" = "Dubbeltik om apparaat te verbinden";
-
 /* Accessibility hint when connected */
 "bleStatus.accessibilityHint.connected" = "Toont apparaatverbindingsopties";
 
@@ -1541,9 +1535,6 @@
 /* Contact count (param: integer) */
 "configImport.contactCount" = "%d contacten worden toegevoegd/bijgewerkt op het apparaat";
 
-/* Generic device-name fallback used in confirmation messages when the node has no name */
-"configImport.thisDevice" = "dit apparaat";
-
 /* Import progress: applying position */
 "configImport.stepPosition" = "Positie instellen";
 
@@ -1682,9 +1673,7 @@
 "textRules.archive.captionWithoutChat" = "“%1$@” · %2$@";
 "textRules.archive.rule" = "Regel";
 "textRules.archive.chat" = "Gesprek";
-"textRules.archive.myNode" = "Mijn knooppunt";
 "textRules.archive.time" = "Tijd";
-"textRules.archive.unknownConversation" = "Onbekend gesprek";
 "textRules.archive.unknownRadio" = "Onbekende radio";
 
 "radioCleanup.title" = "Opruimen";
@@ -2132,8 +2121,6 @@
 /* Delete confirmation title */
 /* Delete confirmation message */
 /* Delete button */
-/* Error: insufficient disk space */
-"offlineMaps.error.insufficientDiskSpace" = "Niet genoeg opslagruimte. Er is minimaal 100 MB vereist.";
 
 /* Error: tile limit reached */
 "offlineMaps.error.tileLimitReached" = "De tegellimiet voor deze download is bereikt.";
@@ -2164,20 +2151,12 @@
 /* Hint shown before estimate is available */
 "offlineMaps.downloadHint" = "Voer een naam in en selecteer een gebied om te downloaden.";
 
-/* Download exceeds available storage */
-"offlineMaps.exceedsStorage" = "Niet genoeg opslagruimte op dit apparaat. Zoom in om een kleiner gebied te selecteren.";
-
 /* Layer type labels */
 "offlineMaps.layer.base" = "Basiskaart";
 "offlineMaps.layer.topo" = "Topografie";
 
-/* Layers section header */
-"offlineMaps.layers" = "Kaartlagen";
-
 /* Offline map download detail */
 "offlineMaps.baseDetail" = "Detail basiskaart";
-
-"offlineMaps.topographyDetail" = "Detail topografie";
 
 "offlineMaps.detail.explanation" = "Meer detail gebruikt meer opslag en het downloaden duurt langer. Met minder detail kun je grotere gebieden opslaan.";
 

@@ -807,9 +807,6 @@
 /* Toggle label for new contact discovered notifications */
 "notifications.newContactDiscovered" = "Виявлено новий контакт";
 
-/* Toggle label for companion discovery notifications */
-"notifications.discoveryContact" = "Компаньйон";
-
 "notifications.discoveryCompanionsAndSensors" = "Компаньйони і датчики";
 
 /* Toggle label for repeater discovery notifications */
@@ -1364,9 +1361,6 @@
 /* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
-/* Accessibility hint when disconnected */
-"bleStatus.accessibilityHint.disconnected" = "Подвійний дотик для підключення пристрою";
-
 /* Accessibility hint when connected */
 "bleStatus.accessibilityHint.connected" = "Показує опції підключення пристрою";
 
@@ -1541,9 +1535,6 @@
 /* Contact count (param: integer) */
 "configImport.contactCount" = "Буде додано/оновлено %d контактів на пристрої";
 
-/* Generic device-name fallback used in confirmation messages when the node has no name */
-"configImport.thisDevice" = "цей пристрій";
-
 /* Import progress: applying position */
 "configImport.stepPosition" = "Встановлення місцезнаходження";
 
@@ -1682,9 +1673,7 @@
 "textRules.archive.captionWithoutChat" = "\U201C%1$@\U201D · %2$@";
 "textRules.archive.rule" = "Правило";
 "textRules.archive.chat" = "Чат";
-"textRules.archive.myNode" = "Мій вузол";
 "textRules.archive.time" = "Час";
-"textRules.archive.unknownConversation" = "Невідома розмова";
 "textRules.archive.unknownRadio" = "Невідоме радіо";
 
 "radioCleanup.title" = "Очищення";
@@ -2132,8 +2121,6 @@
 /* Delete confirmation title */
 /* Delete confirmation message */
 /* Delete button */
-/* Error: insufficient disk space */
-"offlineMaps.error.insufficientDiskSpace" = "Недостатньо місця. Потрібно щонайменше 100 МБ.";
 
 /* Error: tile limit reached */
 "offlineMaps.error.tileLimitReached" = "Досягнуто ліміт тайлів для цього завантаження.";
@@ -2164,20 +2151,12 @@
 /* Hint shown before estimate is available */
 "offlineMaps.downloadHint" = "Введіть назву та виберіть область для завантаження.";
 
-/* Download exceeds available storage */
-"offlineMaps.exceedsStorage" = "Недостатньо місця на пристрої. Збільште масштаб, щоб вибрати меншу область.";
-
 /* Layer type labels */
 "offlineMaps.layer.base" = "Базова карта";
 "offlineMaps.layer.topo" = "Топографія";
 
-/* Layers section header */
-"offlineMaps.layers" = "Шари";
-
 /* Offline map download detail */
 "offlineMaps.baseDetail" = "Деталізація базової карти";
-
-"offlineMaps.topographyDetail" = "Деталізація топографії";
 
 "offlineMaps.detail.explanation" = "Більша деталізація використовує більше сховища та завантажується довше. Менша деталізація дозволяє зберегти більші області.";
 

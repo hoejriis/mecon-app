@@ -847,9 +847,6 @@
 /* Toggle label for new contact discovered notifications */
 "notifications.newContactDiscovered" = "New Contact Discovered";
 
-/* Toggle label for companion discovery notifications */
-"notifications.discoveryContact" = "Companion";
-
 "notifications.discoveryCompanionsAndSensors" = "Companions & Sensors";
 
 /* Toggle label for repeater discovery notifications */
@@ -1404,9 +1401,6 @@
 /* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
-/* Accessibility hint when disconnected */
-"bleStatus.accessibilityHint.disconnected" = "Double tap to connect device";
-
 /* Accessibility hint when connected */
 "bleStatus.accessibilityHint.connected" = "Shows device connection options";
 
@@ -1546,9 +1540,6 @@
 /* Contact count (param: integer) */
 "configImport.contactCount" = "Will add/update %d contacts on device";
 
-/* Generic device-name fallback used in confirmation messages when the node has no name */
-"configImport.thisDevice" = "this device";
-
 /* Import progress: applying position */
 "configImport.stepPosition" = "Setting position";
 
@@ -1670,9 +1661,7 @@
 "textRules.archive.captionWithoutChat" = "“%1$@” · %2$@";
 "textRules.archive.rule" = "Rule";
 "textRules.archive.chat" = "Chat";
-"textRules.archive.myNode" = "My Node";
 "textRules.archive.time" = "Time";
-"textRules.archive.unknownConversation" = "Unknown Conversation";
 "textRules.archive.unknownRadio" = "Unknown Radio";
 
 "radioCleanup.title" = "Cleanup";
@@ -2137,8 +2126,6 @@
 /* Delete confirmation title */
 /* Delete confirmation message */
 /* Delete button */
-/* Error: insufficient disk space */
-"offlineMaps.error.insufficientDiskSpace" = "Not enough storage space. At least 100 MB is required.";
 
 /* Error: tile limit reached */
 "offlineMaps.error.tileLimitReached" = "The download tile limit has been reached.";
@@ -2170,20 +2157,12 @@
 /* Hint shown before estimate is available */
 "offlineMaps.downloadHint" = "Enter a name and select an area to download.";
 
-/* Download exceeds available storage */
-"offlineMaps.exceedsStorage" = "Not enough storage on this device. Zoom in to select a smaller area.";
-
 /* Layer type labels */
 "offlineMaps.layer.base" = "Base Map";
 "offlineMaps.layer.topo" = "Topography";
 
-/* Layers section header */
-"offlineMaps.layers" = "Layers";
-
 /* Offline map download detail */
 "offlineMaps.baseDetail" = "Base map detail";
-
-"offlineMaps.topographyDetail" = "Topography detail";
 
 "offlineMaps.detail.explanation" = "More detail uses more storage and takes longer to download. Lower detail lets you save larger areas.";
 
@@ -2437,9 +2416,6 @@
 /* Settings row and navigation title for the MECON Backend account page */
 "mecon_backend.title" = "MECON Backend";
 
-/* Section header for the Backend endpoint */
-"mecon_backend.endpoint.header" = "Endpoint";
-
 /* Placeholder for the Backend endpoint address */
 "mecon_backend.endpoint.placeholder" = "https://example.org/api/reader/v1";
 
@@ -2604,9 +2580,6 @@
 
 /* MECON Backend: Footer explaining the two ways to connect to a MECON Backend */
 "mecon_backend.mode.footer" = "Join a Deployment from the invitation its administrator sent you, as a link or a QR code. A single endpoint is one Backend address you enter yourself.";
-
-/* MECON Backend: Section header for joining a Deployment from an invitation */
-"mecon_backend.join.header" = "Invitation";
 
 /* MECON Backend: Button that opens the camera to scan an invitation QR code */
 "mecon_backend.join.scan" = "Scan Invitation QR";

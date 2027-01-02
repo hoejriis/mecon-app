@@ -619,9 +619,6 @@
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "повторів";
 
-/* Location: UnifiedMessageBubble.swift - Context menu action to view path */
-"chats.message.action.viewPath" = "Переглянути шлях";
-
 /* Disclosure row in the message actions sheet for path and details */
 "chats.message.action.pathAndDetails" = "Шлях і деталі";
 
@@ -793,14 +790,8 @@
 /* Location: ChatInputBar.swift - Accessibility label for character count - %d is current, %d is max */
 "chats.input.characterCount" = "%d із %d символів";
 
-/* Location: ChatInputBar.swift - Accessibility label when message too long */
-"chats.input.tooLong" = "Повідомлення занадто довге";
-
 /* Location: ChatInputBar.swift - Accessibility label for send button */
 "chats.input.sendMessage" = "Надіслати повідомлення";
-
-/* Location: ChatInputBar.swift - Accessibility hint when over character limit - %d is characters to remove */
-"chats.input.removeCharacters" = "Видали %d символів, щоб надіслати";
 
 /* Location: ChatInputBar.swift - Accessibility hint when not connected */
 "chats.input.requiresConnection" = "Потрібне підключення до радіо";
@@ -808,8 +799,6 @@
 /* Location: ChatInputBar.swift - Accessibility hint when ready to send */
 "chats.input.tapToSend" = "Торкнися, щоб надіслати повідомлення";
 
-/* Location: ChatInputBar.swift - Accessibility hint when message is empty */
-"chats.input.typeFirst" = "Спочатку введи повідомлення";
 "chats.input.encrypted" = "Зашифровано";
 "chats.input.notEncrypted" = "Не зашифровано";
 
@@ -862,8 +851,6 @@
 "chats.path.copyHint" = "Копіює ідентифікатори вузлів у шістнадцятковому форматі";
 
 /* Location: MessagePathSheet.swift - Section header for path */
-/* Location: MessagePathMapView.swift - Path map button and sheet navigation title */
-"chats.path.map" = "Карта шляху";
 
 /* Location: MessagePathDetailBlock.swift - Capsule subtitle for the first arrival */
 "chats.path.arrival.first" = "Перше";
@@ -941,20 +928,11 @@
 /* Location: RepeatDetailsSheet.swift - Navigation title */
 // MARK: - Repeat Row View
 
-/* Location: RepeatRowView.swift - Accessibility label format - %@ is repeater name */
-"chats.repeats.row.accessibility" = "Повтор від %@";
-
-/* Location: RepeatRowView.swift - Accessibility value format - %@ is quality, %@ is SNR, %@ is RSSI */
-"chats.repeats.row.accessibilityValue" = "%@ сигнал, SNR %@, RSSI %@";
-
 /* Location: RepeatRowView.swift - Singular hop label */
 "chats.repeats.hop.singular" = "1 перехід";
 
 /* Location: RepeatRowView.swift - Plural hops label - %d is count */
 "chats.repeats.hop.plural" = "%d переходів";
-
-/* Location: RepeatRowView.swift - Unknown repeater name */
-"chats.repeats.unknownRepeater" = "<невідомий ретранслятор>";
 
 // MARK: - Tap to Load Preview
 
@@ -1234,7 +1212,6 @@
 "chats.meshseq.timelineLabel" = "Часова шкала послідовності";
 "chats.meshseq.timelineValue" = "%1$@, %2$d BPM";
 "chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
-"chats.meshseq.detail.type" = "Послідовність";
 "chats.meshseq.detail.duration" = "Тривалість";
 "chats.meshseq.detail.tempo" = "Темп";
 "chats.meshseq.detail.tempoValue" = "%1$d BPM, %2$@";
@@ -1351,9 +1328,6 @@
 
 /* Location: ConversationRow.swift - Purpose: Mentions-only indicator */
 "chats.row.mentionsOnly" = "Лише згадки";
-
-/* Accessibility label for the row actions menu */
-"chats.row.actionsMenu.accessibilityLabel" = "Дії розмови";
 
 // MARK: - Reactions
 

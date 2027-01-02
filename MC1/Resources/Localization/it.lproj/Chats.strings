@@ -357,9 +357,6 @@
 /* Location: MutedIndicator.swift - Accessibility label for mentions-only indicator */
 "chats.row.mentionsOnly" = "Solo menzioni";
 
-/* Accessibility label for the row actions menu */
-"chats.row.actionsMenu.accessibilityLabel" = "Azioni della conversazione";
-
 // MARK: - Notification Level Picker
 
 /* Location: NotificationLevelPicker.swift - Accessibility label for notification level picker */
@@ -657,9 +654,6 @@
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "ripetizioni";
 
-/* Location: UnifiedMessageBubble.swift - Context menu action to view path */
-"chats.message.action.viewPath" = "Vedi percorso";
-
 /* Disclosure row in the message actions sheet for path and details */
 "chats.message.action.pathAndDetails" = "Percorso e dettagli";
 
@@ -893,23 +887,14 @@
 /* Location: ChatInputBar.swift - Accessibility label for character count - %d is current, %d is max */
 "chats.input.characterCount" = "%d di %d caratteri";
 
-/* Location: ChatInputBar.swift - Accessibility label when message too long */
-"chats.input.tooLong" = "Messaggio troppo lungo";
-
 /* Location: ChatInputBar.swift - Accessibility label for send button */
 "chats.input.sendMessage" = "Invia messaggio";
-
-/* Location: ChatInputBar.swift - Accessibility hint when over character limit - %d is characters to remove */
-"chats.input.removeCharacters" = "Rimuovi %d caratteri per inviare";
 
 /* Location: ChatInputBar.swift - Accessibility hint when not connected */
 "chats.input.requiresConnection" = "Richiede connessione radio";
 
 /* Location: ChatInputBar.swift - Accessibility hint when ready to send */
 "chats.input.tapToSend" = "Tocca per inviare il messaggio";
-
-/* Location: ChatInputBar.swift - Accessibility hint when message is empty */
-"chats.input.typeFirst" = "Scrivi prima un messaggio";
 
 /* Location: ChatInputBar.swift - Accessibility label for encrypted indicator */
 "chats.input.encrypted" = "Cifrato";
@@ -966,8 +951,6 @@
 "chats.path.copyHint" = "Copia gli ID dei nodi come valori esadecimali";
 
 /* Location: MessagePathSheet.swift - Section header for path */
-/* Location: MessagePathMapView.swift - Path map button and sheet navigation title */
-"chats.path.map" = "Mappa del percorso";
 
 /* Location: MessagePathDetailBlock.swift - Capsule subtitle for the first arrival */
 "chats.path.arrival.first" = "Primo";
@@ -1045,20 +1028,11 @@
 /* Location: RepeatDetailsSheet.swift - Navigation title */
 // MARK: - Repeat Row View
 
-/* Location: RepeatRowView.swift - Accessibility label format - %@ is repeater name */
-"chats.repeats.row.accessibility" = "Ripetizione da %@";
-
-/* Location: RepeatRowView.swift - Accessibility value format - %@ is quality, %@ is SNR, %@ is RSSI */
-"chats.repeats.row.accessibilityValue" = "Segnale %@, SNR %@, RSSI %@";
-
 /* Location: RepeatRowView.swift - Singular hop label */
 "chats.repeats.hop.singular" = "1 salto";
 
 /* Location: RepeatRowView.swift - Plural hops label - %d is count */
 "chats.repeats.hop.plural" = "%d salti";
-
-/* Location: RepeatRowView.swift - Unknown repeater name */
-"chats.repeats.unknownRepeater" = "<ripetitore sconosciuto>";
 
 // MARK: - Link Preview Card
 
@@ -1236,7 +1210,6 @@
 "chats.meshseq.timelineLabel" = "Linea temporale della sequenza";
 "chats.meshseq.timelineValue" = "%1$@, %2$d BPM";
 "chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
-"chats.meshseq.detail.type" = "Sequenza";
 "chats.meshseq.detail.duration" = "Durata";
 "chats.meshseq.detail.tempo" = "Tempo";
 "chats.meshseq.detail.tempoValue" = "%1$d BPM, %2$@";

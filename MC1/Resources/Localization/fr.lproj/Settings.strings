@@ -807,9 +807,6 @@
 /* Toggle label for new contact discovered notifications */
 "notifications.newContactDiscovered" = "Nouveau contact découvert";
 
-/* Toggle label for companion discovery notifications */
-"notifications.discoveryContact" = "Compagnon";
-
 "notifications.discoveryCompanionsAndSensors" = "Compagnons & Capteurs";
 
 /* Toggle label for repeater discovery notifications */
@@ -1364,9 +1361,6 @@
 /* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
-/* Accessibility hint when disconnected */
-"bleStatus.accessibilityHint.disconnected" = "Touchez deux fois pour connecter l'appareil";
-
 /* Accessibility hint when connected */
 "bleStatus.accessibilityHint.connected" = "Affiche les options de connexion de l'appareil";
 
@@ -1541,9 +1535,6 @@
 /* Contact count (param: integer) */
 "configImport.contactCount" = "%d contacts seront ajoutés/mis à jour sur l'appareil";
 
-/* Generic device-name fallback used in confirmation messages when the node has no name */
-"configImport.thisDevice" = "cet appareil";
-
 /* Import progress: applying position */
 "configImport.stepPosition" = "Définition de la position";
 
@@ -1682,9 +1673,7 @@
 "textRules.archive.captionWithoutChat" = "“%1$@” · %2$@";
 "textRules.archive.rule" = "Règle";
 "textRules.archive.chat" = "Discussion";
-"textRules.archive.myNode" = "Mon nœud";
 "textRules.archive.time" = "Heure";
-"textRules.archive.unknownConversation" = "Conversation inconnue";
 "textRules.archive.unknownRadio" = "Radio inconnue";
 
 "radioCleanup.title" = "Nettoyage";
@@ -2132,8 +2121,6 @@
 /* Delete confirmation title */
 /* Delete confirmation message */
 /* Delete button */
-/* Error: insufficient disk space */
-"offlineMaps.error.insufficientDiskSpace" = "Espace de stockage insuffisant. Au moins 100 Mo sont requis.";
 
 /* Error: tile limit reached */
 "offlineMaps.error.tileLimitReached" = "La limite de tuiles pour ce téléchargement a été atteinte.";
@@ -2164,20 +2151,12 @@
 /* Hint shown before estimate is available */
 "offlineMaps.downloadHint" = "Entrez un nom et sélectionnez une zone à télécharger.";
 
-/* Download exceeds available storage */
-"offlineMaps.exceedsStorage" = "Pas assez d'espace sur cet appareil. Zoomez pour sélectionner une zone plus petite.";
-
 /* Layer type labels */
 "offlineMaps.layer.base" = "Carte de base";
 "offlineMaps.layer.topo" = "Topographie";
 
-/* Layers section header */
-"offlineMaps.layers" = "Couches";
-
 /* Offline map download detail */
 "offlineMaps.baseDetail" = "Détail de la carte de base";
-
-"offlineMaps.topographyDetail" = "Détail de la topographie";
 
 "offlineMaps.detail.explanation" = "Un niveau de détail plus élevé utilise plus de stockage et prend plus de temps à télécharger. Un niveau de détail plus faible vous permet d'enregistrer des zones plus grandes.";
 

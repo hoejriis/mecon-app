@@ -807,9 +807,6 @@
 /* Toggle label for new contact discovered notifications */
 "notifications.newContactDiscovered" = "Odkryto nowy kontakt";
 
-/* Toggle label for companion discovery notifications */
-"notifications.discoveryContact" = "Towarzysz";
-
 "notifications.discoveryCompanionsAndSensors" = "Towarzysze i czujniki";
 
 /* Toggle label for repeater discovery notifications */
@@ -1364,9 +1361,6 @@
 /* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
-/* Accessibility hint when disconnected */
-"bleStatus.accessibilityHint.disconnected" = "Stuknij dwukrotnie, aby połączyć urządzenie";
-
 /* Accessibility hint when connected */
 "bleStatus.accessibilityHint.connected" = "Pokazuje opcje połączenia urządzenia";
 
@@ -1541,9 +1535,6 @@
 /* Contact count (param: integer) */
 "configImport.contactCount" = "%d kontaktów zostanie dodanych/zaktualizowanych na urządzeniu";
 
-/* Generic device-name fallback used in confirmation messages when the node has no name */
-"configImport.thisDevice" = "to urządzenie";
-
 /* Import progress: applying position */
 "configImport.stepPosition" = "Ustawianie pozycji";
 
@@ -1682,9 +1673,7 @@
 "textRules.archive.captionWithoutChat" = "“%1$@” · %2$@";
 "textRules.archive.rule" = "Reguła";
 "textRules.archive.chat" = "Czat";
-"textRules.archive.myNode" = "Mój węzeł";
 "textRules.archive.time" = "Czas";
-"textRules.archive.unknownConversation" = "Nieznana rozmowa";
 "textRules.archive.unknownRadio" = "Nieznane radio";
 
 "radioCleanup.title" = "Czyszczenie";
@@ -2132,8 +2121,6 @@
 /* Delete confirmation title */
 /* Delete confirmation message */
 /* Delete button */
-/* Error: insufficient disk space */
-"offlineMaps.error.insufficientDiskSpace" = "Za mało miejsca na dysku. Wymagane jest co najmniej 100 MB.";
 
 /* Error: tile limit reached */
 "offlineMaps.error.tileLimitReached" = "Osiągnięto limit kafelków dla tego pobierania.";
@@ -2164,20 +2151,12 @@
 /* Hint shown before estimate is available */
 "offlineMaps.downloadHint" = "Wpisz nazwę i wybierz obszar do pobrania.";
 
-/* Download exceeds available storage */
-"offlineMaps.exceedsStorage" = "Za mało miejsca na tym urządzeniu. Przybliż, aby wybrać mniejszy obszar.";
-
 /* Layer type labels */
 "offlineMaps.layer.base" = "Mapa bazowa";
 "offlineMaps.layer.topo" = "Topografia";
 
-/* Layers section header */
-"offlineMaps.layers" = "Warstwy";
-
 /* Offline map download detail */
 "offlineMaps.baseDetail" = "Szczegółowość mapy bazowej";
-
-"offlineMaps.topographyDetail" = "Szczegółowość topografii";
 
 "offlineMaps.detail.explanation" = "Większa szczegółowość zajmuje więcej miejsca, a pobieranie trwa dłużej. Mniejsza szczegółowość pozwala zapisać większe obszary.";
 

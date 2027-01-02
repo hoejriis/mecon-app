@@ -357,9 +357,6 @@
 /* Location: MutedIndicator.swift - Accessibility label for mentions-only indicator */
 "chats.row.mentionsOnly" = "멘션만";
 
-/* Accessibility label for the row actions menu */
-"chats.row.actionsMenu.accessibilityLabel" = "대화 동작";
-
 // MARK: - Notification Level Picker
 
 /* Location: NotificationLevelPicker.swift - Accessibility label for notification level picker */
@@ -657,9 +654,6 @@
 /* Location: UnifiedMessageBubble.swift - Plural form of repeats */
 "chats.message.repeat.plural" = "회";
 
-/* Location: UnifiedMessageBubble.swift - Context menu action to view path */
-"chats.message.action.viewPath" = "경로 보기";
-
 /* Disclosure row in the message actions sheet for path and details */
 "chats.message.action.pathAndDetails" = "경로 및 세부 정보";
 
@@ -893,23 +887,14 @@
 /* Location: ChatInputBar.swift - Accessibility label for character count - %d is current, %d is max */
 "chats.input.characterCount" = "%d/%d자";
 
-/* Location: ChatInputBar.swift - Accessibility label when message too long */
-"chats.input.tooLong" = "메시지가 너무 김";
-
 /* Location: ChatInputBar.swift - Accessibility label for send button */
 "chats.input.sendMessage" = "메시지 보내기";
-
-/* Location: ChatInputBar.swift - Accessibility hint when over character limit - %d is characters to remove */
-"chats.input.removeCharacters" = "보내려면 %d자를 삭제하십시오";
 
 /* Location: ChatInputBar.swift - Accessibility hint when not connected */
 "chats.input.requiresConnection" = "무선 기기 연결 필요";
 
 /* Location: ChatInputBar.swift - Accessibility hint when ready to send */
 "chats.input.tapToSend" = "탭하여 메시지 보내기";
-
-/* Location: ChatInputBar.swift - Accessibility hint when message is empty */
-"chats.input.typeFirst" = "먼저 메시지를 입력하십시오";
 
 /* Location: ChatInputBar.swift - Accessibility label for encrypted indicator */
 "chats.input.encrypted" = "암호화됨";
@@ -966,8 +951,6 @@
 "chats.path.copyHint" = "노드 ID를 16진수 값으로 복사합니다";
 
 /* Location: MessagePathSheet.swift - Section header for path */
-/* Location: MessagePathMapView.swift - Path map button and sheet navigation title */
-"chats.path.map" = "경로 지도";
 
 /* Location: MessagePathDetailBlock.swift - Capsule subtitle for the first arrival */
 "chats.path.arrival.first" = "첫 도착";
@@ -1045,20 +1028,11 @@
 /* Location: RepeatDetailsSheet.swift - Navigation title */
 // MARK: - Repeat Row View
 
-/* Location: RepeatRowView.swift - Accessibility label format - %@ is repeater name */
-"chats.repeats.row.accessibility" = "%@의 리피트";
-
-/* Location: RepeatRowView.swift - Accessibility value format - %@ is quality, %@ is SNR, %@ is RSSI */
-"chats.repeats.row.accessibilityValue" = "신호 %@, SNR %@, RSSI %@";
-
 /* Location: RepeatRowView.swift - Singular hop label */
 "chats.repeats.hop.singular" = "1홉";
 
 /* Location: RepeatRowView.swift - Plural hops label - %d is count */
 "chats.repeats.hop.plural" = "%d홉";
-
-/* Location: RepeatRowView.swift - Unknown repeater name */
-"chats.repeats.unknownRepeater" = "<알 수 없는 리피터>";
 
 // MARK: - Link Preview Card
 
@@ -1236,7 +1210,6 @@
 "chats.meshseq.timelineLabel" = "시퀀스 타임라인";
 "chats.meshseq.timelineValue" = "%1$@, %2$d BPM";
 "chats.meshseq.bubbleMetadata" = "%1$@ · %2$d BPM";
-"chats.meshseq.detail.type" = "시퀀스";
 "chats.meshseq.detail.duration" = "재생 시간";
 "chats.meshseq.detail.tempo" = "템포";
 "chats.meshseq.detail.tempoValue" = "%1$d BPM, %2$@";

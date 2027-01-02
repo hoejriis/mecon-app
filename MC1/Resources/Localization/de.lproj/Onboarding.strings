@@ -15,9 +15,6 @@
 /* Location: WelcomeView.swift - Subtitle describing the app */
 "welcome.subtitle" = "Sende Nachrichten über ein von der Community aufgebautes Netzwerk, auch ohne Internet.";
 
-/* Location: WelcomeView.swift - Button to proceed to next onboarding step */
-"welcome.getStarted" = "Los geht's";
-
 
 // MARK: - Permissions View
 

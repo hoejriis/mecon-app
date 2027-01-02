@@ -71,9 +71,6 @@
 /* Tab bar title for the messaging/conversations screen */
 "tabs.chats" = "Chat";
 
-/* VoiceOver value announcing the unread message count on the Chats sidebar icon. %d is the count. */
-"tabs.chatsUnreadAccessibilityValue" = "%d non letti";
-
 /* Tab bar title for the nodes/contacts list screen */
 "tabs.nodes" = "Nodi";
 

@@ -15,9 +15,6 @@
 /* Location: WelcomeView.swift - Subtitle describing the app */
 "welcome.subtitle" = "Send messages through a community built network, even without internet.";
 
-/* Location: WelcomeView.swift - Button to proceed to next onboarding step */
-"welcome.getStarted" = "Get Started";
-
 /* Location: WelcomeView.swift - Button to skip the sign-in and pairing choices */
 "welcome.continueWithout" = "Continue without";
 

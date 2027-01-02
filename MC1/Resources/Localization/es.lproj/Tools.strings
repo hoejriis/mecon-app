@@ -26,9 +26,6 @@
 /* Location: ToolsView.swift - Tool selection label */
 "tools.nodeDiscovery" = "Descubrir nodos";
 
-/* Location: ToolsView.swift - Empty state when no tool selected */
-"tools.selectTool" = "Selecciona una herramienta";
-
 // MARK: - RX Log View
 
 /* Location: RxLogView.swift - Empty state title when listening */

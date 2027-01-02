@@ -857,9 +857,6 @@
 /* Toggle label for new contact discovered notifications */
 "notifications.newContactDiscovered" = "Novo contacto descoberto";
 
-/* Toggle label for companion discovery notifications */
-"notifications.discoveryContact" = "Contacto";
-
 "notifications.discoveryCompanionsAndSensors" = "Contactos e sensores";
 
 /* Toggle label for repeater discovery notifications */
@@ -1414,9 +1411,6 @@
 /* Accessibility text combining a descriptive prefix and connection state or context; arguments may themselves contain a radio name and status */
 "bleStatus.accessibilityValue" = "%1$@, %2$@";
 
-/* Accessibility hint when disconnected */
-"bleStatus.accessibilityHint.disconnected" = "Toque duas vezes para ligar o dispositivo";
-
 /* Accessibility hint when connected */
 "bleStatus.accessibilityHint.connected" = "Mostra as opções de ligação do dispositivo";
 
@@ -1556,9 +1550,6 @@
 /* Contact count (param: integer) */
 "configImport.contactCount" = "Irá adicionar/atualizar %d contactos no dispositivo";
 
-/* Generic device-name fallback used in confirmation messages when the node has no name */
-"configImport.thisDevice" = "este dispositivo";
-
 /* Import progress: applying position */
 "configImport.stepPosition" = "A definir a posição";
 
@@ -1680,9 +1671,7 @@
 "textRules.archive.captionWithoutChat" = "“%1$@” · %2$@";
 "textRules.archive.rule" = "Regra";
 "textRules.archive.chat" = "Conversa";
-"textRules.archive.myNode" = "O meu nó";
 "textRules.archive.time" = "Hora";
-"textRules.archive.unknownConversation" = "Conversa desconhecida";
 "textRules.archive.unknownRadio" = "Rádio desconhecido";
 
 "radioCleanup.title" = "Limpeza";
@@ -2130,8 +2119,6 @@
 /* Delete confirmation title */
 /* Delete confirmation message */
 /* Delete button */
-/* Error: insufficient disk space */
-"offlineMaps.error.insufficientDiskSpace" = "Não há espaço de armazenamento suficiente. São necessários pelo menos 100 MB.";
 
 /* Error: tile limit reached */
 "offlineMaps.error.tileLimitReached" = "Foi atingido o limite de mosaicos de transferência.";
@@ -2162,20 +2149,12 @@
 /* Hint shown before estimate is available */
 "offlineMaps.downloadHint" = "Introduza um nome e selecione uma área para transferir.";
 
-/* Download exceeds available storage */
-"offlineMaps.exceedsStorage" = "Não há armazenamento suficiente neste dispositivo. Aumente o zoom para selecionar uma área menor.";
-
 /* Layer type labels */
 "offlineMaps.layer.base" = "Mapa base";
 "offlineMaps.layer.topo" = "Topografia";
 
-/* Layers section header */
-"offlineMaps.layers" = "Camadas";
-
 /* Offline map download detail */
 "offlineMaps.baseDetail" = "Detalhe do mapa base";
-
-"offlineMaps.topographyDetail" = "Detalhe da topografia";
 
 "offlineMaps.detail.explanation" = "Mais detalhe usa mais armazenamento e demora mais a transferir. Menos detalhe permite guardar áreas maiores.";
 

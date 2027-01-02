@@ -15,9 +15,6 @@
 /* Location: WelcomeView.swift - Subtitle describing the app */
 "welcome.subtitle" = "Отправляйте сообщения через сеть, созданную сообществом, даже без интернета.";
 
-/* Location: WelcomeView.swift - Button to proceed to next onboarding step */
-"welcome.getStarted" = "Начать";
-
 
 // MARK: - Permissions View
 
