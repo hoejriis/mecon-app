@@ -53,6 +53,9 @@ enum MeconIdentifiers: String, CaseIterable {
   case offersTryAgain = "mecon.offers.tryAgain"
 
   case contactsEmpty = "mecon.contacts.empty"
+  case contactsLoading = "mecon.contacts.loading"
+  case contactsFailed = "mecon.contacts.failed"
+  case contactsRetry = "mecon.contacts.retry"
   case contactsRow = "mecon.contacts.row"
   case contactsSwipeRemove = "mecon.contacts.swipeRemove"
   case contactsKey = "mecon.contacts.key"

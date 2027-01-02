@@ -80,6 +80,18 @@ public enum LocalMapping: Sendable, Equatable {
     }
   }
 
+  /// Maps `target` using the lists of `snapshot`; nil for a contact not among those
+  /// read while some are still missing: that does not say that the Backend does not list it.
+  public static func map(
+    _ target: Target, in snapshot: ReadSnapshot, deviceContactKeys: [Data], deviceChannels: [DeviceChannelSlot]
+  ) -> LocalMapping? {
+    if target.kind == .contact, snapshot.contactsState != .loaded, !snapshot.contacts.contains(where: { $0.id == target.id }) {
+      return nil
+    }
+    return map(target, contacts: snapshot.contacts, channels: snapshot.channels,
+               deviceContactKeys: deviceContactKeys, deviceChannels: deviceChannels)
+  }
+
   /// A contact maps only when exactly one device contact's key starts with its prefix.
   public static func map(contact: Contact, deviceContactKeys: [Data]) -> LocalMapping {
     map(contactPrefix: contact.publicKeyPrefix, deviceContactKeys: deviceContactKeys)
