@@ -207,8 +207,11 @@ struct DiagnosticsTests {
     ("coverage-sources/src_1/consent/withdraw", "coverage-sources/:id/consent/withdraw"),
     ("coverage-sources/src_1/credentials", "coverage-sources/:id/credentials"),
     ("coverage-sources/src_1/credentials/cred_1/revoke", "coverage-sources/:id/credentials/:id/revoke"),
+    ("assignment-offers", "assignment-offers"),
+    ("assignment-offers/aoff_1/accept", "assignment-offers/:id/accept"),
+    ("assignment-offers/aoff_1/decline", "assignment-offers/:id/decline"),
   ])
-  func `a coverage sources path has its template`(path: String, template: String) {
+  func `a path has its template`(path: String, template: String) {
     #expect(ReaderAPIExchangeLog.template(of: path) == template)
   }
 

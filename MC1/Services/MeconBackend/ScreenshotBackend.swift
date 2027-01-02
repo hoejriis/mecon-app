@@ -18,7 +18,8 @@
   ///
   /// The acceptance UI tests of the demo data also pass `-screenshotAcceptanceData`. Then the
   /// Backend's identity is the simulated radio's, and it serves a "Public" channel, the
-  /// channel and contact lists, contact and channel writes (offered, not carried out), a
+  /// channel and contact lists, contact and channel writes (offered, not carried out), two
+  /// offers to assign a device (listed with the devices once accepted), a
   /// conversation the radio holds too, and Backend sends. Without the argument nothing of
   /// this is served, so the screenshots are unchanged.
   ///
@@ -185,6 +186,38 @@
     }
   }
 
+  /// The device offers the acceptance data's Backend makes, and how each was answered.
+  private final class ScreenshotOffers: @unchecked Sendable {
+    struct Offer {
+      let id: String
+      let deviceID: String
+      let role: String
+      let label: String
+      var state = "pending"
+    }
+
+    static let shared = ScreenshotOffers()
+
+    private let lock = NSLock()
+    private var offers = [
+      Offer(id: "aoff_demo_1", deviceID: "dev_demo_2", role: "repeater", label: "Ridge Repeater"),
+      Offer(id: "aoff_demo_2", deviceID: "dev_demo_3", role: "room_server", label: "Valley Room")
+    ]
+
+    func all(_ state: String) -> [Offer] {
+      lock.withLock { offers.filter { $0.state == state } }
+    }
+
+    /// The offer after the answer; nil when it was answered before or does not exist.
+    func answer(_ id: String, _ state: String) -> Offer? {
+      lock.withLock {
+        guard let index = offers.firstIndex(where: { $0.id == id && $0.state == "pending" }) else { return nil }
+        offers[index].state = state
+        return offers[index]
+      }
+    }
+  }
+
   /// Serves canned Reader API v1 answers for `ScreenshotBackend`. Reads are answered by path;
   /// a write is accepted and ignored; the event stream stays open and silent (comment lines
   /// only, so the client's idle timeout never fires and the account reads as live). With the
@@ -219,6 +252,9 @@
       if acceptance, request.method == .post, segments == ["send-attempts"] {
         return takeSend(request, now)
       }
+      if acceptance, request.method == .post, segments.count == 3, segments[0] == "assignment-offers" {
+        return Self.answerOffer(segments[1], segments[2], now)
+      }
       guard request.method == .get else { return HTTPResponse(status: 204) }
       if acceptance, let answer = acceptanceAnswer(segments, now) { return answer }
       switch segments {
@@ -227,7 +263,7 @@
           now, canSend: offlineFile != nil || acceptance, pushNative: pushFlow != nil, writes: acceptance
         ))
       case ["devices"]:
-        return Self.json(Self.page(Self.devices(now), now))
+        return Self.json(Self.page(Self.devices(now, acceptance: acceptance), now))
       case ["identities"]:
         return Self.json(Self.page(Self.identities(acceptance: acceptance), now))
       case ["conversations"]:
@@ -294,11 +330,33 @@
         Self.json(Self.page(Self.channels, now))
       case ["channel-catalogue"]:
         Self.json(Self.page([], now))
+      case ["assignment-offers"]:
+        Self.json(Self.page(ScreenshotOffers.shared.all("pending").map { Self.offer($0, now) }, now))
       case let path where path.count == 2 && path[0] == "conversations":
         Self.conversations(now, acceptance: true).first { $0["id"] as? String == path[1] }.map { Self.json($0) }
       default:
         nil
       }
+    }
+
+    private static func answerOffer(_ id: String, _ answer: String, _ now: Date) -> HTTPResponse {
+      guard ["accept", "decline"].contains(answer) else { return refusal("not_found", status: 404) }
+      guard let answered = ScreenshotOffers.shared.answer(id, answer == "accept" ? "accepted" : "declined") else {
+        return refusal("offer_answered", status: 409)
+      }
+      return json(offer(answered, now))
+    }
+
+    private static func offer(_ offer: ScreenshotOffers.Offer, _ now: Date) -> [String: Any] {
+      [
+        "id": offer.id, "device": ["id": offer.deviceID, "role": offer.role, "label": offer.label],
+        "offered_by": ["display_name": "Trail Club"], "created_at": stamp(now.addingTimeInterval(-3600)),
+        "expires_at": stamp(now.addingTimeInterval(6 * 86400)), "state": offer.state
+      ]
+    }
+
+    private static func refusal(_ code: String, status: Int) -> HTTPResponse {
+      json(["code": code, "message": "Refused", "request_id": "req_demo_1", "retryable": false], status: status)
     }
 
     private func takeSend(_ request: HTTPRequest, _ now: Date) -> HTTPResponse {
@@ -417,7 +475,8 @@
           "devices": "available", "messaging": "available", "send": canSend ? "available" : "unavailable",
           "events": "available", "observations": "unavailable",
           "push_native": pushNative ? "available" : "unavailable",
-          "contact_channel_writes": writes ? "available" : "unavailable"
+          "contact_channel_writes": writes ? "available" : "unavailable",
+          "assignment_offers": writes ? "available" : "unavailable"
         ],
         "contract_version": "1.0",
         "csrf_token": String(repeating: "x", count: 24),
@@ -425,12 +484,20 @@
       ]
     }
 
-    private static func devices(_ now: Date) -> [[String: Any]] {
-      [[
+    private static func devices(_ now: Date, acceptance: Bool) -> [[String: Any]] {
+      var devices: [[String: Any]] = [[
         "id": "dev_demo_1", "role": "companion", "label": "Harbor Companion",
         "capability_evidence": ["ble": true, "wifi": false], "battery_pct": 82,
         "reachability": "online", "observed_at": stamp(now.addingTimeInterval(-120))
       ]]
+      for offer in acceptance ? ScreenshotOffers.shared.all("accepted") : [] {
+        devices.append([
+          "id": offer.deviceID, "role": offer.role, "label": offer.label,
+          "capability_evidence": ["ble": true, "wifi": false], "battery_pct": 67,
+          "reachability": "online", "observed_at": stamp(now.addingTimeInterval(-300))
+        ])
+      }
+      return devices
     }
 
     /// With the acceptance data the identity is the simulated radio's (its key prefix), so

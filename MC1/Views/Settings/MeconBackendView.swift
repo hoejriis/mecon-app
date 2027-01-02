@@ -64,7 +64,10 @@ struct MeconBackendView: View {
         .themedRowBackground(theme)
       }
 
-      if showsAccount { conversationSections }
+      if showsAccount {
+        MeconBackendOffersSection(model: model)
+        conversationSections
+      }
 
       if let errorText = model.errorText {
         Section {
@@ -89,6 +92,9 @@ struct MeconBackendView: View {
     .onChange(of: join.phase) { _, phase in
       // A universal link can join while the page shows the single endpoint.
       if phase != .idle { mode = .join }
+    }
+    .task(id: model.offersScope) {
+      await model.loadOffers()
     }
     .task {
       await model.loadIfNeeded()
@@ -230,6 +236,18 @@ struct MeconBackendView: View {
           Text(L10n.Settings.MeconBackend.Writes.header)
         } footer: {
           Text(model.offersWrites ? L10n.Settings.MeconBackend.Writes.footer : L10n.Settings.MeconBackend.Writes.notOffered)
+        }
+        .themedRowBackground(theme)
+      }
+
+      if let snapshot = model.snapshot, !snapshot.devices.isEmpty {
+        Section {
+          ForEach(snapshot.devices, id: \.id) { device in
+            LabeledContent(device.label, value: device.role.text)
+              .meconIdentifier(.backendDevice, item: device.id)
+          }
+        } header: {
+          Text(L10n.Settings.MeconBackend.Devices.header)
         }
         .themedRowBackground(theme)
       }

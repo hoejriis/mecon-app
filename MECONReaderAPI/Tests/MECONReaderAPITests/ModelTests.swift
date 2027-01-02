@@ -44,12 +44,13 @@ import Testing
       "coverage-sources": d(CoverageSourceList.self), "coverage-credential-issued": d(IssuedCoverageCredential.self),
       "coverage-consent": d(CoverageConsent.self),
       "native-push-registration": d(NativePushRegistration.self),
+      "assignment-offers": d(Page<AssignmentOffer>.self),
     ]
   }
 
   /// Fixtures of operations this package does not implement (see the README).
   private let notModelled: Set<String> = [
-    "assignment-offers", "push-key", "push-subscription",
+    "push-key", "push-subscription",
   ]
 
   @Test func `every fixture is either modelled or explicitly listed as not`() throws {
