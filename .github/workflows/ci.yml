@@ -241,6 +241,10 @@ jobs:
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_upstream_delta.py -v
 
+      - name: Reader API goes through the generated client
+        if: ${{ steps.changes.outputs.changed == 'true' }}
+        run: python3 ci/test_check_reader_client_generated.py -v
+
       - name: Sitting sheet
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: python3 scripts/tests/test_sitting_sheet.py -v

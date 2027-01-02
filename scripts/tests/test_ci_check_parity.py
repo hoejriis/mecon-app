@@ -66,7 +66,7 @@ class Parity(unittest.TestCase):
     def test_script_tests_run_in_ci_are_the_ones_make_runs(self):
         ci = read(".github", "workflows", "ci.yml")
         scripts = ci.split("\n  scripts:\n", 1)[1].split("\n  spm-tests:\n", 1)[0]
-        in_ci = re.findall(r"run: (python3 scripts/tests/\S+ -v)", scripts)
+        in_ci = re.findall(r"run: (python3 (?:scripts/tests|ci)/test_\S+ -v)", scripts)
         self.assertTrue(in_ci)
         self.assertEqual(in_ci, make_recipe(self.make, "test-scripts"))
 
