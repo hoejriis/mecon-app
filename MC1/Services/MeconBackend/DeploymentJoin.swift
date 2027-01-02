@@ -86,7 +86,7 @@ final class AppDiscoveryDriver: DeploymentDiscoveryDriving {
 
   func leave() async {
     let result = await runner.leave(keepingRevocationsIn: leftRevocations)
-    if !result.pending.isEmpty { MeconLog.backend.warning("join left with \(result.pending.count) sign-outs still to send") }
+    if !result.pending.isEmpty { MeconLog.backend.warning("join left with sign-outs still to send") }
   }
 
   private func refreshPins() async {
@@ -231,7 +231,7 @@ final class DeploymentJoin {
   func retryLeftRevocations() async {
     guard resumesEnrolment, let leftRevocations else { return }
     let delivered = await leftRevocations.retry()
-    if delivered > 0 { MeconLog.backend.info("sign-outs of a Deployment left earlier delivered=\(delivered)") }
+    if delivered > 0 { MeconLog.backend.info("sign-outs of a Deployment left earlier delivered") }
   }
 
   /// Leaves the Deployment: signs out of its endpoints, forgets the enrolment and returns to the single-endpoint account.
