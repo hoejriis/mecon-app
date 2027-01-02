@@ -1208,15 +1208,17 @@ final class MeconBackendModel {
   }
 
   /// Reads the open offers. An offer whose answer is under way or not confirmed stays, listed
-  /// or not; one answered before this read goes once it is no longer listed.
+  /// or not; one answered before this read goes once it is no longer listed. A read that an
+  /// endpoint switch overtakes is dropped: its ids are of the endpoint it was sent to.
   func loadOffers() async {
+    let endpoint = discovery?.endpoint
+    let idInstance = endpoint.flatMap { $0.idScope == "deployment" ? nil : $0.instanceId }
     guard let scope = offersScope, let client = await account.client else { return }
     let settled = Set(offers.filter { $0.answer?.phase == .done }.map(\.id))
     do {
       let listed = try await client.assignmentOffers().items
-      guard offersScope == scope else { return }
+      guard offersScope == scope, discovery?.endpoint == endpoint else { return }
       let answers = Dictionary(offers.map { ($0.id, $0.answer) }, uniquingKeysWith: { first, _ in first })
-      let idInstance = discovery?.endpoint.flatMap { $0.idScope == "deployment" ? nil : $0.instanceId }
       var read = listed.map { BackendOffer(offer: $0, idInstance: idInstance) }
       for index in read.indices {
         read[index].answer = answers[read[index].id] ?? nil
@@ -1229,7 +1231,7 @@ final class MeconBackendModel {
       // The page was left.
       guard !Task.isCancelled else { return }
       MeconLog.backend.warning("offers failed \(MeconLog.describe(error))")
-      guard offersScope == scope else { return }
+      guard offersScope == scope, discovery?.endpoint == endpoint else { return }
       offersFailed = true
     }
   }

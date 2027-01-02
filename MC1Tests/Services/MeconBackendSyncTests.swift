@@ -68,6 +68,10 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     var sendingOff = false
     /// The session offers `assignment_offers`, and one offer is open until it is answered.
     var offeringDevice = false
+    /// While set, a read of the offers waits before it answers.
+    var holdingOffers = false
+    /// While set, a read of the offers is answered with a 503, also one that waited.
+    var refusingOffers = false
     /// The posts of an answer to the offer, counted from 1, that wait before they are answered.
     var heldOfferPosts: Set<Int> = []
     /// While set, an answer to the offer is taken and answered with a 503.
@@ -163,6 +167,11 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     return Self.json(Self.offer(request.url.lastPathComponent == "accept" ? "accepted" : "declined"))
   }
 
+  /// The reads of the open offers.
+  var offerReads: Int {
+    lock.withLock { requests.filter { $0.url.path.hasSuffix("/assignment-offers") }.count }
+  }
+
   /// The `GET /conversations` requests: one per read of the lists.
   var listReads: Int {
     lock.withLock { requests.filter { $0.url.path.hasSuffix("/conversations") }.count }
@@ -240,6 +249,10 @@ final class FakeBackend: HTTPTransport, EventStreamTransport, @unchecked Sendabl
     }
     if path.contains("/assignment-offers/") { return await answerOffer(request) }
     if path.hasSuffix("/assignment-offers") {
+      while staged.holdingOffers {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      if staged.refusingOffers { return HTTPResponse(status: 503) }
       return Self.list(staged.offeringDevice && offerPosts.isEmpty ? [Self.offer("pending")] : [])
     }
     if path.hasSuffix("/local-send-reports"), request.method == .post {

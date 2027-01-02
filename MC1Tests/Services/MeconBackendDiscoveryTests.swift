@@ -504,6 +504,36 @@ struct MeconBackendDiscoveryTests {
     await model.signOut()
   }
 
+  @Test(arguments: [false, true])
+  func `a read of the offers that a switch overtakes is dropped`(refused: Bool) async throws {
+    let local = FakeBackend()
+    let cloud = FakeBackend()
+    let (model, _, onCloud) = try await offered(local: local, cloud: cloud, idScope: "instance")
+    local.stage { $0.holdingOffers = true }
+    let reads = local.offerReads
+    let read = Task { await model.loadOffers() }
+    try await waitUntil("the read is out") { local.offerReads == reads + 1 }
+
+    // The switch waits for the new endpoint's session, the old account's scope still in place.
+    cloud.stage { $0.holdingFirstSession = true }
+    let change = Task { await model.followDiscovery(deploymentID: deployment, endpoint: onCloud) }
+    try await waitUntil("the switch is under way") { cloud.sessionReads == 1 }
+    local.stage {
+      $0.refusingOffers = refused
+      $0.holdingOffers = false
+    }
+    await read.value
+    #expect(model.offers.isEmpty, "the other instance's offer is not listed here")
+    #expect(!model.offersFailed)
+    cloud.stage { $0.holdingFirstSession = false }
+    await change.value
+    try await loaded(model, host: "cloud.example.invalid")
+    #expect(model.offers.isEmpty)
+    await model.loadOffers()
+    #expect(model.offers.map(\.id) == ["i-cloud/aoff_1"])
+    await model.signOut()
+  }
+
   @Test
   func `an unconfirmed answer is not taken for the offer of an instance with ids of its own`() async throws {
     let local = FakeBackend()
