@@ -165,7 +165,13 @@ public struct ReaderAPIPhase: Sendable {
     case session, devices, identities, conversations, contacts, channels, confirm
     /// The latest page of one conversation's messages.
     case history
-    /// The event stream: ends when it connects, and again when a connected stream is lost.
+    /// The session read that checks the account after a history read, or after the rest of the contacts.
+    case historyConfirm = "history_confirm"
+    case contactsConfirm = "contacts_confirm"
+    /// What an event announced, read again: one conversation with its new messages, or the devices.
+    case conversationRefresh = "conversation_refresh"
+    case devicesRefresh = "devices_refresh"
+    /// The event stream: ends when it connects, and again when a connected stream is lost or closed.
     case stream
   }
 
@@ -209,6 +215,25 @@ public enum ReaderAPIPhaseLog {
     outcome: ReaderAPIPhase.Outcome = .succeeded
   ) {
     observer?(ReaderAPIPhase(name: name, duration: ContinuousClock.now - start, count: count, outcome: outcome))
+  }
+
+  /// Runs one step and reports how long it took and how it ended.
+  static func measure<T>(
+    _ name: ReaderAPIPhase.Name, isolation: isolated (any Actor)? = #isolation,
+    count: (T) -> Int? = { _ in nil }, _ body: () async throws -> T
+  ) async throws -> T {
+    let start = ContinuousClock.now
+    do {
+      let value = try await body()
+      report(name, since: start, count: count(value))
+      return value
+    } catch is CancellationError {
+      report(name, since: start, outcome: .cancelled)
+      throw CancellationError()
+    } catch {
+      report(name, since: start, outcome: .failed(error as? ReaderAPIError))
+      throw error
+    }
   }
 }
 

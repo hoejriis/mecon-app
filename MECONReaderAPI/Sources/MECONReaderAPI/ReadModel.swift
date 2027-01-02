@@ -125,14 +125,14 @@ public struct ReadModelLoader: Sendable {
 
   /// The same; without `allContacts` only their first page, and where the rest of them starts.
   func loadLists(allContacts: Bool) async throws -> (snapshot: ReadSnapshot, moreContacts: String?) {
-    let session = try await phase(.session) { try await client.session() }
+    let session = try await ReaderAPIPhaseLog.measure(.session) { try await client.session() }
     let capabilities = ReaderCapabilities(session: session)
     let scope = AccountScope(host: client.host, userID: session.user.id)
     var unserved = Set<String>()
 
     var devices: [Device] = []
     if capabilities.isAvailable(.devices) {
-      devices = try await phase(.devices, count: \.count) {
+      devices = try await ReaderAPIPhaseLog.measure(.devices, count: \.count) {
         try await all { try await client.devices(cursor: $0, limit: 200) }
       }
     }
@@ -144,8 +144,8 @@ public struct ReadModelLoader: Sendable {
     var channels: [Channel] = []
 
     if capabilities.isAvailable(.messaging) {
-      identities = try await phase(.identities, count: \.count) { try await all { _ in try await client.identities() } }
-      conversations = try await phase(.conversations, count: \.count) {
+      identities = try await ReaderAPIPhaseLog.measure(.identities, count: \.count) { try await all { _ in try await client.identities() } }
+      conversations = try await ReaderAPIPhaseLog.measure(.conversations, count: \.count) {
         try await all { try await client.conversations(cursor: $0, limit: 200) }
       }
       contacts = try await draft("contacts", &unserved) {
@@ -153,12 +153,12 @@ public struct ReadModelLoader: Sendable {
         if !allContacts { moreContacts = more }
         return read
       }
-      channels = try await phase(.channels, count: \.count) {
+      channels = try await ReaderAPIPhaseLog.measure(.channels, count: \.count) {
         try await draft("channels", &unserved) { try await all { _ in try await client.channels() } }
       }
     }
 
-    try await phase(.confirm) { try await confirm(userID: session.user.id) }
+    try await confirm(userID: session.user.id, as: .confirm)
 
     let snapshot = ReadSnapshot(
       scope: scope, user: session.user, capabilities: capabilities, devices: devices,
@@ -171,14 +171,14 @@ public struct ReadModelLoader: Sendable {
   /// Up to `pages` pages of contacts from `cursor` on, and the cursor of the page after them.
   /// One page after another: a page's cursor comes only with the page before it.
   func contacts(from cursor: String? = nil, pages: Int = Self.maximumPages) async throws -> (read: [Contact], more: String?) {
-    try await phase(.contacts, count: \.read.count) {
+    try await ReaderAPIPhaseLog.measure(.contacts, count: \.read.count) {
       try await follow(from: cursor, pages: pages) { try await client.contacts(cursor: $0, limit: 200) }
     }
   }
 
   /// The latest page of one conversation, and whether older messages exist.
   public func history(of conversationID: String) async throws -> (messages: [Message], more: Bool) {
-    try await phase(.history, count: \.messages.count) {
+    try await ReaderAPIPhaseLog.measure(.history, count: \.messages.count) {
       let page = try await client.messages(conversationID: conversationID, limit: messagesPerConversation)
       // A message filed under another conversation is dropped, never shown here.
       let messages = dedupe(page.items.filter { $0.conversationID == conversationID }, by: \.messageID)
@@ -186,29 +186,13 @@ public struct ReadModelLoader: Sendable {
     }
   }
 
-  /// Runs one step and reports how long it took and how it ended.
-  private func phase<T>(
-    _ name: ReaderAPIPhase.Name, count: (T) -> Int? = { _ in nil }, _ body: () async throws -> T
-  ) async throws -> T {
-    let start = ContinuousClock.now
-    do {
-      let value = try await body()
-      ReaderAPIPhaseLog.report(name, since: start, count: count(value))
-      return value
-    } catch is CancellationError {
-      ReaderAPIPhaseLog.report(name, since: start, outcome: .cancelled)
-      throw CancellationError()
-    } catch {
-      ReaderAPIPhaseLog.report(name, since: start, outcome: .failed(error as? ReaderAPIError))
-      throw error
-    }
-  }
-
   /// The session must still be the same user after the reads: a sign-in as someone
   /// else in between would otherwise file their data under this scope.
-  func confirm(userID: String) async throws {
-    let after = try await client.session()
-    guard after.user.id == userID else { throw ReadModelError.accountChanged }
+  func confirm(userID: String, as step: ReaderAPIPhase.Name) async throws {
+    try await ReaderAPIPhaseLog.measure(step) {
+      let after = try await client.session()
+      guard after.user.id == userID else { throw ReadModelError.accountChanged }
+    }
   }
 
   /// Follows `next_cursor` until it ends (or `maximumPages`), dropping repeated ids.
