@@ -16,6 +16,9 @@ import Testing
       var holding = false
       /// Answers for the pages after the first, before the normal one.
       var failures: [HTTPResponse] = []
+      /// The answer for every page after the first while it is set. A load that fails before the stream
+      /// has connected is made once more at the connect, so a failure that is to last cannot be a single answer.
+      var failing: HTTPResponse?
       var asked: [String] = []
     }
 
@@ -43,6 +46,7 @@ import Testing
             try await Task.sleep(for: .milliseconds(2))
           }
           if let failure = state.with({ $0.failures.isEmpty ? nil : $0.failures.removeFirst() }) { return failure }
+          if let failing = state.with({ $0.failing }) { return failing }
         }
         let n = Int(cursor?.dropFirst() ?? "0") ?? 0
         let s = state.with { $0 }
@@ -113,22 +117,27 @@ import Testing
 
   @Test func `a failure while reading the rest is said, keeps what was read and can be tried again`() async {
     let contacts = Contacts()
-    contacts.set { $0.failures = [jsonResponse(403, errorBody("synthetic"))] }
+    contacts.set { $0.failing = jsonResponse(403, errorBody("synthetic")) }
     let (sync, _) = Sync.make(Sync.Server(), scripts: [], handler: contacts.handler(Sync.Server()))
     await Self.running(sync) { updates in
       await waitUntil { Self.states(updates()).last == .failed }
       expectEqual(Self.ids(Sync.snapshots(updates()).last), ["contact_1"])
       expectTrue(Self.isLive(updates()))
 
-      let loaded = await sync.loadContacts()
+      contacts.set { $0.failing = nil }
+      // The first call may join the load made at the connect, and that one may still fail.
+      var loaded = await sync.loadContacts()
+      if !loaded { loaded = await sync.loadContacts() }
       expectTrue(loaded)
       await waitUntil { Self.states(updates()).last == .loaded }
       // It is said to be loading again before it is loaded.
-      expectEqual(Self.states(updates()), [.loading, .failed, .loading, .loaded])
+      expectEqual(Self.states(updates()).prefix(2), [.loading, .failed])
+      expectEqual(Self.states(updates()).suffix(3), [.failed, .loading, .loaded])
       expectEqual(Self.ids(Sync.snapshots(updates()).last), ["contact_1", "contact_2", "contact_3"])
     }
     // The first cursor may be old by then: read from the start.
-    expectEqual(contacts.asked, ["-", "p1", "-", "p1", "p2"])
+    expectEqual(contacts.asked.prefix(2), ["-", "p1"])
+    expectEqual(contacts.asked.suffix(4), ["p1", "-", "p1", "p2"])
   }
 
   @Test func `a sync that resumes reads the contacts the one before it did not finish`() async {
@@ -259,7 +268,7 @@ import Testing
     expectTrue(scopes.isEmpty)
 
     let other = Contacts()
-    other.set { $0.failures = [HTTPResponse(status: 401)] }
+    other.set { $0.failing = HTTPResponse(status: 401) }
     let (kept, _) = Sync.make(Sync.Server(), scripts: [], handler: other.handler(Sync.Server()))
     await Self.running(kept) { updates in
       await waitUntil { Self.states(updates()).last == .failed }

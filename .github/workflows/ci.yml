@@ -468,10 +468,10 @@ jobs:
         id: client
         env:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/reader-api-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/(reader-api|coverage-ingestion)-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
 
       - name: Test MECONReaderClient
-        # That the committed client is what the contract gives is checked on Linux (reader-client).
+        # That the committed clients are what the contracts give is checked on Linux (reader-client).
         if: ${{ steps.client.outputs.changed == 'true' }}
         run: |
           d=$(ci/cache-dir.sh client)
@@ -754,7 +754,7 @@ jobs:
           rm -f "$list"
 
   reader-client:
-    # The client generated from the vendored contract: it is what the pin gives, and builds and passes its tests on Linux
+    # The clients generated from the vendored contracts: they are what the pin gives, and build and pass their tests on Linux
     # (on macOS in spm-tests). Its own job, because it builds the generator. See MECONReaderClient/README.md.
     needs: changes
     if: ${{ needs.changes.outputs.tested != 'true' }}
@@ -778,9 +778,9 @@ jobs:
           # Only pull requests are filtered: a push to main runs every job, so main's gate never
           # rests on an earlier, possibly red, commit.
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/reader-api-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
+        run: ci/changed-files.sh only '^MECONReaderClient/' '^MECONReaderAPI/(Contract/(reader-api|coverage-ingestion)-v1/|REFERENCE\.md$)' '^\.github/workflows/ci\.yml$'
 
-      - name: The committed client and reference are what the contract gives
+      - name: The committed clients and reference are what the contracts give
         if: ${{ steps.changes.outputs.changed == 'true' }}
         run: MECONReaderClient/generate.sh --check
 

@@ -258,11 +258,21 @@ enum SHA256 {
   }
 }
 
-/// Polls (with real sleeps, never a busy loop) until `condition` holds, or fails after 10 s.
+/// How long a test waits for something that should happen at once, on the wall clock. A loaded CI
+/// host can hold every test of a parallel run for tens of seconds; a real hang still ends within the
+/// suites' one-minute time limit.
+let testWaitLimit: Duration = .seconds(40)
+
+/// Polls (with real sleeps, never a busy loop) until `condition` holds, or fails after `testWaitLimit`.
 func waitUntil(_ condition: @Sendable () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
-  for _ in 0..<10000 {
+  let clock = ContinuousClock()
+  let start = clock.now
+  // Once cancelled no sleep waits any more: the checks go on, as many as before the wall clock, not
+  // spinning to the limit. A handler cancelled mid-test can still see its condition come true.
+  var unslept = 0
+  while start.duration(to: clock.now) < testWaitLimit, unslept < 10000 {
     if condition() { return }
-    try? await Task.sleep(for: .milliseconds(1))
+    if await (try? Task.sleep(for: .milliseconds(1))) == nil { unslept += 1 }
   }
-  failTest("condition not reached within 10 s", sourceLocation: sourceLocation)
+  failTest("condition not reached within \(start.duration(to: clock.now))", sourceLocation: sourceLocation)
 }

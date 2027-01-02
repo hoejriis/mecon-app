@@ -68,6 +68,7 @@ struct BackendHeaderStateTests {
     let texts = BackendHeaderState.allCases.map(\.text)
     #expect(Set(texts).count == texts.count)
     #expect(!texts.contains(""))
+    #expect(BackendHeaderState.connected.title == "MECON Backend, Connected")
   }
 
   // MARK: - The radio beside a connected Backend

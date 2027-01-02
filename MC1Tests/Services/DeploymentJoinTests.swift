@@ -11,6 +11,10 @@ final class FakeDiscoveryDriver: DeploymentDiscoveryDriving, @unchecked Sendable
   private var _enrolled: [Invitation] = []
   private var _recorded: [(endpoint: String, sid: String, expires: Int)] = []
   private var _left = 0
+  private var _cleared = 0
+  private var _revoked = false
+  /// Seen once a step has run since the revocation, as a probe sees it.
+  private var _revocationSeen = false
   private var chosen: DiscoveredEndpoint?
   private let onEnrol: DiscoveredEndpoint?
   private let refusal: String?
@@ -31,6 +35,11 @@ final class FakeDiscoveryDriver: DeploymentDiscoveryDriving, @unchecked Sendable
     lock.withLock { _recorded }
   }
 
+  /// How many revocations were reported as acted on.
+  var cleared: Int {
+    lock.withLock { _cleared }
+  }
+
   var left: Int {
     lock.withLock { _left }
   }
@@ -45,7 +54,10 @@ final class FakeDiscoveryDriver: DeploymentDiscoveryDriving, @unchecked Sendable
   }
 
   func step(now _: Int) async -> DiscoveredEndpoint? {
-    lock.withLock { chosen }
+    lock.withLock {
+      if _revoked { (_revoked, _revocationSeen) = (false, true) }
+      return chosen
+    }
   }
 
   func recordSession(endpoint: String, sid: String, expires: Int) async -> DiscoveredEndpoint? {
@@ -63,11 +75,84 @@ final class FakeDiscoveryDriver: DeploymentDiscoveryDriving, @unchecked Sendable
     previouslyEnrolled
   }
 
+  /// A probe was answered `session_revoked`: the session is gone from the choice, as the runner drops it.
+  func revokeSession(keepingChoice: Bool = false) {
+    lock.withLock {
+      _revoked = true
+      if !keepingChoice { chosen = nil }
+    }
+  }
+
+  func revocationSeen() async -> Bool {
+    lock.withLock { _revocationSeen }
+  }
+
+  func clearRevocationSeen() async {
+    lock.withLock {
+      _revocationSeen = false
+      _cleared += 1
+    }
+  }
+
   func leave() async {
     lock.withLock {
       _left += 1
       chosen = nil
     }
+  }
+}
+
+/// An endpoint of a Deployment that was left: it gives the sign-out the answer set, none at first.
+final class LeftEndpoint: EndpointTransport, @unchecked Sendable {
+  private let lock = NSLock()
+  private var reply = EndpointReply<Void>.failed(.timeout)
+  private var _tries = 0
+
+  var tries: Int {
+    lock.withLock { _tries }
+  }
+
+  func answer(_ reply: EndpointReply<Void>) {
+    lock.withLock { self.reply = reply }
+  }
+
+  func signOut(at _: EndpointRef, sessionId _: String) async -> EndpointReply<Void> {
+    lock.withLock {
+      _tries += 1
+      return reply
+    }
+  }
+
+  func catalogue(from _: EndpointRef, entitlement _: CatalogueEntitlement) async -> EndpointReply<EndpointCatalogue> {
+    .failed(.refused)
+  }
+
+  func identity(from _: EndpointRef, nonce _: String) async -> EndpointReply<IdentityResponse> {
+    .failed(.refused)
+  }
+
+  func checkSession(at _: EndpointRef, sessionId _: String) async -> EndpointReply<Void> {
+    .failed(.refused)
+  }
+
+  func requestGrant(at _: EndpointRef, sessionId _: String, audienceInstance _: String) async -> EndpointReply<GrantDocument> {
+    .failed(.refused)
+  }
+
+  func exchange(at _: EndpointRef, grant _: GrantDocument) async -> EndpointReply<ExchangedSession> {
+    .failed(.refused)
+  }
+
+  func send(to _: EndpointRef, request _: DiscoverySendRequest) async -> DiscoverySendReply {
+    .noAnswer
+  }
+
+  func events(at _: EndpointRef, sessionId _: String, cursor _: String?) async -> EndpointReply<EventPage> {
+    .failed(.refused)
+  }
+
+  func connectionRefused(at _: EndpointRef) async -> Bool {
+    true
   }
 }
 
@@ -142,6 +227,50 @@ struct DeploymentJoinTests {
     await model.settleOfflineCache()
     #expect(try cache.holds(scope) == false)
     #expect(model.offlineScope != scope)
+  }
+
+  @Test
+  func `a session a probe finds revoked purges the Deployment's store and remembered account`() async throws {
+    let cache = OfflineCacheTestWorld()
+    let model = try makeModel(endpoints: ["cloud.example.invalid": FakeBackend()], offlineCache: cache.cache)
+    let driver = FakeDiscoveryDriver(choosing: endpoint(host: "cloud.example.invalid"))
+    let join = makeJoin(model, driver)
+    #expect(await join.join(text: Self.link))
+    try await waitUntil("signed in at the endpoint") { model.snapshot?.scope.host == "cloud.example.invalid" }
+    let scope = OfflineCacheScope.deployment(Self.deployment, userID: "usr_synthetic_alice")
+    try await cache.waitUntilHeld(scope, model: model)
+    #expect(try await cache.cache.rememberedAccount(namespace: scope.namespace) == scope)
+
+    // The endpoint is no longer chosen and its session was revoked.
+    driver.revokeSession()
+    try await waitUntil("acted on") { driver.cleared == 1 && model.discovery?.endpoint == nil }
+    await model.settleOfflineCache()
+    #expect(try cache.files.names().isEmpty)
+    #expect(try cache.keys.names().isEmpty, "the account is not remembered and no purge is owed")
+    #expect(model.snapshot == nil)
+    #expect(model.offlineAccount == nil)
+    await join.leave()
+  }
+
+  @Test
+  func `a standby endpoint's revoked session empties the store while the signed-in one goes on`() async throws {
+    let cache = OfflineCacheTestWorld()
+    let model = try makeModel(endpoints: ["cloud.example.invalid": FakeBackend()], offlineCache: cache.cache)
+    let driver = FakeDiscoveryDriver(choosing: endpoint(host: "cloud.example.invalid"))
+    let join = makeJoin(model, driver)
+    #expect(await join.join(text: Self.link))
+    try await waitUntil("history read") { model.snapshot?.isHistoryLoaded("conv_1") == true }
+    let scope = OfflineCacheScope.deployment(Self.deployment, userID: "usr_synthetic_alice")
+    try await cache.waitUntilHeld(scope, model: model)
+    let key = try cache.keys.read(name: cache.cache.storageName(for: scope))
+
+    driver.revokeSession(keepingChoice: true)
+    try await waitUntil("acted on") { driver.cleared == 1 }
+    try await cache.waitUntilHeld(scope, model: model)
+    #expect(try cache.keys.read(name: cache.cache.storageName(for: scope)) != key, "a new store, under a new key")
+    #expect(model.snapshot != nil, "still signed in at the endpoint in use")
+    #expect(model.offlineScope == scope)
+    await join.leave()
   }
 
   @Test
@@ -291,6 +420,49 @@ struct DeploymentJoinTests {
     #expect(made.value == 0, "no discovery driver is made")
     #expect(join.phase == .idle)
     #expect(model.discovery == nil, "nothing is followed")
+  }
+
+  @Test
+  func `the sign-outs of a Deployment left earlier are sent at launch and when the network returns`() async throws {
+    let endpoint = LeftEndpoint()
+    let queue = LeftRevocationQueue(secrets: InMemoryDiscoverySecretItem()) { _ in endpoint }
+    await queue.add([LeftRevocation(endpoint: "ep-cloud", origin: "https://cloud.example.invalid", pins: [], sid: "synthetic")])
+    let model = try makeModel(endpoints: [:])
+    let join = DeploymentJoin(model: model, leftRevocations: queue) { FakeDiscoveryDriver(choosing: nil) }
+
+    await join.resumeIfEnrolled()
+    try await waitUntil("tried at launch") { endpoint.tries == 1 }
+    try await waitUntilEmpty(queue, is: false)
+
+    endpoint.answer(EndpointReply(status: 204))
+    let (paths, input) = AsyncStream<Bool>.makeStream()
+    model.startNetworkMonitoring(paths)
+    input.yield(false)
+    input.yield(true)
+    try await waitUntilEmpty(queue, is: true)
+    #expect(endpoint.tries == 2)
+    input.finish()
+  }
+
+  @Test
+  func `a join that does not resume enrolment sends no earlier sign-out`() async throws {
+    let endpoint = LeftEndpoint()
+    let queue = LeftRevocationQueue(secrets: InMemoryDiscoverySecretItem()) { _ in endpoint }
+    await queue.add([LeftRevocation(endpoint: "ep-cloud", origin: "https://cloud.example.invalid", pins: [], sid: "synthetic")])
+    let join = try DeploymentJoin(model: makeModel(endpoints: [:]), leftRevocations: queue) { FakeDiscoveryDriver(choosing: nil) }
+    join.resumesEnrolment = false
+    await join.resumeIfEnrolled()
+    await join.retryLeftRevocations()
+    #expect(endpoint.tries == 0)
+  }
+
+  private func waitUntilEmpty(_ queue: LeftRevocationQueue, is empty: Bool) async throws {
+    for _ in 0..<200 {
+      if await queue.waiting.isEmpty == empty { return }
+      try await Task.sleep(for: .milliseconds(25))
+    }
+    Issue.record("Timed out: the queue is empty: \(empty)")
+    throw CancellationError()
   }
 
   @Test

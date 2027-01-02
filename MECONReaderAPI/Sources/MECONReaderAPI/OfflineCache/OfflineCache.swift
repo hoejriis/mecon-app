@@ -98,12 +98,14 @@ public actor OfflineCache {
 
   // MARK: Account lifecycle
 
-  /// Starts using `scope` for a signed-in account. Any other user's store in the same
-  /// namespace is purged first: that is an account change. Then the scope is remembered as the
+  /// Starts using `scope` for a signed-in account. A purge still owed to the namespace runs first
+  /// (`markRevoked`); if it fails, nothing is activated. Any other user's store in the same
+  /// namespace is purged next: that is an account change. Then the scope is remembered as the
   /// namespace's account (`rememberedAccount`), so it can be read offline with no session.
   /// Returns the purged names.
   @discardableResult
   public func activate(_ scope: OfflineCacheScope) throws -> [String] {
+    if try isPurgePending(namespace: scope.namespace) { try purgeNamespace(scope.namespace) }
     let current = storageName(for: scope)
     let marker = accountMarkerName(scope.namespace)
     let prefix = OfflineCacheNaming.namespacePrefix(scope.namespace, digest: cipher.digest) + "-"
@@ -119,26 +121,99 @@ public actor OfflineCache {
   /// Deletes the scope's file and key, and forgets it as its namespace's account.
   public func purge(_ scope: OfflineCacheScope) throws {
     unlockedScopes.remove(scope)
-    if try rememberedAccount(namespace: scope.namespace) == scope {
+    if try storedAccount(namespace: scope.namespace) == scope {
       try keys.remove(name: accountMarkerName(scope.namespace))
     }
     try remove(storageName(for: scope))
   }
 
-  /// Deletes every store of the namespace (sign-out, endpoint removed, Deployment left).
+  /// Deletes every store of the namespace (sign-out, endpoint removed, Deployment left, a
+  /// revocation). Every store is attempted. The remembered account and a pending-purge mark go
+  /// only once all of them are deleted; the first failure is reported.
   public func purgeNamespace(_ namespace: String) throws {
     unlockedScopes = unlockedScopes.filter { $0.namespace != namespace }
-    let prefix = OfflineCacheNaming.namespacePrefix(namespace, digest: cipher.digest) + "-"
-    for name in try Set(files.names() + keys.names()).filter({ $0.hasPrefix(prefix) }).sorted() {
-      try remove(name)
+    try purgeStores(prefix: OfflineCacheNaming.namespacePrefix(namespace, digest: cipher.digest),
+                    account: accountMarkerName(namespace))
+  }
+
+  // MARK: Revocation
+
+  /// Records that the namespace's account was revoked, before anything else is done about it.
+  /// The mark is kept until a purge of the namespace succeeds, so a purge that is lost (the app
+  /// ended) or fails runs later: at `runPendingPurges` or the next `activate`. Until then the
+  /// account is not remembered and its store is not read offline.
+  public func markRevoked(namespace: String) throws {
+    try keys.write(Data([1]), name: pendingPurgeName(namespace))
+    unlockedScopes = unlockedScopes.filter { $0.namespace != namespace }
+  }
+
+  /// Marks the namespace revoked and purges it. Without a mark (it could not be written) the
+  /// purge is still tried. Throws when the purge failed.
+  public func purgeRevoked(namespace: String) throws {
+    try? markRevoked(namespace: namespace)
+    try purgeNamespace(namespace)
+  }
+
+  /// Purges a revoked account: its whole namespace, or only its own store when it is not the
+  /// namespace's account (another user has signed in meanwhile).
+  public func purgeRevoked(_ scope: OfflineCacheScope) throws {
+    if try storedAccount(namespace: scope.namespace) == scope {
+      try purgeRevoked(namespace: scope.namespace)
+    } else {
+      try purge(scope)
     }
   }
 
-  /// Purges the scope when `error` confirms a revocation. Returns whether it did.
+  /// Runs every purge a revocation left behind (at launch). One that fails stays marked. Returns
+  /// the accounts that were remembered in the namespaces purged.
+  @discardableResult
+  public func runPendingPurges() -> [OfflineCacheScope] {
+    let suffix = "-" + OfflineCacheNaming.pendingPurgeTag(digest: cipher.digest)
+    var purged: [OfflineCacheScope] = []
+    for mark in ((try? keys.names()) ?? []).filter({ $0.hasSuffix(suffix) }) {
+      let prefix = String(mark.dropLast(suffix.count))
+      unlockedScopes = unlockedScopes.filter { OfflineCacheNaming.namespacePrefix($0.namespace, digest: cipher.digest) != prefix }
+      // The namespace is known only by its tag; its account's item names it.
+      let account = ((try? keys.names()) ?? []).filter { $0.hasPrefix(prefix + "-") }.lazy.compactMap { [self] name in
+        (try? keys.read(name: name)).flatMap { try? JSONDecoder().decode(OfflineCacheScope.self, from: $0) }
+          .flatMap { accountMarkerName($0.namespace) == name ? (name: name, scope: $0) : nil }
+      }.first
+      guard (try? purgeStores(prefix: prefix, account: account?.name)) != nil else { continue }
+      if let account { purged.append(account.scope) }
+    }
+    return purged
+  }
+
+  /// Whether a revocation of the namespace's account still waits for its purge.
+  public func isPurgePending(namespace: String) throws -> Bool {
+    try keys.read(name: pendingPurgeName(namespace)) != nil
+  }
+
+  /// The Keychain item that marks the namespace's purge as owed.
+  nonisolated func pendingPurgeName(_ namespace: String) -> String {
+    OfflineCacheNaming.namespacePrefix(namespace, digest: cipher.digest) + "-"
+      + OfflineCacheNaming.pendingPurgeTag(digest: cipher.digest)
+  }
+
+  /// Deletes every store under the prefix, then the account item, then the pending-purge mark.
+  private func purgeStores(prefix: String, account: String?) throws {
+    let mark = prefix + "-" + OfflineCacheNaming.pendingPurgeTag(digest: cipher.digest)
+    var failure: Error?
+    for name in try Set(files.names() + keys.names()).filter({ $0.hasPrefix(prefix + "-") }).sorted()
+      where name != account && name != mark {
+      do { try remove(name) } catch { failure = failure ?? error }
+    }
+    if let failure { throw failure }
+    if let account { try remove(account) }
+    try remove(mark)
+  }
+
+  /// Purges the scope when `error` confirms a revocation. Returns whether it did. A purge that
+  /// fails stays marked and runs later.
   @discardableResult
   public func handle(_ error: Error, for scope: OfflineCacheScope) -> Bool {
     guard Self.isConfirmedRevocation(error) else { return false }
-    try? purge(scope)
+    try? purgeRevoked(scope)
     return true
   }
 
@@ -306,6 +381,7 @@ public actor OfflineCache {
   /// `unlockRefused` without reading anything when unlock fails.
   public func readForOffline(_ scope: OfflineCacheScope, reason: String) async throws -> OfflineCacheContents? {
     guard await unlocker.unlock(reason: reason) else { throw OfflineCacheError.unlockRefused }
+    guard try !isPurgePending(namespace: scope.namespace) else { return nil }
     guard var contents = try load(scope) else { return nil }
     unlockedScopes.insert(scope)
     let trusted = trustedNow(contents)
