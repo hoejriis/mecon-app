@@ -91,9 +91,9 @@ final class StubEndpointProtocol: URLProtocol, @unchecked Sendable {
     StubEndpointProtocol.answer.with { $0 = answer }
   }
 
-  /// An endpoint that answers its session route with a CSRF token and everything else with `other`.
+  /// An endpoint that answers its session route with a session carrying this CSRF token and everything else with `other`.
   private func serveSession(csrf: String = "csrf-token-1", other: @escaping @Sendable (URL) -> StubEndpointProtocol.Answer) {
-    let body = json(.object(["csrf_token": .string(csrf)]))
+    let body = sessionData(csrf: csrf)
     serve { url in url.path == "/api/reader/v1/session" ? .init(body: body) : other(url) }
   }
 
@@ -284,7 +284,7 @@ final class StubEndpointProtocol: URLProtocol, @unchecked Sendable {
     let kept = await t.signOut(at: b, sessionId: "sid-b")
     expectEqual(kept.status, 500)
     expectEqual(t.storedCookie(origin: b.origin), "sid-b")
-    serveSession { _ in .init(status: 403, body: json(.object(["code": .string("csrf_rejected")]))) }
+    serveSession { _ in .init(status: 403, body: errorBody("csrf_rejected")) }
     let refused = await t.signOut(at: b, sessionId: "sid-b")
     expectEqual(refused.status, 403)
     expectEqual(refused.code, "csrf_rejected")
@@ -308,7 +308,7 @@ final class StubEndpointProtocol: URLProtocol, @unchecked Sendable {
     serve { _ in .init(status: 429, headers: ["Retry-After": "7"]) }
     let f = await t.catalogue(from: a, entitlement: .none).failure
     expectEqual(f, .throttled(retryAfter: 7))
-    serve { _ in .init(status: 403, body: json(.object(["code": .string("authorization_stale")]))) }
+    serve { _ in .init(status: 403, body: errorBody("authorization_stale")) }
     let refused = await t.requestGrant(at: a, sessionId: "s", audienceInstance: "L1")
     expectEqual(refused.status, 403)
     expectEqual(refused.code, "authorization_stale")

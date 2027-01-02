@@ -1,4 +1,7 @@
 import Foundation
+import HTTPTypes
+import MECONReaderClient
+import OpenAPIRuntime
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif
@@ -77,6 +80,20 @@ final class EndpointSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecke
   }
 }
 
+/// A Reader API request of the generated client, as `fetch` sends it.
+private struct EndpointClientTransport: ClientTransport {
+  let fetch: @Sendable (_ method: String, _ path: String, _ csrf: String?) async -> URLSessionEndpointTransport.Fetched
+
+  func send(_ request: HTTPTypes.HTTPRequest, body _: HTTPBody?, baseURL: URL, operationID _: String) async throws
+    -> (HTTPTypes.HTTPResponse, HTTPBody?) {
+    let fetched = await fetch(request.method.rawValue, baseURL.path + (request.path ?? ""), request.decodedHeader("X-CSRF-Token"))
+    guard case let .response(status, headers, data) = fetched else { throw URLError(.cannotConnectToHost) }
+    var fields = HTTPFields()
+    fields[.contentType] = headers.first { $0.key.lowercased() == "content-type" }?.value
+    return (HTTPTypes.HTTPResponse(status: .init(code: status), headerFields: fields), HTTPBody(data))
+  }
+}
+
 /// `EndpointTransport` over `URLSession`.
 ///
 /// - The catalogue and identity routes carry no cookie. The one credential either carries is the invite token, in the `Mecon-Invite`
@@ -137,23 +154,24 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
   }
 
   public func checkSession(at endpoint: EndpointRef, sessionId: String) async -> EndpointReply<Void> {
-    let r = await fetch(endpoint, "GET", "/api/reader/v1/session", cookie: sessionId, body: nil)
-    if case let .response(status, _, data) = r, status == 200,
-       let token = (try? JSONDecoder().decode(JSONValue.self, from: data))?["csrf_token"]?.stringValue, !token.isEmpty {
-      setCSRF(token, sessionId: sessionId, origin: endpoint.origin)
-    }
-    return status(r)
+    let (r, token) = await sessionCSRFToken(at: endpoint, sessionId: sessionId)
+    if let token { setCSRF(token, sessionId: sessionId, origin: endpoint.origin) }
+    return readerStatus(r)
+  }
+
+  /// `GET /session`: the reply, and the CSRF token of a 200 that carries a session with one.
+  private func sessionCSRFToken(at endpoint: EndpointRef, sessionId: String) async -> (Fetched, String?) {
+    let (reply, token) = await readerCall(at: endpoint, cookie: sessionId) { try await $0.getSession().ok.body.json.csrfToken }
+    return (reply, (token ?? nil).flatMap { $0.isEmpty ? nil : $0 })
   }
 
   /// The CSRF token of this endpoint's session: the one held, or the one its `GET /api/reader/v1/session` gives. A failure is the
   /// reply to hand back instead of sending the write without a token.
   private func csrfToken(at endpoint: EndpointRef, sessionId: String) async -> CSRFLookup {
     if let held = heldCSRF(sessionId: sessionId, origin: endpoint.origin) { return .token(held) }
-    let r = await fetch(endpoint, "GET", "/api/reader/v1/session", cookie: sessionId, body: nil)
-    guard case let .response(status, _, data) = r, status == 200 else { return .failed(r) }
-    guard let token = (try? JSONDecoder().decode(JSONValue.self, from: data))?["csrf_token"]?.stringValue, !token.isEmpty else {
-      return .failed(.failure(.malformed))
-    }
+    let (r, answered) = await sessionCSRFToken(at: endpoint, sessionId: sessionId)
+    guard case let .response(status, _, _) = r, status == 200 else { return .failed(r) }
+    guard let token = answered else { return .failed(.failure(.malformed)) }
     setCSRF(token, sessionId: sessionId, origin: endpoint.origin)
     return .token(token)
   }
@@ -180,7 +198,10 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     let csrf: String
     switch await csrfToken(at: endpoint, sessionId: sessionId) {
     case let .token(t): csrf = t
-    case let .failed(r): return decode(r) { try GrantDocument(json: $0) }
+    case let .failed(r):
+      // A refusal of the session route is the Reader API's; anything else there is no token.
+      guard case let .response(status, headers, data) = r else { return .failed(r.failure) }
+      return readerRefusal(status, headers, data)
     }
     let r = await fetch(endpoint, "POST", "/api/endpoints/v1/grants", cookie: sessionId, body: body, csrf: csrf, origin: endpoint.origin)
     if case let .response(status, _, _) = r, status == 401 || status == 403 { setCSRF(nil, origin: endpoint.origin) }
@@ -209,16 +230,16 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     case let .failed(r):
       // The session is already gone at that endpoint: nothing to revoke.
       if case let .response(status, _, _) = r, status == 401 { setCookie(nil, origin: endpoint.origin); setCSRF(nil, origin: endpoint.origin) }
-      return status(r)
+      return readerStatus(r)
     }
-    let r = await fetch(endpoint, "POST", "/api/reader/v1/logout", cookie: sessionId, body: nil, csrf: csrf, origin: endpoint.origin)
+    let (r, _) = await readerCall(at: endpoint, cookie: sessionId, origin: endpoint.origin) { _ = try await $0.logout(headers: .init(xCSRFToken: csrf)) }
     // 204 revoked, 401 already gone (draft 3); 200 is accepted as before. Each clears the cookie. Anything else is kept as it was.
     if case let .response(status, _, _) = r, status == 204 {
       setCookie(nil, origin: endpoint.origin)
       setCSRF(nil, origin: endpoint.origin)
       return .ok()
     }
-    let reply = status(r)
+    let reply = readerStatus(r)
     if reply.status == 200 || reply.status == 401 {
       setCookie(nil, origin: endpoint.origin)
       setCSRF(nil, origin: endpoint.origin)
@@ -237,6 +258,34 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
   public func connectionRefused(at endpoint: EndpointRef) async -> Bool {
     if case let .failure(failure) = await fetch(endpoint, "GET", "/.well-known/mecon/endpoints/v1/identity?nonce=probe0000", cookie: nil, body: nil) { return failure == .refused }
     return false
+  }
+
+  // MARK: Reader API routes
+
+  /// One call of the generated client over `fetch`: the reply as it came, and the decoded answer when there is one.
+  private func readerCall<Answer: Sendable>(
+    at endpoint: EndpointRef, cookie: String, origin: String? = nil, _ call: (Client) async throws -> Answer
+  ) async -> (Fetched, Answer?) {
+    guard let base = DiscoveredEndpoint.readerBaseURL(origin: endpoint.origin) else { return (.failure(.refused), nil) }
+    let reply = Captured<Fetched>()
+    let transport = EndpointClientTransport { method, path, csrf in
+      let fetched = await self.fetch(endpoint, method, path, cookie: cookie, body: nil, csrf: csrf, origin: origin)
+      await reply.set(fetched)
+      return fetched
+    }
+    // The status decides; an answer that does not decode is no answer.
+    let answer = try? await call(Client(serverURL: base, transport: transport))
+    return await (reply.value ?? .failure(.malformed), answer)
+  }
+
+  /// As `refusal`, for a Reader API route: its code is that of the contract's `Error`.
+  private func readerRefusal<T: Sendable>(_ status: Int, _ headers: [String: String], _ data: Data) -> EndpointReply<T> {
+    status == 429 ? refusal(status, headers, data) : EndpointReply(status: status, code: errorBody(data)?.code)
+  }
+
+  private func readerStatus(_ r: Fetched) -> EndpointReply<Void> {
+    guard case let .response(status, headers, data) = r else { return .failed(r.failure) }
+    return status == 200 ? .ok() : readerRefusal(status, headers, data)
   }
 
   // MARK: Plumbing
@@ -316,10 +365,5 @@ public final class URLSessionEndpointTransport: EndpointTransport, @unchecked Se
     guard status == 200 else { return refusal(status, headers, data) }
     guard let json = try? JSONDecoder().decode(JSONValue.self, from: data), let value = try? make(json) else { return .failed(.malformed) }
     return .ok(value)
-  }
-
-  private func status(_ r: Fetched) -> EndpointReply<Void> {
-    guard case let .response(status, headers, data) = r else { return .failed(r.failure) }
-    return status == 200 ? .ok() : refusal(status, headers, data)
   }
 }

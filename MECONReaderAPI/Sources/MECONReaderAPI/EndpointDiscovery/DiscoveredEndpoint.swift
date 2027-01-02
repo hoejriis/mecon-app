@@ -37,6 +37,10 @@ public struct DiscoveredEndpoint: Sendable, Equatable {
 
   /// The Reader API base of this endpoint's origin; nil for an origin that is not `https`.
   public var readerBaseURL: URL? {
+    Self.readerBaseURL(origin: origin)
+  }
+
+  static func readerBaseURL(origin: String) -> URL? {
     guard origin.hasPrefix("https://") else { return nil }
     return URL(string: origin + "/api/reader/v1")
   }

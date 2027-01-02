@@ -4,7 +4,7 @@ import MECONReaderClient
   import FoundationNetworking
 #endif
 
-/// Builds typed requests for the pinned contract. Pure and `Sendable`.
+/// What every request to one Reader API has in common. The generated client builds the requests themselves. Pure and `Sendable`.
 struct RequestBuilder: Sendable {
   var baseURL: URL
   /// Value of the `Origin` header sent with state-changing requests.
@@ -12,39 +12,6 @@ struct RequestBuilder: Sendable {
   var timeout: Duration
 
   static let jsonHeaders = ["Accept": "application/json"]
-
-  private static let unreserved = CharacterSet(
-    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-  )
-
-  static func encode(_ text: String) -> String {
-    text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? text
-  }
-
-  func url(segments: [String], query: [(String, String)] = []) throws -> URL {
-    guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
-      throw ReaderAPIError.invalidArgument("base URL is not valid")
-    }
-    var path = components.percentEncodedPath
-    while path.hasSuffix("/") {
-      path.removeLast()
-    }
-    components.percentEncodedPath = path + "/" + segments.map(Self.encode).joined(separator: "/")
-    if !query.isEmpty {
-      components.percentEncodedQuery = query
-        .map { "\(Self.encode($0.0))=\(Self.encode($0.1))" }.joined(separator: "&")
-    }
-    guard let url = components.url else { throw ReaderAPIError.invalidArgument("could not build URL") }
-    return url
-  }
-
-  func events(lastEventID: String?, connectTimeout: Duration) throws -> HTTPRequest {
-    var headers = ["Accept": "text/event-stream", "Cache-Control": "no-cache"]
-    // The header wins over the `cursor` query parameter when both are sent; send one.
-    if let lastEventID { headers["Last-Event-ID"] = lastEventID }
-    return try HTTPRequest(method: .get, url: url(segments: ["events"]), headers: headers,
-                           timeout: connectTimeout)
-  }
 
   static func checkPage(cursor: String?, limit: Int?) throws {
     guard (cursor?.count ?? 0) <= 512 else { throw ReaderAPIError.invalidArgument("cursor longer than 512") }
@@ -65,12 +32,17 @@ func mapTransportError(_ error: Error) -> Error {
   return ReaderAPIError.transport(String(describing: error))
 }
 
+/// The contract's `Error` body, decoded with the generated type; nil for a body that is not one.
+func errorBody(_ body: Data) -> APIErrorBody? {
+  (try? JSONDecoder().decode(Components.Schemas._Error.self, from: body)).map(APIErrorBody.init)
+}
+
 func apiError(for response: HTTPResponse) -> ReaderAPIError {
   apiError(status: response.status, headers: response.headers, body: response.body)
 }
 
 func apiError(status: Int, headers: [String: String], body: Data) -> ReaderAPIError {
-  let parsed = try? JSONDecoder().decode(APIErrorBody.self, from: body)
+  let parsed = errorBody(body)
   switch status {
   case 401: return .unauthenticated(parsed)
   case 403: return .forbidden(parsed)

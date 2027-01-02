@@ -1,4 +1,7 @@
 import Foundation
+import HTTPTypes
+import MECONReaderClient
+import OpenAPIRuntime
 
 /// Holds what must survive a reconnect: the last event id and the server's retry hint.
 actor StreamState {
@@ -49,6 +52,20 @@ actor Activity {
   }
 }
 
+/// Hands the generated client's request to `open`.
+private struct StreamRequestTransport: ClientTransport {
+  let open: @Sendable (HTTPMethod, URL, _ lastEventID: String?) async throws -> Void
+
+  func send(_ request: HTTPTypes.HTTPRequest, body _: HTTPBody?, baseURL: URL, operationID: String) async throws
+    -> (HTTPTypes.HTTPResponse, HTTPBody?) {
+    guard let method = HTTPMethod(rawValue: request.method.rawValue) else { throw ReaderAPIError.unsupportedOperation(operationID) }
+    try await open(method, request.url(under: baseURL), request.decodedHeader("Last-Event-ID"))
+    var fields = HTTPFields()
+    fields[.contentType] = "text/event-stream"
+    return (HTTPTypes.HTTPResponse(status: .ok, headerFields: fields), HTTPBody())
+  }
+}
+
 struct EventStreamRunner: Sendable {
   let transport: any EventStreamTransport
   let sleeper: any Sleeper
@@ -66,8 +83,7 @@ struct EventStreamRunner: Sendable {
       var reason: ReaderAPIError
       var extraDelay: Duration?
       do {
-        let request = try builder.events(lastEventID: resumed, connectTimeout: configuration.connectTimeout)
-        let response = try await open(request)
+        let response = try await subscribe(lastEventID: resumed)
         yield(.connected(resumedFrom: resumed))
         await state.beginConnection()
         if try await consume(response, state: state, yield: yield) { return } // session_revoked
@@ -104,6 +120,26 @@ struct EventStreamRunner: Sendable {
       yield(.reconnecting(attempt: failures, delay: delay, reason: reason))
       try await backoffSleeper.sleep(for: delay)
     }
+  }
+
+  /// `GET /events` of the generated client, which builds the request. The stream itself is opened by `open`, and its bytes are read here:
+  /// the generated client gets an empty body in their place.
+  private func subscribe(lastEventID: String?) async throws -> HTTPStreamResponse {
+    let opened = Captured<HTTPStreamResponse>()
+    let transport = StreamRequestTransport { method, url, lastEventID in
+      var headers = ["Accept": "text/event-stream", "Cache-Control": "no-cache"]
+      // The header wins over the `cursor` query parameter when both are sent; send one.
+      if let lastEventID { headers["Last-Event-ID"] = lastEventID }
+      try await opened.set(open(HTTPRequest(method: method, url: url, headers: headers, timeout: configuration.connectTimeout)))
+    }
+    do {
+      let client = Client(serverURL: builder.baseURL, transport: transport)
+      _ = try await client.streamEvents(headers: .init(lastEventID: lastEventID))
+    } catch {
+      throw (error as? ClientError)?.underlyingError ?? error
+    }
+    guard let response = await opened.value else { throw ReaderAPIError.transport("no event stream") }
+    return response
   }
 
   /// Opens the stream and reports it as an exchange whose duration ends at the response head.
@@ -166,7 +202,7 @@ struct EventStreamRunner: Sendable {
           for frame in try await state.feed(chunk) {
             let envelope: EventEnvelope
             do {
-              envelope = try JSONDecoder().decode(EventEnvelope.self, from: Data(frame.data.utf8))
+              envelope = try EventEnvelope(JSONDecoder().decode(Components.Schemas.EventEnvelope.self, from: Data(frame.data.utf8)))
             } catch let error as DecodingError {
               throw ReaderAPIError.decoding(ReaderAPIClient.describe(error))
             }

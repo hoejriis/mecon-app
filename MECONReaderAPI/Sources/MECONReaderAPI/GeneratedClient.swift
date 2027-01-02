@@ -64,9 +64,8 @@ private struct ExchangeTransport: ClientTransport {
     -> (HTTPTypes.HTTPResponse, HTTPBody?) {
     guard let method = HTTPMethod(rawValue: request.method.rawValue) else { throw ReaderAPIError.unsupportedOperation(operationID) }
     var headers = RequestBuilder.jsonHeaders
-    // The generated client percent-encodes a header's value as it does a path's. The Backend compares both as they were given.
     for name in ["X-CSRF-Token", "Idempotency-Key"] {
-      headers[name] = HTTPField.Name(name).flatMap { request.headerFields[$0]?.removingPercentEncoding }
+      headers[name] = request.decodedHeader(name)
     }
     if method != .get { headers["Origin"] = builder.origin }
     var data: Data?
@@ -74,15 +73,36 @@ private struct ExchangeTransport: ClientTransport {
       data = try await Data(collecting: body, upTo: .max)
       headers["Content-Type"] = "application/json"
     }
-    var base = baseURL.absoluteString
-    while base.hasSuffix("/") {
-      base.removeLast()
-    }
-    guard let url = URL(string: base + (request.path ?? "")) else { throw ReaderAPIError.invalidArgument("could not build URL") }
+    let url = try request.url(under: baseURL)
     let answer = try await exchange(HTTPRequest(method: method, url: url, headers: headers, body: data, timeout: builder.timeout))
     // The generated client checks every header the contract declares, such as `Cache-Control: no-store`; only the content type says how to read the body.
     var fields = HTTPFields()
     fields[.contentType] = answer.header("Content-Type")
     return (HTTPTypes.HTTPResponse(status: .init(code: answer.status), headerFields: fields), HTTPBody(answer.body))
+  }
+}
+
+extension HTTPTypes.HTTPRequest {
+  /// Where the generated client's request goes: its path under the base URL.
+  func url(under baseURL: URL) throws -> URL {
+    var base = baseURL.absoluteString
+    while base.hasSuffix("/") {
+      base.removeLast()
+    }
+    guard let url = URL(string: base + (path ?? "")) else { throw ReaderAPIError.invalidArgument("could not build URL") }
+    return url
+  }
+
+  /// A header's value as it was given: the generated client percent-encodes it as it does a path's, and the Backend compares it as given.
+  func decodedHeader(_ name: String) -> String? {
+    HTTPField.Name(name).flatMap { headerFields[$0]?.removingPercentEncoding }
+  }
+}
+
+/// What a transport saw, for the caller of the generated client to read after the call.
+actor Captured<Value: Sendable> {
+  private(set) var value: Value?
+  func set(_ value: Value) {
+    self.value = value
   }
 }

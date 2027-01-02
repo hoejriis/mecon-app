@@ -304,7 +304,7 @@ final class CaseRun {
     let route = try unwrap(Self.routes[operation])
     var text = route.path
     for (key, value) in path {
-      text = text.replacingOccurrences(of: "{\(key)}", with: RequestBuilder.encode(value))
+      text = text.replacingOccurrences(of: "{\(key)}", with: value.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? value)
     }
     let transport = try unwrap(clients.first { $0.value.client === client }?.value.transport)
     var request = HTTPRequest(method: route.method, url: URL(string: baseURL.absoluteString + text)!, headers: ["Accept": "application/json"])
